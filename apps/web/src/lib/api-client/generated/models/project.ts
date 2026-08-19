@@ -20,6 +20,7 @@
  */
 import type { ProjectRole } from './project-role.ts'
 import type { ProjectSettings } from './project-settings.ts'
+import type { ScmProvider } from './scm-provider.ts'
 
 export interface Project {
   created_at: number
@@ -37,8 +38,7 @@ export interface Project {
   repository_full_name?: string | null
   /** @nullable */
   repository_id?: string | null
-  /** @nullable */
-  repository_provider?: string | null
+  repository_provider?: null | ScmProvider
   settings: ProjectSettings
   updated_at: number
 }
