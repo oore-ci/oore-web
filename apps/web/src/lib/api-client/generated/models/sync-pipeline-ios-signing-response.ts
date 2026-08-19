@@ -22,8 +22,8 @@
 export interface SyncPipelineIosSigningResponse {
   ok: boolean
   pipeline_id: string
-  synced_bundle_ids?: string[]
+  synced_bundle_ids: string[]
   /** @minimum 0 */
   updated_profiles: number
-  warnings?: string[]
+  warnings: string[]
 }
