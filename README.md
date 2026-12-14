@@ -18,11 +18,27 @@ make lint-web test-web build-web   # lint, tests, build against the budget
 `make validate` checks formatting, lint, tests and both builds. Production and
 demo each write to `dist/`. Validation builds production last.
 
+### Work with a local daemon
+
+With [core](https://github.com/oore-ci/oore) checked out at `../oore`,
+run `make dev` here to start the daemon and Vite together. Set
+`CORE_DIR=../core` if your checkout has a different name. `make web-status`
+shows how this checkout compares with the pin used for releases.
+
+For an API change, refresh the schema with `make gen-openapi` in core.
+Then run `make preview-sdk` and `make check-web-preview` here. To develop
+against a running daemon, use `make dev-web-preview`. The preview uses your
+live source files and an isolated client installation. Keep the published
+SDK in the committed manifest and lockfile. See the
+[core guide](https://github.com/oore-ci/oore/blob/master/CONTRIBUTING.md#working-across-core-and-web)
+for using a CI artifact and coordinating the two PRs.
+
 ## Releases and history
 
-Core still builds its bundled copy during the extraction. This repository
-has no deployment credentials. Coordinate product changes with core until
-the release workflow switches to a pinned revision.
+Core builds the exact web commit in `tools/web.commit` at each release tag.
+After validation on `main`, core's sync workflow proposes new revisions in
+a rolling PR. The release includes a new revision once the pin is merged.
+This repository has no deployment credentials.
 
 The [original core revision](https://github.com/oore-ci/oore/commit/a5770a6f6740c311ceb2390aa2eff8f55c0c8cc4)
 includes the earlier React app and the Solid rewrite. The import retains
