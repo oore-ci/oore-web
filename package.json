@@ -1,5 +1,5 @@
 {
-  "name": "web",
+  "name": "oore-web",
   "private": true,
   "type": "module",
   "sideEffects": [
@@ -30,10 +30,20 @@
   },
   "devDependencies": {
     "@mswjs/interceptors": "^0.42.3",
+    "@oxlint/plugins": "1.80.0",
     "@solidjs/vite-plugin": "3.0.1",
+    "@types/bun": "^1.4.3",
+    "@types/node": "^26.4.0",
     "msw": "^2.15.0",
+    "oxfmt": "0.65.0",
+    "oxlint": "1.80.0",
+    "oxlint-tsgolint": "7.0.2001",
     "typescript": "7.0.2",
     "vite": "^8.2.0",
     "zod": "^4.5.4"
-  }
+  },
+  "overrides": {
+    "vite": "8.2.4"
+  },
+  "packageManager": "bun@1.4.4"
 }

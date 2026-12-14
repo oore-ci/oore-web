@@ -1,8 +1,8 @@
 # Oore web design
 
-How the web app in `apps/web` looks and how a screen is built. The identity
+How the web app looks and how a screen is built. The identity
 (logo, colours, type, voice) is in `shared/brand/BRAND.md`. Decided in
-[#1097](https://github.com/oore-ci/oore.build/issues/1097).
+[#1097](https://github.com/oore-ci/oore/issues/1097).
 
 One flat surface. Everything is a row. Colour reports state and nothing else.
 

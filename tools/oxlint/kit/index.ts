@@ -1,5 +1,5 @@
 // The rules that keep screens inside the kit. Most run on
-// `apps/web/src/screens/**` only; the kit and the shell are where
+// `src/screens/**` only; the kit and the shell are where
 // classes, styles and HTML elements are allowed to live. `sdk-controls`
 // runs on the whole app: every control is a UI SDK component.
 import { defineRule, eslintCompatPlugin } from '@oxlint/plugins'

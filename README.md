@@ -1,13 +1,35 @@
-# web
+# Oore Web
 
-The Oore web app: Solid 2.0, UI SDK parts and Solid Query. Read `DESIGN.md` at
-the repository root before changing a screen.
+The browser UI for [Oore](https://github.com/oore-ci/oore), built with
+Solid 2.0, UI SDK parts and Solid Query. Read [DESIGN.md](DESIGN.md) before
+changing a screen.
+
+## Development
+
+Use Bun 1.4.4 and Node 24. Demo mode runs without a daemon.
 
 ```sh
+bun install --frozen-lockfile
 make dev-demo       # the app on the demo dataset, port 3000
 make dev-web        # against a daemon on 127.0.0.1:8787 (OORED_URL to change)
 make lint-web test-web build-web   # lint, tests, build against the budget
 ```
+
+`make validate` checks formatting, lint, tests and both builds. Production and
+demo each write to `dist/`. Validation builds production last.
+
+## Releases and history
+
+Core still builds its bundled copy during the extraction. This repository
+has no deployment credentials. Coordinate product changes with core until
+the release workflow switches to a pinned revision.
+
+The [original core revision](https://github.com/oore-ci/oore/commit/a5770a6f6740c311ceb2390aa2eff8f55c0c8cc4)
+includes the earlier React app and the Solid rewrite. The import retains
+both paths up to the [cutover](https://github.com/oore-ci/oore-web/commit/4cf3b08), then moves the current
+app to this repository's root. Use `git log -- apps/web-next` to inspect
+the rewrite, or `git log --follow -- src/kit/kit.css` to trace a file
+through both moves.
 
 ## Layout
 
@@ -25,7 +47,7 @@ native control or a hand-written widget role anywhere in `src`
 the component before drawing anything a person presses or types into.
 
 `tools` holds the lint plugins and build check. The standalone server and
-updater live in [tools/web](../../tools/web) at the repository root.
+updater live in [core](https://github.com/oore-ci/oore/tree/master/tools/web).
 
 ## Demo mode
 

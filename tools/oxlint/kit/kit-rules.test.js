@@ -10,7 +10,7 @@ const probe = `${here}.probe/src/screens`
 // `sdk-controls` applies to the whole app, the kit included.
 const kitProbe = `${here}.probe/src/kit`
 
-const rootDir = fileURLToPath(new URL('../../../../../', import.meta.url))
+const rootDir = fileURLToPath(new URL('../../../', import.meta.url))
 let screenDiagnostics = []
 let kitDiagnostics = []
 
