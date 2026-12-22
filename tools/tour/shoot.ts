@@ -90,15 +90,18 @@ async function inTheme(browser: Browser, base: string, theme: Theme) {
   return shots
 }
 
-/** Every view of one build, by theme and then by the view's name. */
-export async function shoot(dist: string) {
-  const { base, stop } = await serve(dist)
-  // CI machines come with Chrome; elsewhere CHROME names the program.
-  const browser = await chromium.launch(
+/** CI machines come with Chrome; elsewhere CHROME names the program. */
+export const openBrowser = () =>
+  chromium.launch(
     process.env.CHROME
       ? { executablePath: process.env.CHROME }
       : { channel: 'chrome' },
   )
+
+/** Every view of one build, by theme and then by the view's name. */
+export async function shoot(dist: string) {
+  const { base, stop } = await serve(dist)
+  const browser = await openBrowser()
   try {
     const [light, dark] = await Promise.all([
       inTheme(browser, base, 'light'),

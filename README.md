@@ -64,8 +64,8 @@ the component before drawing anything a person presses or types into.
 
 `tools` holds the lint plugins, the build check and the before and after
 tour. CI runs the tour on every pull request that touches a screen: add a
-new screen to `tools/tour/views.ts` and open the page from the run. The standalone server and
-updater live in [core](https://github.com/oore-ci/oore/tree/master/tools/web).
+new screen to `tools/tour/views.ts` and open the page, or one picture for each
+view, from the run's summary. The standalone server and updater live in [core](https://github.com/oore-ci/oore/tree/master/tools/web).
 
 ## Demo mode
 
