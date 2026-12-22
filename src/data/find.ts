@@ -1,5 +1,7 @@
 // Finding a thing by its name. Every word typed has to start a word of the
 // name; the better the name fits, the higher it ranks.
+import type { App, StateName } from '../kit'
+
 export interface Found {
   /** Unique across the whole command bar. */
   id: string
@@ -8,6 +10,10 @@ export interface Found {
   of?: string | null
   /** Other words people type for it. */
   also?: string
+  /** The app it is, drawn as its cover. */
+  app?: App
+  /** How it is doing, drawn as its dial. */
+  is?: StateName
   href?: string
   run?: () => void
 }

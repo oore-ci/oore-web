@@ -1,4 +1,5 @@
-// Kit: Log. The one filled block on a page.
+// Kit: Log. Dark in both themes. On its own it is a sheet; inside Steps it
+// is the open step's part of one.
 import { Button as Fold } from '@ui-sdk/solid/button'
 import { Input } from '@ui-sdk/solid/input'
 import {
@@ -20,7 +21,8 @@ import {
 } from 'solid-js'
 import { Button } from './button'
 import { useOverlays } from './overlays'
-import { State, type StateName } from './state'
+import type { StateName } from './dial'
+import { StepHead } from './steps'
 import { Toggle } from './toggle'
 
 export interface LogLine {
@@ -46,7 +48,7 @@ const BRIEF = 12
 /** How far outside the visible part a block is already drawn. */
 const AHEAD = '600px'
 /** A line's height in pixels, as the stylesheet draws it. */
-const LINE = 18
+const LINE = 20
 
 function sameBlock(
   prior: Array<LogLine> | undefined,
@@ -177,6 +179,8 @@ export function Log(props: {
   /** Where a line's own number leads, for a log that can be linked into. */
   lineHref?: (n: number) => string
   onDownload?: () => void
+  /** Folds it back to its heading. */
+  onFold?: () => void
 }) {
   // Local view state resets itself when another log is shown: these are
   // signals derived from `of`.
@@ -340,17 +344,19 @@ export function Log(props: {
   }
 
   return (
-    <div class="logwrap">
-      <div class="loghead">
-        <div class="ttl">
-          <State is={props.state} />
-          <span class="t">{props.title}</span>
-          <span class="m">
-            {needle()
+    <div class="log">
+      <div class="log-head">
+        <StepHead
+          title={props.title}
+          state={props.state}
+          meta={
+            needle()
               ? `${shown().length} of ${props.lines.length} lines`
-              : [props.took, lineCount()].filter(Boolean).join(' · ')}
-          </span>
-        </div>
+              : [props.took, lineCount()].filter(Boolean).join(' · ')
+          }
+          open
+          onToggle={props.onFold}
+        />
         <div class="acts">
           <Show when={!brief()}>
             <Input
@@ -388,12 +394,10 @@ export function Log(props: {
         </div>
       </div>
       <Show when={props.cause}>
-        <div class="cause">
-          <span class="t">{props.cause}</span>
-        </div>
+        <div class="cause">{props.cause}</div>
       </Show>
       <div
-        class={['log', { ts: stamps(), wrap: wrap() || brief() }]}
+        class={['lines', { ts: stamps(), wrap: wrap() || brief() }]}
         style={{ '--digits': digits() }}
         ref={(element) => {
           frame = element

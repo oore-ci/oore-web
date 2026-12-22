@@ -1,5 +1,5 @@
-// The frame every screen sits in: the sidebar, and above the page the one
-// Notice for a state that blocks the whole app.
+// The frame every screen sits in: a bar across the top, tabs at the foot of a
+// phone, and above the page the one Notice for a state that blocks the app.
 import { isOoreApiError } from '@oore/client/client'
 import type { User } from '@oore/client/models'
 import { getMeOptions } from '@oore/client/solid-query'
@@ -23,7 +23,9 @@ import { signInHref, standsAlone } from '../data/opening'
 import type { Blocker } from '../kit/notice'
 import { onScreen, tabTitle } from '../kit/on-screen'
 import { Pending } from '../kit/pending'
-import { placesFor, settingsFor, WALL } from './places'
+import { Icon, type IconName } from '../kit/icon'
+import { useNarrow } from './narrow'
+import { placesFor, settingsFor, WALL, type Place } from './places'
 import { Wordmark } from './wordmark'
 
 const demo = import.meta.env.VITE_DEMO_MODE === 'true'
@@ -31,9 +33,11 @@ const demo = import.meta.env.VITE_DEMO_MODE === 'true'
 const Search = lazy(() =>
   import('./search').then((module) => ({ default: module.Search })),
 )
-const NeedsDot = lazy(() => import('./needs-dot'))
+const NeedsCount = lazy(() => import('./needs-count'))
 const ApprovalsCount = lazy(() => import('./approvals-count'))
-const SideMore = lazy(() => import('./side-more'))
+const Pins = lazy(() => import('./pins'))
+const PlacesMenu = lazy(() => import('./places-menu'))
+const Me = lazy(() => import('./me'))
 const RoutingProgress = lazy(() => import('./routing-progress'))
 const Failed = lazy(() =>
   import('./failed').then((module) => ({ default: module.Failed })),
@@ -56,10 +60,13 @@ export function Shell(props: { children: JSX.Element }) {
   // the click was heard.
   const routing = useIsRouting()
   const location = useLocation()
-  // Signing in and first setup stand alone, without the sidebar.
+  // Signing in and first setup stand alone, without the bar.
   const alone = () => standsAlone(location.pathname)
-  // The office wall is read from across the room: large, and no sidebar.
+  // The office wall is read from across the room: large, and no bar.
   const wall = () => location.pathname === WALL.href
+
+  const narrow = useNarrow()
+  const inSettings = () => location.pathname.startsWith('/settings/')
 
   createEffect(
     () => tabTitle(onScreen()),
@@ -127,7 +134,7 @@ export function Shell(props: { children: JSX.Element }) {
           </header>
         }
       >
-        <Sidebar user={me.data?.user} />
+        <Bar user={me.data?.user} narrow={narrow()} />
       </Show>
       <main class="main">
         <Loading>
@@ -149,78 +156,135 @@ export function Shell(props: { children: JSX.Element }) {
             </Loading>
           )}
         >
-          <Loading fallback={<Pending />}>{props.children}</Loading>
+          <div class={{ 'with-side': inSettings() }}>
+            <Show when={inSettings()}>
+              <SettingsList />
+            </Show>
+            <Loading fallback={<Pending />}>{props.children}</Loading>
+          </div>
         </Errored>
       </main>
+      <Show when={narrow() && !alone() && !wall()}>
+        <TabBar />
+      </Show>
     </div>
   )
 }
 
-function Sidebar(props: { user?: User }) {
+/** What stands beside a place's name: how much of it waits for someone. */
+function Waiting(props: { place: Place }) {
+  return (
+    <Errored fallback={() => undefined}>
+      <Loading>
+        <Show when={props.place.href === '/' && !isTester(session().role)}>
+          <NeedsCount />
+        </Show>
+        <Show when={props.place.href === '/approvals'}>
+          <ApprovalsCount />
+        </Show>
+      </Loading>
+    </Errored>
+  )
+}
+
+function Bar(props: { user?: User; narrow: boolean }) {
   const role = createMemo(() => session().role)
   const places = createMemo(() => placesFor(role()))
   const settings = createMemo(() => settingsFor(role()))
   return (
-    <aside class="side">
+    <header class="top">
       <a href="/" aria-label="Oore home">
         <Wordmark />
       </a>
-      <Loading
-        fallback={
-          <div class="find" aria-hidden="true">
-            <span>Search</span>
-          </div>
-        }
-      >
-        <Search />
-      </Loading>
-      <nav class="nav" aria-label="Workspace">
-        <For each={places()} keyed={(place) => place.href}>
-          {(place) => (
-            <a href={place().href}>
-              <span>{place().title}</span>
-              <Show when={place().href === '/' && !isTester(role())}>
-                <Errored fallback={() => undefined}>
-                  <Loading>
-                    <NeedsDot />
-                  </Loading>
-                </Errored>
-              </Show>
-              <Show when={place().href === '/approvals'}>
-                <Errored fallback={() => undefined}>
-                  <Loading>
-                    <ApprovalsCount />
-                  </Loading>
-                </Errored>
-              </Show>
-            </a>
-          )}
-        </For>
-        <a class="po" href="/account">
-          <span>Account</span>
-        </a>
-        <Show when={settings()[0]}>
-          {(first) => (
-            <a class="po" href={first().href}>
-              <span>Settings</span>
-            </a>
-          )}
-        </Show>
-      </nav>
-      <Loading>
-        <SideMore settings={settings()} />
-      </Loading>
-      <Errored fallback={() => undefined}>
-        <Loading>
-          <Show when={props.user}>
-            {(user) => (
-              <a class="who" href="/account">
-                {user().display_name?.trim() || user().email}
+      <Show when={!props.narrow}>
+        <nav class="nav" aria-label="Main">
+          <For each={places()} keyed={(place) => place.href}>
+            {(place) => (
+              <a href={place().href}>
+                {place().title}
+                <Waiting place={place()} />
               </a>
             )}
+          </For>
+          <Show when={settings()[0]}>
+            {(first) => (
+              <Loading
+                fallback={
+                  <a href={first().href}>
+                    Settings <Icon name="down" />
+                  </a>
+                }
+              >
+                <PlacesMenu title="Settings" places={settings()} />
+              </Loading>
+            )}
           </Show>
+        </nav>
+        <Loading>
+          <Pins />
         </Loading>
-      </Errored>
-    </aside>
+      </Show>
+      <Loading fallback={<span class="find" aria-hidden="true" />}>
+        <Search />
+      </Loading>
+      <a class="me" href="/account" aria-label="Account">
+        <Errored fallback={() => undefined}>
+          <Loading>
+            <Show when={props.user}>{(user) => <Me user={user()} />}</Show>
+          </Loading>
+        </Errored>
+      </a>
+    </header>
+  )
+}
+
+/** Every settings page, one click from any other. */
+function SettingsList() {
+  const settings = createMemo(() => settingsFor(session().role))
+  return (
+    <nav class="settings" aria-label="Settings">
+      <For each={settings()} keyed={(place) => place.href}>
+        {(place) => <a href={place().href}>{place().title}</a>}
+      </For>
+    </nav>
+  )
+}
+
+/** The places a phone has under the thumb; the rest are behind "More". */
+const TABS = new Map<string, IconName>([
+  ['/', 'home'],
+  ['/builds', 'builds'],
+  ['/releases', 'releases'],
+  ['/approvals', 'approvals'],
+])
+
+const ACCOUNT: Place = { title: 'Account', href: '/account' }
+
+function TabBar() {
+  const role = createMemo(() => session().role)
+  const places = createMemo(() => placesFor(role()))
+  const rest = createMemo(() => [
+    ...places().filter((place) => !TABS.has(place.href)),
+    ACCOUNT,
+    ...settingsFor(role()),
+  ])
+  return (
+    <nav class="tabbar" aria-label="Main">
+      <For
+        each={places().filter((place) => TABS.has(place.href))}
+        keyed={(place) => place.href}
+      >
+        {(place) => (
+          <a href={place().href}>
+            <Icon name={TABS.get(place().href) ?? 'more'} />
+            {place().title}
+            <Waiting place={place()} />
+          </a>
+        )}
+      </For>
+      <Loading>
+        <PlacesMenu title="More" icon="more" places={rest()} />
+      </Loading>
+    </nav>
   )
 }

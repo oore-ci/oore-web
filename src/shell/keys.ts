@@ -13,7 +13,7 @@ const LETTERS = new Map([
   ['/wall', 'w'],
 ])
 
-/** The letter after `g` for each place this person's sidebar has. */
+/** The letter after `g` for each place this person's bar has. */
 export function lettersFor(role: UserRole | undefined) {
   return [...placesFor(role), ...wallFor(role)].flatMap((place) => {
     const key = LETTERS.get(place.href)

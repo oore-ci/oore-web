@@ -17,6 +17,7 @@ import { useNavigate, useParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, lazy, Show } from 'solid-js'
 import { answer } from '../data/answer'
+import { pipelineTickets } from '../data/board'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -34,6 +35,7 @@ import { session } from '../data/session'
 import { runMarks, runsLine } from '../data/strips'
 import { nowSeconds } from '../data/time'
 import {
+  Board,
   Field,
   Page,
   Row,
@@ -41,6 +43,7 @@ import {
   Sheet,
   Strip,
   Tabs,
+  Ticket,
   useOverlays,
   type Act,
   type MenuItem,
@@ -85,11 +88,23 @@ function Overview(props: {
 
   return (
     <>
-      <PipelineSetup
-        pipeline={props.pipeline}
-        project={props.project}
-        edits={props.edits}
-      />
+      <Show when={props.recentBuilds.length > 0}>
+        <Section title="Recent builds" all={allBuilds()}>
+          <For
+            each={props.recentBuilds.slice(0, RECENT)}
+            keyed={(build) => build.id}
+          >
+            {(build) => (
+              <BuildRow
+                build={build()}
+                app={false}
+                pipeline={false}
+                known={props.recentBuilds}
+              />
+            )}
+          </For>
+        </Section>
+      </Show>
       <Show when={workflows().length > 0}>
         <Section title="Workflows">
           <For each={workflows()} keyed={(workflow) => workflow.name}>
@@ -100,24 +115,18 @@ function Overview(props: {
                   state={line().bad ? 'bad' : undefined}
                   title={workflow().name}
                   meta={line().text}
-                >
-                  {workflow().triggers.join(', ')}
-                </Row>
+                  end={{ text: workflow().triggers.join(', ') }}
+                />
               )
             }}
           </For>
         </Section>
       </Show>
-      <Show when={props.recentBuilds.length > 0}>
-        <Section title="Recent builds" all={allBuilds()}>
-          <For
-            each={props.recentBuilds.slice(0, RECENT)}
-            keyed={(build) => build.id}
-          >
-            {(build) => <BuildRow build={build()} app={false} />}
-          </For>
-        </Section>
-      </Show>
+      <PipelineSetup
+        pipeline={props.pipeline}
+        project={props.project}
+        edits={props.edits}
+      />
     </>
   )
 }
@@ -188,6 +197,9 @@ function PipelinePage(props: {
       href: links.pipeline(props.project.id, pipeline().id),
     })
   const marks = createMemo(() => runMarks(props.recentBuilds, nowSeconds()))
+  const tickets = createMemo(() =>
+    pipelineTickets(props.recentBuilds, nowSeconds()),
+  )
   const menu = (): Array<MenuItem> =>
     edits()
       ? [
@@ -226,6 +238,7 @@ function PipelinePage(props: {
           filter={{ pipeline_id: pipeline().id }}
           nothing="No builds yet"
           app={false}
+          pipeline={false}
         />
       ),
     },
@@ -244,12 +257,43 @@ function PipelinePage(props: {
     <Page
       title={pipeline().name}
       crumbs={[
-        { title: 'Apps', href: links.apps() },
-        { title: props.project.name, href: links.app(props.project.id) },
+        {
+          title: props.project.name,
+          href: links.app(props.project.id),
+          app: { id: props.project.id, name: props.project.name },
+        },
+        { title: 'Pipelines', href: links.app(props.project.id) },
       ]}
       state={state()}
-      strip={
-        <Strip wide label={runsLine(props.recentBuilds)} marks={marks()} />
+      board={
+        <Show when={props.recentBuilds.length > 0}>
+          <Board
+            label="How it goes"
+            cells
+            foot={
+              <Strip
+                wide
+                name={`Last ${marks().length} builds`}
+                label={runsLine(props.recentBuilds)}
+                marks={marks()}
+              />
+            }
+          >
+            <For each={tickets()} keyed={(ticket) => ticket.id}>
+              {(ticket) => (
+                <Ticket
+                  state={ticket().state}
+                  share={ticket().share}
+                  big={ticket().big}
+                  small={ticket().small}
+                  title={ticket().title}
+                  meta={ticket().meta}
+                  href={ticket().href}
+                />
+              )}
+            </For>
+          </Board>
+        </Show>
       }
       action={action()}
       menu={menu()}

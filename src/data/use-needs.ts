@@ -194,9 +194,8 @@ export function useNeeds(
   })
 
   return createMemo(() => {
-    const now = nowSeconds()
     // Expiry moves by the day; the hour keeps the list still between ticks.
-    const hour = Math.floor(now / HOUR) * HOUR
+    const hour = Math.floor(nowSeconds() / HOUR) * HOUR
     const everyApp = answer(projects)?.projects ?? []
     const names = new Map(everyApp.map((project) => [project.id, project.name]))
     // A question per app is the slowest answer here, so the rest does not
@@ -207,17 +206,17 @@ export function useNeeds(
       ...(answer(runners, seesRunners())?.online_total === 0
         ? [noRunnerNeed()]
         : []),
-      ...blockedNeeds(blockedBuilds(answer(builds)?.builds ?? []), now),
+      ...blockedNeeds(blockedBuilds(answer(builds)?.builds ?? [])),
       ...(answer(incidents, repairs())?.incidents ?? []).map(incidentNeed),
-      ...failingNeeds(answer(insights)?.failing_pipelines ?? [], now),
+      ...failingNeeds(answer(insights)?.failing_pipelines ?? []),
       ...signingNeeds(signingExpiries(identities, hour), names, hour),
       ...testflightNeeds(
         testflightExpiries(answer(releases)?.releases ?? [], hour),
         hour,
       ),
-      ...approvalNeeds(answer(inbox)?.items ?? [], now),
-      ...agentNeeds(answer(agents)?.approval_requests ?? [], now),
-      ...feedbackNeeds(answer(feedback)?.feedback ?? [], now),
+      ...approvalNeeds(answer(inbox)?.items ?? []),
+      ...agentNeeds(answer(agents)?.approval_requests ?? []),
+      ...feedbackNeeds(answer(feedback)?.feedback ?? []),
     ])
     return unread(found, dismissed())
   })

@@ -37,16 +37,17 @@ const SEND = {
   retry: retryRelease,
 }
 
-export function useReleaseAction(releaseId: () => string) {
+export function useReleaseAction() {
   return mutateAction(
     (sent: {
+      id: string
       action: ReleaseAction
       /** The share of users a raised rollout reaches, from 0 to 1. */
       fraction?: number
     }) =>
       SEND[sent.action]({
         client: client(),
-        path: { release_id: releaseId() },
+        path: { release_id: sent.id },
         body:
           sent.fraction === undefined ? undefined : { fraction: sent.fraction },
       }),

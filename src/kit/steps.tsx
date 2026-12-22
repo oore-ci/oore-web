@@ -1,24 +1,10 @@
-// Kit: Steps. A build's steps on one time axis. The step that needs
-// attention opens first; the screen renders what the open step shows,
-// usually its Log.
-import {
-  visibleWaterfallRows,
-  Waterfall,
-  WaterfallAxis,
-  WaterfallBar,
-  WaterfallCell,
-  WaterfallColumnHeader,
-  WaterfallHeaderRow,
-  WaterfallIndicator,
-  WaterfallRow,
-  WaterfallRowHeader,
-  WaterfallTick,
-  type WaterfallDataItem,
-} from '@ui-sdk/solid/waterfall'
+// Kit: Steps. A build's log as one dark sheet with a heading for each step.
+// One step is open at a time; the screen renders what it shows, its Log.
+import { Button } from '@ui-sdk/solid/button'
 import type { JSX } from '@solidjs/web'
-import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
-import { Section } from './section'
-import { State, type StateName } from './state'
+import { For, Show } from 'solid-js'
+import { Dial, type StateName } from './dial'
+import { Icon } from './icon'
 import { took } from './took'
 
 export interface Step {
@@ -29,204 +15,90 @@ export interface Step {
   start: number
   /** Milliseconds. */
   duration: number
-  parts?: Array<Step>
+  /** Milliseconds it usually takes, while it has not finished. */
+  usual?: number
 }
 
-const SECOND = 1000
-const MINUTE = 60 * SECOND
-/** Tick sizes that land on round clock times. */
-const TICK_SIZES = [10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].map(
-  (seconds) => seconds * SECOND,
-)
-const MOST_TICKS = 5
-
-function tickLabel(ms: number): string {
-  if (ms === 0) return '0'
-  return ms % MINUTE ? `${ms / SECOND}s` : `${ms / MINUTE}m`
+export function StepHead(props: {
+  title: string
+  state: StateName
+  share?: number
+  meta: string
+  /** Absent where there is nothing to open or fold. */
+  onToggle?: () => void
+  open: boolean
+}) {
+  const said = () => (
+    <>
+      <Dial is={props.state} share={props.share} />
+      <span class="t">{props.title}</span>
+      <span class="m">{props.meta}</span>
+    </>
+  )
+  return (
+    <Show
+      when={props.onToggle}
+      fallback={<span class="step-head">{said()}</span>}
+    >
+      <Button
+        class="step-head"
+        aria-expanded={props.open ? 'true' : 'false'}
+        onClick={() => props.onToggle?.()}
+      >
+        {said()}
+        <Icon name="down" />
+      </Button>
+    </Show>
+  )
 }
 
-function flat(steps: Array<Step>): Array<Step> {
-  return steps.flatMap((step) => [step, ...flat(step.parts ?? [])])
-}
-
-function toItem(step: Step): WaterfallDataItem {
-  const item: WaterfallDataItem = {
-    value: step.id,
-    label: step.title,
-    start: step.start,
-    duration: step.duration,
+function lasted(step: Step): string {
+  if (step.state === 'skip') return 'Skipped'
+  if (step.state === 'wait') {
+    return `Usually ${took(step.usual ?? step.duration)}`
   }
-  if (step.parts) item.children = step.parts.map(toItem)
-  return item
+  return took(step.duration)
 }
 
 export function Steps(props: {
-  /** The build these steps belong to. The open step resets when it changes. */
-  of: string
-  steps: Array<Step>
-  /** Opens this step at first. */
-  open?: string
-  /** Opens none: the page already shows the log that matters. */
-  shut?: boolean
+  steps: ReadonlyArray<Step>
+  /** The open step. */
+  open: string | undefined
+  onOpen: (id: string | undefined) => void
   /**
-   * Renders under the timeline for the open step. It is given an accessor:
-   * the same view stays while another step opens or a running one grows.
+   * What the open step shows. It is given an accessor: the same view stays
+   * while another step opens or a running one grows.
    */
-  children?: (step: () => Step) => JSX.Element
+  children: (step: () => Step, fold: () => void) => JSX.Element
 }) {
-  const byId = createMemo(
-    () => new Map(flat(props.steps).map((step) => [step.id, step])),
-  )
-  const items = createMemo(() => props.steps.map(toItem))
-  const attention = () =>
-    props.open !== undefined
-      ? byId().get(props.open)
-      : props.shut
-        ? undefined
-        : props.steps.find(
-            (step) => step.state === 'bad' || step.state === 'run',
-          )
-
-  // Until the reader picks a step, the one that needs attention is open,
-  // and a running build's open step moves on with it. Both signals are
-  // derived from `of`, so they reset on their own for another build.
-  const of = createMemo(() => props.of)
-  const [chosen, setChosen] = createSignal<string | null | undefined>(
-    () => (of(), undefined),
-  )
-  const picked = createMemo(() => {
-    const choice = chosen()
-    return choice === undefined ? (attention()?.id ?? null) : choice
-  })
-  const [expanded, setExpanded] = createSignal<Array<string>>(() => {
-    of()
-    const first = untrack(attention)
-    return first?.parts ? [first.id] : []
-  })
-
-  const rows = createMemo(() => visibleWaterfallRows(items(), expanded()))
-  const open = createMemo(() => {
-    const id = picked()
-    return id === null ? undefined : byId().get(id)
-  })
-  const total = createMemo(() =>
-    props.steps.reduce(
-      (end, step) => Math.max(end, step.start + step.duration),
-      0,
-    ),
-  )
-  const tick = createMemo(
-    () =>
-      TICK_SIZES.find((size) => total() / size <= MOST_TICKS) ??
-      TICK_SIZES[TICK_SIZES.length - 1] ??
-      MINUTE,
-  )
-  const ticks = createMemo(
-    () =>
-      Array.from(
-        { length: Math.floor(total() / tick()) + 1 },
-        (_, index) => index * tick(),
-      ).filter((time) => time < total() * 0.97),
-    {
-      equals: (a, b) =>
-        a.length === b.length && a.every((value, i) => value === b[i]),
-    },
-  )
-
   return (
-    <Show when={props.steps.length}>
-      <Section title="Steps" aside={took(total())}>
-        <div
-          style={{
-            '--tick': `${total() > 0 ? (tick() / total()) * 100 : 100}%`,
-          }}
-        >
-          <Waterfall
-            aria-label="Build steps"
-            items={items()}
-            value={picked()}
-            onValueChange={setChosen}
-            expanded={expanded()}
-            onExpandedChange={setExpanded}
-            format={(ms: number) => took(ms)}
-          >
-            <WaterfallHeaderRow>
-              <WaterfallColumnHeader>Step</WaterfallColumnHeader>
-              <WaterfallColumnHeader>Took</WaterfallColumnHeader>
-              <WaterfallColumnHeader aria-label="Timeline">
-                <WaterfallAxis>
-                  {() => (
-                    <For each={ticks()}>
-                      {(time) => (
-                        <WaterfallTick time={time}>
-                          {tickLabel(time)}
-                        </WaterfallTick>
-                      )}
-                    </For>
-                  )}
-                </WaterfallAxis>
-              </WaterfallColumnHeader>
-            </WaterfallHeaderRow>
-            <For each={rows()} keyed={(row) => row.item.value}>
-              {(row) => (
-                <Show when={byId().get(row().item.value)}>
-                  {(step) => (
-                    <WaterfallRow
-                      value={step().id}
-                      data-state={step().state}
-                      data-skipped={
-                        step().state === 'skip' || step().state === 'wait'
-                          ? ''
-                          : undefined
-                      }
-                    >
-                      <WaterfallRowHeader>
-                        <State is={step().state} />
-                        <span>{step().title}</span>
-                        <Show when={step().parts}>
-                          <WaterfallIndicator aria-label="Show parts">
-                            <svg
-                              width="10"
-                              height="10"
-                              viewBox="0 0 10 10"
-                              aria-hidden="true"
-                            >
-                              <path
-                                d="M4 2.5 6.5 5 4 7.5"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.4"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                              />
-                            </svg>
-                          </WaterfallIndicator>
-                        </Show>
-                      </WaterfallRowHeader>
-                      <WaterfallCell>
-                        <Show
-                          when={step().state === 'skip'}
-                          fallback={
-                            <Show when={step().state !== 'wait'}>
-                              {took(step().duration)}
-                            </Show>
-                          }
-                        >
-                          Skipped
-                        </Show>
-                      </WaterfallCell>
-                      <WaterfallBar />
-                    </WaterfallRow>
-                  )}
-                </Show>
-              )}
-            </For>
-          </Waterfall>
-        </div>
-        <Show when={props.children && open()?.state !== 'wait' && open()}>
-          {(step) => props.children?.(step)}
-        </Show>
-      </Section>
+    <Show when={props.steps.length > 0}>
+      <section class="log" aria-label="Log">
+        <For each={props.steps} keyed={(step) => step.id}>
+          {(step) => (
+            <Show
+              when={props.open === step().id && step().state !== 'wait'}
+              fallback={
+                <div class="log-head">
+                  <StepHead
+                    title={step().title}
+                    state={step().state}
+                    meta={lasted(step())}
+                    open={false}
+                    onToggle={
+                      step().state === 'wait' || step().state === 'skip'
+                        ? undefined
+                        : () => props.onOpen(step().id)
+                    }
+                  />
+                </div>
+              }
+            >
+              {props.children(step, () => props.onOpen(undefined))}
+            </Show>
+          )}
+        </For>
+      </section>
     </Show>
   )
 }

@@ -1,4 +1,4 @@
-// Kit: Button. Ink for the one primary action, outline for the rest, quiet
+// Kit: Button. Filled for the one primary action, raised for the rest, quiet
 // for tools inside a part. It is the UI SDK's Button, dressed with the kit's
 // classes, for a press or for a link.
 import { Button as Root } from '@ui-sdk/solid/button'
@@ -13,6 +13,19 @@ export interface Act {
   pending?: boolean
   /** It stops or undoes something, so it is not drawn as the way forward. */
   plain?: boolean
+  /** The single key that does the same. */
+  key?: string
+}
+
+/** A key as a cap, drawn only where single keys act. */
+export function Key(props: { of: string | undefined }) {
+  return (
+    <Show when={props.of}>
+      <kbd class="key" aria-hidden="true">
+        {props.of}
+      </kbd>
+    </Show>
+  )
 }
 
 export function Button(props: {
@@ -23,10 +36,17 @@ export function Button(props: {
   submit?: boolean
   /** It opens and folds what follows it; says which of the two it is now. */
   expanded?: boolean
+  /** It shows only a drawing; this is what it says. */
+  label?: string
+  /** The single key that does the same, drawn on the button. */
+  key?: string
   onClick?: () => void
   children: JSX.Element
 }) {
-  const look = () => ['btn', { pri: props.primary, q: props.quiet }]
+  const look = () => [
+    'btn',
+    { pri: props.primary, q: props.quiet, icon: props.label !== undefined },
+  ]
   return (
     <Show
       when={props.href}
@@ -37,6 +57,7 @@ export function Button(props: {
           // Busy keeps its place in the tab order and takes no press.
           disabled={props.pending}
           focusableWhenDisabled
+          aria-label={props.label}
           aria-busy={props.pending ? 'true' : undefined}
           aria-expanded={
             props.expanded === undefined
@@ -48,21 +69,33 @@ export function Button(props: {
           onClick={() => props.onClick?.()}
         >
           {props.children}
+          <Key of={props.key} />
         </Root>
       }
     >
-      <Root class={look()} render={(link) => <a {...link} href={props.href} />}>
+      <Root
+        class={look()}
+        aria-label={props.label}
+        render={(link) => <a {...link} href={props.href} />}
+      >
         {props.children}
+        <Key of={props.key} />
       </Root>
     </Show>
   )
 }
 
 /** Renders an `Act`. Parts that take an action as data use this. */
-export function ActButton(props: { act: Act; primary?: boolean }) {
+export function ActButton(props: {
+  act: Act
+  primary?: boolean
+  quiet?: boolean
+}) {
   return (
     <Button
       primary={props.primary}
+      quiet={props.quiet}
+      key={props.act.key}
       href={props.act.href}
       pending={props.act.pending}
       onClick={() => props.act.onAct?.()}

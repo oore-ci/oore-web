@@ -174,14 +174,18 @@ export function periodMarks(
   })
 }
 
-/** "31 builds in the last 24 hours, 2 failed". */
-export function dayLine(builds: ReadonlyArray<Build>, now: number): string {
-  const start = dayStart(now)
-  const inDay = builds.filter((build) => build.created_at >= start)
-  if (inDay.length === 0) return 'No builds in the last 24 hours'
-  const failed = inDay.filter(
+/** "31 builds · 2 failed". */
+export function ranLine(builds: ReadonlyArray<Build>): string {
+  if (builds.length === 0) return 'No builds'
+  const failed = builds.filter(
     (build) => buildState(build.status) === 'bad',
   ).length
-  const line = `${counted(inDay.length, 'build')} in the last 24 hours`
-  return failed ? `${line}, ${failed} failed` : line
+  const line = counted(builds.length, 'build')
+  return failed ? `${line} · ${failed} failed` : line
+}
+
+/** What the day's strip adds up to. */
+export function dayLine(builds: ReadonlyArray<Build>, now: number): string {
+  const start = dayStart(now)
+  return ranLine(builds.filter((build) => build.created_at >= start))
 }

@@ -1,33 +1,51 @@
-// Kit: Meter. How far a rollout has got: a line filled to the share, with
-// the share in text beside it. Drawn data, so it is never a decoration.
+// Kit: Meter. A value drawn against what it may be: how many tests passed, a
+// crash rate beside the rate that halts a rollout. Drawn data, never a
+// decoration, and always with its fact in words.
 import {
   Meter as Root,
   MeterIndicator,
   MeterTrack,
-  MeterValue,
 } from '@ui-sdk/solid/meter'
+import { Show } from 'solid-js'
 
 export function Meter(props: {
-  /** What is measured, for people who hear the page. */
+  /** What is measured: "Crash rate". */
   label: string
   /** 0 to 1. */
   share: number
-  /** The same share in words, such as "20%". */
+  /** The value in words: "2.4%". */
   text: string
-  /** It stopped because something went wrong. */
+  /** Where it may not go past, 0 to 1, drawn as a tick. */
+  limit?: number
+  /** What the end of the line says: "limit 2%", "1 skipped". */
+  end?: string
+  /** It is past its limit, or part of it went wrong. */
   bad?: boolean
 }) {
   return (
     <Root
       class={['meter', { bad: props.bad }]}
+      style={{
+        '--limit':
+          props.limit === undefined
+            ? undefined
+            : `${(props.limit * 100).toFixed(1)}%`,
+      }}
       aria-label={props.label}
       aria-valuetext={props.text}
-      value={props.share * 100}
+      value={Math.min(1, props.share) * 100}
     >
-      <MeterTrack>
+      <MeterTrack class={{ limited: props.limit !== undefined }}>
         <MeterIndicator />
       </MeterTrack>
-      <MeterValue>{() => props.text}</MeterValue>
+      <span class="meter-say">
+        <span>
+          {props.label} <b>{props.text}</b>
+        </span>
+        <Show when={props.end}>
+          <span>{props.end}</span>
+        </Show>
+      </span>
     </Root>
   )
 }

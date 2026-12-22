@@ -6,7 +6,7 @@ import type {
   Integration,
   ScmProvider,
 } from '@oore/client/models'
-import type { StateName } from '../kit/state'
+import type { StateName } from '../kit'
 
 export const KINDS: Array<{ id: ScmProvider; title: string }> = [
   { id: 'github', title: 'GitHub' },

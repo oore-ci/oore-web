@@ -13,7 +13,7 @@ export function isLoopback(hostname: string): boolean {
 
 /**
  * Signing in and first setup. These pages stand alone, without the
- * sidebar, and are never where a sign-in leads.
+ * top bar, and are never where a sign-in leads.
  */
 const SIGN_IN_PATHS = ['/login', '/auth', '/setup']
 

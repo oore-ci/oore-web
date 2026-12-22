@@ -67,6 +67,7 @@ export function AppTable(props: {
       columns={drawn}
       items={props.apps}
       id={(app) => app.project.id}
+      app={(app) => ({ id: app.project.id, name: app.project.name })}
       state={(app) => (app.status ? buildState(app.status) : 'none')}
       href={(app) => links.app(app.project.id)}
     />

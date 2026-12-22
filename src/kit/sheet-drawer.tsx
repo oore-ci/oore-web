@@ -36,14 +36,14 @@ export default function SheetDrawer(props: {
       <DrawerBackdrop />
       <DrawerContent>
         <form
-          class="sheet"
+          class="drawer"
           onSubmit={(event) => {
             event.preventDefault()
             props.onDone()
           }}
         >
           <DrawerTitle>{props.title}</DrawerTitle>
-          <div class="sheetb">{props.children}</div>
+          <div class="drawer-body">{props.children}</div>
           <Show when={props.error}>
             <div class="err bad" role="alert">
               {props.error}

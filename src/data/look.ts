@@ -1,11 +1,12 @@
-// How this browser shows Oore: theme, density, how times are written, and
-// whether single keys act. A preference changes how much you see, never
+// How this browser shows Oore: theme, desk, density, how times are written,
+// and whether single keys act. A preference changes how much you see, never
 // what is true. It lives in the browser and nowhere else.
 import { createSignal } from 'solid-js'
 import * as v from 'valibot'
 
 const THEMES = ['system', 'light', 'dark'] as const
 const DENSITIES = ['comfortable', 'compact'] as const
+const DESKS = ['seafoam', 'fog', 'sand', 'slate'] as const
 const TIMES = ['relative', 'clock'] as const
 
 export type Theme = (typeof THEMES)[number]
@@ -15,8 +16,11 @@ const lookSchema = v.object({
   times: v.fallback(v.picklist(TIMES), 'relative'),
   /** Single-key shortcuts, such as `j` and `g` then `b`. */
   keys: v.fallback(v.boolean(), true),
-  /** The settings links stay open in the sidebar. */
-  settings: v.fallback(v.boolean(), false),
+  /** The colour of the desk the sheets lie on. */
+  desk: v.fallback(v.picklist(DESKS), 'seafoam'),
+  /** What Home lists after what needs you. */
+  stores: v.fallback(v.boolean(), true),
+  latest: v.fallback(v.boolean(), true),
   /** This browser says when a build you started ends. */
   tells: v.fallback(v.boolean(), false),
 })
@@ -64,9 +68,10 @@ const [theme, putTheme] = createSignal(themeFrom(kept(THEME_KEY)))
 export { look, theme }
 
 function draw(next: Look): void {
-  if (next.density === 'compact') {
-    document.documentElement.dataset.density = 'compact'
-  } else delete document.documentElement.dataset.density
+  const { dataset } = document.documentElement
+  dataset.density = next.density
+  dataset.desk = next.desk
+  dataset.keys = next.keys ? 'on' : 'off'
 }
 
 export function setLook(change: Partial<Look>): void {
@@ -122,6 +127,16 @@ export const THEME_CHOICES = [
   { id: 'light', title: 'Light' },
   { id: 'dark', title: 'Dark' },
 ] satisfies Array<{ id: Theme; title: string }>
+
+export const DESK_CHOICES = [
+  { id: 'seafoam', title: 'Seafoam' },
+  { id: 'fog', title: 'Fog' },
+  { id: 'sand', title: 'Sand' },
+  { id: 'slate', title: 'Slate' },
+] satisfies Array<{ id: Look['desk']; title: string }>
+
+export const deskFrom = (text: string): Look['desk'] =>
+  DESKS.find((desk) => desk === text) ?? 'seafoam'
 
 export const DENSITY_CHOICES = [
   { id: 'comfortable', title: 'Comfortable' },

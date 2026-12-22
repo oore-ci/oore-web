@@ -21,7 +21,8 @@ import { client } from '../data/client'
 import {
   busiest,
   failingLine,
-  healthFacts,
+  failedLine,
+  healthFigures,
   passed,
   PERIODS,
   periodTitle,
@@ -36,16 +37,18 @@ import { links } from '../data/links'
 import { periodMarks } from '../data/strips'
 import { since } from '../data/time'
 import {
-  Bad,
+  Board,
   Empty,
+  Meter,
   Page,
   Row,
   Section,
   Strip,
   Table,
   Tabs,
+  Ticket,
   type Column,
-  type MenuItem,
+  type Picked,
 } from '../kit'
 import { useTabParam } from './screen-helpers'
 
@@ -80,12 +83,23 @@ function Builds(props: { insights: BuildInsightsResponse }) {
             {(pipeline) => (
               <Row
                 state="bad"
-                title={`${pipeline().project_name} · ${pipeline().pipeline_name}`}
-                meta={failingLine(pipeline())}
+                app={{
+                  id: pipeline().project_id,
+                  name: pipeline().project_name,
+                }}
+                title={pipeline().pipeline_name}
+                meta={`${pipeline().project_name} · ${failingLine(pipeline())}`}
                 href={links.build(pipeline().last_failed_build_id)}
-              >
-                {since(pipeline().last_failed_at)}
-              </Row>
+                drawing={
+                  <Meter
+                    bad
+                    label="Failed"
+                    share={pipeline().failures / pipeline().finished}
+                    text={`${pipeline().failures} of ${pipeline().finished}`}
+                  />
+                }
+                when={since(pipeline().last_failed_at)}
+              />
             )}
           </For>
         </Section>
@@ -97,6 +111,7 @@ function Builds(props: { insights: BuildInsightsResponse }) {
           items={busiest(props.insights.projects)}
           id={(app) => app.project_id}
           state={(app) => buildState(app.last_status)}
+          app={(app) => ({ id: app.project_id, name: app.project_name })}
           href={(app) => links.app(app.project_id)}
         />
       </Section>
@@ -122,14 +137,17 @@ function Trends(props: { trends: BuildTrendsResponse }) {
           >
             {(found) => (
               <Row
+                app={{ id: found().project_id, name: found().project_name }}
                 title={found().name}
                 meta={`${found().project_name} · ${found().pipeline_name}`}
                 href={links.build(found().failed_build_id)}
-              >
-                {found().occurrences === 1
-                  ? 'Flipped once'
-                  : `Flipped ${found().occurrences} times`}
-              </Row>
+                end={{
+                  text:
+                    found().occurrences === 1
+                      ? 'Flipped once'
+                      : `Flipped ${found().occurrences} times`,
+                }}
+              />
             )}
           </For>
         </Section>
@@ -142,12 +160,12 @@ function Trends(props: { trends: BuildTrendsResponse }) {
           >
             {(step) => (
               <Row
+                app={{ id: step().project_id, name: step().project_name }}
                 title={step().step}
                 meta={`${step().project_name} · ${step().pipeline_name}`}
                 href={links.pipeline(step().project_id, step().pipeline_id)}
-              >
-                {slowerLine(step())}
-              </Row>
+                end={{ text: slowerLine(step()) }}
+              />
             )}
           </For>
         </Section>
@@ -196,14 +214,12 @@ function Stores(props: { vitals: StoreVitalsResponse }) {
             return (
               <Row
                 state={summary().state}
+                app={{ id: app().project_id, name: app().project_name }}
                 title={app().project_name}
                 meta={summary().meta}
                 href={links.appReleases(app().project_id)}
-              >
-                <Show when={summary().trouble}>
-                  {(trouble) => <Bad>{trouble()}</Bad>}
-                </Show>
-              </Row>
+                end={{ text: summary().trouble ?? '', bad: true }}
+              />
             )
           }}
         </For>
@@ -218,12 +234,15 @@ function Stores(props: { vitals: StoreVitalsResponse }) {
           >
             {(found) => (
               <Row
+                app={{
+                  id: found().app.project_id,
+                  name: found().app.project_name,
+                }}
                 title={found().issue.cause}
                 meta={`${found().app.project_name} · ${found().issue.location}`}
                 href={found().issue.url ?? undefined}
-              >
-                {found().issue.users} users
-              </Row>
+                end={{ text: `${found().issue.users} users` }}
+              />
             )}
           </For>
         </Section>
@@ -265,23 +284,55 @@ export default function Insights() {
       tab() === 'stores',
     ),
   )
-  const menu = (): Array<MenuItem> =>
-    PERIODS.filter((period) => period !== days()).map((period) => ({
-      title: periodTitle(period),
-      onAct: () => {
-        setSearch({ days: period === 7 ? undefined : String(period) })
+  const picks = (): Array<Picked> => [
+    {
+      label: 'Period',
+      value: String(days()),
+      options: PERIODS.map((period) => ({
+        id: String(period),
+        title: periodTitle(period),
+      })),
+      onChange: (period) => {
+        setSearch({ days: period === '7' ? undefined : period })
       },
-    }))
-
+    },
+  ]
   const marks = createMemo(() =>
     insights.isSuccess ? periodMarks(insights.data.daily) : [],
+  )
+  const figures = createMemo(() =>
+    insights.isSuccess ? healthFigures(insights.data) : [],
   )
   return (
     <Page
       title="Insights"
-      strip={<Strip wide label={periodTitle(latest(days))} marks={marks()} />}
-      facts={insights.isSuccess ? healthFacts(insights.data) : []}
-      menu={menu()}
+      picks={picks()}
+      board={
+        <Board
+          label="The period in numbers"
+          cells
+          foot={
+            <Strip
+              wide
+              name={periodTitle(latest(days))}
+              label={insights.isSuccess ? failedLine(insights.data) : ''}
+              marks={marks()}
+            />
+          }
+        >
+          <For each={figures()} keyed={(figure) => figure.title}>
+            {(figure) => (
+              <Ticket
+                state={figure().share === undefined ? 'none' : 'rollout'}
+                share={figure().share}
+                big={figure().big}
+                small={figure().small}
+                title={figure().title}
+              />
+            )}
+          </For>
+        </Board>
+      }
     >
       <Tabs
         label="Insights"

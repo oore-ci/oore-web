@@ -3,11 +3,13 @@ import type {
   Build,
   Pipeline,
   ProjectDetailResponse,
+  Release,
 } from '@oore/client/models'
 import {
   getProjectOptions,
   listBuildsOptions,
   listPipelinesOptions,
+  listReleasesOptions,
 } from '@oore/client/solid-query'
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
@@ -15,7 +17,9 @@ import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
+import { listState } from '../data/builds'
 import { links } from '../data/links'
+import { typicalRun } from '../data/pace'
 import { useAppActions } from '../data/app-actions'
 import { buildsIn, can, manages, seesEveryApp } from '../data/permissions'
 import { sendsEvents, triggers, trouble } from '../data/pipelines'
@@ -25,20 +29,24 @@ import { byPipeline, runMarks, runsLine } from '../data/strips'
 import { nowSeconds } from '../data/time'
 import { useNeeds } from '../data/use-needs'
 import {
+  Bad,
   Empty,
   Field,
   Page,
   Row,
   Section,
   Sheet,
+  Split,
   Strip,
   Tabs,
+  took,
   useOverlays,
   type Act,
   type MenuItem,
   type Tab,
 } from '../kit'
 import { AddPipeline } from './add-pipeline'
+import { AppLine, AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
@@ -51,9 +59,6 @@ import {
   useTabParam,
 } from './screen-helpers'
 
-const AppReleases = lazy(() =>
-  import('./app-releases').then((module) => ({ default: module.AppReleases })),
-)
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
 )
@@ -64,6 +69,7 @@ const BuildList = lazy(() =>
 const RECENT = 5
 /** Enough for a strip of each pipeline an app usually has. */
 const KNOWN = 100
+const RELEASES = 200
 
 function useAppData(id: string) {
   const found = useQuery(() =>
@@ -72,6 +78,14 @@ function useAppData(id: string) {
   const asked = useQuery(() =>
     optional(
       listPipelinesOptions({ client: client(), path: { project_id: id } }),
+    ),
+  )
+  const listed = useQuery(() =>
+    optional(
+      listReleasesOptions({
+        client: client(),
+        query: { project_id: id, limit: RELEASES },
+      }),
     ),
   )
   const recent = useQuery(() =>
@@ -89,6 +103,7 @@ function useAppData(id: string) {
           detail,
           pipelines: () => answer(asked)?.pipelines ?? [],
           recent: () => answer(recent)?.builds ?? [],
+          releases: () => answer(listed)?.releases ?? [],
         }
       : undefined
   })
@@ -109,19 +124,30 @@ function PipelineRow(props: {
 }) {
   const marks = createMemo(() => runMarks(props.runs, nowSeconds()))
   const wrong = () => trouble(props.pipeline)
-  const meta = () => {
-    if (!props.pipeline.enabled) return 'Off'
-    return wrong() ?? triggers(props.pipeline, props.sendsEvents)
+  const meta = () =>
+    props.pipeline.enabled
+      ? triggers(props.pipeline, props.sendsEvents)
+      : 'Off'
+  /** How its newest build stands. */
+  const state = () => {
+    if (wrong()) return 'bad'
+    const newest = props.runs[0]
+    return newest ? listState(newest) : 'wait'
+  }
+  const usually = () => {
+    const newest = props.runs.find((build) => build.status === 'succeeded')
+    const typical = newest && typicalRun(newest, props.runs)
+    return typical ? took(typical * 1000) : ''
   }
   return (
     <Row
-      state={wrong() ? 'bad' : undefined}
+      state={state()}
       title={props.pipeline.name}
-      meta={meta()}
+      meta={<Show when={wrong()} fallback={meta()}>{(what) => <Bad>{what()}</Bad>}</Show>}
       href={links.pipeline(props.pipeline.project_id, props.pipeline.id)}
-    >
-      <Strip label={runsLine(props.runs)} marks={marks()} />
-    </Row>
+      drawing={<Strip label={runsLine(props.runs)} marks={marks()} />}
+      end={{ text: usually() }}
+    />
   )
 }
 
@@ -129,13 +155,14 @@ function Overview(props: {
   detail: ProjectDetailResponse
   pipelines: Array<Pipeline>
   recent: Array<Build>
+  releases: Array<Release>
   /** Offered where the app has no pipeline yet. */
   add: Act | undefined
 }) {
   const project = () => props.detail.project
   const everyNeed = useNeeds()
   const needs = () =>
-    everyNeed().filter((need) => need.projectId === project().id)
+    everyNeed().filter((need) => need.app?.id === project().id)
   const runs = createMemo(() => byPipeline(props.recent))
   const allBuilds = () =>
     props.detail.build_count > RECENT
@@ -143,27 +170,36 @@ function Overview(props: {
       : undefined
   return (
     <>
-      <NeedsSection needs={needs()} local />
-      <Show
-        when={props.pipelines.length > 0}
-        fallback={<Empty title="No pipelines yet" action={props.add} />}
+      <AppLine releases={props.releases} />
+      <Split
+        even
+        side={
+          <Show
+            when={props.pipelines.length > 0}
+            fallback={<Empty title="No pipelines yet" action={props.add} />}
+          >
+            <Section title="Pipelines" action={props.add}>
+              <For each={props.pipelines} keyed={(pipeline) => pipeline.id}>
+                {(pipeline) => (
+                  <PipelineRow
+                    pipeline={pipeline()}
+                    sendsEvents={sendsEvents(project())}
+                    runs={runs().get(pipeline().id) ?? []}
+                  />
+                )}
+              </For>
+            </Section>
+          </Show>
+        }
       >
-        <Section title="Pipelines">
-          <For each={props.pipelines} keyed={(pipeline) => pipeline.id}>
-            {(pipeline) => (
-              <PipelineRow
-                pipeline={pipeline()}
-                sendsEvents={sendsEvents(project())}
-                runs={runs().get(pipeline().id) ?? []}
-              />
-            )}
-          </For>
-        </Section>
-      </Show>
+        <NeedsSection needs={needs()} local />
+      </Split>
       <Show when={props.recent.length > 0}>
         <Section title="Recent builds" all={allBuilds()}>
           <For each={props.recent.slice(0, RECENT)} keyed={(build) => build.id}>
-            {(build) => <BuildRow build={build()} app={false} />}
+            {(build) => (
+              <BuildRow build={build()} app={false} known={props.recent} />
+            )}
           </For>
         </Section>
       </Show>
@@ -286,6 +322,7 @@ function AppPage(props: { data: AppData }) {
           detail={detail()}
           pipelines={pipelines()}
           recent={props.data.recent()}
+          releases={props.data.releases()}
           add={
             builds()
               ? { verb: 'Add pipeline', onAct: () => setAddingPipeline(true) }
@@ -324,7 +361,7 @@ function AppPage(props: { data: AppData }) {
   return (
     <Page
       title={project().name}
-      crumbs={[{ title: 'Apps', href: links.apps() }]}
+      cover={{ id: project().id, name: project().name }}
       meta={meta()}
       state={freeze.state()}
       action={action()}

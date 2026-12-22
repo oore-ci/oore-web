@@ -4,10 +4,12 @@ import { ago } from '../seed'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
 import { demoRetention } from './testers'
+import { FAILURE_HINTS } from './release-freezes'
 import { demoNotesForBuild } from './release-notes'
 import { demoBuildWorkflow, demoSigningError } from '../pipeline-workflows'
 import { demoBuildInsights } from '../data/build-insights'
 import { demoLogOf } from '../data/build-logs'
+import { failureLine, leadStep, readLog } from '../../data/steps'
 import {
   buildOnly,
   demoDelay,
@@ -577,6 +579,32 @@ export const buildHandlers = [
     return json({
       logs: allLogs.filter((l) => l.sequence > after).slice(0, limit),
       total: allLogs.length,
+    })
+  }),
+
+  demoApi.getBuildFailureHint(async ({ params, request }) => {
+    await demoDelay(120)
+    const buildId = String(params.build_id)
+    const build = findVisibleBuild(request, buildId)
+    if (!build) return demoNotFound('Build')
+    const known = FAILURE_HINTS.get(buildId)
+    if (known) return json({ hint: known })
+    const { steps } = readLog(
+      demoState.buildLogs[buildId] ?? demoLogOf(build),
+      build.step_results ?? [],
+    )
+    const at = leadStep(steps)
+    const cause = at && failureLine(at)
+    if (!cause) return json({ hint: null })
+    const said = at.lines.findLast((line) => line.content.includes(cause))
+    return json({
+      hint: {
+        category: 'other',
+        cause,
+        line: cause,
+        sequence: said?.sequence ?? 0,
+        step: at.name,
+      },
     })
   }),
 

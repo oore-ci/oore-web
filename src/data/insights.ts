@@ -31,40 +31,57 @@ function seconds(value: number | null | undefined): string | undefined {
   return value === null || value === undefined ? undefined : took(value * 1000)
 }
 
-/** A value beside the one from the period before: "91%, was 88%". */
-function against(now: string | undefined, before: string | undefined) {
-  if (!now) return undefined
-  return before && before !== now ? `${now}, was ${before}` : now
+/** "was 88%", when the period before said something else. */
+function was(now: string | undefined, before: string | undefined) {
+  return before && before !== now ? `was ${before}` : undefined
+}
+
+export interface Figure {
+  title: string
+  big: string
+  /** The period before. */
+  small: string | undefined
+  /** Drawn as a dial, for a share. */
+  share?: number
 }
 
 /** The period in four numbers. A number nothing was measured for is left out. */
-export function healthFacts(
-  insights: BuildInsightsResponse,
-): Array<{ label: string; value: string }> {
-  const facts = [
+export function healthFigures(insights: BuildInsightsResponse): Array<Figure> {
+  const { totals, previous_totals: before } = insights
+  const typicalNow = seconds(insights.duration.p50_seconds)
+  const figures = [
     {
-      label: 'Builds',
-      value: against(
-        String(insights.totals.finished),
-        String(insights.previous_totals.finished),
-      ),
+      title: 'Passed',
+      big: passed(totals),
+      small: was(passed(totals), passed(before)),
+      share: totals.success_rate ?? undefined,
     },
     {
-      label: 'Passed',
-      value: against(passed(insights.totals), passed(insights.previous_totals)),
+      title: 'Builds',
+      big: String(totals.finished),
+      small: was(String(totals.finished), String(before.finished)),
     },
     {
-      label: 'Typical build',
-      value: against(
-        seconds(insights.duration.p50_seconds),
-        seconds(insights.previous_duration.p50_seconds),
-      ),
+      title: 'Typical build',
+      big: typicalNow,
+      small: was(typicalNow, seconds(insights.previous_duration.p50_seconds)),
     },
-    { label: 'Typical wait', value: seconds(insights.queue_wait.p50_seconds) },
+    {
+      title: 'Typical wait',
+      big: seconds(insights.queue_wait.p50_seconds),
+      small: undefined,
+    },
   ]
-  return facts.flatMap((fact) =>
-    fact.value ? [{ label: fact.label, value: fact.value }] : [],
+  return figures.flatMap((figure) =>
+    figure.big ? [{ ...figure, big: figure.big }] : [],
   )
+}
+
+/** "143 builds · 12 failed": the period's strip in a sentence. */
+export function failedLine(insights: BuildInsightsResponse): string {
+  const { finished, failed } = insights.totals
+  const line = `${finished} ${finished === 1 ? 'build' : 'builds'}`
+  return failed ? `${line} · ${failed} failed` : line
 }
 
 /** Apps with the most builds first. */

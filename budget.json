@@ -1,6 +1,7 @@
 {
   "runtime": [
-    "@fontsource-variable/dm-sans",
+    "@fontsource-variable/figtree",
+    "@fontsource-variable/gabarito",
     "@fontsource-variable/jetbrains-mono",
     "@oore/client",
     "@solidjs/router",
@@ -13,5 +14,5 @@
     "valibot"
   ],
   "entryGzipKb": 84,
-  "stylesheetGzipKb": 9
+  "stylesheetGzipKb": 14
 }

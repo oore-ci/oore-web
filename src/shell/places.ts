@@ -1,4 +1,4 @@
-// Every place the sidebar and the search can take you. A place appears here
+// Every place the bar and the command bar can take you. A place appears here
 // in the same change that adds its screen, so no link leads to nothing.
 import type { UserRole } from '@oore/client/models'
 import { isTester } from '../data/permissions'
@@ -27,7 +27,7 @@ export function placesFor(role: UserRole | undefined): Array<Place> {
   )
 }
 
-/** The office screen. It has no sidebar, so nothing in it links there. */
+/** The office screen. It has no bar, so nothing in it links there. */
 export const WALL: Place = { title: 'Wall', href: '/wall' }
 
 export function wallFor(role: UserRole | undefined): Array<Place> {
@@ -70,7 +70,7 @@ const SETTINGS: Array<{ place: Place; for: Audience }> = [
 ]
 
 /**
- * Settings pages sit in the sidebar, each one click away; there is no page
+ * Settings pages sit in one menu, each one click away; there is no page
  * in between. A role sees the ones it may open.
  */
 export function settingsFor(role: UserRole | undefined): Array<Place> {

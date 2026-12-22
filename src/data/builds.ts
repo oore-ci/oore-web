@@ -7,7 +7,7 @@ import type {
   ListRunnersResponse,
   RunnerPolicyBlockReason,
 } from '@oore/client/models'
-import type { StateName } from '../kit'
+import type { App, StateName } from '../kit'
 // The file itself, not the kit's index: this module also runs in tests,
 // where nothing draws.
 import { took } from '../kit/took'
@@ -83,10 +83,10 @@ export function workload(
   rolling = 0,
 ): string | undefined {
   const parts = [
-    queue?.running ? `${queue.running} running` : '',
-    queue?.waiting ? `${queue.waiting} queued` : '',
+    queue?.running ? `${queue.running} building` : '',
+    queue?.waiting ? `${queue.waiting} waiting` : '',
     queue?.awaiting_approval
-      ? `${queue.awaiting_approval} waiting for approval`
+      ? `${queue.awaiting_approval} for approval`
       : '',
     rolling ? `${rolling} rolling out` : '',
     runners?.total
@@ -94,17 +94,6 @@ export function workload(
       : '',
   ].filter(Boolean)
   return parts.length > 0 ? parts.join(' · ') : undefined
-}
-
-/** The line under "Home". It always says something: quiet is an answer. */
-export function homeLine(
-  queue: BuildQueueSnapshot | undefined,
-  runners: ListRunnersResponse | undefined,
-  rolling: number,
-): string {
-  const line = workload(queue, runners, rolling)
-  const busy = rolling || queue?.running || queue?.waiting
-  return busy && line ? line : ['All quiet', line].filter(Boolean).join(' · ')
 }
 
 export const BLOCK_REASON = {
@@ -276,6 +265,16 @@ export function outcome(build: Build, nowSeconds: number): Outcome {
     default:
       return { bad: 'Expired', rest: when }
   }
+}
+
+/** Who a build is about: who wrote the commit, or who pressed the button. */
+export function personOf(build: Build): string | undefined {
+  return build.commit_author ?? build.trigger_actor ?? undefined
+}
+
+/** The app a build is of, for its cover. */
+export function appOf(build: Build): App {
+  return { id: build.project_id, name: build.context?.project_name ?? 'App' }
 }
 
 /** Trigger names as the daemon writes them, in words: "tag push". */

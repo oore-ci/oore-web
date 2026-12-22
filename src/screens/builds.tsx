@@ -1,23 +1,30 @@
-// Every build, newest first: what is moving, then what finished.
-import { getBuildInsightsOptions } from '@oore/client/solid-query'
+// Every build: on the board what runs and what waits, then what ended, a
+// day at a time.
+import {
+  getBuildInsightsOptions,
+  listBuildsOptions,
+} from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
+import { createMemo } from 'solid-js'
 import { answer } from '../data/answer'
-import { workload } from '../data/builds'
+import { movingFirst, workload } from '../data/builds'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
+import { useDay } from '../data/use-day'
 import { Page, Tabs } from '../kit'
 import { BuildList, type BuildFilter } from './build-list'
 import { useBuildsFilter } from './builds-filter'
+import { NowBoard } from './now-board'
 import { useTabParam } from './screen-helpers'
 
 const filters = {
   all: {},
-  going: { status: 'queued,scheduled,assigned,running' },
   failed: { status: 'failed,timed_out' },
   mine: { mine: true },
 } satisfies Record<string, BuildFilter>
 
-const SHOWS = ['all', 'going', 'failed', 'mine'] as const
+const SHOWS = ['all', 'failed', 'mine'] as const
+const RECENT = 50
 
 export default function Builds() {
   const insights = useQuery(() =>
@@ -25,6 +32,12 @@ export default function Builds() {
       getBuildInsightsOptions({ client: client(), query: { days: 90 } }),
     ),
   )
+  // The same question Home asks, so the board is here when the page is.
+  const recent = useQuery(() =>
+    optional(listBuildsOptions({ client: client(), query: { limit: RECENT } })),
+  )
+  const known = createMemo(() => answer(recent)?.builds ?? [])
+  const day = useDay()
   const narrowed = useBuildsFilter()
   const [show, setShow] = useTabParam(SHOWS, 'all', 'show')
   return (
@@ -32,6 +45,14 @@ export default function Builds() {
       title="Builds"
       name={narrowed.line()}
       meta={narrowed.line() ?? workload(answer(insights)?.queue, undefined)}
+      board={
+        <NowBoard
+          builds={movingFirst(known())}
+          known={[...known(), ...day.builds()]}
+          day={day}
+        />
+      }
+      picks={narrowed.picks()}
       action={narrowed.act()}
       menu={narrowed.menu()}
     >
@@ -47,16 +68,7 @@ export default function Builds() {
               <BuildList
                 filter={{ ...filters.all, ...narrowed.query() }}
                 nothing="No builds yet"
-              />
-            ),
-          },
-          {
-            id: 'going',
-            title: 'In progress',
-            body: () => (
-              <BuildList
-                filter={{ ...filters.going, ...narrowed.query() }}
-                nothing="Nothing is building"
+                ended={narrowed.line() === undefined}
               />
             ),
           },

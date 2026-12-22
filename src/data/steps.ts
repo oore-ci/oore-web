@@ -216,12 +216,14 @@ export function timeline(
         ? Math.max(0, (nowSeconds - origin) * SECOND - start)
         : 0
     end = Math.max(end, start + duration)
+    const usually = usual.find((each) => each.name === step.name)?.duration
     return {
       id: step.name,
       title: step.title,
       state: stepState(step.status),
       start,
       duration,
+      usual: step.status === 'running' ? usually : undefined,
     }
   })
   // The one that runs has its usual length ahead of it, or is over it.

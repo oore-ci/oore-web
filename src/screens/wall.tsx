@@ -3,24 +3,48 @@
 import { For, onSettled, Show } from 'solid-js'
 import { stayAwake } from '../data/awake'
 import { leading } from '../data/needs'
-import { Page, Row, Section, Strip } from '../kit'
-import { MovingBuilds, useGlance } from './home'
-import { MovingReleases } from './moving-releases'
+import { since } from '../data/time'
+import { Page, Row, Section } from '../kit'
+import { useGlance } from './home'
+import { NowBoard } from './now-board'
+import { ReleaseRow } from './release-row'
 
 /** What fits on one screen without scrolling. */
-const NEEDS = 3
-const MOVING = 5
+const NEEDS = 5
 const RELEASES = 5
 
 export default function Wall() {
   const glance = useGlance()
   onSettled(stayAwake)
+  const title = () => {
+    const count = glance.needs().length
+    if (count === 0) return 'All good'
+    return `${count} ${count === 1 ? 'needs' : 'need'} someone`
+  }
   return (
     <Page
-      title={glance.line()}
+      title={title()}
       name="Wall"
-      strip={
-        <Strip wide label={glance.day.line()} marks={glance.day.marks()} />
+      meta={glance.line()}
+      even
+      board={
+        <NowBoard
+          builds={glance.moving()}
+          known={glance.known()}
+          day={glance.day}
+        />
+      }
+      side={
+        <Show when={glance.releases().length > 0}>
+          <Section title="In the stores" count={glance.releases().length}>
+            <For
+              each={glance.releases().slice(0, RELEASES)}
+              keyed={(release) => release.id}
+            >
+              {(release) => <ReleaseRow release={release()} by="app" />}
+            </For>
+          </Section>
+        </Show>
       }
     >
       <Show when={glance.needs().length > 0}>
@@ -29,25 +53,14 @@ export default function Wall() {
             {(need) => (
               <Row
                 state={need().is}
+                app={need().app}
                 title={need().title}
                 meta={need().meta}
                 href={need().href}
+                when={need().at ? since(need().at ?? 0) : undefined}
               />
             )}
           </For>
-        </Section>
-      </Show>
-      <Show when={glance.moving().length > 0}>
-        <Section title="In progress" count={glance.moving().length}>
-          <MovingBuilds
-            builds={glance.moving().slice(0, MOVING)}
-            known={glance.known()}
-          />
-        </Section>
-      </Show>
-      <Show when={glance.releases().length > 0}>
-        <Section title="In the stores" count={glance.releases().length}>
-          <MovingReleases releases={glance.releases().slice(0, RELEASES)} />
         </Section>
       </Show>
     </Page>

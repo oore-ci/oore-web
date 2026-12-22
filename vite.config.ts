@@ -2,37 +2,34 @@ import solid from '@solidjs/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
 
 /**
- * The text of every page is set in one font file. Asking for it in the page
- * itself saves the wait for the stylesheet that names it.
+ * Every page is set in two font files. Asking for them in the page itself
+ * saves the wait for the stylesheet that names them.
  */
-function preloadFont(): Plugin {
+const FONTS = /(?:figtree|gabarito)-latin-wght-normal-.*\.woff2$/
+
+function preloadFonts(): Plugin {
   return {
-    name: 'oore:preload-font',
+    name: 'oore:preload-fonts',
     transformIndexHtml(_html, { bundle }) {
-      const font = Object.keys(bundle ?? {}).find((file) =>
-        /dm-sans-latin-wght-normal-.*\.woff2$/.test(file),
-      )
-      return font
-        ? [
-            {
-              tag: 'link',
-              injectTo: 'head-prepend',
-              attrs: {
-                rel: 'preload',
-                href: `/${font}`,
-                as: 'font',
-                type: 'font/woff2',
-                crossorigin: true,
-              },
-            },
-          ]
-        : []
+      return Object.keys(bundle ?? {})
+        .filter((file) => FONTS.test(file))
+        .map((file) => ({
+          tag: 'link',
+          injectTo: 'head-prepend',
+          attrs: {
+            rel: 'preload',
+            href: `/${file}`,
+            as: 'font',
+            type: 'font/woff2',
+            crossorigin: true,
+          },
+        }))
     },
   }
 }
 
 export default defineConfig({
-  plugins: [solid(), preloadFont()],
+  plugins: [solid(), preloadFonts()],
   optimizeDeps: { exclude: ['@ui-sdk/core'] },
   server: {
     proxy: {

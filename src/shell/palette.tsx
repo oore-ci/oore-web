@@ -16,12 +16,15 @@ import {
   DialogContent,
   DialogTitle,
 } from '@ui-sdk/solid/dialog'
-import { createMemo, createSignal, For, onFlush, Show } from 'solid-js'
+import { createMemo, createSignal, For, onFlush, Show, untrack } from 'solid-js'
 import { best, filled, fit, type Found, type FoundGroup } from '../data/find'
 import { look, setLook, setTheme, theme, THEME_CHOICES } from '../data/look'
 import { isPinned, PIN, pin, recents, UNPIN, unpin } from '../data/pins'
 import { session } from '../data/session'
 import { useFind } from '../data/use-find'
+import { Key } from '../kit/button'
+import { Cover } from '../kit/cover'
+import { Dial } from '../kit/dial'
 import { onScreen } from '../kit/on-screen'
 import { placesFor, settingsFor, wallFor } from './places'
 
@@ -164,9 +167,14 @@ function useCommands(typed: () => string, onKeys: () => void) {
   return groups
 }
 
-function Bar(props: { onDone: () => void; onKeys: () => void }) {
+function Bar(props: {
+  words: string
+  onDone: () => void
+  onKeys: () => void
+}) {
   const navigate = useNavigate()
-  const [typed, setTyped] = createSignal('')
+  // What the button that opened it already typed: "Run ".
+  const [typed, setTyped] = createSignal(untrack(() => props.words))
   const groups = useCommands(typed, () => props.onKeys())
   return (
     <Command
@@ -196,6 +204,12 @@ function Bar(props: { onDone: () => void; onKeys: () => void }) {
               <For each={group().items} keyed={(item) => item.id}>
                 {(item) => (
                   <CommandItem value={item().id} label={item().title}>
+                    <Show when={item().app}>
+                      {(app) => <Cover app={app()} />}
+                    </Show>
+                    <Show when={item().is}>
+                      {(state) => <Dial is={state()} />}
+                    </Show>
                     <span>{item().title}</span>
                     <Show when={item().of}>
                       <span class="m">{item().of}</span>
@@ -207,12 +221,26 @@ function Bar(props: { onDone: () => void; onKeys: () => void }) {
           )}
         </For>
       </CommandList>
+      <div class="command-foot" aria-hidden="true">
+        <span>
+          <Key of="↑" />
+          <Key of="↓" /> move
+        </span>
+        <span>
+          <Key of="↵" /> open
+        </span>
+        <span>
+          <Key of="Esc" /> close
+        </span>
+      </div>
     </Command>
   )
 }
 
 export default function Palette(props: {
   open: boolean
+  /** What stands in the line when it opens. */
+  words: string
   onOpenChange: (open: boolean) => void
   onKeys: () => void
 }) {
@@ -224,6 +252,7 @@ export default function Palette(props: {
         {/* Another opening starts with an empty line and fresh commands. */}
         <Show when={props.open}>
           <Bar
+            words={props.words}
             onDone={() => props.onOpenChange(false)}
             onKeys={() => props.onKeys()}
           />

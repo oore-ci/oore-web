@@ -9,12 +9,13 @@ import {
 import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createMemo, createSignal } from 'solid-js'
 import { answer } from './answer'
+import { listState } from './builds'
 import { optional, when } from './cache'
 import { client } from './client'
 import type { Found } from './find'
 import { links } from './links'
 import { can } from './permissions'
-import { destination, stateLabel, versionLabel } from './releases'
+import { destination, releaseDial, stateLabel, versionLabel } from './releases'
 import { session } from './session'
 import { useEveryRelease } from './use-needs'
 
@@ -39,6 +40,7 @@ function buildFound(build: Build): Found {
     ]
       .filter(Boolean)
       .join(' '),
+    is: listState(build),
     href: links.build(build.id),
   }
 }
@@ -81,8 +83,8 @@ export function useFind(typed: () => string) {
       ? (answer(apps)?.projects ?? []).map((app) => ({
           id: `app:${app.id}`,
           title: app.name,
-          of: 'App',
-          also: app.repository_full_name ?? undefined,
+          app: { id: app.id, name: app.name },
+          of: app.repository_full_name,
           href: links.app(app.id),
         }))
       : [],
@@ -122,6 +124,7 @@ export function useFind(typed: () => string) {
       found.set(id, {
         id: `run:${id}`,
         title: `Run ${context.project_name}`,
+        app: { id, name: context.project_name },
         also: 'build start',
         href: links.run(id),
       })
@@ -135,6 +138,7 @@ export function useFind(typed: () => string) {
           title: `${release.project_name ?? 'App'} ${versionLabel(release)}`,
           of: `${destination(release)} · ${stateLabel(release)}`,
           also: 'release',
+          is: releaseDial(release),
           href: links.release(release.id),
         }))
       : [],

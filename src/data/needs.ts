@@ -10,10 +10,10 @@ import type {
   RecentFeedback,
   RunnerPolicyBlockReason,
 } from '@oore/client/models'
+import type { App } from '../kit'
 import { links } from './links'
 import type { SigningExpiry } from './signing-expiry'
 import type { TestflightExpiry } from './testflight-expiry'
-import { span } from './time'
 
 export interface Need {
   key: string
@@ -23,11 +23,15 @@ export interface Need {
   /** The title on the app's own page, which already names the app. */
   here?: string
   meta: string
+  /** Since when, in seconds. */
+  at?: number
+  /** The app it is about, drawn as its cover. */
+  app?: App
+  /** The build that explains it, for the row that opens on it. */
+  buildId?: string
   /** The one thing to do about it, and where. Absent until that screen exists. */
   verb: string
   href: string | undefined
-  /** The app it is about, when it is about one. */
-  projectId?: string
   /**
    * Set on what only informs: the name it is put away under. A newer note
    * has another name, so it shows again.
@@ -66,6 +70,11 @@ const INCIDENT_SUFFIX = new Map<string, string>([
   ['low_disk', 'is low on disk space'],
 ])
 
+/** An app the daemon may have left unnamed. */
+const appOf = (id: string, name?: string | null): App => ({
+  id,
+  name: name ?? 'App',
+})
 const joinMeta = (...parts: Array<string | undefined | null | false>) =>
   parts.filter(Boolean).join(' · ')
 const waiting = (n: number) =>
@@ -111,7 +120,6 @@ export const noRunnerNeed = (): Need => ({
  */
 export function blockedNeeds(
   blocked: ReadonlyArray<Build>,
-  now: number,
 ): Array<Need> {
   const found: Array<Need> = []
   const paused = blocked.filter(
@@ -122,7 +130,8 @@ export function blockedNeeds(
       key: 'instance-paused',
       is: 'bad',
       title: 'Mac builds are paused',
-      meta: `${waiting(paused.length)} · ${span(now - paused[0].queued_at)}`,
+      meta: waiting(paused.length),
+      at: paused[0].queued_at,
       verb: 'Resume',
       href: links.runners(),
     })
@@ -140,10 +149,11 @@ export function blockedNeeds(
       is: 'bad',
       title: `${oldest.context?.project_name ?? oldest.project_id} builds are blocked`,
       here: 'Builds are blocked',
-      meta: `${reason ? BLOCK_REASON[reason] : 'Waiting'} · ${waiting(builds.length)} · ${span(now - oldest.queued_at)}`,
+      meta: joinMeta(reason && BLOCK_REASON[reason], waiting(builds.length)),
+      at: oldest.queued_at,
       verb: 'Open',
       href: links.build(oldest.id),
-      projectId: oldest.project_id,
+      app: appOf(oldest.project_id, oldest.context?.project_name),
     })
   }
   return found
@@ -152,7 +162,6 @@ export function blockedNeeds(
 /** One item per app whose newest verdict, in some pipeline, is a failure. */
 export function failingNeeds(
   pipelines: ReadonlyArray<FailingPipelineInsights>,
-  now: number,
 ): Array<Need> {
   return [
     ...groupBy(pipelines, (p) =>
@@ -175,10 +184,12 @@ export function failingNeeds(
         is: 'bad',
         title: `${worst.project_name} builds are failing`,
         here: 'Builds are failing',
-        meta: `${where} · #${worst.last_failed_build_number} · ${span(now - worst.last_failed_at)}`,
+        meta: where,
+        at: worst.last_failed_at,
+        buildId: worst.last_failed_build_id,
         verb: 'Open',
         href: links.build(worst.last_failed_build_id),
-        projectId: worst.project_id,
+        app: appOf(worst.project_id, worst.project_name),
       } satisfies Need,
     ]
   })
@@ -236,7 +247,7 @@ export function signingNeeds(
             ),
         verb: 'Replace',
         href: links.appSigning(first.projectId),
-        projectId: first.projectId,
+        app: { id: first.projectId, name: app },
       } satisfies Need,
     ]
   })
@@ -261,7 +272,7 @@ export function testflightNeeds(
       meta: r.track,
       verb: 'Open',
       href: links.release(r.id),
-      projectId: r.project_id,
+      app: appOf(r.project_id, r.project_name),
     }
   })
 }
@@ -269,7 +280,6 @@ export function testflightNeeds(
 /** One item per build testers wrote about in the last two days. */
 export function feedbackNeeds(
   recent: ReadonlyArray<RecentFeedback>,
-  now: number,
 ): Array<Need> {
   return [...groupBy(recent, (i) => i.feedback.build_id).entries()].map(
     ([buildId, notes]) => {
@@ -286,10 +296,11 @@ export function feedbackNeeds(
         is: 'need',
         title: `${newest.project_name} #${newest.build_number}: ${count}`,
         here: `#${newest.build_number}: ${count}`,
-        meta: `${excerpt} · ${span(now - newest.feedback.created_at)}`,
+        meta: excerpt,
+        at: newest.feedback.created_at,
         verb: 'Read',
         href: links.build(buildId),
-        projectId: newest.project_id,
+        app: appOf(newest.project_id, newest.project_name),
         note: `feedback-${buildId}-${newest.feedback.created_at}`,
       }
     },
@@ -299,7 +310,6 @@ export function feedbackNeeds(
 /** Builds and releases that wait for this person's approval. */
 export const approvalNeeds = (
   inbox: ReadonlyArray<InboxItem>,
-  now: number,
 ): Array<Need> =>
   inbox
     .filter((i) => i.kind === 'approval')
@@ -308,20 +318,21 @@ export const approvalNeeds = (
       is: 'need',
       title: `${i.project_name}: ${i.title}`,
       here: i.title,
-      meta: joinMeta(i.detail, span(now - i.at)),
+      meta: i.detail ?? '',
+      at: i.at,
+      buildId: i.release_id ? undefined : (i.build_id ?? undefined),
       verb: 'Review',
       href: i.release_id
         ? links.release(i.release_id)
         : i.build_id
           ? links.build(i.build_id)
           : undefined,
-      projectId: i.project_id,
+      app: appOf(i.project_id, i.project_name),
     }))
 
 /** Calls from agents that this person may approve or deny. */
 export const agentNeeds = (
   requests: ReadonlyArray<ApprovalRequest>,
-  now: number,
 ): Array<Need> =>
   requests
     .filter((r) => r.status === 'pending' && r.can_decide)
@@ -329,10 +340,11 @@ export const agentNeeds = (
       key: `agent-${r.id}`,
       is: 'need',
       title: `${r.token_name} asks: ${r.summary}`,
-      meta: joinMeta(r.project_name, span(now - r.created_at)),
+      meta: r.project_name ?? '',
+      at: r.created_at,
       verb: 'Review',
       href: links.approval(r.id),
-      projectId: r.project_id ?? undefined,
+      app: r.project_id ? appOf(r.project_id, r.project_name) : undefined,
     }))
 
 /** Broken things first, then what waits; each group keeps its order. */

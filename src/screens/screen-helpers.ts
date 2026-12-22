@@ -59,7 +59,7 @@ export function useActionRunner() {
   return { run, confirmAndRun }
 }
 
-/** The menu item that keeps a page in the sidebar, or lets go of it. */
+/** The menu item that keeps a page in the top bar, or lets go of it. */
 export function pinItem(place: KeptPlace): MenuItem {
   return isPinned(place.href)
     ? { title: UNPIN, onAct: () => unpin(place.href) }

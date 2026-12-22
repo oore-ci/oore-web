@@ -6,6 +6,8 @@ import type {
   ReleaseHistoryEntry,
   ReleaseState,
 } from '@oore/client/models'
+import type { StateName } from '../kit'
+import { span } from './time'
 
 const STATE = {
   uploading: 'Uploading',
@@ -104,6 +106,16 @@ export function releaseState(
     return 'need'
   if (r.state === 'complete') return 'ok'
   return r.state === 'paused' ? 'wait' : 'run'
+}
+
+/** The release as a Dial: the disc is as large as the share that has it. */
+export function releaseDial(r: Release): StateName {
+  if (r.state === 'halted' || r.state === 'paused') return r.state
+  const is = releaseState(r)
+  if (is === 'bad' || is === 'need') return is
+  if (r.state === 'complete') return 'live'
+  if (r.state === 'rolling') return 'rollout'
+  return r.state === 'in_review' ? 'review' : 'wait'
 }
 
 function soon(at: number, now: number): string {
@@ -209,6 +221,56 @@ export function byTrack(releases: ReadonlyArray<Release>) {
   }
 }
 
+/** The tracks of a store in the order a version moves along them. */
+const ALONG = ['internal', 'alpha', 'closed', 'beta', 'open', 'production']
+
+function alongTrack(r: Release): number {
+  if (r.store === 'app_store') return r.track === 'app_store' ? 1 : 0
+  const at = ALONG.indexOf(r.track)
+  return at === -1 ? 0 : at
+}
+
+/** Each store's tracks, with the version that stands on each. */
+export function lanesOf(releases: ReadonlyArray<Release>, now: number) {
+  const { appStore, play } = byTrack(releases)
+  const lane = (title: string, on: ReadonlyArray<Release>) => ({
+    title,
+    stops: on
+      .toSorted((a, b) => alongTrack(a) - alongTrack(b))
+      .map((release) => {
+        const line = releaseLine(release, now, false)
+        const share = percent(release.rollout_fraction)
+        const said =
+          release.state === 'complete'
+            ? 'Live'
+            : line.share === undefined
+              ? (line.said ?? '')
+              : line.said
+                ? `${line.said} at ${share}`
+                : share
+        return {
+          id: release.id,
+          release,
+          state: releaseDial(release),
+          share: release.rollout_fraction,
+          track: trackTitle(release).replace(' · ', ' '),
+          version: versionLabel(release),
+          said,
+          bad: line.bad,
+          next:
+            release.state === 'rolling' ||
+            release.state === 'blocked' ||
+            release.state === 'rejected'
+              ? line.rest
+              : span(now - release.updated_at),
+        }
+      }),
+  })
+  return [lane('App Store', appStore), lane('Google Play', play)].filter(
+    (each) => each.stops.length > 0,
+  )
+}
+
 /** The steps still ahead, in a line: "50%, 100% every 24h". */
 export function schedule(r: Release): string | undefined {
   if (r.auto_rollout === false) return undefined
@@ -234,6 +296,22 @@ export function crashLine(r: Release): string | undefined {
   return r.crash_rate_threshold
     ? `${rate}, limit ${percent(r.crash_rate_threshold)}`
     : rate
+}
+
+/** Where the limit is drawn: halfway, so a rate past it has room to show. */
+const LIMIT_AT = 0.5
+
+/** The crash rate as a drawing: the limit in the middle of the line. */
+export function crashShare(r: Release) {
+  if (r.crash_rate == null) return undefined
+  const limit = r.crash_rate_threshold ?? undefined
+  return {
+    rate: r.crash_rate,
+    limit,
+    share: limit ? (r.crash_rate / limit) * LIMIT_AT : r.crash_rate,
+    limitAt: limit ? LIMIT_AT : undefined,
+    over: limit !== undefined && r.crash_rate > limit,
+  }
 }
 
 /** Actions in the order a person reaches for them; the first leads. */
@@ -280,7 +358,7 @@ export const ACTIONS = {
     (r) =>
       `${versionLabel(r)} continues to ${destination(r).replace(' · ', ' ')}.`,
   ),
-  raise: { verb: 'Update rollout', done: 'Rollout updated' },
+  raise: { verb: 'Raise', done: 'Rollout updated' },
   resume: ask(
     'Resume',
     'Rollout resumed',
@@ -302,11 +380,11 @@ export const ACTIONS = {
     (r) => `${versionLabel(r)} goes to 100% of ${r.track} users.`,
   ),
   halt: ask(
-    'Halt rollout',
+    'Halt',
     'Rollout halted',
     'Halt rollout?',
     (r) =>
-      `New users stop getting ${versionLabel(r)}; people who updated keep it.`,
+      `New users of ${destination(r)} stop getting ${versionLabel(r)}; people who updated keep it.`,
   ),
   retry: { verb: 'Check again now', done: 'Checking the store again' },
   release_now: ask(
@@ -436,33 +514,81 @@ export function liveReleases(releases: ReadonlyArray<Release>): Array<Release> {
   )
 }
 
-export interface MovingLine {
-  /** Track, version and what comes next. */
-  meta: string
-  /** The state, when the drawn share does not already say it. */
+/** Where a release goes, in as few words as a row has room for. */
+export function shortDestination(r: Pick<Release, 'store' | 'track'>): string {
+  if (r.store === 'app_store') {
+    return r.track === 'app_store' ? 'App Store' : `TestFlight ${r.track}`
+  }
+  return `Play ${PLAY_TRACK.get(r.track) ?? r.track}`
+}
+
+export interface ReleaseLine {
+  /** The state, when the drawing does not already say it. */
   said: string | undefined
   bad: boolean
-  /** Drawn as a line once some people have it. */
+  /** Where it goes and what comes next. */
+  rest: string
+  /** How many people have it, once some do. */
   share: number | undefined
 }
 
-/** A moving release as one row: where it goes, how far it is, what is next. */
-export function movingLine(r: Release, now: number): MovingLine {
+/** A release as the second line of a row. */
+export function releaseLine(
+  r: Release,
+  now: number,
+  /** Left out on a page that already says where. */
+  where = true,
+): ReleaseLine {
   const bad = releaseState(r) === 'bad'
+  const share = isStaged(r) ? r.rollout_fraction : undefined
   const crashes = crashLine(r)
   const next =
     r.state === 'halted' && crashes
-      ? `Crash rate ${crashes}`
+      ? `crash rate ${crashes}`
       : r.state === 'in_review' && r.typical_review_seconds
-        ? `Usually ${soon(now + r.typical_review_seconds, now).slice(3)}`
-        : nextStep(r, now)
+        ? `usually ${soon(now + r.typical_review_seconds, now).slice(3)}`
+        : lower(nextStep(r, now))
   return {
-    meta: [destination(r), versionLabel(r), next].join(' · '),
-    said: r.state === 'rolling' && !bad ? undefined : stateLabel(r),
+    said:
+      (r.state === 'rolling' && !bad) || r.state === 'complete'
+        ? undefined
+        : stateLabel(r),
     bad,
-    share: isStaged(r) ? r.rollout_fraction : undefined,
+    rest: [where ? shortDestination(r) : undefined, next]
+      .filter(Boolean)
+      .join(' · '),
+    share,
   }
 }
+
+/** A sentence that goes on after a dot. Names keep their capital. */
+function lower(text: string): string {
+  return /^(?:Apple|Oore|In Apple)/.test(text)
+    ? text
+    : `${text[0].toLowerCase()}${text.slice(1)}`
+}
+
+/** A release on its way, as a ticket: what a person asks first, and next. */
+export function releaseTicket(r: Release, now: number) {
+  const next = nextStep(r, now)
+  if (isStaged(r)) {
+    return {
+      big: percent(r.rollout_fraction),
+      small: r.state === 'rolling' ? lower(next) : lower(STATE[r.state]),
+    }
+  }
+  return {
+    big: stateLabel(r),
+    small:
+      r.state === 'in_review' && r.typical_review_seconds
+        ? `usually ${soon(now + r.typical_review_seconds, now).slice(3)}`
+        : undefined,
+  }
+}
+
+/** Stopped until a person does something about it. */
+export const isStopped = (r: Release): boolean =>
+  releaseState(r) === 'bad' || r.state === 'paused'
 
 const counted = (count: number, what: string) =>
   count > 0 ? `${count} ${what}` : ''
