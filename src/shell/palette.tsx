@@ -23,7 +23,7 @@ import { isPinned, PIN, pin, recents, UNPIN, unpin } from '../data/pins'
 import { session } from '../data/session'
 import { useFind } from '../data/use-find'
 import { onScreen } from '../kit/on-screen'
-import { placesFor, settingsFor, WALL } from './places'
+import { placesFor, settingsFor, wallFor } from './places'
 
 /** Rows of one kind before the next kind gets its turn. */
 const MOST = 6
@@ -112,7 +112,11 @@ function useCommands(typed: () => string, onKeys: () => void) {
         ...place,
       })),
       { id: 'place:account', title: 'Account', href: '/account' },
-      { id: 'place:wall', ...WALL, also: 'office screen tv' },
+      ...wallFor(role).map((place) => ({
+        id: 'place:wall',
+        ...place,
+        also: 'office screen tv',
+      })),
       ...settingsFor(role).map((place) => ({
         id: `place:${place.href}`,
         ...place,

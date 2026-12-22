@@ -19,6 +19,8 @@ export interface Session {
    * for; the daemon enforces the policy on every request.
    */
   role?: UserRole
+  /** Who signed in, so one person's lists are not shown to the next. */
+  userId?: string
 }
 
 export const INSTANCES_KEY = 'oore_instances'
@@ -58,7 +60,7 @@ const roles = [
 const userSchema = v.pipe(
   v.string(),
   v.parseJson(),
-  v.object({ role: v.picklist(roles) }),
+  v.object({ role: v.picklist(roles), user_id: v.optional(v.string()) }),
 )
 
 /** The Oore that served this page, for when no other was ever added. */
@@ -99,12 +101,12 @@ function readToken(instanceId: string): string | undefined {
   return expiresAt * 1000 > Date.now() ? token : undefined
 }
 
-function readRole(instanceId: string): UserRole | undefined {
+function readUser(instanceId: string) {
   const stored = v.safeParse(
     userSchema,
     localStorage.getItem(userKey(instanceId)),
   )
-  return stored.success ? stored.output.role : undefined
+  return stored.success ? stored.output : undefined
 }
 
 function read(): Session {
@@ -112,7 +114,8 @@ function read(): Session {
     const instance = readInstance()
     const token = readToken(instance.id)
     if (!token) return { instance }
-    return { instance, token, role: readRole(instance.id) }
+    const user = readUser(instance.id)
+    return { instance, token, role: user?.role, userId: user?.user_id }
   } catch {
     // Storage is blocked: carry on signed out, against this origin.
     return { instance: sameOrigin() }

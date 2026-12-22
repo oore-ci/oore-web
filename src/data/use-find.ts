@@ -30,7 +30,13 @@ function buildFound(build: Build): Found {
     id: `build:${build.id}`,
     title: `#${build.build_number} ${title}`.trim(),
     of: build.context?.project_name,
-    also: [build.branch, build.commit_sha, build.commit_author, build.status]
+    also: [
+      'build',
+      build.branch,
+      build.commit_sha,
+      build.commit_author,
+      build.status,
+    ]
       .filter(Boolean)
       .join(' '),
     href: links.build(build.id),

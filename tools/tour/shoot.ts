@@ -49,6 +49,14 @@ async function serve(dist: string) {
 async function look(page: Page, base: string, view: View) {
   await page.goto(base + view.path)
   await page.waitForTimeout(REST_MS)
+  if (view.waits) {
+    // A build without it is shown as it is.
+    await page
+      .getByText(view.waits)
+      .first()
+      .waitFor({ timeout: WAIT_MS })
+      .catch(() => undefined)
+  }
   try {
     await view.act?.(page)
     if (view.shows) {

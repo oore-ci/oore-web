@@ -45,7 +45,9 @@ const keptSchema = v.pipe(
 
 function keep(cache: QueryClient): void {
   const { instance, token } = session()
-  if (!token) return
+  const by = signInOf(instance.id)
+  // Signing out ends the page too, after the sign-in was forgotten.
+  if (!token || !by) return
   const answers = cache
     .getQueryCache()
     .getAll()
@@ -62,7 +64,7 @@ function keep(cache: QueryClient): void {
     })
   try {
     const text = JSON.stringify({
-      by: signInOf(instance.id),
+      by,
       at: Date.now(),
       answers,
     })

@@ -15,6 +15,7 @@ import {
 } from 'solid-js'
 import { followLook, look } from '../data/look'
 import { remember } from '../data/pins'
+import { session } from '../data/session'
 import { onScreen } from '../kit/on-screen'
 import { listenForKeys } from './keys'
 
@@ -44,6 +45,7 @@ export function Search() {
       followLook(),
       listenForKeys({
         on: () => look().keys,
+        role: () => session().role,
         go: navigate,
         find: show,
         help: showKeys,

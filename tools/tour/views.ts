@@ -8,6 +8,8 @@ export interface View {
   note: string
   path: string
   size?: 'desk' | 'phone' | 'wall'
+  /** Text that lands late and has to be there first. */
+  waits?: string
   /** What a person does once the page is there. */
   act?: (page: Page) => Promise<void>
   /** A selector that must be on screen for the view to count. */
@@ -37,6 +39,7 @@ export const VIEWS: Array<View> = [
     name: 'Home',
     note: 'The day as a strip, what needs you, time left, rollouts with their percent',
     path: '/',
+    waits: 'signing expires',
   },
   {
     name: 'Command bar',

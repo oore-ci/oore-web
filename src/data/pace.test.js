@@ -38,12 +38,12 @@ test('a usual run is that of builds alike that passed', () => {
 test('a build says how long it has left, never that it is done', () => {
   expect(pace(running, 400, NOW)).toEqual({
     text: 'about 5m left',
-    percent: 25,
+    short: '5m left',
   })
-  expect(pace(running, 100.1, NOW)?.percent).toBe(99)
+  expect(pace(running, 100.1, NOW)?.short).toBe('5s left')
   expect(pace(running, 60, NOW)).toEqual({
     text: 'over its usual 1m',
-    percent: undefined,
+    short: 'over its usual 1m',
   })
   expect(pace(running, undefined, NOW)).toBeUndefined()
   expect(pace(build({}), 400, NOW)).toBeUndefined()

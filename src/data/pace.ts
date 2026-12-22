@@ -4,10 +4,6 @@ import type { Build } from '@oore/client/models'
 import { isGoing } from './builds'
 import { span } from './time'
 
-const PERCENT = 100
-/** A build is never called done before it is. */
-const MOST = 99
-
 export function median(values: ReadonlyArray<number>): number | undefined {
   if (values.length === 0) return undefined
   const sorted = values.toSorted((a, b) => a - b)
@@ -51,8 +47,8 @@ export function typicalRun(
 export interface Pace {
   /** "about 4m left", or "over its usual 8m". */
   text: string
-  /** How far along it is, in percent. Absent once it is over its usual run. */
-  percent: number | undefined
+  /** The same for the browser's tab: "4m left". */
+  short: string
 }
 
 /** Where a running build is in its usual run. */
@@ -64,12 +60,11 @@ export function pace(
   if (!build.started_at || !isGoing(build) || !typical) return undefined
   const ran = Math.max(0, nowSeconds - build.started_at)
   if (ran >= typical) {
-    return { text: `over its usual ${span(typical)}`, percent: undefined }
+    const over = `over its usual ${span(typical)}`
+    return { text: over, short: over }
   }
-  return {
-    text: `about ${span(Math.max(5, typical - ran))} left`,
-    percent: Math.min(MOST, Math.round((ran / typical) * PERCENT)),
-  }
+  const short = `${span(Math.max(5, typical - ran))} left`
+  return { text: `about ${short}`, short }
 }
 
 export interface UsualStep {

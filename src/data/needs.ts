@@ -33,6 +33,16 @@ export interface Need {
    * has another name, so it shows again.
    */
   note?: string
+  /** Something runs out on a day that will not move. */
+  expires?: boolean
+}
+
+/**
+ * The first `most`, and any expiry after them: a date that passes stops
+ * every build of an app, so a list that is cut short still says it.
+ */
+export function leading(needs: Array<Need>, most: number): Array<Need> {
+  return needs.filter((need, index) => index < most || need.expires)
 }
 
 const DAY = 86_400
@@ -212,6 +222,7 @@ export function signingNeeds(
     const phrase = `${what} ${when}`
     return [
       {
+        expires: true,
         key: `signing-${alone ? first.key : key}`,
         is: first.band === 'month' ? 'need' : 'bad',
         title: `${app}: ${phrase}`,
@@ -242,6 +253,7 @@ export function testflightNeeds(
       ? `${r.version_name}${r.version_code == null ? '' : ` (${r.version_code})`}`
       : 'build'
     return {
+      expires: true,
       key: `testflight-${r.project_id}-${r.track}`,
       is: band === 'fortnight' ? 'need' : 'bad',
       title: `${r.project_name ?? 'An app'}: TestFlight ${version} ${when}`,

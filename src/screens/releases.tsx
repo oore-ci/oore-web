@@ -22,7 +22,7 @@ const MOST = 200
 
 const columns: [Column<Release>, ...Array<Column<Release>>] = [
   { title: 'App', cell: (release) => release.project_name ?? 'App' },
-  { title: 'Track', cell: destination },
+  { title: 'Track', keep: true, cell: destination },
   { title: 'Version', keep: true, cell: versionLabel },
   {
     title: 'Live',

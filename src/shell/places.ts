@@ -20,14 +20,18 @@ const PLACES: Array<{ place: Place; team?: boolean }> = [
     : []),
 ]
 
-/** The office screen. It has no sidebar, so nothing in it links there. */
-export const WALL: Place = { title: 'Wall', href: '/wall' }
-
 /** A tester installs builds; how the team is doing is not their page. */
 export function placesFor(role: UserRole | undefined): Array<Place> {
   return PLACES.filter((entry) => !entry.team || !isTester(role)).map(
     (entry) => entry.place,
   )
+}
+
+/** The office screen. It has no sidebar, so nothing in it links there. */
+export const WALL: Place = { title: 'Wall', href: '/wall' }
+
+export function wallFor(role: UserRole | undefined): Array<Place> {
+  return isTester(role) ? [] : [WALL]
 }
 
 /**

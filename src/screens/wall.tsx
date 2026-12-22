@@ -2,6 +2,7 @@
 // nothing to press. It follows the live stream like every page does.
 import { For, onSettled, Show } from 'solid-js'
 import { stayAwake } from '../data/awake'
+import { leading } from '../data/needs'
 import { Page, Row, Section, Strip } from '../kit'
 import { MovingBuilds, useGlance } from './home'
 import { MovingReleases } from './moving-releases'
@@ -24,7 +25,7 @@ export default function Wall() {
     >
       <Show when={glance.needs().length > 0}>
         <Section title="Needs someone" count={glance.needs().length}>
-          <For each={glance.needs().slice(0, NEEDS)} keyed={(need) => need.key}>
+          <For each={leading(glance.needs(), NEEDS)} keyed={(need) => need.key}>
             {(need) => (
               <Row
                 state={need().is}

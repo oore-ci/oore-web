@@ -136,7 +136,12 @@ export function startSession(answer: SignedIn, way: SignInWay): boolean {
   const restored = restoreSession()
   // Storage is blocked when nothing was read back.
   if (restored.token !== answer.session_token) {
-    holdSession({ instance, token: answer.session_token, role })
+    holdSession({
+      instance,
+      token: answer.session_token,
+      role,
+      userId: user_id,
+    })
   }
   return true
 }

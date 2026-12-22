@@ -468,7 +468,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       crumbs={crumbs(build())}
       title={build().commit_title ?? `Build #${build().build_number}`}
       name={`#${build().build_number}`}
-      progress={going() && left()?.percent ? `${left()?.percent}%` : undefined}
+      progress={going() ? left()?.short : undefined}
       beside={beside()}
       state={state()}
       facts={facts(

@@ -1,14 +1,25 @@
 // Single keys, for people who would rather not reach for the pointer. A key
 // only does what something on the page also does, and none of them act while
 // someone types or has something open.
-export const LETTERS = [
-  { key: 'h', title: 'Home', href: '/' },
-  { key: 'a', title: 'Apps', href: '/apps' },
-  { key: 'b', title: 'Builds', href: '/builds' },
-  { key: 'r', title: 'Releases', href: '/releases' },
-  { key: 'i', title: 'Insights', href: '/insights' },
-  { key: 'w', title: 'Wall', href: '/wall' },
-] as const
+import type { UserRole } from '@oore/client/models'
+import { placesFor, wallFor } from './places'
+
+const LETTERS = new Map([
+  ['/', 'h'],
+  ['/apps', 'a'],
+  ['/builds', 'b'],
+  ['/releases', 'r'],
+  ['/insights', 'i'],
+  ['/wall', 'w'],
+])
+
+/** The letter after `g` for each place this person's sidebar has. */
+export function lettersFor(role: UserRole | undefined) {
+  return [...placesFor(role), ...wallFor(role)].flatMap((place) => {
+    const key = LETTERS.get(place.href)
+    return key ? [{ key, ...place }] : []
+  })
+}
 
 /** How long `g` waits for the letter that says where to. */
 const WAIT_MS = 1200
@@ -16,6 +27,7 @@ const WAIT_MS = 1200
 export interface KeyActs {
   /** Whether single keys are on. */
   on: () => boolean
+  role: () => UserRole | undefined
   go: (href: string) => void
   find: () => void
   help: () => void
@@ -63,7 +75,9 @@ export function listenForKeys(acts: KeyActs): () => void {
     if (!acts.on() || isTaken(event)) return
     if (going && performance.now() - going < WAIT_MS) {
       going = 0
-      const to = LETTERS.find((letter) => letter.key === event.key)
+      const to = lettersFor(acts.role()).find(
+        (letter) => letter.key === event.key,
+      )
       if (!to) return
       event.preventDefault()
       acts.go(to.href)

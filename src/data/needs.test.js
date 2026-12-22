@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  leading,
   unread,
   agentNeeds,
   approvalNeeds,
@@ -276,5 +277,14 @@ test('only a note can be put away, never something broken', () => {
   assert.deepEqual(
     unread(found, ['n1', 'certificate']).map((each) => each.key),
     ['certificate', 'new'],
+  )
+})
+
+test('a list that is cut short still says what runs out', () => {
+  const need = (key, expires) => ({ key, expires })
+  const every = [need('a'), need('b'), need('c'), need('d', true)]
+  assert.deepEqual(
+    leading(every, 2).map((each) => each.key),
+    ['a', 'b', 'd'],
   )
 })

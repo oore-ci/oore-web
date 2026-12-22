@@ -8,8 +8,9 @@ import {
 import { useShortcutHint } from '@ui-sdk/solid/shortcuts'
 import { For } from 'solid-js'
 import { look } from '../data/look'
+import { session } from '../data/session'
 import { Row, Section } from '../kit/section'
-import { LETTERS } from './keys'
+import { lettersFor } from './keys'
 
 const MOVES = [
   { keys: 'j k', title: 'Next and previous row' },
@@ -25,7 +26,7 @@ export default function KeysHelp(props: {
   const moves = () => [
     { keys: `/ ${find.text()}`, title: 'Find or do anything' },
     ...MOVES,
-    ...LETTERS.map((letter) => ({
+    ...lettersFor(session().role).map((letter) => ({
       keys: `g ${letter.key}`,
       title: letter.title,
     })),

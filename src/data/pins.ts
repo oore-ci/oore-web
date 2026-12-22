@@ -66,10 +66,13 @@ function write(key: string, places: ReadonlyArray<KeptPlace>): void {
   }
 }
 
-/** A list kept under a key of the Oore that is open. */
+/** A list kept for one person on the Oore that is open. */
 function shelf(name: string) {
   return createRoot(() => {
-    const key = createMemo(() => `${name}_${session().instance.id}`)
+    const key = createMemo(() => {
+      const { instance, userId } = session()
+      return `${name}_${instance.id}_${userId ?? ''}`
+    })
     const [places, setPlaces] = createSignal(() => read(key()))
     const change = (
       next: (now: Array<KeptPlace>) => Array<KeptPlace>,

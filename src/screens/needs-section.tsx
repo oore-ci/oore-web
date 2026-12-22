@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { dismiss } from '../data/dismissed'
-import type { Need } from '../data/needs'
+import { leading, type Need } from '../data/needs'
 import { Button, Row, Section } from '../kit'
 
 export function NeedsSection(props: {
@@ -14,7 +14,7 @@ export function NeedsSection(props: {
   const shown = createMemo(() =>
     props.most === undefined || every()
       ? props.needs
-      : props.needs.slice(0, props.most),
+      : leading(props.needs, props.most),
   )
   const rest = () => props.needs.length - shown().length
   return (

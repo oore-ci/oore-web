@@ -17,7 +17,7 @@ export interface OnScreen {
   title: string
   /** The app it belongs to, when it belongs to one. */
   app?: string
-  /** How far along it is, for the tab of a build that runs: "62%". */
+  /** How long is left, for the tab of a build that runs: "4m left". */
   progress?: string
   /** A page about one thing, as opposed to a list everyone has a link to. */
   thing: boolean

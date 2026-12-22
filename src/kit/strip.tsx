@@ -92,17 +92,19 @@ export function Strip(props: {
       return d ? [{ look, d }] : []
     }),
   )
-  /** A press with no mark picked, as touch gives, takes the newest one. */
-  const goal = () => mark() ?? props.marks.findLast((each) => each.href)
+  /** Where the link leads before a mark is picked: the newest one. */
+  const newest = () => props.marks.findLast((each) => each.href)
 
-  const point = (event: PointerEvent & { currentTarget: Element }) => {
+  const under = (event: MouseEvent & { currentTarget: Element }) => {
     const box = event.currentTarget.getBoundingClientRect()
     const share = (event.clientX - box.left) / box.width
     const index = props.wide
       ? Math.round(share * last())
       : Math.floor(share * props.marks.length)
-    setAt(Math.max(0, Math.min(last(), index)))
+    return Math.max(0, Math.min(last(), index))
   }
+  const point = (event: PointerEvent & { currentTarget: Element }) =>
+    setAt(under(event))
   const move = (event: KeyboardEvent) => {
     const now = at() ?? last() + 1
     const next = new Map([
@@ -123,7 +125,7 @@ export function Strip(props: {
         style={{ '--broad': props.wide ? broad() : undefined }}
       >
         <a
-          href={goal()?.href}
+          href={(mark() ?? newest())?.href}
           tabindex={props.wide ? 0 : -1}
           aria-label={mark()?.title ?? props.label}
           title={props.wide ? undefined : (mark()?.title ?? props.label)}
@@ -133,11 +135,14 @@ export function Strip(props: {
           onBlur={() => setAt(undefined)}
           onKeyDown={move}
           onClick={(event) => {
-            const to = goal()?.href
-            // The router reads the address before the last move is drawn.
-            if (!to || event.metaKey || event.ctrlKey || event.shiftKey) return
+            // A finger has left by the time it clicks, and the pointer's last
+            // move may not be drawn yet: the press itself says which mark.
+            const pressed = event.detail > 0 ? under(event) : at()
+            const to = (pressed === undefined ? newest() : props.marks[pressed])
+              ?.href
+            if (event.metaKey || event.ctrlKey || event.shiftKey) return
             event.preventDefault()
-            navigate(to)
+            if (to) navigate(to)
           }}
         >
           <svg
