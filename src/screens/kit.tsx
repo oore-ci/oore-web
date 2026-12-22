@@ -199,10 +199,11 @@ function Fields(props: {
 }
 
 function Timeline() {
+  const [open, setOpen] = createSignal<string | undefined>('build')
   return (
     <>
-      <Steps of="sample" steps={sampleSteps}>
-        {(step) => (
+      <Steps steps={sampleSteps} open={open()} onOpen={setOpen}>
+        {(step, fold) => (
           <Log
             of={step().id}
             title={step().title}
@@ -214,6 +215,7 @@ function Timeline() {
                 : undefined
             }
             lines={sampleLines}
+            onFold={fold}
           />
         )}
       </Steps>

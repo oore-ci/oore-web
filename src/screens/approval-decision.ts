@@ -9,6 +9,16 @@ export function useDecision() {
   const overlays = useOverlays()
   const decide = useDecide()
   const settle = async (request: ApprovalRequest, approve: boolean) => {
+    if (approve) {
+      const yes = await overlays.confirm({
+        title: `${request.summary}?`,
+        consequence: `${request.token_name} does this${
+          request.project_name ? ` to ${request.project_name}` : ''
+        } at once.`,
+        verb: 'Approve',
+      })
+      if (!yes) return
+    }
     try {
       const answer = await decide.mutate({ id: request.id, approve })
       if (!approve) {

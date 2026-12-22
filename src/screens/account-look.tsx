@@ -1,6 +1,10 @@
 // How this browser shows Oore. Nothing here reaches the daemon.
 import {
   DENSITY_CHOICES,
+  DESK_CHOICES,
+  deskFrom,
+  HOME_CHOICES,
+  homeSheets,
   look,
   setLook,
   setTheme,
@@ -36,6 +40,13 @@ export function AccountLook() {
       />
       <Field
         kind="select"
+        label="Desk"
+        value={look().desk}
+        options={DESK_CHOICES}
+        onChange={(id) => setLook({ desk: deskFrom(id) })}
+      />
+      <Field
+        kind="select"
         label="Rows"
         value={look().density}
         options={DENSITY_CHOICES}
@@ -50,6 +61,18 @@ export function AccountLook() {
         options={TIME_CHOICES}
         onChange={(id) =>
           setLook({ times: id === 'clock' ? 'clock' : 'relative' })
+        }
+      />
+      <Field
+        kind="checks"
+        label="On Home"
+        value={homeSheets()}
+        options={HOME_CHOICES}
+        onChange={(ids) =>
+          setLook({
+            stores: ids.includes('stores'),
+            latest: ids.includes('latest'),
+          })
         }
       />
       <Field

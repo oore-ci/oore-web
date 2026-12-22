@@ -1,7 +1,6 @@
 // Tester groups: the people a build is sent to in one go.
 import type {
   TesterGroup,
-  TesterGroupMember,
   TesterGroupRequest,
   User,
 } from '@oore/client/models'
@@ -29,16 +28,11 @@ export function groupBody(edit: GroupEdit): TesterGroupRequest {
   return { name: edit.name.trim(), member_user_ids: edit.members }
 }
 
-function memberName(member: TesterGroupMember): string {
-  return member.name || member.email
-}
-
-/** "Priya, Sam and 3 more": who is in a group, in one line. */
-export function memberLine(group: Pick<TesterGroup, 'members'>): string {
-  const SHOWN = 4
-  const names = group.members.map(memberName)
-  if (names.length <= SHOWN) return names.join(', ')
-  return `${names.slice(0, SHOWN).join(', ')} and ${names.length - SHOWN} more`
+/** Who is in a group, by name, or by email until they have one. */
+export function memberNames(
+  group: Pick<TesterGroup, 'members'>,
+): Array<string> {
+  return group.members.map((member) => member.name || member.email)
 }
 
 export function memberCount(group: Pick<TesterGroup, 'members'>): string {

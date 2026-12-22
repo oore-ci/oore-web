@@ -147,3 +147,12 @@ export const TIME_CHOICES = [
   { id: 'relative', title: '5m ago' },
   { id: 'clock', title: '14:05' },
 ] satisfies Array<{ id: Look['times']; title: string }>
+
+/** What Home lists after what needs you, each of which can be left out. */
+export const HOME_CHOICES = [
+  { id: 'stores', title: 'In the stores' },
+  { id: 'latest', title: 'Latest' },
+] satisfies Array<{ id: 'stores' | 'latest'; title: string }>
+
+export const homeSheets = (): Array<string> =>
+  HOME_CHOICES.filter((sheet) => look()[sheet.id]).map((sheet) => sheet.id)

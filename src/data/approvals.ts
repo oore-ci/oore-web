@@ -4,6 +4,7 @@ import type {
   ApprovalRequest,
   ApprovalRequestStatus,
 } from '@oore/client/models'
+import * as v from 'valibot'
 import { ago, span } from './time'
 import { abilityTitle } from './tokens'
 
@@ -90,6 +91,35 @@ export function sends(request: Pick<ApprovalRequest, 'request_body'>) {
   return body === null || body === undefined
     ? []
     : lines(JSON.stringify(body, null, 2))
+}
+
+const plainValue = v.union([v.string(), v.number(), v.boolean()])
+const sentSchema = v.record(v.string(), v.unknown())
+
+const said = (key: string) => key.replaceAll('_', ' ')
+
+/** What the call would send in a line: "fraction 0.5 · reason Steady". */
+export function sendsLine(request: Pick<ApprovalRequest, 'request_body'>) {
+  const body = v.safeParse(sentSchema, request.request_body)
+  if (!body.success) return undefined
+  const parts = Object.entries(body.output).flatMap(([key, value]) => {
+    const one = v.safeParse(plainValue, value)
+    return one.success ? [`${said(key)} ${one.output}`] : []
+  })
+  return parts.length > 0 ? parts.join(' · ') : undefined
+}
+
+/** Who answers for the call, and how long there is to decide. */
+export function askedBy(request: ApprovalRequest, nowSeconds: number): string {
+  return `${request.requested_by_email} · ${settled(request, nowSeconds)}`
+}
+
+/** The call itself, the way a log quotes it. */
+export function callLine(
+  request: Pick<ApprovalRequest, 'method' | 'path' | 'request_body'>,
+): string {
+  const sent = sendsLine(request)
+  return [`${request.method} ${request.path}`, sent].filter(Boolean).join('\n')
 }
 
 /** What the call answered once it ran, as the lines of a log. */

@@ -15,12 +15,13 @@ import {
   editGroup,
   groupBody,
   memberCount,
-  memberLine,
+  memberNames,
   newGroup,
   type GroupEdit,
 } from '../data/testers'
 import {
   Empty,
+  Faces,
   Field,
   Menu,
   Page,
@@ -76,8 +77,11 @@ export default function TesterGroups() {
           fallback={<Empty title="No tester groups yet" />}
         >
           {(group) => (
-            <Row title={group().name} meta={memberLine(group())}>
-              {memberCount(group())}
+            <Row
+              title={group().name}
+              meta={memberCount(group())}
+              drawing={<Faces names={memberNames(group())} />}
+            >
               <Menu
                 label={`${group().name} actions`}
                 items={[

@@ -103,7 +103,7 @@ function freeDisk(runner: Pick<Runner, 'metrics'>): string | undefined {
 export function runnerTrouble(runner: Runner): string | undefined {
   if (!online(runner)) return undefined
   if (runner.disk_pressure)
-    return `Disk is low: ${freeDisk(runner) ?? 'check it'}`
+    return 'Disk is low'
   const missing = toolTroubles(runner).filter(
     (check) => check.status === 'missing',
   )
@@ -157,6 +157,49 @@ export function load(runner: Runner): string | undefined {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+export interface Load {
+  label: string
+  /** 0 to 1. */
+  share: number
+  text: string
+  end?: string
+  bad: boolean
+}
+
+/** Past this much of a disk in use, builds start to fail for want of room. */
+const CROWDED = 0.9
+
+/** How full the runner is, while it is up: what a Meter draws. */
+export function loads(runner: Runner): Array<Load> {
+  const metrics = runner.metrics
+  if (!metrics || !online(runner)) return []
+  const memory = metrics.memory_used_bytes / (metrics.memory_total_bytes || 1)
+  const disk =
+    1 - metrics.disk_free_bytes / (metrics.disk_total_bytes || Infinity)
+  return [
+    {
+      label: 'CPU',
+      share: metrics.cpu_percent / 100,
+      text: `${Math.round(metrics.cpu_percent)}%`,
+      bad: false,
+    },
+    {
+      label: 'Memory',
+      share: memory,
+      text: `${Math.round(memory * 100)}%`,
+      end: `of ${fileSize(metrics.memory_total_bytes)}`,
+      bad: false,
+    },
+    {
+      label: 'Disk',
+      share: disk,
+      text: `${Math.round(disk * 100)}%`,
+      end: freeDisk(runner),
+      bad: Boolean(runner.disk_pressure) || disk > CROWDED,
+    },
+  ]
 }
 
 function builds(count: number): string {

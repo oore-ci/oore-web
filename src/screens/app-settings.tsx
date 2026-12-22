@@ -476,7 +476,11 @@ function Access(props: { project: Project; actions: Actions }) {
     >
       <For each={members()} keyed={(member) => member.user_id}>
         {(member) => (
-          <Row title={name(member())} meta={roleTitle(member().role)}>
+          <Row
+            face={name(member())}
+            title={name(member())}
+            meta={roleTitle(member().role)}
+          >
             <Menu label={`${name(member())} actions`} items={menu(member())} />
           </Row>
         )}

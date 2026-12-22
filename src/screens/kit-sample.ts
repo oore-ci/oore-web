@@ -25,15 +25,6 @@ export const sampleSteps: Array<Step> = [
     state: 'bad',
     start: 118 * SECOND,
     duration: 96 * SECOND,
-    parts: [
-      {
-        id: 'build-gradle',
-        title: 'assembleRelease',
-        state: 'bad',
-        start: 118 * SECOND,
-        duration: 96 * SECOND,
-      },
-    ],
   },
   {
     id: 'publish',

@@ -421,6 +421,25 @@
   .app.alone .say {
     justify-content: center;
   }
+  /* What to do next stands under what it is about. */
+  .app.alone .page {
+    display: flex;
+    flex-direction: column;
+  }
+  .app.alone .head {
+    display: contents;
+  }
+  .app.alone .head > .pid {
+    margin-inline: auto;
+  }
+  .app.alone .head > .acts {
+    order: 1;
+    justify-content: center;
+  }
+  .app.alone .head > .acts .btn {
+    min-width: 160px;
+    justify-content: center;
+  }
 
   /* The office wall: large, on a screen nobody touches. */
   .app.wall {
@@ -1372,6 +1391,13 @@
     color: var(--ink);
   }
 
+  .group-drawing {
+    margin-left: auto;
+  }
+  .group-drawing:empty {
+    display: none;
+  }
+
   /* ---- Row */
   .row {
     position: relative;
@@ -1444,6 +1470,19 @@
   .row.said .t b {
     font-weight: 700;
   }
+  .row.said .t .thing {
+    font-weight: 600;
+  }
+  .thing > .cover {
+    margin: -3px 5px -3px 1px;
+    vertical-align: middle;
+  }
+  /* A sentence and its facts share a line where there is room for both. */
+  .row.said > .cell {
+    grid-template-columns: fit-content(100%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 10px;
+  }
   .row.dense,
   .row.said {
     min-height: var(--row-dense);
@@ -1504,6 +1543,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Under one another, drawings start where the one above does. */
+  .row > .r > .drawing + .end {
+    min-width: 118px;
+    text-align: right;
+  }
   .num {
     color: var(--ink);
     font: 700 17px/22px var(--display);
@@ -1535,6 +1579,33 @@
   .runs a {
     display: block;
   }
+  .chip {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--r-chip);
+    background: var(--well);
+    box-shadow: var(--edge);
+    color: var(--ink);
+    font: 600 12.5px/22px var(--text);
+    white-space: nowrap;
+  }
+  .chip.bad {
+    color: var(--bad);
+  }
+  .turn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .faces {
+    display: flex;
+  }
+  .faces > .face {
+    box-shadow: 0 0 0 2px var(--sheet);
+  }
+  .faces > .face + .face {
+    margin-left: -5px;
+  }
   .quote {
     padding: 8px 14px;
     border-radius: var(--r-ctl);
@@ -1543,6 +1614,7 @@
     color: var(--on-log);
     font: 500 12.5px/20px var(--mono);
     overflow-wrap: anywhere;
+    white-space: pre-line;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 4;

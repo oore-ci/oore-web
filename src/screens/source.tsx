@@ -27,6 +27,7 @@ import {
 } from '../data/sources'
 import { ago, nowSeconds } from '../data/time'
 import {
+  Chip,
   Copy,
   Field,
   Menu,
@@ -253,7 +254,9 @@ function SourcePage(props: { data: SourceData }) {
                 title={repository().full_name}
                 meta={repository().default_branch ?? undefined}
               >
-                {repository().is_private ? 'Private' : undefined}
+                <Show when={repository().is_private}>
+                  <Chip>Private</Chip>
+                </Show>
                 <Show when={token()}>
                   <Menu
                     label={`${repository().full_name} actions`}

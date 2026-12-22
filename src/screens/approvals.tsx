@@ -2,16 +2,89 @@
 import type { ApprovalRequest } from '@oore/client/models'
 import { listApprovalRequestsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For, Show } from 'solid-js'
-import { approvalState, asker, decided, isWaiting } from '../data/approvals'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import {
+  approvalState,
+  askedBy,
+  asker,
+  callLine,
+  decided,
+  isWaiting,
+} from '../data/approvals'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { nowSeconds, since } from '../data/time'
-import { Button, Empty, Page, Row, Section } from '../kit'
+import {
+  Button,
+  Cause,
+  Empty,
+  Fold,
+  Opened,
+  Page,
+  Row,
+  Section,
+  type App,
+} from '../kit'
 import { useDecision } from './approval-decision'
 
 const MOST = 100
+
+const appOf = (request: ApprovalRequest): App | undefined =>
+  request.project_id && request.project_name
+    ? { id: request.project_id, name: request.project_name }
+    : undefined
+
+type Decision = ReturnType<typeof useDecision>
+
+function Ask(props: {
+  request: ApprovalRequest
+  open: boolean
+  onToggle: () => void
+  decision: Decision
+}) {
+  const request = () => props.request
+  return (
+    <Row
+      state="need"
+      app={appOf(request())}
+      title={<a href={links.approval(request().id)}>{request().summary}</a>}
+      meta={asker(request())}
+      when={since(request().created_at)}
+      open={
+        <Show when={props.open}>
+          <Opened
+            line={askedBy(request(), nowSeconds())}
+            acts={
+              <Show when={request().can_decide}>
+                <Button
+                  primary
+                  pending={props.decision.deciding() === request().id}
+                  onClick={() => void props.decision.settle(request(), true)}
+                >
+                  Approve
+                </Button>
+                <Button
+                  onClick={() => void props.decision.settle(request(), false)}
+                >
+                  Deny
+                </Button>
+              </Show>
+            }
+          >
+            <Cause>{callLine(request())}</Cause>
+          </Opened>
+        </Show>
+      }
+    >
+      <Fold
+        of={request().summary}
+        open={props.open}
+        onToggle={() => props.onToggle()}
+      />
+    </Row>
+  )
+}
 
 export default function Approvals() {
   const listed = useQuery(() =>
@@ -26,8 +99,16 @@ export default function Approvals() {
     all().filter((request) => !isWaiting(request)),
   )
 
+  // The oldest ask is open until another one is.
+  const [opened, setOpened] = createSignal<string | undefined>(
+    () => waiting()[0]?.id,
+  )
+
   return (
-    <Page title="Approvals">
+    <Page
+      title="Approvals"
+      meta={waiting().length > 0 ? `${waiting().length} waiting` : undefined}
+    >
       <Show
         when={all().length > 0}
         fallback={<Empty title="No agent has asked for approval" />}
@@ -36,29 +117,16 @@ export default function Approvals() {
           <Section title="Waiting" count={waiting().length}>
             <For each={waiting()} keyed={(request) => request.id}>
               {(request) => (
-                <Row
-                  state="need"
-                  title={
-                    <a href={links.approval(request().id)}>
-                      {request().summary}
-                    </a>
+                <Ask
+                  request={request()}
+                  open={opened() === request().id}
+                  onToggle={() =>
+                    setOpened((now) =>
+                      now === request().id ? undefined : request().id,
+                    )
                   }
-                  meta={`${asker(request())} · ${since(request().created_at)}`}
-                >
-                  <Show when={request().can_decide}>
-                    <Button
-                      onClick={() => void decision.settle(request(), false)}
-                    >
-                      Deny
-                    </Button>
-                    <Button
-                      pending={decision.deciding() === request().id}
-                      onClick={() => void decision.settle(request(), true)}
-                    >
-                      Approve
-                    </Button>
-                  </Show>
-                </Row>
+                  decision={decision}
+                />
               )}
             </For>
           </Section>
@@ -69,6 +137,7 @@ export default function Approvals() {
               {(request) => (
                 <Row
                   state={approvalState(request())}
+                  app={appOf(request())}
                   title={request().summary}
                   meta={asker(request())}
                   href={links.approval(request().id)}

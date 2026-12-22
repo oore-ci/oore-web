@@ -41,19 +41,10 @@ export function userEmail(
     : user.email
 }
 
-/** How a list draws an account: waiting to join, switched off, or fine. */
-export function userState(
-  user: Pick<User, 'status'>,
-): 'none' | 'skip' | 'wait' {
-  if (user.status === 'invited') return 'wait'
-  return user.status === 'disabled' ? 'skip' : 'none'
-}
-
-/** "Admin", "Developer · Invited", "QA viewer · Disabled". */
-export function standing(user: Pick<User, 'role' | 'status'>): string {
-  const role = userRole(user)
-  if (user.status === 'invited') return `${role} · Invited`
-  return user.status === 'disabled' ? `${role} · Disabled` : role
+/** What is unusual about an account: it has not joined, or is switched off. */
+export function userStanding(user: Pick<User, 'status'>): string | undefined {
+  if (user.status === 'invited') return 'Invited'
+  return user.status === 'disabled' ? 'Disabled' : undefined
 }
 
 /** The roles an account could move to from the one it has. */

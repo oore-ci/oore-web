@@ -59,6 +59,8 @@ export function Section(props: {
 export function Group(props: {
   title: string
   meta?: string
+  /** One drawing for all its rows, such as a month in a Strip. */
+  drawing?: JSX.Element
   children: JSX.Element
 }) {
   return (
@@ -68,6 +70,7 @@ export function Group(props: {
         <Show when={props.meta}>
           <span>{props.meta}</span>
         </Show>
+        <span class="group-drawing">{props.drawing}</span>
       </div>
       {props.children}
     </div>
@@ -152,7 +155,7 @@ export function Row(props: {
                 />
               )}
             </Show>
-            <Show when={props.dense ? props.tag : undefined}>
+            <Show when={props.dense || props.by ? props.tag : undefined}>
               <span class="tag">{props.tag}</span>
             </Show>
             <Show when={props.app}>

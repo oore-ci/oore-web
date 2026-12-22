@@ -11,8 +11,9 @@ import { session } from '../data/session'
 import { useAddsFromFolder } from '../data/use-add-app'
 import { useDay } from '../data/use-day'
 import { homeQueries, useEveryRelease, useNeeds } from '../data/use-needs'
-import { Empty, Page, Section, type Act } from '../kit'
+import { Page, Section, type Act } from '../kit'
 import { AddApp } from './add-app'
+import { FirstSteps } from './first-steps'
 import { Latest } from './latest'
 import { NeedsSection } from './needs-section'
 import { NowBoard } from './now-board'
@@ -25,6 +26,8 @@ const LATEST = 6
 
 // A tester has their own Home: what to install, not what to fix.
 const TesterHome = lazy(() => import('./tester-home'))
+// Only an Oore with one app lists its pipelines here.
+const HomePipelines = lazy(() => import('./home-pipelines'))
 
 export default function Home() {
   return (
@@ -58,7 +61,9 @@ export function useGlance() {
   /** What a build usually takes is read from every build Home knows. */
   const known = createMemo(() => [...builds(), ...day.builds()])
   const apps = () => home.projects.data?.total ?? 0
-  return { needs, day, builds, moving, releases, line, known, apps }
+  /** The app, where there is only one. */
+  const only = () => (apps() === 1 ? home.projects.data?.projects[0] : undefined)
+  return { needs, day, builds, moving, releases, line, known, apps, only }
 }
 
 /** The title: how much is stuck on you. */
@@ -83,8 +88,9 @@ function TeamHome() {
   const some = () => glance.apps() > 0
   return (
     <Page
-      title={some() ? needsLine(glance.needs().length) : 'Home'}
+      title={some() ? needsLine(glance.needs().length) : 'New here'}
       name="Home"
+      cover={glance.only()}
       meta={glance.line()}
       even
       board={
@@ -98,6 +104,9 @@ function TeamHome() {
       }
       side={
         <Show when={some()}>
+          <Show when={glance.only()}>
+            {(app) => <HomePipelines app={app()} builds={glance.known()} />}
+          </Show>
           <Show when={look().stores && glance.releases().length > 0}>
             <Section
               title="In the stores"
@@ -120,7 +129,7 @@ function TeamHome() {
     >
       <NeedsSection needs={glance.needs()} most={NEEDS} />
       <Show when={!some()}>
-        <Empty title="No apps yet" action={firstApp()} />
+        <FirstSteps add={firstApp()} />
       </Show>
       <AddApp
         open={adding()}

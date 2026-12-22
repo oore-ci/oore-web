@@ -19,8 +19,13 @@ export default function TesterHome() {
     const href = links.builds()
     return href ? { title: 'All builds', href } : undefined
   }
+  const title = () => {
+    const apps = sorted().newest.length
+    if (apps === 0) return 'Nothing to test'
+    return apps === 1 ? '1 app to test' : `${apps} apps to test`
+  }
   return (
-    <Page title="Home">
+    <Page title={title()} name="Home">
       <Show
         when={sorted().newest.length > 0}
         fallback={<Empty title="No builds to test yet" />}
@@ -56,18 +61,23 @@ function Newest(props: { build: Build; files: Array<Artifact> }) {
   const { openingId, open } = useArtifactOpen()
   const device = installDevice(navigator.userAgent)
   const mine = () => installFor(props.files, device, nowSeconds())
+  const app = () =>
+    props.build.context?.project_name ?? props.build.project_id
   const ended = () => props.build.finished_at ?? props.build.created_at
   return (
     <Row
-      title={props.build.context?.project_name ?? props.build.project_id}
+      app={{ id: props.build.project_id, name: app() }}
+      title={app()}
       meta={[buildTitle(props.build), installsOn(props.files, nowSeconds())]
         .filter(Boolean)
         .join(' · ')}
       href={links.build(props.build.id)}
+      when={since(ended())}
     >
-      <Show when={mine()} fallback={since(ended())}>
+      <Show when={mine()}>
         {(file) => (
           <Button
+            primary
             pending={openingId() === file().id}
             onClick={() => void open(file(), 'install')}
           >

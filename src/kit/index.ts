@@ -12,8 +12,9 @@ export {
 } from './board'
 export { ActButton, Button, type Act } from './button'
 export { Cover, type App } from './cover'
+export { coverLook as coverOf } from './cover-look'
 export { Dial, type StateName } from './dial'
-export { Face } from './face'
+export { Face, Faces } from './face'
 export { Field, type FieldProps, type Option } from './field'
 export { Line, type Lane, type Stop } from './line'
 export { Log, type LogLine } from './log'
@@ -31,4 +32,14 @@ export { Table, type Column } from './table'
 export { Tabs, type Tab } from './tabs'
 export { took } from './took'
 export { Ticks, Track, type Ran } from './track'
-export { Bad, Cause, Copy, Mono, Qr } from './values'
+export {
+  Bad,
+  Cause,
+  Chip,
+  Copy,
+  Mono,
+  Qr,
+  Sentence,
+  Turn,
+  type Said,
+} from './values'

@@ -12,12 +12,13 @@ import {
   isService,
   otherRoles,
   split,
-  standing,
+  userRole,
   userEmail,
   userName,
-  userState,
+  userStanding,
 } from '../data/users'
 import {
+  Chip,
   Field,
   Menu,
   Page,
@@ -91,11 +92,14 @@ export default function Users() {
     const items = createMemo(() => menu(user()))
     return (
       <Row
-        state={userState(user())}
+        face={userName(user())}
         title={userName(user())}
         meta={userEmail(user())}
       >
-        {standing(user())}
+        <Show when={userStanding(user())}>
+          {(word) => <Chip>{word()}</Chip>}
+        </Show>
+        {userRole(user())}
         <Show when={items().length > 0}>
           <Menu label={`Actions for ${userName(user())}`} items={items()} />
         </Show>

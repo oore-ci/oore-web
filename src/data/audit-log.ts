@@ -2,16 +2,23 @@
 // it. One template per action the daemon records.
 import type { AuditLogEntry } from '@oore/client/models'
 import * as v from 'valibot'
+import type { Mark } from '../kit'
 import { fileSize as formatFileSize } from './files'
 
 /** One piece of an audit sentence. `strong` marks a name. */
 export interface AuditPart {
   strong?: boolean
   text: string
+  /** The app the name belongs to, drawn as its cover. */
+  app?: { id: string; name: string }
+  /** What is left to say once a drawing beside it says the rest. */
+  short?: string
 }
 
 export interface AuditDescription {
   actor: string
+  /** What a value was and what it became. */
+  turn?: { from: string; to: string }
   meta: string | null
   problem: 'Blocked' | 'Failed' | null
   say: Array<AuditPart>
@@ -181,23 +188,36 @@ const plain = (t: string): AuditPart => ({ text: t })
 const named = (val: string | undefined, fallback: string): AuditPart =>
   val ? strong(val) : plain(fallback)
 
+/** A name inside an app: "FlutterShop Android Release #147". */
+function inside(entry: AuditLogEntry, own: string): AuditPart {
+  const { project_id: id, project_name: name } = entry
+  if (!id || !name) return strong([name, own].filter(Boolean).join(' '))
+  return {
+    text: own ? `${name} ${own}` : name,
+    strong: true,
+    app: { id, name },
+    short: own || name,
+  }
+}
+
 const build = ({ entry }: Context): AuditPart =>
   entry.build_number == null
     ? plain('a build')
-    : strong(
-        [entry.project_name, entry.pipeline_name, `#${entry.build_number}`]
+    : inside(
+        entry,
+        [entry.pipeline_name, `#${entry.build_number}`]
           .filter(Boolean)
           .join(' '),
       )
 const pipeline = ({ d, entry, name }: Context): AuditPart => {
   const own =
     entry.pipeline_name ?? name(entry.resource_id) ?? text(d, 'pipeline_name')
-  return own
-    ? strong([entry.project_name, own].filter(Boolean).join(' '))
-    : plain('a pipeline')
+  return own ? inside(entry, own) : plain('a pipeline')
 }
-const app = ({ d, entry }: Context) =>
-  named(entry.project_name ?? text(d, 'project_name'), 'an app')
+const app = ({ d, entry }: Context): AuditPart =>
+  entry.project_name
+    ? inside(entry, '')
+    : named(text(d, 'project_name'), 'an app')
 const resource = ({ d, entry, name }: Context, fb: string, k = 'name') =>
   named(name(entry.resource_id) ?? text(d, k), fb)
 
@@ -329,7 +349,10 @@ function evalMetaPart(
 const evalMeta = (spec: string, c: Context): string | null =>
   joined(spec.split('+').map((part) => evalMetaPart(part, c)))
 
-type Template = (c: Context) => { meta?: string | null; say: Array<AuditPart> }
+type Template = (
+  c: Context,
+) => Partial<Pick<AuditDescription, 'meta' | 'turn'>> &
+  Pick<AuditDescription, 'say'>
 const TEMPLATES = new Map<string, Template>()
 for (const line of `
 local_recovery_login_succeeded|signed in with a recovery link
@@ -483,8 +506,11 @@ TEMPLATES.set('role_changed', (c) => {
     say: [
       plain('changed '),
       named(c.name(c.entry.resource_id), 'a user'),
-      plain(from && to ? ` from ${from} to ${to}` : "'s role"),
+      from && to
+        ? { text: ` from ${from} to ${to}`, short: "'s role" }
+        : plain("'s role"),
     ],
+    turn: from && to ? { from, to } : undefined,
   }
 })
 TEMPLATES.set('release_freeze_set', (c) => {
@@ -550,6 +576,7 @@ export function describeAuditEntry(entry: AuditLogEntry): AuditDescription {
       entry.actor_email ??
       (entry.actor_id ? 'A removed user' : problem ? 'Someone' : 'Oore'),
     say: described?.say ?? fallbackSay(entry.action),
+    turn: described?.turn,
     meta: described?.meta ?? (template ? null : note),
     problem,
   }
@@ -610,6 +637,30 @@ export function auditDayLabel(
   if (date === today) return `Today, ${full}`
   if (date === localDay(yesterday.getTime() / 1000)) return `Yesterday, ${full}`
   return full
+}
+
+/** "16 events, 1 problem": a day in a line. */
+export function auditDayLine(day: AuditDay): string {
+  const entries = day.rows.flatMap((row) => [row.entry, ...row.repeats])
+  const wrong = entries.filter((entry) => auditProblem(entry.action)).length
+  return [
+    plural(entries.length, 'event'),
+    wrong > 0 ? plural(wrong, 'problem') : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** A month of days as the marks of a strip. */
+export function auditMarks(
+  days: ReadonlyArray<{ date: string; count: number }>,
+): Array<Mark> {
+  const most = Math.max(1, ...days.map((day) => day.count))
+  return days.map((day) => ({
+    is: day.count > 0 ? 'ok' : 'none',
+    size: day.count / most,
+    title: `${auditDayLabel(day.date)}: ${plural(day.count, 'event')}`,
+  }))
 }
 
 export const auditSentence = (

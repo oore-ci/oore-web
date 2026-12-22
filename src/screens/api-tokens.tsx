@@ -21,6 +21,7 @@ import {
   newToken,
   sortedTokens,
   tokenBody,
+  tokenLife,
   tokenLine,
   tokenRoles,
   tokenStanding,
@@ -28,7 +29,16 @@ import {
   type TokenEdit,
 } from '../data/tokens'
 import { isService, userName } from '../data/users'
-import { Copy, Field, Menu, Page, Row, Section, Sheet } from '../kit'
+import {
+  Copy,
+  Field,
+  Menu,
+  Meter,
+  Page,
+  Row,
+  Section,
+  Sheet,
+} from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 const MOST = 100
@@ -114,8 +124,24 @@ export default function ApiTokens() {
       <Section title="Tokens" count={working().length}>
         <For each={working()} keyed={(token) => token.id}>
           {(token) => (
-            <Row title={token().name} meta={tokenLine(token())}>
-              {tokenStanding(token(), nowSeconds())}
+            <Row
+              face={token().created_by_email}
+              title={token().name}
+              meta={tokenLine(token())}
+              drawing={
+                <Show when={tokenLife(token(), nowSeconds())}>
+                  {(life) => (
+                    <Meter
+                      label="Expires in"
+                      share={life().share}
+                      text={life().left}
+                      bad={life().soon}
+                    />
+                  )}
+                </Show>
+              }
+              end={{ text: tokenStanding(token(), nowSeconds()) }}
+            >
               <Menu
                 label={`Actions for ${token().name}`}
                 items={[{ title: 'Revoke', onAct: () => void revoke(token()) }]}
@@ -128,9 +154,12 @@ export default function ApiTokens() {
         <Section title="Ended" count={ended().length}>
           <For each={ended()} keyed={(token) => token.id}>
             {(token) => (
-              <Row title={token().name} meta={tokenLine(token())}>
-                {tokenStanding(token(), nowSeconds())}
-              </Row>
+              <Row
+                face={token().created_by_email}
+                title={token().name}
+                meta={tokenLine(token())}
+                end={{ text: tokenStanding(token(), nowSeconds()) }}
+              />
             )}
           </For>
         </Section>

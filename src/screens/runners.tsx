@@ -10,7 +10,7 @@ import { links } from '../data/links'
 import { can } from '../data/permissions'
 import {
   fleet,
-  load,
+  loads,
   machine,
   runnerState,
   runnerStatus,
@@ -19,22 +19,36 @@ import {
 } from '../data/runners'
 import { session } from '../data/session'
 import { nowSeconds } from '../data/time'
-import { Bad, Copy, Empty, Page, Row, Section } from '../kit'
+import { Copy, Empty, Meter, Page, Row, Section } from '../kit'
 
 const MOST = 200
 const INSTALL = '~/.oore/bin/oore install --profile runner'
 
-function Standing(props: { runner: Runner }) {
-  const trouble = () => runnerTrouble(props.runner)
+/** What stops it, or else what it is doing. */
+function standing(runner: Runner) {
+  const trouble = runnerTrouble(runner)
+  return {
+    text: trouble ?? runnerStatus(runner, nowSeconds()),
+    bad: trouble !== undefined && runnerState(runner) === 'bad',
+  }
+}
+
+/** The load that says most about it: the disk, once it is short of room. */
+function Fullest(props: { runner: Runner }) {
+  const load = () => {
+    const all = loads(props.runner)
+    return all.find((one) => one.bad) ?? all[0]
+  }
   return (
-    <Show
-      when={trouble()}
-      fallback={load(props.runner) ?? runnerStatus(props.runner, nowSeconds())}
-    >
-      {(what) => (
-        <Show when={runnerState(props.runner) === 'bad'} fallback={what()}>
-          <Bad>{what()}</Bad>
-        </Show>
+    <Show when={load()}>
+      {(one) => (
+        <Meter
+          label={one().label}
+          share={one().share}
+          text={one().text}
+          end={one().end}
+          bad={one().bad}
+        />
       )}
     </Show>
   )
@@ -66,7 +80,7 @@ export default function Runners() {
         when={runners().length > 0}
         fallback={<Empty title="No runners connected" />}
       >
-        <Section title="Runners">
+        <Section>
           <For each={runners()} keyed={(runner) => runner.id}>
             {(runner) => (
               <Row
@@ -74,9 +88,9 @@ export default function Runners() {
                 title={runner().name}
                 meta={machine(runner())}
                 href={links.runner(runner().id)}
-              >
-                <Standing runner={runner()} />
-              </Row>
+                drawing={<Fullest runner={runner()} />}
+                end={standing(runner())}
+              />
             )}
           </For>
         </Section>

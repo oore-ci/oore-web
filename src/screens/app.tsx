@@ -17,35 +17,27 @@ import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
-import { listState } from '../data/builds'
 import { links } from '../data/links'
-import { typicalRun } from '../data/pace'
 import { useAppActions } from '../data/app-actions'
 import { buildsIn, can, manages, seesEveryApp } from '../data/permissions'
-import { sendsEvents, triggers, trouble } from '../data/pipelines'
 import { startable } from '../data/run-build'
 import { session } from '../data/session'
-import { byPipeline, runMarks, runsLine } from '../data/strips'
-import { nowSeconds } from '../data/time'
 import { useNeeds } from '../data/use-needs'
 import {
-  Bad,
-  Empty,
   Field,
   Page,
-  Row,
   Section,
   Sheet,
   Split,
-  Strip,
   Tabs,
-  took,
   useOverlays,
   type Act,
   type MenuItem,
   type Tab,
 } from '../kit'
 import { AddPipeline } from './add-pipeline'
+import { AppCover } from './app-cover'
+import { Pipelines } from './app-pipelines'
 import { AppLine, AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
 import { BuildRow } from './build-row'
@@ -116,41 +108,6 @@ function useAppData(id: string) {
 
 type AppData = NonNullable<ReturnType<typeof useAppData>['data']>
 
-function PipelineRow(props: {
-  pipeline: Pipeline
-  sendsEvents: boolean
-  /** Its last runs, newest first. */
-  runs: Array<Build>
-}) {
-  const marks = createMemo(() => runMarks(props.runs, nowSeconds()))
-  const wrong = () => trouble(props.pipeline)
-  const meta = () =>
-    props.pipeline.enabled
-      ? triggers(props.pipeline, props.sendsEvents)
-      : 'Off'
-  /** How its newest build stands. */
-  const state = () => {
-    if (wrong()) return 'bad'
-    const newest = props.runs[0]
-    return newest ? listState(newest) : 'wait'
-  }
-  const usually = () => {
-    const newest = props.runs.find((build) => build.status === 'succeeded')
-    const typical = newest && typicalRun(newest, props.runs)
-    return typical ? took(typical * 1000) : ''
-  }
-  return (
-    <Row
-      state={state()}
-      title={props.pipeline.name}
-      meta={<Show when={wrong()} fallback={meta()}>{(what) => <Bad>{what()}</Bad>}</Show>}
-      href={links.pipeline(props.pipeline.project_id, props.pipeline.id)}
-      drawing={<Strip label={runsLine(props.runs)} marks={marks()} />}
-      end={{ text: usually() }}
-    />
-  )
-}
-
 function Overview(props: {
   detail: ProjectDetailResponse
   pipelines: Array<Pipeline>
@@ -163,7 +120,6 @@ function Overview(props: {
   const everyNeed = useNeeds()
   const needs = () =>
     everyNeed().filter((need) => need.app?.id === project().id)
-  const runs = createMemo(() => byPipeline(props.recent))
   const allBuilds = () =>
     props.detail.build_count > RECENT
       ? { title: 'All builds', href: links.appBuilds(project().id) }
@@ -174,22 +130,12 @@ function Overview(props: {
       <Split
         even
         side={
-          <Show
-            when={props.pipelines.length > 0}
-            fallback={<Empty title="No pipelines yet" action={props.add} />}
-          >
-            <Section title="Pipelines" action={props.add}>
-              <For each={props.pipelines} keyed={(pipeline) => pipeline.id}>
-                {(pipeline) => (
-                  <PipelineRow
-                    pipeline={pipeline()}
-                    sendsEvents={sendsEvents(project())}
-                    runs={runs().get(pipeline().id) ?? []}
-                  />
-                )}
-              </For>
-            </Section>
-          </Show>
+          <Pipelines
+            app={project()}
+            pipelines={props.pipelines}
+            builds={props.recent}
+            add={props.add}
+          />
         }
       >
         <NeedsSection needs={needs()} local />
@@ -278,6 +224,7 @@ function AppPage(props: { data: AppData }) {
       { done: `Deleted ${name}`, failed: 'Could not delete the app' },
     )
   }
+  const [covering, setCovering] = createSignal(false)
   const [addingPipeline, setAddingPipeline] = createSignal(false)
   const freeze = useAppFreeze(() => project().id, owns)
   const follow = () => {
@@ -305,6 +252,12 @@ function AppPage(props: { data: AppData }) {
           },
         ]
       : []),
+    {
+      title: 'Change cover',
+      onAct: () => {
+        setCovering(true)
+      },
+    },
     ...freeze.menu(),
     ...(owns()
       ? [
@@ -382,6 +335,11 @@ function AppPage(props: { data: AppData }) {
         onClose={() => setAddingPipeline(false)}
       />
       <freeze.Sheet />
+      <AppCover
+        app={{ id: project().id, name: project().name }}
+        open={covering()}
+        onClose={() => setCovering(false)}
+      />
       <Sheet
         open={sheet.isOpen()}
         title={`Edit ${project().name}`}
