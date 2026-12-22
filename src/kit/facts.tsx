@@ -2,7 +2,8 @@
 // number each starts with is the part that is read, so it is the part in ink.
 import { For, Show } from 'solid-js'
 
-const COUNT = /^(?:#?\d[\w.,%]*(?: \d+s)?(?: of \d+)?|(?:usually|step|last passed) \S+(?: \d+s)?(?: of \d+)?)(?= |,|$)/
+const COUNT =
+  /^(?:#?\d[\w.,%]*(?: \d+s)?(?: of \d+)?|(?:usually|step|last passed) \S+(?: \d+s)?(?: of \d+)?)(?= |,|$)/
 
 export function Facts(props: { of: ReadonlyArray<string> | undefined }) {
   return (

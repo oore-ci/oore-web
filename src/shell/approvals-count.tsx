@@ -1,5 +1,5 @@
 // How many calls from agents wait for a person, beside the Approvals link.
-// It asks what Home's "Needs you" asks, so the two share one answer.
+// It asks what the inbox's "Needs you" asks, so the two share one answer.
 import { listApprovalRequestsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { answer } from '../data/answer'
@@ -18,5 +18,5 @@ export default function ApprovalsCount() {
   // It never holds the bar back: the number shows once it is known.
   const waiting = () =>
     agents.isSuccess ? (answer(agents)?.approval_requests.length ?? 0) : 0
-  return <span class="count">{waiting() || ''}</span>
+  return <span class="n">{waiting() || ''}</span>
 }

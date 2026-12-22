@@ -1,11 +1,7 @@
 // Kit: Meter. A value drawn against what it may be: how many tests passed, a
 // crash rate beside the rate that halts a rollout. Drawn data, never a
 // decoration, and always with its fact in words.
-import {
-  Meter as Root,
-  MeterIndicator,
-  MeterTrack,
-} from '@ui-sdk/solid/meter'
+import { Meter as Root, MeterIndicator, MeterTrack } from '@ui-sdk/solid/meter'
 import { Show } from 'solid-js'
 
 export function Meter(props: {

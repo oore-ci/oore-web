@@ -1,10 +1,9 @@
-// Kit: Steps. A build's log as one dark sheet with a heading for each step.
-// One step is open at a time; the screen renders what it shows, its Log.
-import { Button } from '@ui-sdk/solid/button'
+// Kit: Steps. A build's steps on one time axis, each bar where it ran and as
+// long as it took. Picking one shows its log below; the screen draws that.
+import { Toggle, ToggleGroup } from '@ui-sdk/solid/toggle'
 import type { JSX } from '@solidjs/web'
-import { For, Show } from 'solid-js'
-import { Dial, type StateName } from './dial'
-import { Icon } from './icon'
+import { createMemo, For, Show } from 'solid-js'
+import { State, type StateName } from './state'
 import { took } from './took'
 
 export interface Step {
@@ -15,90 +14,81 @@ export interface Step {
   start: number
   /** Milliseconds. */
   duration: number
-  /** Milliseconds it usually takes, while it has not finished. */
+  /** Milliseconds it usually takes. */
   usual?: number
 }
 
-export function StepHead(props: {
-  title: string
-  state: StateName
-  share?: number
-  meta: string
-  /** Absent where there is nothing to open or fold. */
-  onToggle?: () => void
-  open: boolean
-}) {
-  const said = () => (
-    <>
-      <Dial is={props.state} share={props.share} />
-      <span class="t">{props.title}</span>
-      <span class="m">{props.meta}</span>
-    </>
-  )
-  return (
-    <Show
-      when={props.onToggle}
-      fallback={<span class="step-head">{said()}</span>}
-    >
-      <Button
-        class="step-head"
-        aria-expanded={props.open ? 'true' : 'false'}
-        onClick={() => props.onToggle?.()}
-      >
-        {said()}
-        <Icon name="down" />
-      </Button>
-    </Show>
-  )
-}
-
 function lasted(step: Step): string {
-  if (step.state === 'skip') return 'Skipped'
-  if (step.state === 'wait') {
-    return `Usually ${took(step.usual ?? step.duration)}`
-  }
+  if (step.state === 'skip') return ''
+  if (step.state === 'wait') return `~${took(step.usual ?? step.duration)}`
   return took(step.duration)
 }
 
+const LEAST = 0.6
+
 export function Steps(props: {
   steps: ReadonlyArray<Step>
-  /** The open step. */
+  /** The step whose log is shown. */
   open: string | undefined
-  onOpen: (id: string | undefined) => void
-  /**
-   * What the open step shows. It is given an accessor: the same view stays
-   * while another step opens or a running one grows.
-   */
-  children: (step: () => Step, fold: () => void) => JSX.Element
+  onOpen: (id: string) => void
+  /** The log of the open step. */
+  children: (step: () => Step) => JSX.Element
 }) {
+  const total = createMemo(() =>
+    Math.max(
+      1,
+      ...props.steps.map(
+        (step) => step.start + Math.max(step.duration, step.usual ?? 0),
+      ),
+    ),
+  )
+  const at = (time: number) => `${((time / total()) * 100).toFixed(2)}%`
+  const shown = createMemo(() =>
+    props.steps.find((step) => step.id === props.open && step.state !== 'wait'),
+  )
   return (
     <Show when={props.steps.length > 0}>
-      <section class="log" aria-label="Log">
+      <ToggleGroup
+        class="steps"
+        orientation="vertical"
+        aria-label="Steps"
+        value={props.open === undefined ? [] : [props.open]}
+        onValueChange={(next) => {
+          const id = next.find((each) => each !== props.open)
+          if (id !== undefined) props.onOpen(String(id))
+        }}
+      >
         <For each={props.steps} keyed={(step) => step.id}>
           {(step) => (
-            <Show
-              when={props.open === step().id && step().state !== 'wait'}
-              fallback={
-                <div class="log-head">
-                  <StepHead
-                    title={step().title}
-                    state={step().state}
-                    meta={lasted(step())}
-                    open={false}
-                    onToggle={
-                      step().state === 'wait' || step().state === 'skip'
-                        ? undefined
-                        : () => props.onOpen(step().id)
-                    }
-                  />
-                </div>
-              }
+            <Toggle
+              class={['step', step().state]}
+              value={step().id}
+              disabled={step().state === 'wait' || step().state === 'skip'}
             >
-              {props.children(step, () => props.onOpen(undefined))}
-            </Show>
+              <State is={step().state} />
+              <span class="t">{step().title}</span>
+              <span class="lane">
+                <i
+                  style={{
+                    left: at(step().start),
+                    width: `${Math.max(LEAST, (step().duration / total()) * 100).toFixed(2)}%`,
+                  }}
+                />
+                <Show when={step().state !== 'wait' && step().usual}>
+                  {(usual) => (
+                    <u
+                      style={{ left: at(step().start + usual()) }}
+                      title={`Usually ${took(usual())}`}
+                    />
+                  )}
+                </Show>
+              </span>
+              <span class="m">{lasted(step())}</span>
+            </Toggle>
           )}
         </For>
-      </section>
+      </ToggleGroup>
+      <Show when={shown()}>{(step) => props.children(step)}</Show>
     </Show>
   )
 }

@@ -17,7 +17,7 @@ import { useNavigate, useParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, lazy, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { pipelineTickets } from '../data/board'
+import { isGoing } from '../data/builds'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -32,26 +32,25 @@ import {
 import { workflowLine } from '../data/pipeline-setup'
 import { sendsEvents, trouble } from '../data/pipelines'
 import { session } from '../data/session'
-import { runMarks, runsLine } from '../data/strips'
-import { nowSeconds } from '../data/time'
+import { typicalRun } from '../data/pace'
+import { span } from '../data/time'
 import {
-  Board,
   Field,
   Page,
   Row,
   Section,
   Sheet,
-  Strip,
   Tabs,
-  Ticket,
   useOverlays,
   type Act,
+  type Fact,
   type MenuItem,
   type Tab,
 } from '../kit'
 import { BuildRow } from './build-row'
 import { PipelineSetup } from './pipeline-setup'
 import { RunBuild } from './run-build'
+import { RunsSection } from './runs-section'
 import {
   pinItem,
   useActionRunner,
@@ -66,8 +65,10 @@ const Secrets = lazy(() =>
   import('./secrets').then((module) => ({ default: module.Secrets })),
 )
 
-const RECENT = 5
+const RECENT = 8
 const KNOWN = 30
+/** Runs drawn beside the pipeline. */
+const RUNS = 20
 
 function Overview(props: {
   pipeline: Pipeline
@@ -196,10 +197,25 @@ function PipelinePage(props: {
       of: props.project.name,
       href: links.pipeline(props.project.id, pipeline().id),
     })
-  const marks = createMemo(() => runMarks(props.recentBuilds, nowSeconds()))
-  const tickets = createMemo(() =>
-    pipelineTickets(props.recentBuilds, nowSeconds()),
-  )
+  const facts = (): Array<Fact> => {
+    const builds = props.recentBuilds
+    const good = builds.find((build) => build.status === 'succeeded')
+    const typical = good && typicalRun(good, builds)
+    const ended = builds.filter(
+      (build) => !isGoing(build) && build.status !== 'canceled',
+    )
+    const passed = ended.filter((build) => build.status === 'succeeded')
+    return [
+      { label: 'Usually', value: typical && span(typical) },
+      {
+        label: 'Passed',
+        value: ended.length > 0 && `${passed.length} of ${ended.length}`,
+      },
+      { label: 'Builds', value: props.detail.build_count },
+    ].flatMap((fact) =>
+      fact.value ? [{ label: fact.label, value: fact.value }] : [],
+    )
+  }
   const menu = (): Array<MenuItem> =>
     edits()
       ? [
@@ -265,36 +281,9 @@ function PipelinePage(props: {
         { title: 'Pipelines', href: links.app(props.project.id) },
       ]}
       state={state()}
-      board={
-        <Show when={props.recentBuilds.length > 0}>
-          <Board
-            label="How it goes"
-            cells
-            foot={
-              <Strip
-                wide
-                name={`Last ${marks().length} builds`}
-                label={runsLine(props.recentBuilds)}
-                marks={marks()}
-              />
-            }
-          >
-            <For each={tickets()} keyed={(ticket) => ticket.id}>
-              {(ticket) => (
-                <Ticket
-                  state={ticket().state}
-                  share={ticket().share}
-                  big={ticket().big}
-                  small={ticket().small}
-                  title={ticket().title}
-                  meta={ticket().meta}
-                  href={ticket().href}
-                />
-              )}
-            </For>
-          </Board>
-        </Show>
-      }
+      about="Pipeline"
+      facts={facts()}
+      side={<RunsSection runs={props.recentBuilds} most={RUNS} />}
       action={action()}
       menu={menu()}
     >

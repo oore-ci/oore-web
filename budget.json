@@ -1,7 +1,6 @@
 {
   "runtime": [
-    "@fontsource-variable/figtree",
-    "@fontsource-variable/gabarito",
+    "@fontsource-variable/inter",
     "@fontsource-variable/jetbrains-mono",
     "@oore/client",
     "@solidjs/router",

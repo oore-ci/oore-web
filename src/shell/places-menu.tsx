@@ -1,4 +1,4 @@
-// A menu of places: the settings in the top bar, and everything that does
+// A menu of places: the settings in the sidebar, and everything that does
 // not fit in a phone's tabs. Loaded after the first paint.
 import { useLocation, useNavigate } from '@solidjs/router'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/solid/menu'
@@ -29,9 +29,7 @@ export default function PlacesMenu(props: {
       </MenuTrigger>
       <MenuContent align={props.icon ? 'end' : 'start'} sideOffset={6}>
         <For each={props.places} keyed={(place) => place.href}>
-          {(place) => (
-            <MenuItem value={place().href}>{place().title}</MenuItem>
-          )}
+          {(place) => <MenuItem value={place().href}>{place().title}</MenuItem>}
         </For>
       </MenuContent>
     </Menu>

@@ -58,11 +58,6 @@ export function Sentence(props: { parts: ReadonlyArray<Said> }) {
   )
 }
 
-/** The line of a log that says why, quoted under the row it explains. */
-export function Cause(props: { children: JSX.Element }) {
-  return <p class="quote">{props.children}</p>
-}
-
 /** A value people paste elsewhere: shown in mono with a copy button. */
 export function Copy(props: { value: string; label: string }) {
   const overlays = useOverlays()

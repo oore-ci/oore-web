@@ -19,7 +19,7 @@ export default function NotFound() {
       <Page title="Not found">
         <Empty
           title="Nothing lives at this address"
-          action={{ verb: 'Home', href: '/' }}
+          action={{ verb: 'Inbox', href: '/' }}
         />
       </Page>
     </Show>

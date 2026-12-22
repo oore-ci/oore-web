@@ -18,9 +18,7 @@ function PipelineRow(props: {
   const marks = createMemo(() => runMarks(props.runs, nowSeconds()))
   const wrong = () => trouble(props.pipeline)
   const meta = () =>
-    props.pipeline.enabled
-      ? triggers(props.pipeline, props.sendsEvents)
-      : 'Off'
+    props.pipeline.enabled ? triggers(props.pipeline, props.sendsEvents) : 'Off'
   /** How its newest build stands. */
   const state = () => {
     if (wrong()) return 'bad'
@@ -36,7 +34,11 @@ function PipelineRow(props: {
     <Row
       state={state()}
       title={props.pipeline.name}
-      meta={<Show when={wrong()} fallback={meta()}>{(what) => <Bad>{what()}</Bad>}</Show>}
+      meta={
+        <Show when={wrong()} fallback={meta()}>
+          {(what) => <Bad>{what()}</Bad>}
+        </Show>
+      }
       href={links.pipeline(props.pipeline.project_id, props.pipeline.id)}
       drawing={<Strip label={runsLine(props.runs)} marks={marks()} />}
       end={{ text: usually() }}

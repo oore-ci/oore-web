@@ -1,4 +1,4 @@
-// How this browser shows Oore: theme, desk, density, how times are written,
+// How this browser shows Oore: theme, accent, density, how times are written,
 // and whether single keys act. A preference changes how much you see, never
 // what is true. It lives in the browser and nowhere else.
 import { createSignal } from 'solid-js'
@@ -6,7 +6,7 @@ import * as v from 'valibot'
 
 const THEMES = ['system', 'light', 'dark'] as const
 const DENSITIES = ['comfortable', 'compact'] as const
-const DESKS = ['seafoam', 'fog', 'sand', 'slate'] as const
+const ACCENTS = ['blue', 'purple', 'pink', 'graphite'] as const
 const TIMES = ['relative', 'clock'] as const
 
 export type Theme = (typeof THEMES)[number]
@@ -16,11 +16,11 @@ const lookSchema = v.object({
   times: v.fallback(v.picklist(TIMES), 'relative'),
   /** Single-key shortcuts, such as `j` and `g` then `b`. */
   keys: v.fallback(v.boolean(), true),
-  /** The colour of the desk the sheets lie on. */
-  desk: v.fallback(v.picklist(DESKS), 'seafoam'),
-  /** What Home lists after what needs you. */
-  stores: v.fallback(v.boolean(), true),
-  latest: v.fallback(v.boolean(), true),
+  /** The colour of what is selected and of the way forward. */
+  accent: v.fallback(v.picklist(ACCENTS), 'blue'),
+  /** What the sidebar lists under its places. */
+  apps: v.fallback(v.boolean(), true),
+  machines: v.fallback(v.boolean(), true),
   /** This browser says when a build you started ends. */
   tells: v.fallback(v.boolean(), false),
 })
@@ -70,7 +70,7 @@ export { look, theme }
 function draw(next: Look): void {
   const { dataset } = document.documentElement
   dataset.density = next.density
-  dataset.desk = next.desk
+  dataset.accent = next.accent
   dataset.keys = next.keys ? 'on' : 'off'
 }
 
@@ -128,15 +128,15 @@ export const THEME_CHOICES = [
   { id: 'dark', title: 'Dark' },
 ] satisfies Array<{ id: Theme; title: string }>
 
-export const DESK_CHOICES = [
-  { id: 'seafoam', title: 'Seafoam' },
-  { id: 'fog', title: 'Fog' },
-  { id: 'sand', title: 'Sand' },
-  { id: 'slate', title: 'Slate' },
-] satisfies Array<{ id: Look['desk']; title: string }>
+export const ACCENT_CHOICES = [
+  { id: 'blue', title: 'Blue' },
+  { id: 'purple', title: 'Purple' },
+  { id: 'pink', title: 'Pink' },
+  { id: 'graphite', title: 'Graphite' },
+] satisfies Array<{ id: Look['accent']; title: string }>
 
-export const deskFrom = (text: string): Look['desk'] =>
-  DESKS.find((desk) => desk === text) ?? 'seafoam'
+export const accentFrom = (text: string): Look['accent'] =>
+  ACCENTS.find((accent) => accent === text) ?? 'blue'
 
 export const DENSITY_CHOICES = [
   { id: 'comfortable', title: 'Comfortable' },
@@ -148,11 +148,11 @@ export const TIME_CHOICES = [
   { id: 'clock', title: '14:05' },
 ] satisfies Array<{ id: Look['times']; title: string }>
 
-/** What Home lists after what needs you, each of which can be left out. */
-export const HOME_CHOICES = [
-  { id: 'stores', title: 'In the stores' },
-  { id: 'latest', title: 'Latest' },
-] satisfies Array<{ id: 'stores' | 'latest'; title: string }>
+/** What the sidebar lists under its places, each of which can be left out. */
+export const SIDE_CHOICES = [
+  { id: 'apps', title: 'Apps' },
+  { id: 'machines', title: 'Machines' },
+] satisfies Array<{ id: 'apps' | 'machines'; title: string }>
 
-export const homeSheets = (): Array<string> =>
-  HOME_CHOICES.filter((sheet) => look()[sheet.id]).map((sheet) => sheet.id)
+export const sideLists = (): Array<string> =>
+  SIDE_CHOICES.filter((list) => look()[list.id]).map((list) => list.id)

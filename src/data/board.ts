@@ -1,20 +1,13 @@
-// What the board says: a running build as a ticket with the time it has
-// left, a waiting one as a line of the queue, and a build's steps as ticks.
+// How a build goes, in words: the time a running one has left, a line for
+// the lists, and the sentences at the top of its page.
 import type { Build } from '@oore/client/models'
-import type { App, Ran, StateName, Waiting } from '../kit'
+import type { Ran, StateName } from '../kit'
 // The file itself, not the kit's index: this module also runs in tests.
 import { took } from '../kit/took'
-import {
-  appOf,
-  isGoing,
-  listState,
-  personOf,
-  type Verdict,
-} from './builds'
-import { links } from './links'
+import { buildName, isGoing, outcome, type Verdict } from './builds'
 import { ranFor, typicalRun } from './pace'
 import { stepState } from './steps'
-import { ago, clockTime, span } from './time'
+import { clockTime, span } from './time'
 
 const SECOND = 1000
 /** Less than this left is said as "Almost done". */
@@ -52,66 +45,65 @@ export function timeLeft(
   }
 }
 
-export interface Going extends Left {
-  id: string
-  state: StateName
-  app: App
-  title: string
-  meta: string
-  href: string
-}
-
-const pipelineOf = (build: Build) =>
-  [build.context?.pipeline_name, build.workflow].filter(Boolean).join(' · ')
-
-/** A build a runner works on, once it has begun. */
-export function going(
-  build: Build,
-  known: ReadonlyArray<Build>,
-  now: number,
-): Going {
-  const app = appOf(build)
-  return {
-    id: build.id,
-    state: 'run',
-    app,
-    title: build.commit_title ?? `Build #${build.build_number}`,
-    meta: [`${app.name} #${build.build_number}`, pipelineOf(build)]
-      .filter(Boolean)
-      .join(' · '),
-    href: links.build(build.id),
-    ...timeLeft(build.started_at ?? now, typicalRun(build, known), now),
-  }
-}
-
 /** Has a runner begun it? One that was only given out is still starting. */
 export const hasBegun = (build: Build): boolean =>
   build.started_at != null && isGoing(build)
 
 function waits(build: Build, now: number): string {
   if (build.status === 'assigned' || build.status === 'running') {
-    return 'Starting'
+    return 'starting'
   }
   if (build.runner_policy_block_reason) {
-    return `Blocked ${span(now - build.queued_at)}`
+    return `blocked for ${span(now - build.queued_at)}`
   }
-  if (build.approval?.state === 'pending') {
-    return `Approval ${span(now - build.approval.requested_at)}`
-  }
-  return `Queued ${span(now - build.queued_at)}`
+  if (build.approval?.state === 'pending') return 'waits for approval'
+  return `queued for ${span(now - build.queued_at)}`
 }
 
-/** A build that waits its turn, as one line. */
-export function waiting(build: Build, now: number): Waiting {
-  const state = listState(build)
-  return {
-    id: build.id,
-    state: state === 'run' ? 'wait' : state,
-    app: appOf(build),
-    title: `#${build.build_number} ${build.context?.pipeline_name ?? build.commit_title ?? ''}`.trim(),
-    text: waits(build, now),
-    href: links.build(build.id),
+const lower = (text: string) => `${text[0].toLowerCase()}${text.slice(1)}`
+
+export interface BuildLine {
+  /** "#147 Android, 4m left". */
+  text: string
+  /** How far a running one is, 0 to 1. */
+  share: number | undefined
+}
+
+/** The second line of a build in a list. */
+export function buildLine(
+  build: Build,
+  known: ReadonlyArray<Build>,
+  now: number,
+): BuildLine {
+  const pipeline = build.context?.pipeline_name
+  // A build without a message is named by its pipeline already.
+  const name = [
+    `#${build.build_number}`,
+    pipeline === buildName(build) ? undefined : pipeline,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  if (hasBegun(build)) {
+    const left = timeLeft(
+      build.started_at ?? now,
+      typicalRun(build, known),
+      now,
+    )
+    const how =
+      left.share === undefined ? `${left.big} so far` : lower(left.big)
+    return { text: `${name}, ${how}`, share: left.share }
   }
+  if (isGoing(build)) {
+    return { text: `${name}, ${waits(build, now)}`, share: undefined }
+  }
+  const lasted = ranFor(build)
+  const how =
+    build.status === 'succeeded'
+      ? lasted === undefined
+        ? 'passed'
+        : `passed in ${span(lasted)}`
+      : lower(outcome(build, now).bad ?? outcome(build, now).rest)
+  return { text: `${name}, ${how}`, share: undefined }
 }
 
 /** A build's steps with the share of its time each one took. */
@@ -124,183 +116,69 @@ export function ran(build: Build): Array<Ran> {
   })
 }
 
-export interface News {
-  by: string
-  /** "pushed", "built", "ran", "canceled". */
-  did: string
-  /** What follows the build: "in 16m", "which failed". */
-  how: string
-  at: number
-}
-
-/** A build as a sentence about the person who started it. */
-export function news(build: Build): News {
-  const by = personOf(build) ?? 'Oore'
-  const at = build.finished_at ?? build.started_at ?? build.queued_at
-  if (isGoing(build)) return { by, did: 'started', how: '', at }
-  const lasted = ranFor(build)
-  switch (build.status) {
-    case 'succeeded':
-      return {
-        by,
-        did: 'built',
-        how: lasted === undefined ? '' : `in ${span(lasted)}`,
-        at,
-      }
-    case 'canceled':
-      return { by, did: 'ran', how: 'which was canceled', at }
-    default:
-      return { by, did: 'ran', how: 'which failed', at }
-  }
-}
-
-export interface Hero {
+export interface Told {
   state: StateName
   share: number | undefined
-  /** Inside the dial. */
-  big: string
-  small: string | undefined
+  /** "Failed at Rehearse App Store", "Passed in 16m". */
   title: string
+  /** The sentence under it. */
   why: string | undefined
-  facts: Array<string>
-}
-
-const MINUTE = 60
-
-/** "8m" over "16s": how long it took, as a dial has room for it. */
-function inDial(seconds: number) {
-  return seconds < MINUTE
-    ? { big: span(seconds), small: undefined }
-    : {
-        big: span(seconds),
-        small: `${String(Math.round(seconds) % MINUTE).padStart(2, '0')}s`,
-      }
+  /** "12m, usually 15m". */
+  took: string | undefined
 }
 
 /**
- * How one build stands, for the board of its page. `said` is its verdict in
- * words, `cause` the line of its log that explains it, and `extra` what else
- * is known: its last pass, its files.
+ * How one build stands, for the top of its page. `said` is its verdict in
+ * words, and `cause` what explains it.
  */
-export function hero(
+export function stands(
   build: Build,
   said: Verdict,
   typical: number | undefined,
   cause: string | undefined,
-  extra: ReadonlyArray<string>,
   now: number,
-): Hero {
-  const usually = typical ? [`usually ${took(typical * SECOND)}`] : []
+): Told {
+  const usually = typical ? `usually ${span(typical)}` : undefined
   if (hasBegun(build)) {
     const left = timeLeft(build.started_at ?? now, typical, now)
-    const [big, ...rest] = left.big.split(' ')
+    const known = left.share !== undefined && left.share < 1
     return {
       state: 'run',
       share: left.share,
-      big: left.big === 'Almost done' ? '…' : big,
-      small: rest.join(' ') || 'so far',
-      title: left.big === 'Almost done' ? left.big : 'Building',
-      why:
-        left.share !== undefined && left.share < 1
-          ? `Ready ${left.small}`
-          : left.small === 'so far'
-            ? undefined
-            : `Longer than usual`,
-      facts: [
-        `${took(Math.max(0, now - (build.started_at ?? now)) * SECOND)} so far`,
-        ...usually,
-        ...extra,
-      ],
+      title: known ? `Building, ${lower(left.big)}` : 'Building',
+      why: known ? `Ready ${left.small}` : undefined,
+      took: [`${span(now - (build.started_at ?? now))} so far`, usually]
+        .filter(Boolean)
+        .join(', '),
     }
   }
   if (isGoing(build)) {
     return {
       state: said.is,
       share: undefined,
-      big: span(now - (build.approval?.requested_at ?? build.queued_at)),
-      small: 'waiting',
       title: said.text,
-      why: said.is === 'wait' ? said.meta : undefined,
-      facts: [...usually, ...extra],
+      why:
+        said.is === 'need'
+          ? `Asked ${span(now - (build.approval?.requested_at ?? build.queued_at))} ago`
+          : said.meta,
+      took: usually,
     }
   }
-  const lasted = ranFor(build) ?? 0
-  const when = ago(now - (build.finished_at ?? build.updated_at))
-  if (build.status === 'succeeded') {
-    return {
-      state: 'ok',
-      share: undefined,
-      ...inDial(lasted),
-      title: 'Passed',
-      why: cause,
-      facts: [when, ...usually, ...extra],
-    }
-  }
+  const lasted = ranFor(build)
+  const ranTo = [
+    lasted === undefined ? undefined : took(lasted * SECOND),
+    usually,
+  ]
+    .filter(Boolean)
+    .join(', ')
   return {
     state: said.is,
-    share: typical ? Math.min(1, lasted / typical) : undefined,
-    big: span(lasted),
-    small: typical ? `of ${span(typical)}` : undefined,
-    title: said.text,
+    share: undefined,
+    title:
+      build.status === 'succeeded' && lasted !== undefined
+        ? `Passed in ${span(lasted)}`
+        : said.text,
     why: cause,
-    facts: [`${took(lasted * SECOND)} in`, when, ...extra],
+    took: ranTo || undefined,
   }
-}
-
-/**
- * How one pipeline goes: what runs now, how its newest build ended, how long
- * one takes and how many pass.
- */
-export function pipelineTickets(
-  builds: ReadonlyArray<Build>,
-  now: number,
-): Array<Going> {
-  const newest = builds.find((build) => !isGoing(build))
-  const good = builds.find((build) => build.status === 'succeeded')
-  const typical = good && typicalRun(good, builds)
-  const ended = builds.filter(
-    (build) => !isGoing(build) && build.status !== 'canceled',
-  )
-  const passed = ended.filter((build) => build.status === 'succeeded')
-  const app = builds[0] && appOf(builds[0])
-  if (!app) return []
-  const running = builds
-    .filter(hasBegun)
-    .slice(0, 1)
-    .map((build) => going(build, builds, now))
-  return [
-    ...running,
-    ...(newest
-      ? [
-          {
-            id: newest.id,
-            state: listState(newest),
-            app,
-            share: undefined,
-            big: newest.status === 'succeeded' ? 'Passed' : 'Failed',
-            small: ago(now - (newest.finished_at ?? newest.updated_at)),
-            title: newest.commit_title ?? `Build #${newest.build_number}`,
-            meta: [`#${newest.build_number}`, personOf(newest)]
-              .filter(Boolean)
-              .join(' · '),
-            href: links.build(newest.id),
-          },
-        ]
-      : []),
-    ...(typical && ended.length > 0
-      ? [
-          {
-            id: 'usual',
-            state: 'rollout' as const,
-            app,
-            share: passed.length / ended.length,
-            big: `${Math.round((passed.length / ended.length) * 100)}%`,
-            small: 'passed',
-            title: `Usually ${took(typical * SECOND)}`,
-            meta: `${ended.length} builds in ${span(now - (ended.at(-1)?.queued_at ?? now))}`,
-            href: '',
-          },
-        ]
-      : []),
-  ]
 }

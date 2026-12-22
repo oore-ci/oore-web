@@ -1,9 +1,5 @@
 // Tester groups: the people a build is sent to in one go.
-import type {
-  TesterGroup,
-  TesterGroupRequest,
-  User,
-} from '@oore/client/models'
+import type { TesterGroup, TesterGroupRequest, User } from '@oore/client/models'
 
 export interface GroupEdit {
   /** The group being changed; absent for a new one. */

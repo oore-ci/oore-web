@@ -3,7 +3,6 @@ import type {
   Build,
   Pipeline,
   ProjectDetailResponse,
-  Release,
 } from '@oore/client/models'
 import {
   getProjectOptions,
@@ -22,26 +21,28 @@ import { useAppActions } from '../data/app-actions'
 import { buildsIn, can, manages, seesEveryApp } from '../data/permissions'
 import { startable } from '../data/run-build'
 import { session } from '../data/session'
+import { since } from '../data/time'
 import { useNeeds } from '../data/use-needs'
 import {
   Field,
   Page,
   Section,
   Sheet,
-  Split,
   Tabs,
   useOverlays,
   type Act,
+  type Fact,
   type MenuItem,
   type Tab,
 } from '../kit'
 import { AddPipeline } from './add-pipeline'
 import { AppCover } from './app-cover'
 import { Pipelines } from './app-pipelines'
-import { AppLine, AppReleases } from './app-releases'
+import { AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
+import { InStores } from './in-stores'
 import { NeedsSection } from './needs-section'
 import { RunBuild } from './run-build'
 import {
@@ -58,7 +59,7 @@ const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
 )
 
-const RECENT = 5
+const RECENT = 8
 /** Enough for a strip of each pipeline an app usually has. */
 const KNOWN = 100
 const RELEASES = 200
@@ -112,7 +113,6 @@ function Overview(props: {
   detail: ProjectDetailResponse
   pipelines: Array<Pipeline>
   recent: Array<Build>
-  releases: Array<Release>
   /** Offered where the app has no pipeline yet. */
   add: Act | undefined
 }) {
@@ -126,20 +126,13 @@ function Overview(props: {
       : undefined
   return (
     <>
-      <AppLine releases={props.releases} />
-      <Split
-        even
-        side={
-          <Pipelines
-            app={project()}
-            pipelines={props.pipelines}
-            builds={props.recent}
-            add={props.add}
-          />
-        }
-      >
-        <NeedsSection needs={needs()} local />
-      </Split>
+      <NeedsSection needs={needs()} />
+      <Pipelines
+        app={project()}
+        pipelines={props.pipelines}
+        builds={props.recent}
+        add={props.add}
+      />
       <Show when={props.recent.length > 0}>
         <Section title="Recent builds" all={allBuilds()}>
           <For each={props.recent.slice(0, RECENT)} keyed={(build) => build.id}>
@@ -172,10 +165,20 @@ function AppPage(props: { data: AppData }) {
   const [tab, setTab] = useTabParam(TABS, 'overview', 'tab', [
     ['environments', 'releases'],
   ])
-  const meta = () =>
-    [project().repository_full_name, project().default_branch]
-      .filter(Boolean)
-      .join(' · ')
+  const facts = (): Array<Fact> =>
+    [
+      { label: 'Code', value: project().repository_full_name },
+      { label: 'Branch', value: project().default_branch },
+      { label: 'Pipelines', value: pipelines().length || undefined },
+      { label: 'Builds', value: detail().build_count || undefined },
+      {
+        label: 'Built',
+        value:
+          props.data.recent()[0] && since(props.data.recent()[0].queued_at),
+      },
+    ].flatMap((fact) =>
+      fact.value ? [{ label: fact.label, value: fact.value }] : [],
+    )
   const builds = () =>
     can(session().role, 'builds:write') || buildsIn(detail().current_user_role)
   const runs = () => builds() && startable(pipelines()).length > 0
@@ -253,7 +256,7 @@ function AppPage(props: { data: AppData }) {
         ]
       : []),
     {
-      title: 'Change cover',
+      title: 'Change icon',
       onAct: () => {
         setCovering(true)
       },
@@ -275,7 +278,6 @@ function AppPage(props: { data: AppData }) {
           detail={detail()}
           pipelines={pipelines()}
           recent={props.data.recent()}
-          releases={props.data.releases()}
           add={
             builds()
               ? { verb: 'Add pipeline', onAct: () => setAddingPipeline(true) }
@@ -315,7 +317,9 @@ function AppPage(props: { data: AppData }) {
     <Page
       title={project().name}
       cover={{ id: project().id, name: project().name }}
-      meta={meta()}
+      about="App"
+      facts={facts()}
+      side={<InStores releases={props.data.releases()} />}
       state={freeze.state()}
       action={action()}
       menu={menu()}

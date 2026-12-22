@@ -200,6 +200,8 @@ export function timeline(
   startedAt: number | undefined,
   nowSeconds: number,
   usual: ReadonlyArray<UsualStep> = [],
+  /** Steps that have not run yet follow the one that runs. */
+  going = true,
 ): Array<Step> {
   const origin =
     startedAt ??
@@ -223,7 +225,7 @@ export function timeline(
       state: stepState(step.status),
       start,
       duration,
-      usual: step.status === 'running' ? usually : undefined,
+      usual: usually,
     }
   })
   // The one that runs has its usual length ahead of it, or is over it.
@@ -231,7 +233,7 @@ export function timeline(
   const now = usual.find((step) => step.name === steps[running]?.name)
   if (now) end = Math.max(end, begun[running].start + now.duration)
   const names = usual.map((step) => step.name)
-  const ahead = usual
+  const ahead = (going ? usual : [])
     .filter((step) => !steps.some((each) => each.name === step.name))
     .map((step): Step => {
       const start = end

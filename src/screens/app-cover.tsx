@@ -1,18 +1,24 @@
-// The cover an app wears in this browser: its colour and its drawing. It
+// The icon an app wears in this browser: its colour and its picture. It
 // changes as it is picked, on the page behind the sheet too.
-import { ART_CHOICES, HUE_CHOICES, hueFrom, setCover } from '../data/covers'
-import { coverOf, Field, Row, Sheet, type App } from '../kit'
+import {
+  ART_CHOICES,
+  artFrom,
+  HUE_CHOICES,
+  hueFrom,
+  setCover,
+} from '../data/covers'
+import { coverLook, Field, Row, Sheet, type App } from '../kit'
 
 export function AppCover(props: {
   app: App
   open: boolean
   onClose: () => void
 }) {
-  const look = () => coverOf(props.app.id)
+  const look = () => coverLook(props.app)
   return (
     <Sheet
       open={props.open}
-      title="Cover"
+      title="Icon"
       verb="Done"
       onClose={() => props.onClose()}
       onDone={() => props.onClose()}
@@ -25,15 +31,18 @@ export function AppCover(props: {
         options={HUE_CHOICES}
         onChange={(id) => {
           const hue = hueFrom(id)
-          if (hue) setCover(props.app.id, { hue })
+          if (hue) setCover(props.app, { hue })
         }}
       />
       <Field
         kind="select"
-        label="Drawing"
-        value={String(look().art)}
+        label="Picture"
+        value={look().art}
         options={ART_CHOICES}
-        onChange={(id) => setCover(props.app.id, { art: Number(id) })}
+        onChange={(id) => {
+          const art = artFrom(id)
+          if (art) setCover(props.app, { art })
+        }}
       />
     </Sheet>
   )

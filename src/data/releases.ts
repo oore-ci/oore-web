@@ -6,7 +6,7 @@ import type {
   ReleaseHistoryEntry,
   ReleaseState,
 } from '@oore/client/models'
-import type { StateName } from '../kit'
+import type { StateName, Stop } from '../kit'
 import { span } from './time'
 
 const STATE = {
@@ -568,47 +568,111 @@ function lower(text: string): string {
     : `${text[0].toLowerCase()}${text.slice(1)}`
 }
 
-/** A release on its way, as a ticket: what a person asks first, and next. */
-export function releaseTicket(r: Release, now: number) {
-  const next = nextStep(r, now)
-  if (isStaged(r)) {
-    return {
-      big: percent(r.rollout_fraction),
-      small: r.state === 'rolling' ? lower(next) : lower(STATE[r.state]),
-    }
+/** Where a release is, as a list has room for it: "Google Play". */
+export function placeOf(r: Pick<Release, 'store' | 'track'>): string {
+  if (r.store === 'app_store') return destination(r).replace(' ·', '')
+  return r.track === 'production' ? 'Google Play' : trackTitle(r)
+}
+
+const OPEN_TO = new Map([
+  ['app_store', 'is live'],
+  ['production', 'is live'],
+])
+
+/** What a release does now, after its version. */
+function doing(r: Release): string {
+  const share = percent(r.rollout_fraction)
+  if (r.state === 'halted') return `stopped at ${share}`
+  if (r.state === 'paused') return `paused at ${share}`
+  if (r.state === 'complete') {
+    const live = OPEN_TO.get(r.track)
+    if (live) return live
+    return r.store === 'app_store'
+      ? 'is on TestFlight'
+      : `is in ${PLAY_TRACK.get(r.track) ?? r.track}`
   }
+  if (r.state === 'rejected') return 'was rejected'
+  if (r.state === 'failed') return 'did not go out'
+  if (r.state === 'blocked') return 'is blocked'
+  if (storeError(r)) return 'needs attention'
+  if (r.awaiting_approval) return 'waits for approval'
+  if (r.state === 'rolling') return `is with ${share} of users`
+  if (r.state === 'approved') return 'is approved'
+  return r.state === 'in_review'
+    ? 'is in review'
+    : `is ${lower(STATE[r.state])}`
+}
+
+/** A release as a sentence, and what else matters about it. */
+export function releaseSays(r: Release, now: number) {
+  const crashes = crashLine(r)?.split(',')[0]
+  const next =
+    r.state === 'halted'
+      ? crashes && `crash rate ${crashes}`
+      : r.state === 'complete'
+        ? undefined
+        : lower(nextStep(r, now))
   return {
-    big: stateLabel(r),
-    small:
-      r.state === 'in_review' && r.typical_review_seconds
-        ? `usually ${soon(now + r.typical_review_seconds, now).slice(3)}`
-        : undefined,
+    title: `${r.version_name ?? 'A build'} ${doing(r)}`,
+    meta: [placeOf(r), next].filter(Boolean).join(', '),
   }
+}
+
+const HOUR = 3600
+
+/** A release's way to everyone, a stop for each step it takes. */
+export function stopsOf(r: Release, now: number): Array<Stop> {
+  const held = r.state === 'halted' || r.state === 'paused'
+  const since = held ? '' : span(now - r.updated_at)
+  if (held || r.state === 'rolling') {
+    const shares = [
+      ...new Set([...(r.policy.steps ?? []), r.rollout_fraction, 1]),
+    ].toSorted((a, b) => a - b)
+    let ahead = -1
+    return shares.map((share) => {
+      const title = percent(share)
+      if (share < r.rollout_fraction) return { title, is: 'done' }
+      if (share === r.rollout_fraction) {
+        return {
+          title,
+          is: held ? 'held' : 'now',
+          note: held ? STATE[r.state] : `Now, ${since}`,
+        }
+      }
+      ahead += 1
+      const at =
+        !held && r.next_step_at && r.auto_rollout !== false
+          ? r.next_step_at + ahead * (r.policy.interval_hours ?? 0) * HOUR
+          : undefined
+      return { title, is: 'next', note: at ? soon(at, now) : undefined }
+    })
+  }
+  const tests = r.store === 'app_store' && r.track !== 'app_store'
+  const names = tests
+    ? ['Sent', 'Processed', 'With testers']
+    : ['Sent', 'Reviewed', 'Live']
+  const at =
+    r.state === 'complete'
+      ? names.length
+      : r.state === 'uploading' || r.state === 'failed'
+        ? 0
+        : r.state === 'approved'
+          ? 2
+          : 1
+  const bad = releaseState(r) === 'bad'
+  return names.map((title, index) =>
+    index < at
+      ? { title, is: 'done' }
+      : index > at
+        ? { title, is: 'next' }
+        : {
+            title,
+            is: bad ? 'held' : 'now',
+            note: bad ? stateLabel(r) : since,
+          },
+  )
 }
 
 /** Stopped until a person does something about it. */
 export const isStopped = (r: Release): boolean =>
   releaseState(r) === 'bad' || r.state === 'paused'
-
-const counted = (count: number, what: string) =>
-  count > 0 ? `${count} ${what}` : ''
-
-/** "2 rolling out · 1 in review · 2 stopped". */
-export function releasesLine(
-  releases: ReadonlyArray<Release>,
-): string | undefined {
-  const moving = releases.filter(isLive)
-  const stopped = moving.filter((r) => releaseState(r) === 'bad')
-  const going = moving.filter((r) => !stopped.includes(r))
-  const rolling = going.filter((r) => r.state === 'rolling').length
-  const reviewed = going.filter((r) => r.state === 'in_review').length
-  return (
-    [
-      counted(rolling, 'rolling out'),
-      counted(reviewed, 'in review'),
-      counted(stopped.length, 'stopped'),
-    ]
-      .filter(Boolean)
-      .join(' · ') || undefined
-  )
-}

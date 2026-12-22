@@ -37,16 +37,15 @@ import { links } from '../data/links'
 import { periodMarks } from '../data/strips'
 import { since } from '../data/time'
 import {
-  Board,
   Empty,
   Meter,
   Page,
   Row,
+  Runs,
   Section,
   Strip,
   Table,
   Tabs,
-  Ticket,
   type Column,
   type Picked,
 } from '../kit'
@@ -307,33 +306,20 @@ export default function Insights() {
     <Page
       title="Insights"
       picks={picks()}
-      board={
-        <Board
-          label="The period in numbers"
-          cells
-          foot={
-            <Strip
-              wide
-              name={periodTitle(latest(days))}
-              label={insights.isSuccess ? failedLine(insights.data) : ''}
-              marks={marks()}
-            />
-          }
-        >
-          <For each={figures()} keyed={(figure) => figure.title}>
-            {(figure) => (
-              <Ticket
-                state={figure().share === undefined ? 'none' : 'rollout'}
-                share={figure().share}
-                big={figure().big}
-                small={figure().small}
-                title={figure().title}
-              />
-            )}
-          </For>
-        </Board>
-      }
+      about="Builds"
+      facts={figures().map((figure) => ({
+        label: figure.title,
+        value: [figure.big, figure.small].filter(Boolean).join(', '),
+      }))}
     >
+      <Section
+        title={periodTitle(latest(days))}
+        aside={insights.isSuccess ? failedLine(insights.data) : undefined}
+      >
+        <Runs>
+          <Strip wide label="" marks={marks()} />
+        </Runs>
+      </Section>
       <Tabs
         label="Insights"
         value={tab()}

@@ -75,6 +75,7 @@ function ApprovalPage(props: { request: ApprovalRequest }) {
         text: statusLabel(request()),
         meta: waitsFor(),
       }}
+      about="Request"
       facts={facts()}
       action={action()}
       menu={menu()}

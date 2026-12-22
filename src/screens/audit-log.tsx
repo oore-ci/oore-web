@@ -185,8 +185,7 @@ export default function AuditLog() {
           label: 'Person',
           value: actor() ?? ANYONE,
           options: anyone(),
-          onChange: (id) =>
-            setSearch({ by: id === ANYONE ? undefined : id }),
+          onChange: (id) => setSearch({ by: id === ANYONE ? undefined : id }),
         },
       ]}
     >

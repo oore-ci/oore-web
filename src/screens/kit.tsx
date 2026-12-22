@@ -203,19 +203,17 @@ function Timeline() {
   return (
     <>
       <Steps steps={sampleSteps} open={open()} onOpen={setOpen}>
-        {(step, fold) => (
+        {(step) => (
           <Log
             of={step().id}
             title={step().title}
             state={step().state}
-            took={took(step().duration)}
             cause={
               step().state === 'bad'
                 ? 'Unresolved reference: shareSheet'
                 : undefined
             }
             lines={sampleLines}
-            onFold={fold}
           />
         )}
       </Steps>

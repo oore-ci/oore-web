@@ -24,7 +24,7 @@ import { session } from '../data/session'
 import { useFind } from '../data/use-find'
 import { Key } from '../kit/button'
 import { Cover } from '../kit/cover'
-import { Dial } from '../kit/dial'
+import { State } from '../kit/state'
 import { onScreen } from '../kit/on-screen'
 import { placesFor, settingsFor, wallFor } from './places'
 
@@ -167,11 +167,7 @@ function useCommands(typed: () => string, onKeys: () => void) {
   return groups
 }
 
-function Bar(props: {
-  words: string
-  onDone: () => void
-  onKeys: () => void
-}) {
+function Bar(props: { words: string; onDone: () => void; onKeys: () => void }) {
   const navigate = useNavigate()
   // What the button that opened it already typed: "Run ".
   const [typed, setTyped] = createSignal(untrack(() => props.words))
@@ -208,7 +204,7 @@ function Bar(props: {
                       {(app) => <Cover app={app()} />}
                     </Show>
                     <Show when={item().is}>
-                      {(state) => <Dial is={state()} />}
+                      {(state) => <State is={state()} />}
                     </Show>
                     <span>{item().title}</span>
                     <Show when={item().of}>

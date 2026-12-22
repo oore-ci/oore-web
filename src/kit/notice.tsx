@@ -3,7 +3,7 @@
 // be dismissed: it leaves when the state does.
 import { Show } from 'solid-js'
 import { ActButton, type Act } from './button'
-import { Dial } from './dial'
+import { State } from './state'
 
 export interface Blocker {
   is: 'bad' | 'need'
@@ -15,7 +15,7 @@ export interface Blocker {
 export function Notice(props: { blocker: Blocker }) {
   return (
     <div class="notice" role="alert">
-      <Dial is={props.blocker.is} />
+      <State is={props.blocker.is} />
       <span class={{ bad: props.blocker.is === 'bad' }}>
         {props.blocker.title}
       </span>

@@ -109,19 +109,6 @@ export function sendsLine(request: Pick<ApprovalRequest, 'request_body'>) {
   return parts.length > 0 ? parts.join(' · ') : undefined
 }
 
-/** Who answers for the call, and how long there is to decide. */
-export function askedBy(request: ApprovalRequest, nowSeconds: number): string {
-  return `${request.requested_by_email} · ${settled(request, nowSeconds)}`
-}
-
-/** The call itself, the way a log quotes it. */
-export function callLine(
-  request: Pick<ApprovalRequest, 'method' | 'path' | 'request_body'>,
-): string {
-  const sent = sendsLine(request)
-  return [`${request.method} ${request.path}`, sent].filter(Boolean).join('\n')
-}
-
 /** What the call answered once it ran, as the lines of a log. */
 export function answered(request: Pick<ApprovalRequest, 'result'>) {
   const body = request.result?.body

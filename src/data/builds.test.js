@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  buildName,
   byDay,
   filesStay,
-  homeLine,
   inProgress,
   listState,
   outcome,
@@ -58,14 +58,14 @@ test('the workload line leaves out what is zero', () => {
       { running: 2, waiting: 4, awaiting_approval: 0 },
       { online_total: 2, total: 4, runners: [] },
     ),
-    '2 running · 4 queued · 2 of 4 runners online',
+    '2 building · 4 waiting · 2 of 4 runners online',
   )
   assert.equal(
     workload(
       { running: 0, waiting: 0, awaiting_approval: 1 },
       { online_total: 1, total: 1, runners: [] },
     ),
-    '1 waiting for approval · 1 of 1 runner online',
+    '1 for approval · 1 of 1 runner online',
   )
   assert.equal(
     workload({ running: 0, waiting: 0, awaiting_approval: 0 }, undefined),
@@ -154,18 +154,13 @@ test('a finished row ends with how it went', () => {
   assert.equal(listState(build({ approval: { state: 'pending' } })), 'need')
 })
 
-test('home always says something: quiet is an answer', () => {
-  const runners = { total: 2, online_total: 2 }
-  assert.equal(homeLine(undefined, undefined, 0), 'All quiet')
+test('a list names a build by its commit, or by its pipeline', () => {
+  const context = { pipeline_name: 'Android Release' }
   assert.equal(
-    homeLine(undefined, runners, 0),
-    'All quiet · 2 of 2 runners online',
+    buildName(build({ commit_title: 'Add Hindi', context })),
+    'Add Hindi',
   )
-  assert.equal(
-    homeLine({ running: 1 }, runners, 0),
-    '1 running · 2 of 2 runners online',
-  )
-  assert.equal(homeLine(undefined, undefined, 2), '2 rolling out')
+  assert.equal(buildName(build({ context })), 'Android Release')
 })
 
 test('a list of builds is split into days, in its own order', () => {

@@ -3,9 +3,16 @@
 // the screen fills in its address here, and every row that names it lights
 // up at once.
 const REPAIRS = ['/settings/sources', '/settings/runners']
+/** What the inbox can open beside its own list. */
+const OPENS = /^\/(?=(?:builds|releases|approvals)\/[^/?]+(?:\?|$))/
 
 export const links = {
   home: (): string => '/',
+  /** The same thing, opened beside the inbox when that is where you are. */
+  beside: (path: string, href: string): string =>
+    path === '/' || path.startsWith('/inbox/')
+      ? href.replace(OPENS, '/inbox/')
+      : href,
   build: (buildId: string): string => `/builds/${buildId}`,
   builds: (): string => '/builds',
   buildsBetween: (from: number, to: number): string =>

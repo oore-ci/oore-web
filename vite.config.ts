@@ -2,10 +2,10 @@ import solid from '@solidjs/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
 
 /**
- * Every page is set in two font files. Asking for them in the page itself
- * saves the wait for the stylesheet that names them.
+ * Every page is set in one font file. Asking for it in the page itself
+ * saves the wait for the stylesheet that names it.
  */
-const FONTS = /(?:figtree|gabarito)-latin-wght-normal-.*\.woff2$/
+const FONTS = /inter-latin-wght-normal-.*\.woff2$/
 
 function preloadFonts(): Plugin {
   return {

@@ -1,17 +1,25 @@
-// Kit: Page. A title, at most one primary action, the board if the page has
-// one, and sheets.
+// Kit: Page. A bar with where you are and what you can do, the work under it,
+// and beside that a column of what is known.
 import type { JSX } from '@solidjs/web'
-import { children, createMemo, For, lazy, Loading, onSettled, Show } from 'solid-js'
-import { ActButton, Button, Key, type Act } from './button'
+import {
+  children,
+  createMemo,
+  For,
+  lazy,
+  Loading,
+  onSettled,
+  Show,
+} from 'solid-js'
+import { ActButton, Button, type Act } from './button'
 import { Cover, type App } from './cover'
-import { Dial, type StateName } from './dial'
+import { State, type StateName } from './state'
 import { Facts } from './facts'
 import type { Option } from './field'
 import { Icon } from './icon'
 import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
+import { useBack } from './browse'
 import { putOnScreen, type OnScreen, type PageAct } from './on-screen'
-import { Split } from './split'
 
 export interface Crumb {
   title: string
@@ -40,19 +48,19 @@ const APP = /^\/apps\/[^/?]+(?:\?.*)?$/
 /** What is known about the page's thing, a value beside each name. */
 export function Values(props: { title?: string; facts: ReadonlyArray<Fact> }) {
   return (
-    <section class="sheet">
+    <section class="part">
       <Show when={props.title}>
-        <div class="sheet-head">
+        <div class="part-head">
           <h2>{props.title}</h2>
         </div>
       </Show>
       <dl class="values">
         <For each={props.facts} keyed={(fact) => fact.label}>
           {(fact) => (
-            <>
+            <div>
               <dt>{fact().label}</dt>
               <dd>{fact().value}</dd>
-            </>
+            </div>
           )}
         </For>
       </dl>
@@ -67,22 +75,20 @@ export function Page(props: {
   /** How far along the thing is, for the tab: "62%". */
   progress?: string
   crumbs?: Array<Crumb>
-  /** The app the page is about: its cover stands beside the title. */
+  /** The app the page is about: its icon stands beside the title. */
   cover?: App
   /** Counts and values that describe the page, such as "2 running". */
   meta?: string
   state?: { is: StateName; text: string; meta?: string }
-  /** What the sheet of facts is headed by, such as a version. */
+  /** What the facts are headed by: "Build". */
   about?: string
   facts?: Array<Fact>
   /** The things before and after this one. `[` and `]` follow them. */
   beside?: { prev?: Crumb; next?: Crumb }
-  /** The Board. Lists and forms have none. */
-  board?: JSX.Element
-  /** The right column, under the facts. */
+  /** The one sentence that explains the title. */
+  why?: string
+  /** What else is known, under the facts: sections of short rows. */
   side?: JSX.Element
-  /** Both columns hold work, so they are nearly as wide. */
-  even?: boolean
   /** What the page is narrowed to: a period, an app. */
   picks?: ReadonlyArray<Picked>
   action?: Act
@@ -127,73 +133,75 @@ export function Page(props: {
   onSettled(() => putOnScreen(screen))
   const facts = () => (props.facts?.length ? props.facts : undefined)
   const side = children(() => props.side)
-  const sided = () =>
-    side.toArray().some(Boolean) || facts() !== undefined
+  const sided = () => side.toArray().some(Boolean) || facts() !== undefined
+  /** A thing's title stands over the work; a list's is in the bar. */
+  const thing = () => (props.crumbs?.length ?? 0) > 0
+  const back = useBack()
   return (
     <div class="page">
-      <header class="head">
-        <div class="pid">
-          <Show when={props.cover}>
-            {(app) => <Cover app={app()} size="xl" />}
-          </Show>
-          <div>
-            <Show when={props.crumbs?.length}>
-              <nav class="crumbs" aria-label="Breadcrumb">
-                <For each={props.crumbs} keyed={false}>
-                  {(crumb, index) => (
-                    <>
-                      <Show when={index > 0}>
-                        <span aria-hidden="true">/</span>
-                      </Show>
-                      <Show when={crumb().app}>
-                        {(app) => <Cover app={app()} size="s" />}
-                      </Show>
-                      <Show
-                        when={crumb().href}
-                        fallback={<span>{crumb().title}</span>}
-                      >
-                        <a href={crumb().href}>{crumb().title}</a>
-                      </Show>
-                    </>
-                  )}
-                </For>
-              </nav>
-            </Show>
-            <div class={['say', { under: props.cover !== undefined }]}>
-              <h1 class={{ thing: (props.crumbs?.length ?? 0) > 0 }}>
-                {props.title}
-              </h1>
+      <header class="strip">
+        <Show when={back()}>
+          {(href) => (
+            <a class="btn q icon back" href={href()} aria-label="Back">
+              <Icon name="left" />
+            </a>
+          )}
+        </Show>
+        <Show
+          when={thing()}
+          fallback={
+            <div class="where">
+              <Show when={props.cover}>
+                {(app) => <Cover app={app()} size="s" />}
+              </Show>
+              <h1>{props.title}</h1>
               <Facts of={props.meta?.split(' · ')} />
             </div>
-          </div>
-        </div>
+          }
+        >
+          <nav class="where" aria-label="Breadcrumb">
+            <For each={props.crumbs} keyed={false}>
+              {(crumb) => (
+                <>
+                  <Show when={crumb().app}>
+                    {(app) => <Cover app={app()} size="s" />}
+                  </Show>
+                  <Show
+                    when={crumb().href}
+                    fallback={<span>{crumb().title}</span>}
+                  >
+                    <a href={crumb().href}>{crumb().title}</a>
+                  </Show>
+                </>
+              )}
+            </For>
+          </nav>
+        </Show>
         <div class="acts">
           <Show when={props.beside?.prev ?? props.beside?.next}>
             <span class="beside">
               <Show when={props.beside?.prev}>
                 {(prev) => (
                   <a
-                    class="btn"
+                    class="btn q icon"
                     rel="prev"
                     href={prev().href}
                     aria-label={`Previous, ${prev().title}`}
+                    title={prev().title}
                   >
                     <Icon name="left" />
-                    {prev().title}
-                    <Key of="[" />
                   </a>
                 )}
               </Show>
               <Show when={props.beside?.next}>
                 {(next) => (
                   <a
-                    class="btn"
+                    class="btn q icon"
                     rel="next"
                     href={next().href}
                     aria-label={`Next, ${next().title}`}
+                    title={next().title}
                   >
-                    <Key of="]" />
-                    {next().title}
                     <Icon name="right" />
                   </a>
                 )}
@@ -231,33 +239,43 @@ export function Page(props: {
           </Show>
         </div>
       </header>
-      <Show when={props.state}>
-        {(state) => (
-          <div class={['stateline', state().is]}>
-            <Dial is={state().is} />
-            <span>{state().text}</span>
-            <Show when={state().meta}>
-              <span class="m">{state().meta}</span>
-            </Show>
-          </div>
-        )}
-      </Show>
-      {props.board}
-      <Show when={sided()} fallback={props.children}>
-        <Split
-          even={props.even}
-          side={
-            <>
-              <Show when={facts()}>
-                {(known) => <Values title={props.about} facts={known()} />}
+      <div class={['body', { sided: sided() }]}>
+        <div class="work">
+          <Show when={thing() || props.why || props.state}>
+            <div class="lede">
+              <Show when={thing()}>
+                <h1>{props.title}</h1>
               </Show>
-              {side()}
-            </>
-          }
-        >
+              <Show when={props.why}>
+                <p>{props.why}</p>
+              </Show>
+              <Show when={props.state}>
+                {(state) => (
+                  <div class={['stateline', state().is]}>
+                    <State is={state().is} />
+                    <span>{state().text}</span>
+                    <Show when={state().meta}>
+                      <span class="m">{state().meta}</span>
+                    </Show>
+                  </div>
+                )}
+              </Show>
+              <Show when={thing()}>
+                <Facts of={props.meta?.split(' · ')} />
+              </Show>
+            </div>
+          </Show>
           {props.children}
-        </Split>
-      </Show>
+        </div>
+        <Show when={sided()}>
+          <aside class="known">
+            <Show when={facts()}>
+              {(known) => <Values title={props.about} facts={known()} />}
+            </Show>
+            {side()}
+          </aside>
+        </Show>
+      </div>
       <Show when={props.unsaved?.count ? props.unsaved : undefined}>
         {(unsaved) => (
           <div class="savebar">

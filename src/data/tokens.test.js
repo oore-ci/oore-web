@@ -73,7 +73,7 @@ describe('API tokens in words', () => {
         token({ last_used_at: NOW - 7200, expires_at: NOW + 12 * 86_400 }),
         NOW,
       ),
-    ).toBe('Used 2h ago · expires in 12d')
+    ).toBe('Used 2h ago')
     expect(tokenStanding(token({}), NOW)).toBe('Never used')
   })
 

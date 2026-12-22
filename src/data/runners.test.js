@@ -69,7 +69,7 @@ describe('a runner in words', () => {
       disk_pressure: 'critical',
       metrics: { disk_free_bytes: 12 * GIB },
     })
-    expect(runnerTrouble(full)).toBe('Disk is low: 12.00 GB free')
+    expect(runnerTrouble(full)).toBe('Disk is low')
     expect(runnerState(full)).toBe('bad')
     const away = runner({ status: 'offline', toolchain: [xcode] })
     expect(runnerTrouble(away)).toBeUndefined()

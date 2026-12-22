@@ -1,4 +1,4 @@
-// Every place the bar and the command bar can take you. A place appears here
+// Every place the sidebar and the command bar can take you. A place appears here
 // in the same change that adds its screen, so no link leads to nothing.
 import type { UserRole } from '@oore/client/models'
 import { isTester } from '../data/permissions'
@@ -9,12 +9,12 @@ export interface Place {
 }
 
 const PLACES: Array<{ place: Place; team?: boolean }> = [
-  { place: { title: 'Home', href: '/' } },
+  { place: { title: 'Inbox', href: '/' } },
   { place: { title: 'Apps', href: '/apps' } },
   { place: { title: 'Builds', href: '/builds' } },
   { place: { title: 'Releases', href: '/releases' }, team: true },
-  { place: { title: 'Insights', href: '/insights' }, team: true },
   { place: { title: 'Approvals', href: '/approvals' }, team: true },
+  { place: { title: 'Insights', href: '/insights' }, team: true },
   ...(import.meta.env.DEV
     ? [{ place: { title: 'Kit', href: '/kit' }, team: true }]
     : []),
@@ -27,7 +27,7 @@ export function placesFor(role: UserRole | undefined): Array<Place> {
   )
 }
 
-/** The office screen. It has no bar, so nothing in it links there. */
+/** The office screen. It has no sidebar, so nothing in it links there. */
 export const WALL: Place = { title: 'Wall', href: '/wall' }
 
 export function wallFor(role: UserRole | undefined): Array<Place> {

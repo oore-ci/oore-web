@@ -4,7 +4,7 @@ import type {
   Artifact,
   Build,
   BuildDetailResponse,
-  Release,
+  BuildTestSummary,
 } from '@oore/client/models'
 import {
   getBuildFailureHintOptions,
@@ -12,12 +12,12 @@ import {
   listArtifactsOptions,
   listReleasesOptions,
 } from '@oore/client/solid-query'
-import { useNavigate, useSearchParams } from '@solidjs/router'
+import { useLocation, useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, lazy, Loading, Show } from 'solid-js'
 import { useBuildActions } from '../data/build-actions'
 import { useBuildLog } from '../data/build-log'
-import { hero } from '../data/board'
+import { stands } from '../data/board'
 import {
   appOf,
   filesStay,
@@ -36,10 +36,8 @@ import { pace, typicalRun, usualSteps } from '../data/pace'
 import { can, isTester } from '../data/permissions'
 import { refresh } from '../data/refresh'
 import { session } from '../data/session'
-import { runMarks, runsLine } from '../data/strips'
-import { testsLine } from '../data/tests'
 import { useBuildTests, useExplanation } from '../data/use-explanation'
-import { lastPassed, useNeighbours } from '../data/use-neighbours'
+import { useNeighbours } from '../data/use-neighbours'
 import {
   failureLine,
   leadCause,
@@ -55,11 +53,8 @@ import {
 import { nowSeconds, since, thisSecond } from '../data/time'
 import { answer } from '../data/answer'
 import {
-  ActButton,
-  Board,
   Button,
   Empty,
-  Face,
   Field,
   Log,
   Meter,
@@ -67,14 +62,9 @@ import {
   Page,
   Pending,
   Row,
-  Runs,
   Section,
   Sheet,
   Steps,
-  Strip,
-  took,
-  Track,
-  Verdict,
   useOverlays,
   type Act,
   type Crumb,
@@ -83,8 +73,8 @@ import {
 } from '../kit'
 import { FailedTests, Why } from './build-why'
 import { DetailRoute } from './detail-route'
-import { useReleaseActs } from './release-acts'
-import { ReleaseRow } from './release-row'
+import { InStores } from './in-stores'
+import { RunsSection } from './runs-section'
 import {
   useActionRunner,
   useArtifactOpen,
@@ -99,6 +89,7 @@ const GOING_POLL_MS = 5000
 const SHA = 7
 /** Runs of the pipeline drawn beside the build. */
 const AROUND = 20
+const RELEASES = 200
 
 function crumbs(build: Build): Array<Crumb> {
   return [
@@ -128,27 +119,27 @@ function version(build: Build): string | undefined {
     : build.version_name
 }
 
-function facts(build: Build, stay: string | undefined): Array<Fact> {
+function facts(
+  build: Build,
+  lasted: string | undefined,
+  stay: string | undefined,
+): Array<Fact> {
   const ref = build.branch ?? build.trigger_ref
   const by = personOf(build)
   const how = inWords(build.trigger_event ?? build.trigger_type)
+  const ended = build.finished_at
   return [
+    { label: 'Version', value: version(build) },
+    { label: 'Change', value: build.commit_title },
     {
       label: 'Commit',
       value: build.commit_sha && <Mono>{build.commit_sha.slice(0, SHA)}</Mono>,
     },
     { label: 'Branch', value: ref && <Mono>{ref}</Mono> },
-    {
-      label: 'Started by',
-      value: by ? (
-        <>
-          <Face name={by} /> {by} · {how}
-        </>
-      ) : (
-        how
-      ),
-    },
-    { label: 'Runner', value: build.context?.runner_name },
+    { label: 'By', value: by ? `${by}, ${how}` : how },
+    { label: 'Machine', value: build.context?.runner_name },
+    { label: 'Took', value: lasted },
+    { label: 'Ended', value: ended && since(ended) },
     { label: 'Files', value: stay },
   ].flatMap((fact) =>
     fact.value ? [{ label: fact.label, value: fact.value }] : [],
@@ -162,108 +153,69 @@ function Files(props: { files: Array<Artifact> }) {
   const mine = () => installFor(props.files, device, nowSeconds())
   return (
     <Show when={props.files.length > 0}>
-      <Section title="Files" count={props.files.length}>
+      <Section title="Files">
         <For each={props.files} keyed={(file) => file.id}>
-          {(file) => (
-            <Row
-              title={<Mono>{file().name}</Mono>}
-              end={
-                file().file_size
-                  ? { text: fileSize(file().file_size ?? 0) }
-                  : undefined
-              }
-            >
-              <Show
-                when={mine()?.id === file().id}
-                fallback={
-                  <Button
-                    pending={openingId() === file().id}
-                    onClick={() => void open(file(), 'download')}
-                  >
-                    Download
-                  </Button>
+          {(file) => {
+            const pending = () => openingId() === file().id
+            return (
+              <Row
+                title={file().name}
+                press={{
+                  verb: `Download ${file().name}`,
+                  pending: pending(),
+                  onAct: () => void open(file(), 'download'),
+                }}
+                end={
+                  file().file_size
+                    ? { text: fileSize(file().file_size ?? 0) }
+                    : undefined
                 }
               >
-                <Button
-                  primary
-                  pending={openingId() === file().id}
-                  onClick={() => void open(file(), 'install')}
-                >
-                  Install
-                </Button>
-              </Show>
-            </Row>
-          )}
+                <Show when={mine()?.id === file().id}>
+                  <Button
+                    primary
+                    pending={pending()}
+                    onClick={() => void open(file(), 'install')}
+                  >
+                    Install
+                  </Button>
+                </Show>
+              </Row>
+            )
+          }}
         </For>
       </Section>
     </Show>
   )
 }
 
-function Released(props: { releases: Array<Release> }) {
-  const acts = useReleaseActs()
+function Tests(props: { summary: BuildTestSummary }) {
   return (
-    <Show when={props.releases.length > 0}>
-      <Section title="In the stores" count={props.releases.length}>
-        <For each={props.releases} keyed={(release) => release.id}>
-          {(release) => (
-            <ReleaseRow release={release()} by="store">
-              <For each={acts.pair(release())} keyed={(act) => act.verb}>
-                {(act) => <ActButton act={act()} />}
-              </For>
-            </ReleaseRow>
-          )}
-        </For>
-      </Section>
-      <acts.Sheet />
-    </Show>
-  )
-}
-
-/** The builds around this one: the last that passed, and the pipeline's run. */
-function Around(props: {
-  build: Build
-  earlier: ReadonlyArray<Build>
-  typical: number | undefined
-}) {
-  const passed = createMemo(() => lastPassed(props.earlier))
-  const runs = createMemo(() => [props.build, ...props.earlier])
-  const marks = createMemo(() => runMarks(runs(), nowSeconds(), AROUND))
-  return (
-    <Show when={props.earlier.length > 0}>
-      <Section
-        title={props.build.context?.pipeline_name ?? 'Pipeline'}
-        aside={
-          props.typical ? `Usually ${took(props.typical * 1000)}` : undefined
+    <Section title="Tests">
+      <Meter
+        label="Passed"
+        share={props.summary.passed / props.summary.total}
+        text={`${props.summary.passed} of ${props.summary.total}`}
+        end={
+          props.summary.skipped ? `${props.summary.skipped} skipped` : undefined
         }
-      >
-        <Runs>
-          <Strip label={runsLine(runs(), AROUND)} marks={marks()} />
-        </Runs>
-        <Show when={passed()}>
-          {(good) => (
-            <Row
-              state="ok"
-              title={`Last passed, #${good().build.build_number}`}
-              meta={good().build.commit_title ?? undefined}
-              href={links.build(good().build.id)}
-              when={since(
-                good().build.finished_at ?? good().build.updated_at,
-              )}
-            />
-          )}
-        </Show>
-      </Section>
-    </Show>
+        bad={props.summary.failed > 0}
+      />
+    </Section>
   )
 }
 
 function BuildPage(props: { detail: BuildDetailResponse }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  /** Another build opens beside the list this one is beside. */
+  const linkTo = (id: string) =>
+    links.beside(location.pathname, links.build(id))
   const overlays = useOverlays()
   const runner = useActionRunner()
   const build = () => props.detail.build
   const buildId = () => build().id
+  const projectId = createMemo(() => build().project_id)
   const path = () => ({ build_id: buildId() })
   const going = createMemo(() => isGoing(build()))
   const stopped = () =>
@@ -282,11 +234,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     optional(
       listReleasesOptions({
         client: client(),
-        query: { build_id: buildId() },
+        query: { project_id: projectId(), limit: RELEASES },
       }),
     ),
   )
-  const releases = () => answer(released)?.releases ?? []
+  // The page does not wait for what stands beside it.
+  const releases = () =>
+    released.isSuccess ? (answer(released)?.releases ?? []) : []
   const tests = useBuildTests(buildId, () => !going())
   const told = useExplanation(buildId, stopped, () => build().finished_at)
   const log = useBuildLog(buildId, going, () => refresh('Builds'))
@@ -309,7 +263,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
 
   const open = (next: Build, said: string) => {
     overlays.notify(said)
-    navigate(links.build(next.id))
+    navigate(linkTo(next.id))
   }
   const cancel = () =>
     runner.confirmAndRun(
@@ -431,7 +385,9 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       {
         title: 'Copy link',
         onAct: () =>
-          void copyText(location.href).then((copied) =>
+          void copyText(
+            new URL(links.build(buildId()), window.location.href).href,
+          ).then((copied) =>
             overlays.notify(copied ? 'Link copied' : 'Could not copy the link'),
           ),
       },
@@ -457,20 +413,16 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     return {
       prev: prev && {
         title: `#${prev.build_number}`,
-        href: links.build(prev.id),
+        href: linkTo(prev.id),
       },
       next: next && {
         title: `#${next.build_number}`,
-        href: links.build(next.id),
+        href: linkTo(next.id),
       },
     }
   }
   const typical = createMemo(() => typicalRun(build(), neighbours.earlier()))
-  const usual = createMemo(() =>
-    build().status === 'running'
-      ? usualSteps(build(), neighbours.earlier())
-      : [],
-  )
+  const usual = createMemo(() => usualSteps(build(), neighbours.earlier()))
   const clock = () => (going() ? thisSecond() : nowSeconds())
   const left = () => pace(build(), typical(), clock())
   const drawn = createMemo(() =>
@@ -479,6 +431,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       build().started_at ?? undefined,
       going() ? thisSecond() : (build().finished_at ?? 0),
       usual(),
+      going(),
     ),
   )
   // A line of the log can be linked to: the address names step and line.
@@ -493,8 +446,12 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     const to = linked()
     return to?.step === step ? to.line : undefined
   }
-  const lineHref = (step: string) => (n: number) =>
-    `${links.build(buildId())}?${new URLSearchParams({ step, line: String(n) })}`
+  const lineHref = (step: string) => (n: number) => {
+    const words = new URLSearchParams(location.search)
+    words.set('step', step)
+    words.set('line', String(n))
+    return `${linkTo(buildId())}?${words}`
+  }
 
   /** The log a failed build leads with, and why it stopped. */
   const lead = createMemo(() => {
@@ -513,20 +470,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       failed: 'Could not change that',
     })
 
-  /** What else the board can say about how it went. */
-  const extra = () => {
-    const list = answer(files)?.artifacts ?? []
-    const size = list.reduce((sum, file) => sum + (file.file_size ?? 0), 0)
-    const at = drawn().findIndex((step) => step.state === 'run')
-    const good = stopped() ? lastPassed(neighbours.earlier()) : undefined
-    return [
-      at !== -1 && `step ${at + 1} of ${drawn().length}`,
-      list.length > 0 &&
-        `${list.length} ${list.length === 1 ? 'file' : 'files'}, ${fileSize(size)}`,
-      good &&
-        `last passed #${good.build.build_number}, ${good.since} ${good.since === 1 ? 'build' : 'builds'} ago`,
-    ].flatMap((each) => each || [])
-  }
   const why = () => {
     if (stopped()) {
       const { failures = [], summary } = answer(tests, !going()) ?? {}
@@ -537,29 +480,31 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         ? `${first}, and ${more} more ${more === 1 ? 'test' : 'tests'}`
         : first
     }
-    const count = releases().length
-    if (build().status !== 'succeeded') return undefined
-    const name = version(build())
-    if (count === 0) return name
-    return `${name ?? 'It'} is on ${count} store ${count === 1 ? 'track' : 'tracks'}`
+    return build().status === 'succeeded'
+      ? (build().commit_title ?? undefined)
+      : undefined
   }
-  const board = createMemo(() =>
-    hero(
+  const says = createMemo(() =>
+    stands(
       build(),
       verdict(build(), steps(), props.detail.queue, clock()),
       typical(),
       why(),
-      extra(),
       clock(),
     ),
   )
+  /** A running build says what it builds, and when that will be ready. */
+  const sentence = () =>
+    going()
+      ? [build().commit_title, says().why].filter(Boolean).join('. ')
+      : says().why
   const summary = () => {
     const found = answer(tests, !going())?.summary
     return found?.total ? found : undefined
   }
 
   // The step that matters is open until someone opens another: the one the
-  // address names, the one it failed at, or the one that runs now.
+  // address names, the one it failed at, the one that runs now, or the last one.
   const [picked, setPicked] = createSignal<string | null>()
   const openStep = () => {
     const chosen = picked()
@@ -567,7 +512,10 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     return (
       linked()?.step ??
       lead()?.step.name ??
-      steps().findLast((step) => step.status === 'running')?.name
+      (
+        steps().findLast((step) => step.status === 'running') ??
+        steps().findLast((step) => step.lines.length > 0)
+      )?.name
     )
   }
   const pick = (id: string | undefined) => setPicked(id ?? null)
@@ -576,58 +524,29 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   return (
     <Page
       crumbs={crumbs(build())}
-      title={build().commit_title ?? `Build #${build().build_number}`}
+      title={says().title}
       name={`#${build().build_number}`}
       progress={going() ? left()?.short : undefined}
       beside={beside()}
-      board={
-        <Board label="How it went">
-          <Verdict
-            state={board().state}
-            share={board().share}
-            big={board().big}
-            small={board().small}
-            title={board().title}
-            why={board().why}
-            facts={board().facts}
-          >
-            <Show when={summary()}>
-              {(found) => (
-                <Meter
-                  label="Tests"
-                  share={found().passed / found().total}
-                  text={testsLine(found())?.text ?? ''}
-                  end={
-                    found().skipped ? `${found().skipped} skipped` : undefined
-                  }
-                  bad={found().failed > 0}
-                />
-              )}
-            </Show>
-          </Verdict>
-          <Show when={drawn().length > 0}>
-            <Track
-              label="Steps"
-              steps={drawn()}
-              picked={openStep()}
-              onPick={pick}
-            />
-          </Show>
-        </Board>
-      }
-      about={version(build())}
+      why={sentence()}
+      about="Build"
       facts={facts(
         build(),
+        says().took,
         build().status === 'succeeded'
           ? filesStay(props.detail.retention, nowSeconds())
           : undefined,
       )}
       side={
-        <Around
-          build={build()}
-          earlier={neighbours.earlier()}
-          typical={typical()}
-        />
+        <>
+          <Files files={answer(files)?.artifacts ?? []} />
+          <Show when={summary()}>{(found) => <Tests summary={found()} />}</Show>
+          <RunsSection
+            runs={[build(), ...neighbours.earlier()]}
+            most={AROUND}
+          />
+          <InStores releases={releases()} buildId={buildId()} />
+        </>
       }
       action={action()}
       menu={menu()}
@@ -645,27 +564,21 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       <Show when={answer(tests, !going())}>
         {(results) => <FailedTests results={results()} />}
       </Show>
-      <Show when={build().status === 'succeeded'}>
-        <Released releases={releases()} />
-        <Files files={answer(files)?.artifacts ?? []} />
-      </Show>
       <Show
         when={whole()}
         fallback={
           <Steps steps={drawn()} open={openStep()} onOpen={pick}>
-            {(step, fold) => (
+            {(step) => (
               <Show when={stepLog(step().id)}>
                 {(shown) => (
                   <Log
                     of={`${buildId()}:${step().id}`}
                     title={shown().title}
                     state={stepState(shown().status)}
-                    took={took(step().duration)}
                     lines={logLines(shown())}
                     live={shown().status === 'running'}
                     at={lineOf(step().id)}
                     lineHref={lineHref(step().id)}
-                    onFold={fold}
                   />
                 )}
               </Show>
@@ -690,9 +603,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           title="The log did not load"
           action={{ verb: 'Try again', onAct: log.retry }}
         />
-      </Show>
-      <Show when={build().status !== 'succeeded'}>
-        <Files files={answer(files)?.artifacts ?? []} />
       </Show>
       <Sheet
         open={rejectSheet.isOpen()}

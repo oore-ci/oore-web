@@ -13,7 +13,7 @@ const LETTERS = new Map([
   ['/wall', 'w'],
 ])
 
-/** The letter after `g` for each place this person's bar has. */
+/** The letter after `g` for each place this person's sidebar has. */
 export function lettersFor(role: UserRole | undefined) {
   return [...placesFor(role), ...wallFor(role)].flatMap((place) => {
     const key = LETTERS.get(place.href)
@@ -47,17 +47,41 @@ export function isTaken(event: KeyboardEvent): boolean {
   return document.querySelector(OPEN) !== null
 }
 
-/** Moves the focus among the links of the page's rows. */
-function step(by: 1 | -1): void {
-  const rows = [
-    ...document.querySelectorAll<HTMLAnchorElement>(
-      '.main .row > .cell > a.t, .main .tbl a.t',
-    ),
-  ].filter((row) => row.checkVisibility())
-  if (rows.length === 0) return
-  const now = rows.findIndex((row) => row === document.activeElement)
+const shown = (selector: string) =>
+  [...document.querySelectorAll<HTMLAnchorElement>(selector)].filter((link) =>
+    link.checkVisibility(),
+  )
+
+/** The row `by` away from the one at `now`, within the list. */
+function near(
+  rows: ReadonlyArray<HTMLAnchorElement>,
+  now: number,
+  by: 1 | -1,
+): HTMLAnchorElement | undefined {
   const next = now === -1 ? (by === 1 ? 0 : rows.length - 1) : now + by
-  const row = rows[Math.max(0, Math.min(rows.length - 1, next))]
+  return rows[Math.max(0, Math.min(rows.length - 1, next))]
+}
+
+/**
+ * Opens the next or previous thing of the list beside it. On a page without
+ * such a list, moves the focus among its rows.
+ */
+function step(by: 1 | -1, acts: KeyActs): void {
+  const items = shown('.main .items .item a.t')
+  if (items.length > 0) {
+    const now = items.findIndex((row) => row.ariaCurrent === 'true')
+    const item = near(items, now, by)
+    item?.scrollIntoView({ block: 'nearest' })
+    const href = item?.getAttribute('href')
+    if (href && items[now] !== item) acts.go(href)
+    return
+  }
+  const rows = shown('.main .row > .cell > a.t, .main .tbl a.t')
+  const row = near(
+    rows,
+    rows.findIndex((each) => each === document.activeElement),
+    by,
+  )
   row?.focus({ preventScroll: true })
   row?.scrollIntoView({ block: 'nearest' })
 }
@@ -89,10 +113,10 @@ export function listenForKeys(acts: KeyActs): () => void {
         going = performance.now()
         break
       case 'j':
-        step(1)
+        step(1, acts)
         break
       case 'k':
-        step(-1)
+        step(-1, acts)
         break
       case '[':
         turn('prev', acts)

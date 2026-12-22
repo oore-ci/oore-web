@@ -9,6 +9,7 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { can } from '../data/permissions'
 import {
+  ALL_RUNNERS,
   fleet,
   loads,
   machine,
@@ -21,7 +22,6 @@ import { session } from '../data/session'
 import { nowSeconds } from '../data/time'
 import { Copy, Empty, Meter, Page, Row, Section } from '../kit'
 
-const MOST = 200
 const INSTALL = '~/.oore/bin/oore install --profile runner'
 
 /** What stops it, or else what it is doing. */
@@ -56,12 +56,7 @@ function Fullest(props: { runner: Runner }) {
 
 export default function Runners() {
   const listed = useQuery(() =>
-    scoped(
-      listRunnersOptions({
-        client: client(),
-        query: { limit: MOST, sort: 'name', direction: 'asc' },
-      }),
-    ),
+    scoped(listRunnersOptions({ client: client(), query: ALL_RUNNERS })),
   )
   const runners = () => listed.data?.runners ?? []
   const stuck = () => {

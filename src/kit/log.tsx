@@ -1,5 +1,4 @@
-// Kit: Log. Dark in both themes. On its own it is a sheet; inside Steps it
-// is the open step's part of one.
+// Kit: Log. The one filled block a page has: a bar of tools over its lines.
 import { Button as Fold } from '@ui-sdk/solid/button'
 import { Input } from '@ui-sdk/solid/input'
 import {
@@ -21,8 +20,7 @@ import {
 } from 'solid-js'
 import { Button } from './button'
 import { useOverlays } from './overlays'
-import type { StateName } from './dial'
-import { StepHead } from './steps'
+import { State, type StateName } from './state'
 import { Toggle } from './toggle'
 
 export interface LogLine {
@@ -169,7 +167,6 @@ export function Log(props: {
   of: string
   title: string
   state: StateName
-  took?: string
   /** The line that explains a failure, lifted above the log. */
   cause?: string
   lines: Array<LogLine>
@@ -179,8 +176,6 @@ export function Log(props: {
   /** Where a line's own number leads, for a log that can be linked into. */
   lineHref?: (n: number) => string
   onDownload?: () => void
-  /** Folds it back to its heading. */
-  onFold?: () => void
 }) {
   // Local view state resets itself when another log is shown: these are
   // signals derived from `of`.
@@ -344,19 +339,17 @@ export function Log(props: {
   }
 
   return (
-    <div class="log">
+    <div class={['log', { brief: brief() }]}>
       <div class="log-head">
-        <StepHead
-          title={props.title}
-          state={props.state}
-          meta={
-            needle()
-              ? `${shown().length} of ${props.lines.length} lines`
-              : [props.took, lineCount()].filter(Boolean).join(' · ')
-          }
-          open
-          onToggle={props.onFold}
-        />
+        <Show when={props.state !== 'none'}>
+          <State is={props.state} />
+        </Show>
+        <b>{props.title}</b>
+        <span class="m">
+          {needle()
+            ? `${shown().length} of ${props.lines.length} lines`
+            : lineCount()}
+        </span>
         <div class="acts">
           <Show when={!brief()}>
             <Input

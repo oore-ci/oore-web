@@ -102,8 +102,7 @@ function freeDisk(runner: Pick<Runner, 'metrics'>): string | undefined {
 /** What is wrong with a runner that is up, most pressing first. */
 export function runnerTrouble(runner: Runner): string | undefined {
   if (!online(runner)) return undefined
-  if (runner.disk_pressure)
-    return 'Disk is low'
+  if (runner.disk_pressure) return 'Disk is low'
   const missing = toolTroubles(runner).filter(
     (check) => check.status === 'missing',
   )
@@ -138,6 +137,24 @@ export function runnerStatus(runner: Runner, nowSeconds: number): string {
         ? `Offline, seen ${ago(nowSeconds - runner.last_heartbeat_at)}`
         : 'Never connected'
   }
+}
+
+/** Every machine by name: the question the sidebar and Runners share. */
+export const ALL_RUNNERS = {
+  limit: 200,
+  sort: 'name',
+  direction: 'asc',
+} as const
+
+/** One word on a machine, where a word is all there is room for. */
+export function standsAt(runner: Runner): string {
+  if (runner.disk_pressure === 'critical') return 'Disk low'
+  return {
+    online: 'Free',
+    busy: 'Building',
+    draining: 'Finishing',
+    offline: 'Offline',
+  }[runner.status]
 }
 
 /** "CPU 42% · Memory 59% · 412.00 GB free", while the runner is up. */

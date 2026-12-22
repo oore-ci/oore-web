@@ -2,8 +2,13 @@
 export function Pending() {
   return (
     <div class="page" aria-busy="true">
-      <div class="skeleton title" />
-      <div class="skeleton" />
+      <div class="strip" />
+      <div class="waits">
+        <div class="skeleton title" />
+        <div class="skeleton" />
+        <div class="skeleton" />
+        <div class="skeleton" />
+      </div>
     </div>
   )
 }

@@ -1,5 +1,5 @@
-// What needs someone now. One list feeds Home's "Needs you" and the dot on
-// the Home link, so the two never disagree. Everything here is a plain
+// What needs someone now. One list feeds the inbox's "Needs you" and the dot on
+// the Inbox link, so the two never disagree. Everything here is a plain
 // function of answers the daemon gave; `use-needs.ts` asks the questions.
 import type {
   ApprovalRequest,
@@ -8,10 +8,12 @@ import type {
   InboxItem,
   OperatorIncident,
   RecentFeedback,
+  Release,
   RunnerPolicyBlockReason,
 } from '@oore/client/models'
 import type { App } from '../kit'
 import { links } from './links'
+import { movingReleases, releaseSays, releaseState } from './releases'
 import type { SigningExpiry } from './signing-expiry'
 import type { TestflightExpiry } from './testflight-expiry'
 
@@ -118,9 +120,7 @@ export const noRunnerNeed = (): Need => ({
  * An instance-wide pause is one cause with one fix, so it is one item; any
  * other block is one item per app.
  */
-export function blockedNeeds(
-  blocked: ReadonlyArray<Build>,
-): Array<Need> {
+export function blockedNeeds(blocked: ReadonlyArray<Build>): Array<Need> {
   const found: Array<Need> = []
   const paused = blocked.filter(
     (b) => b.runner_policy_block_reason === 'instance_paused',
@@ -307,10 +307,31 @@ export function feedbackNeeds(
   )
 }
 
-/** Builds and releases that wait for this person's approval. */
-export const approvalNeeds = (
-  inbox: ReadonlyArray<InboxItem>,
+/** Releases that stopped on their way, and stay so until someone acts. */
+export const releaseNeeds = (
+  releases: ReadonlyArray<Release>,
+  now: number,
 ): Array<Need> =>
+  movingReleases(releases).flatMap((r) => {
+    if (releaseState(r) !== 'bad') return []
+    const { title, meta } = releaseSays(r, now)
+    return [
+      {
+        key: `release-${r.id}`,
+        is: 'bad' as const,
+        title: `${r.project_name ?? 'An app'} ${title}`,
+        here: title,
+        meta,
+        at: r.updated_at,
+        verb: 'Open',
+        href: links.release(r.id),
+        app: appOf(r.project_id, r.project_name),
+      },
+    ]
+  })
+
+/** Builds and releases that wait for this person's approval. */
+export const approvalNeeds = (inbox: ReadonlyArray<InboxItem>): Array<Need> =>
   inbox
     .filter((i) => i.kind === 'approval')
     .map((i) => ({
@@ -340,16 +361,21 @@ export const agentNeeds = (
       key: `agent-${r.id}`,
       is: 'need',
       title: `${r.token_name} asks: ${r.summary}`,
-      meta: r.project_name ?? '',
+      here: r.summary,
+      meta: `${r.token_name} asks`,
       at: r.created_at,
       verb: 'Review',
       href: links.approval(r.id),
       app: r.project_id ? appOf(r.project_id, r.project_name) : undefined,
     }))
 
-/** Broken things first, then what waits; each group keeps its order. */
+/** Newest first. What has no time, like no runner online, is true now. */
+const newest = (a: Need, b: Need) =>
+  (b.at ?? Number.MAX_SAFE_INTEGER) - (a.at ?? Number.MAX_SAFE_INTEGER)
+
+/** Broken things first, the newest on top; then what waits, in its order. */
 export const ranked = (found: ReadonlyArray<Need>): Array<Need> => [
-  ...found.filter((i) => i.is === 'bad'),
+  ...found.filter((i) => i.is === 'bad').toSorted(newest),
   ...found.filter((i) => i.is === 'need'),
 ]
 

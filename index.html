@@ -13,13 +13,13 @@
     <link rel="manifest" href="/manifest.json" />
     <meta
       name="theme-color"
-      content="#dfe8e3"
+      content="#f1f1f3"
       media="(prefers-color-scheme: light)"
       data-theme="light"
     />
     <meta
       name="theme-color"
-      content="#070f0c"
+      content="#17181a"
       media="(prefers-color-scheme: dark)"
       data-theme="dark"
     />
@@ -64,7 +64,7 @@
         const look = JSON.parse(localStorage.getItem('oore_look') || '{}')
         const root = document.documentElement
         root.dataset.density = look.density || ''
-        root.dataset.desk = look.desk || ''
+        root.dataset.accent = look.accent || ''
         root.dataset.keys = look.keys === false ? 'off' : 'on'
       } catch {}
     </script>
@@ -127,15 +127,15 @@
     </script>
     <style>
       html {
-        background: #dfe8e3;
+        background: #f1f1f3;
       }
       @media (prefers-color-scheme: dark) {
         html:not([data-theme='light']) {
-          background: #070f0c;
+          background: #17181a;
         }
       }
       html[data-theme='dark'] {
-        background: #070f0c;
+        background: #17181a;
       }
     </style>
   </head>

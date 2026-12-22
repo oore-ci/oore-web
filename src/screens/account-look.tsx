@@ -1,13 +1,13 @@
 // How this browser shows Oore. Nothing here reaches the daemon.
 import {
+  ACCENT_CHOICES,
+  accentFrom,
   DENSITY_CHOICES,
-  DESK_CHOICES,
-  deskFrom,
-  HOME_CHOICES,
-  homeSheets,
   look,
   setLook,
   setTheme,
+  SIDE_CHOICES,
+  sideLists,
   theme,
   THEME_CHOICES,
   themeFrom,
@@ -40,10 +40,10 @@ export function AccountLook() {
       />
       <Field
         kind="select"
-        label="Desk"
-        value={look().desk}
-        options={DESK_CHOICES}
-        onChange={(id) => setLook({ desk: deskFrom(id) })}
+        label="Accent"
+        value={look().accent}
+        options={ACCENT_CHOICES}
+        onChange={(id) => setLook({ accent: accentFrom(id) })}
       />
       <Field
         kind="select"
@@ -65,13 +65,13 @@ export function AccountLook() {
       />
       <Field
         kind="checks"
-        label="On Home"
-        value={homeSheets()}
-        options={HOME_CHOICES}
+        label="Sidebar"
+        value={sideLists()}
+        options={SIDE_CHOICES}
         onChange={(ids) =>
           setLook({
-            stores: ids.includes('stores'),
-            latest: ids.includes('latest'),
+            apps: ids.includes('apps'),
+            machines: ids.includes('machines'),
           })
         }
       />

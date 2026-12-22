@@ -1,27 +1,47 @@
-// Which colours and which drawing an app's cover has. Both come from the
-// app's id, so an app looks the same to everyone who never chose another.
+// Which colour and which picture an app's icon has. The picture comes from
+// the app's name and the colour from its id, so an app looks the same to
+// everyone who never chose another.
 import { createSignal } from 'solid-js'
 
 export const HUES = [
-  'cobalt',
-  'magenta',
-  'teal',
-  'cocoa',
+  'blue',
   'violet',
-  'olive',
-  'sky',
-  'slate',
+  'orange',
+  'teal',
+  'pink',
+  'graphite',
+  'green',
+  'red',
 ] as const
 
 export type Hue = (typeof HUES)[number]
 
-/** The drawings a cover can have, all made of rings and discs. */
-export const ARTS = 6
+/** Each picture with the words in a name that ask for it. */
+const ART_WORDS = {
+  letter: undefined,
+  bag: /shop|store|cart|market|buy|retail/i,
+  card: /pay|bank|wallet|card|money|coin|invoice|finance/i,
+  grid: /admin|dashboard|console|internal|portal|manage/i,
+  code: /dev|tool|sample|example|test|kit|debug/i,
+  pin: /field|map|place|visit|locat|sales/i,
+  truck: /fleet|deliver|driver|truck|track|courier|logist/i,
+  chat: /chat|message|support|talk|help/i,
+  heart: /health|care|fit|well|medic/i,
+  music: /music|audio|radio|play|podcast/i,
+  book: /learn|book|read|course|school|docs/i,
+  bars: /stat|analytic|report|trade|stock|market/i,
+  bolt: /energy|power|charge|quick|fast/i,
+} as const
+
+export type Art = keyof typeof ART_WORDS
+
+// SAFETY: the keys of a constant object are exactly the names in its type.
+const arts = Object.keys(ART_WORDS) as Array<Art>
+export { arts as ARTS }
 
 export interface CoverLook {
   hue: Hue
-  /** 0 to `ARTS` - 1. */
-  art: number
+  art: Art
 }
 
 const OFFSET = 7966
@@ -36,11 +56,10 @@ function hash(text: string): number {
   return (value ^ (value >>> 15)) >>> 0
 }
 
-export function coverFor(id: string): CoverLook {
-  const seed = hash(id)
+export function coverFor(id: string, name: string): CoverLook {
   return {
-    hue: HUES[seed % HUES.length] ?? 'cobalt',
-    art: Math.floor(seed / HUES.length) % ARTS,
+    hue: HUES[hash(id) % HUES.length] ?? 'blue',
+    art: arts.find((art) => ART_WORDS[art]?.test(name)) ?? 'letter',
   }
 }
 
@@ -50,6 +69,6 @@ const [chosen, setChosen] = createSignal<ReadonlyMap<string, CoverLook>>(
 
 export { setChosen as setCovers }
 
-/** The cover this browser chose for the app, or the one its id gives. */
-export const coverLook = (id: string): CoverLook =>
-  chosen().get(id) ?? coverFor(id)
+/** The icon this browser chose for the app, or the one it has by itself. */
+export const coverLook = (app: { id: string; name: string }): CoverLook =>
+  chosen().get(app.id) ?? coverFor(app.id, app.name)

@@ -1,11 +1,11 @@
-// The pages a person keeps in the top bar, and the ones they opened last.
+// The pages a person keeps in the sidebar, and the ones they opened last.
 // Both are this browser's own, one list per Oore.
 import { createMemo, createRoot, createSignal, untrack } from 'solid-js'
 import { placesFrom, withRecent, type KeptPlace } from './kept-places'
 import { session } from './session'
 
 /** What the pages and the command bar both call it. */
-export const PIN = 'Pin to top bar'
+export const PIN = 'Pin to sidebar'
 export const UNPIN = 'Unpin'
 
 const MOST_RECENT = 8

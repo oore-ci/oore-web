@@ -36,7 +36,6 @@ export function ReleaseRow(props: {
     <Row
       state={releaseDial(props.release)}
       share={props.release.rollout_fraction}
-      large
       app={
         props.by === 'app'
           ? {

@@ -1,6 +1,7 @@
-// The covers a person gave their apps, kept in this browser. An app without
-// one wears the cover its id gives.
+// The icons a person gave their apps, kept in this browser. An app without
+// one wears the icon its name and id give.
 import * as v from 'valibot'
+import type { App } from '../kit/cover'
 import {
   ARTS,
   coverLook,
@@ -18,7 +19,7 @@ const coversSchema = v.pipe(
     v.string(),
     v.object({
       hue: v.picklist(HUES),
-      art: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(ARTS - 1)),
+      art: v.picklist(ARTS),
     }),
   ),
 )
@@ -36,9 +37,9 @@ export function readCovers(): void {
   }
 }
 
-export function setCover(id: string, change: Partial<CoverLook>): void {
+export function setCover(app: App, change: Partial<CoverLook>): void {
   setCovers((now) => {
-    const next = new Map(now).set(id, { ...coverLook(id), ...change })
+    const next = new Map(now).set(app.id, { ...coverLook(app), ...change })
     try {
       localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(next)))
     } catch {
@@ -55,9 +56,9 @@ export const HUE_CHOICES = HUES.map((hue) => ({
 
 export const hueFrom = (id: string) => HUES.find((hue) => hue === id)
 
-const ART_NAMES = ['Waves', 'Moons', 'Grid', 'Halves', 'Orbit', 'Corners']
-
-export const ART_CHOICES = ART_NAMES.map((title, art) => ({
-  id: String(art),
-  title,
+export const ART_CHOICES = ARTS.map((art) => ({
+  id: art,
+  title: `${art[0].toUpperCase()}${art.slice(1)}`,
 }))
+
+export const artFrom = (id: string) => ARTS.find((art) => art === id)

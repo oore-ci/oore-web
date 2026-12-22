@@ -68,10 +68,13 @@ export function progress(build: Build, nowSeconds: number): string {
   return `Queued ${span(nowSeconds - build.queued_at)}`
 }
 
-/** What a build is, in the words its author gave it. */
-export function buildTitle(build: Build): string {
-  return `#${build.build_number} ${build.commit_title ?? build.context?.pipeline_name ?? build.trigger_type}`
-}
+/** What a build changes, in the words its author gave it. */
+export const buildName = (build: Build): string =>
+  build.commit_title ?? build.context?.pipeline_name ?? build.trigger_type
+
+/** The same with its number: "#147 Cache product images offline". */
+export const buildTitle = (build: Build): string =>
+  `#${build.build_number} ${buildName(build)}`
 
 /**
  * The line under a list of builds: what the instance is doing right now.
@@ -85,9 +88,7 @@ export function workload(
   const parts = [
     queue?.running ? `${queue.running} building` : '',
     queue?.waiting ? `${queue.waiting} waiting` : '',
-    queue?.awaiting_approval
-      ? `${queue.awaiting_approval} for approval`
-      : '',
+    queue?.awaiting_approval ? `${queue.awaiting_approval} for approval` : '',
     rolling ? `${rolling} rolling out` : '',
     runners?.total
       ? `${runners.online_total} of ${runners.total} ${runners.total === 1 ? 'runner' : 'runners'} online`

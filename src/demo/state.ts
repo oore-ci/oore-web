@@ -1122,13 +1122,10 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     state.builds = state.builds.filter(
       (b) =>
         mine(b) &&
-        (b.status === 'succeeded' ||
-          (b.status === 'running' && !b.approval)),
+        (b.status === 'succeeded' || (b.status === 'running' && !b.approval)),
     )
     state.releases = state.releases.filter(
-      (r) =>
-        mine(r) &&
-        (r.state === 'complete' || r.state === 'rolling'),
+      (r) => mine(r) && (r.state === 'complete' || r.state === 'rolling'),
     )
     state.approvalRequests = []
     state.buildFeedback = {}

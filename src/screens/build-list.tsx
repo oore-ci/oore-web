@@ -63,9 +63,7 @@ export function BuildList(props: {
     asked.some((page, index) => index > 0 && page.isPending)
   // The day a build came in, not the one it ended: the list is in that order.
   const days = createMemo(() =>
-    byDay(
-      props.ended ? builds().filter((build) => !isGoing(build)) : builds(),
-    ),
+    byDay(props.ended ? builds().filter((build) => !isGoing(build)) : builds()),
   )
 
   return (

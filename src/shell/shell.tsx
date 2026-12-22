@@ -1,5 +1,5 @@
-// The frame every screen sits in: a bar across the top, tabs at the foot of a
-// phone, and above the page the one Notice for a state that blocks the app.
+// The frame every screen sits in: the sidebar on the left, tabs at the foot of
+// a phone, and over the page the one Notice for a state that blocks the app.
 import { isOoreApiError } from '@oore/client/client'
 import type { User } from '@oore/client/models'
 import { getMeOptions } from '@oore/client/solid-query'
@@ -18,13 +18,14 @@ import {
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { isTester } from '../data/permissions'
+import { look } from '../data/look'
+import { useNarrow } from '../data/narrow'
 import { session } from '../data/session'
 import { signInHref, standsAlone } from '../data/opening'
 import type { Blocker } from '../kit/notice'
 import { onScreen, tabTitle } from '../kit/on-screen'
 import { Pending } from '../kit/pending'
 import { Icon, type IconName } from '../kit/icon'
-import { useNarrow } from './narrow'
 import { placesFor, settingsFor, WALL, type Place } from './places'
 import { Wordmark } from './wordmark'
 
@@ -35,7 +36,7 @@ const Search = lazy(() =>
 )
 const NeedsCount = lazy(() => import('./needs-count'))
 const ApprovalsCount = lazy(() => import('./approvals-count'))
-const Pins = lazy(() => import('./pins'))
+const SideLists = lazy(() => import('./side-lists'))
 const PlacesMenu = lazy(() => import('./places-menu'))
 const Me = lazy(() => import('./me'))
 const RoutingProgress = lazy(() => import('./routing-progress'))
@@ -60,9 +61,9 @@ export function Shell(props: { children: JSX.Element }) {
   // the click was heard.
   const routing = useIsRouting()
   const location = useLocation()
-  // Signing in and first setup stand alone, without the bar.
+  // Signing in and first setup stand alone, without the sidebar.
   const alone = () => standsAlone(location.pathname)
-  // The office wall is read from across the room: large, and no bar.
+  // The office wall is read from across the room: large, and no sidebar.
   const wall = () => location.pathname === WALL.href
 
   const narrow = useNarrow()
@@ -134,7 +135,9 @@ export function Shell(props: { children: JSX.Element }) {
           </header>
         }
       >
-        <Bar user={me.data?.user} narrow={narrow()} />
+        <Show when={!narrow()} fallback={<PhoneBar />}>
+          <Side user={me.data?.user} />
+        </Show>
       </Show>
       <main class="main">
         <Loading>
@@ -156,7 +159,7 @@ export function Shell(props: { children: JSX.Element }) {
             </Loading>
           )}
         >
-          <div class={{ 'with-side': inSettings() }}>
+          <div class={['stage', { settling: inSettings() }]}>
             <Show when={inSettings()}>
               <SettingsList />
             </Show>
@@ -187,54 +190,119 @@ function Waiting(props: { place: Place }) {
   )
 }
 
-function Bar(props: { user?: User; narrow: boolean }) {
-  const role = createMemo(() => session().role)
-  const places = createMemo(() => placesFor(role()))
-  const settings = createMemo(() => settingsFor(role()))
+/** The drawing each place has in the sidebar and in a phone's tabs. */
+const ICONS = new Map<string, IconName>([
+  ['/', 'inbox'],
+  ['/apps', 'apps'],
+  ['/builds', 'builds'],
+  ['/releases', 'releases'],
+  ['/approvals', 'approvals'],
+  ['/insights', 'insights'],
+])
+
+/** The inbox opens things beside itself, under an address of its own. */
+const isHere = (path: string, href: string) =>
+  href === '/'
+    ? path === '/' || path.startsWith('/inbox/')
+    : path === href || path.startsWith(`${href}/`)
+
+function PlaceLink(props: { place: Place }) {
+  const location = useLocation()
+  const on = () => isHere(location.pathname, props.place.href)
+  return (
+    <a
+      href={props.place.href}
+      class={['nav', { on: on() }]}
+      aria-current={on() ? 'page' : undefined}
+      title={props.place.title}
+    >
+      <Icon name={ICONS.get(props.place.href) ?? 'more'} />
+      <span class="nm">{props.place.title}</span>
+      <Waiting place={props.place} />
+    </a>
+  )
+}
+
+function Find() {
+  return (
+    <Loading fallback={<span class="find" aria-hidden="true" />}>
+      <Search />
+    </Loading>
+  )
+}
+
+function PhoneBar() {
   return (
     <header class="top">
       <a href="/" aria-label="Oore home">
         <Wordmark />
       </a>
-      <Show when={!props.narrow}>
-        <nav class="nav" aria-label="Main">
+      <Find />
+    </header>
+  )
+}
+
+function Side(props: { user?: User }) {
+  const location = useLocation()
+  const role = createMemo(() => session().role)
+  const settings = createMemo(() => settingsFor(role())[0])
+  const places = createMemo(() =>
+    // The apps have a list of their own below, which leads there.
+    placesFor(role()).filter((place) => place.href !== '/apps' || !look().apps),
+  )
+  const name = () => props.user?.display_name?.trim() || props.user?.email
+  return (
+    <aside class="side">
+      <div class="strip">
+        <a href="/" class="home" aria-label="Oore home">
+          <Wordmark />
+        </a>
+        <Find />
+      </div>
+      <div class="side-body">
+        <nav aria-label="Main">
           <For each={places()} keyed={(place) => place.href}>
-            {(place) => (
-              <a href={place().href}>
-                {place().title}
-                <Waiting place={place()} />
-              </a>
-            )}
+            {(place) => <PlaceLink place={place()} />}
           </For>
-          <Show when={settings()[0]}>
-            {(first) => (
-              <Loading
-                fallback={
-                  <a href={first().href}>
-                    Settings <Icon name="down" />
-                  </a>
-                }
-              >
-                <PlacesMenu title="Settings" places={settings()} />
-              </Loading>
-            )}
-          </Show>
         </nav>
-        <Loading>
-          <Pins />
-        </Loading>
-      </Show>
-      <Loading fallback={<span class="find" aria-hidden="true" />}>
-        <Search />
-      </Loading>
-      <a class="me" href="/account" aria-label="Account">
         <Errored fallback={() => undefined}>
           <Loading>
-            <Show when={props.user}>{(user) => <Me user={user()} />}</Show>
+            <SideLists />
           </Loading>
         </Errored>
-      </a>
-    </header>
+      </div>
+      <div class="side-foot">
+        <Show when={settings()}>
+          {(first) => (
+            <a
+              href={first().href}
+              class={[
+                'nav',
+                { on: location.pathname.startsWith('/settings/') },
+              ]}
+              title="Settings"
+            >
+              <Icon name="settings" />
+              <span class="nm">Settings</span>
+            </a>
+          )}
+        </Show>
+        <a
+          class={['nav', { on: location.pathname === '/account' }]}
+          href="/account"
+          title="Account"
+        >
+          <Errored fallback={() => undefined}>
+            <Loading fallback={<span class="face" />}>
+              <Show when={props.user} fallback={<span class="face" />}>
+                {(user) => <Me user={user()} />}
+              </Show>
+            </Loading>
+          </Errored>
+          <span class="nm">{name() ?? 'Account'}</span>
+        </a>
+      </div>
+    </aside>
   )
 }
 
@@ -243,20 +311,24 @@ function SettingsList() {
   const settings = createMemo(() => settingsFor(session().role))
   return (
     <nav class="settings" aria-label="Settings">
-      <For each={settings()} keyed={(place) => place.href}>
-        {(place) => <a href={place().href}>{place().title}</a>}
-      </For>
+      <div class="strip">
+        <h2>Settings</h2>
+      </div>
+      <div class="side-body">
+        <For each={settings()} keyed={(place) => place.href}>
+          {(place) => (
+            <a class="nav" href={place().href}>
+              {place().title}
+            </a>
+          )}
+        </For>
+      </div>
     </nav>
   )
 }
 
 /** The places a phone has under the thumb; the rest are behind "More". */
-const TABS = new Map<string, IconName>([
-  ['/', 'home'],
-  ['/builds', 'builds'],
-  ['/releases', 'releases'],
-  ['/approvals', 'approvals'],
-])
+const TABS = new Set(['/', '/builds', '/releases', '/approvals'])
 
 const ACCOUNT: Place = { title: 'Account', href: '/account' }
 
@@ -274,13 +346,7 @@ function TabBar() {
         each={places().filter((place) => TABS.has(place.href))}
         keyed={(place) => place.href}
       >
-        {(place) => (
-          <a href={place().href}>
-            <Icon name={TABS.get(place().href) ?? 'more'} />
-            {place().title}
-            <Waiting place={place()} />
-          </a>
-        )}
+        {(place) => <PlaceLink place={place()} />}
       </For>
       <Loading>
         <PlacesMenu title="More" icon="more" places={rest()} />

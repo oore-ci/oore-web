@@ -1,6 +1,5 @@
 // Kit: Strip. A run of marks on a line, oldest on the left: one per build, or
-// one per slot of time. What passed stands on the line; what failed hangs
-// below it. Every mark leads to what it stands for and says it in text.
+// one per slot of time. Every mark leads to what it stands for and says it in text.
 //
 // It is one link, not one per mark: the mark under the pointer, or the one
 // the arrow keys are on, decides where the link goes. Thirty rows of thirty
@@ -29,8 +28,6 @@ export interface Mark {
 /** Units of the drawing: one mark's width, with its gap, and the height. */
 const STEP = 6
 const BAR = 4
-/** Where the line is, how far a mark may rise, and how far one may hang. */
-const LINE = 22
 const TALL = 28
 const LEAST = 4
 const FEW = 10
@@ -39,11 +36,11 @@ const SOME = 48
 /** Drawn in this order, so what failed is never covered. */
 const LOOKS = ['skip', 'ok', 'run', 'bad'] as const
 
-const tall = (size: number) => LEAST + (LINE - LEAST) * Math.min(1, size)
+const tall = (size: number) => LEAST + (TALL - LEAST) * Math.min(1, size)
 
-/** An upright mark at place `index`, `height` above the line. */
-function line(index: number, height: number, from = LINE): string {
-  return `M${index * STEP + BAR / 2} ${from}V${(LINE - height).toFixed(1)}`
+/** An upright mark at place `index`, standing on the floor. */
+function line(index: number, height: number): string {
+  return `M${index * STEP + BAR / 2} ${TALL}V${(TALL - height).toFixed(1)}`
 }
 
 /** Marks of one look as one path. */
@@ -52,10 +49,10 @@ function path(marks: ReadonlyArray<Mark>, look: MarkState): string {
     .flatMap((mark, index) => {
       const height = tall(mark.size)
       if (look === 'bad' && mark.bad) {
-        return line(index, height * mark.bad, TALL)
+        return line(index, height * mark.bad)
       }
       if (mark.is !== look) return []
-      return line(index, height, look === 'bad' ? TALL : LINE)
+      return line(index, height)
     })
     .join('')
 }
@@ -127,7 +124,7 @@ export function Strip(props: {
   return (
     <Show when={props.marks.length > 0}>
       <div
-        class={['strip', { wide: props.wide }]}
+        class={['marks', { wide: props.wide }]}
         style={{ '--broad': props.wide ? broad() : undefined }}
       >
         <Show when={props.name}>
@@ -167,7 +164,6 @@ export function Strip(props: {
                 d={`M${(at() ?? 0) * STEP + BAR / 2} 0V${TALL}`}
               />
             </Show>
-            <path class="base" d={`M0 ${LINE}H${width()}`} />
             <For each={drawn()} keyed={(each) => each.look}>
               {(each) => <path class={each().look} d={each().d} />}
             </For>

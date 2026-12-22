@@ -83,10 +83,8 @@ test('a day is 48 half hours; a busy one links to its builds', () => {
   expect(last?.title).toEndWith('2 builds, 1 failed')
   expect(marks[0].is).toBe('none')
   expect(marks[0].href).toBeUndefined()
-  expect(dayLine([build({ status: 'failed' })], NOW)).toBe(
-    '1 build in the last 24 hours, 1 failed',
-  )
-  expect(dayLine([], NOW)).toBe('No builds in the last 24 hours')
+  expect(dayLine([build({ status: 'failed' })], NOW)).toBe('1 build · 1 failed')
+  expect(dayLine([], NOW)).toBe('No builds')
 })
 
 test('a period is a mark a day', () => {

@@ -1,5 +1,5 @@
-// The bar's two buttons, Find and Run build, and the keys that go with them. Opens with a
-// click or with Cmd or Ctrl + K. The command bar itself loads on first use,
+// The frame's two buttons, Find and Run build, and the keys that go with them.
+// Find opens with a click or with Cmd or Ctrl + K. The command bar itself loads on first use,
 // and is on its way as soon as the pointer or the focus reaches the button.
 import { useLocation, useNavigate } from '@solidjs/router'
 import { Button } from '@ui-sdk/solid/button'
@@ -90,19 +90,20 @@ export function Search() {
         onClick={find}
       >
         <Icon name="search" />
-        <span>Find or do</span>
+        <span>Find</span>
         <kbd class="key" aria-hidden="true">
           {hint.text()}
         </kbd>
       </Button>
       <Show when={runs()}>
         <Button
-          class="btn pri"
+          class="btn icon run"
+          aria-label="Run build"
+          title="Run build"
           onPointerEnter={() => void loadPalette()}
           onClick={() => show('Run ')}
         >
           <Icon name="play" />
-          Run build
         </Button>
       </Show>
       <Show when={wanted()}>

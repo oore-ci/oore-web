@@ -8,26 +8,22 @@ import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import {
-  destination,
   historyTitle,
-  isStaged,
   nextStep,
-  releaseDial,
-  releaseTicket,
+  placeOf,
+  releaseSays,
   schedule,
-  stateLabel,
+  stopsOf,
   storeSaid,
   versionLabel,
 } from '../data/releases'
 import { nowSeconds, since } from '../data/time'
 import {
-  ActButton,
-  Board,
   Log,
   Page,
   Row,
   Section,
-  Verdict,
+  Track,
   type Act,
   type Crumb,
   type Fact,
@@ -51,7 +47,11 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
         name: release().project_name ?? 'App',
       },
     },
-    { title: 'Releases', href: links.appReleases(release().project_id) },
+    {
+      title: placeOf(release()),
+      href: links.appReleases(release().project_id),
+    },
+    { title: versionLabel(release()) },
   ]
   const console = () =>
     release().store === 'app_store' ? 'App Store Connect' : 'Play Console'
@@ -65,6 +65,9 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     const plan = schedule(now)
     const frozen = promotion.frozen()
     return [
+      { label: 'Version', value: versionLabel(now) },
+      { label: 'Goes to', value: placeOf(now) },
+      { label: 'Sent', value: since(now.created_at) },
       ...(staged && plan ? [{ label: 'Schedule', value: plan }] : []),
       ...(build
         ? [
@@ -95,8 +98,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
 
   const promotion = usePromotion(release)
   // A release with nothing of its own to do leads with its promotion.
-  const action = (): Act | undefined =>
-    acts.lead(release()) ?? promotion.act()
+  const action = (): Act | undefined => acts.lead(release()) ?? promotion.act()
   const menu = (): Array<MenuItem> => {
     const promote = acts.lead(release()) ? promotion.act() : undefined
     return [
@@ -106,8 +108,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
       ...acts.rest(release()),
     ]
   }
-  const halt = () => acts.pair(release()).find((act) => act.plain)
-  const hero = createMemo(() => releaseTicket(release(), nowSeconds()))
+  const stops = createMemo(() => stopsOf(release(), nowSeconds()))
   const said = () =>
     storeSaid(release()).map((text, index) => ({
       n: index + 1,
@@ -117,32 +118,23 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
 
   return (
     <Page
-      title={versionLabel(release())}
+      title={releaseSays(release(), nowSeconds()).title}
+      name={versionLabel(release())}
       crumbs={crumbs()}
-      meta={destination(release()).replace(' · ', ' ')}
-      board={
-        <Board label={destination(release())}>
-          <Verdict
-            state={releaseDial(release())}
-            share={release().rollout_fraction}
-            big={isStaged(release()) ? hero().big : undefined}
-            small={isStaged(release()) ? 'of users' : undefined}
-            title={stateLabel(release())}
-            why={nextStep(release(), nowSeconds())}
-            facts={[
-              `${since(release().updated_at)} in this state`,
-              `${since(release().created_at)} since it was sent`,
-            ]}
-          >
+      why={nextStep(release(), nowSeconds())}
+      about="Release"
+      side={
+        <Show when={release().crash_rate != null}>
+          <Section title="Crashes">
             <CrashMeter release={release()} />
-            <Show when={halt()}>{(act) => <ActButton act={act()} />}</Show>
-          </Verdict>
-        </Board>
+          </Section>
+        </Show>
       }
       facts={facts()}
       action={action()}
       menu={menu()}
     >
+      <Track label="On its way" stops={stops()} />
       <Show when={said().length > 0}>
         <Log of={release().id} title={console()} state="bad" lines={said()} />
       </Show>

@@ -3,10 +3,10 @@ import {
   givenRole,
   otherRoles,
   split,
-  standing,
   userEmail,
   userName,
-  userState,
+  userRole,
+  userStanding,
 } from './users'
 
 const user = (over) => ({
@@ -28,13 +28,10 @@ describe('accounts in words', () => {
   })
 
   test('role and standing', () => {
-    expect(standing(user({}))).toBe('Developer')
-    expect(standing(user({ status: 'invited', role: 'qa_viewer' }))).toBe(
-      'QA viewer · Invited',
-    )
-    expect(userState(user({ status: 'disabled' }))).toBe('skip')
-    expect(userState(user({ status: 'invited' }))).toBe('wait')
-    expect(userState(user({}))).toBe('none')
+    expect(userRole(user({ role: 'qa_viewer' }))).toBe('QA viewer')
+    expect(userStanding(user({}))).toBeUndefined()
+    expect(userStanding(user({ status: 'invited' }))).toBe('Invited')
+    expect(userStanding(user({ status: 'disabled' }))).toBe('Disabled')
   })
 
   test('where an account can move', () => {

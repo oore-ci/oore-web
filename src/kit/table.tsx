@@ -5,7 +5,7 @@ import { createMemo, For, Loading, Show } from 'solid-js'
 import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
 import { Cover, type App } from './cover'
-import { Dial, type StateName } from './dial'
+import { State, type StateName } from './state'
 
 export interface Column<Item> {
   title: string
@@ -44,7 +44,11 @@ export function Table<Item>(props: {
       .map((column) =>
         column.fit ? 'auto' : `minmax(0, ${column.grow ?? 1}fr)`,
       )
-    return [props.state ? 'calc(20px + var(--pad))' : '', ...columns, props.menu ? '40px' : '']
+    return [
+      props.state ? 'calc(20px + var(--pad))' : '',
+      ...columns,
+      props.menu ? '40px' : '',
+    ]
       .filter(Boolean)
       .join(' ')
   }
@@ -89,7 +93,7 @@ export function Table<Item>(props: {
               <Show when={props.state}>
                 {(state) => (
                   <span role="cell">
-                    <Dial is={state()(item())} />
+                    <State is={state()(item())} />
                   </span>
                 )}
               </Show>

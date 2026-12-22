@@ -32,7 +32,7 @@ import { optional, when } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { nowSeconds } from '../data/time'
-import { Field, Sheet, type Act, type MenuItem, type Picked } from '../kit'
+import { Field, Sheet, type Act, type MenuItem } from '../kit'
 import { pinItem, useSheetDraft } from './screen-helpers'
 
 const MOST_APPS = 100
@@ -116,26 +116,6 @@ export function useBuildsFilter() {
     /** What the daemon is asked on top of the tab's own filter. */
     query: () => askedQuery(asked()),
     line,
-    /** The app stands in the head of the page; the rest is in the sheet. */
-    picks: (): Array<Picked> =>
-      apps().length > 1
-        ? [
-            {
-              label: 'App',
-              value: asked().app || EVERY_APP,
-              options: choices(),
-              onChange: (app) => {
-                setSearch(
-                  askedWords({
-                    ...asked(),
-                    app: app === EVERY_APP ? '' : app,
-                    pipeline: '',
-                  }),
-                )
-              },
-            },
-          ]
-        : [],
     act: (): Act => ({
       verb: 'Filter',
       plain: true,
@@ -146,18 +126,10 @@ export function useBuildsFilter() {
         })
       },
     }),
-    menu: (): Array<MenuItem> =>
-      isAsked(asked())
-        ? [
-            pinItem(place()),
-            {
-              title: 'Clear filter',
-              onAct: () => {
-                setSearch(askedWords(NOTHING_ASKED))
-              },
-            },
-          ]
-        : [],
+    menu: (): Array<MenuItem> => (isAsked(asked()) ? [pinItem(place())] : []),
+    clear: () => {
+      setSearch(askedWords(NOTHING_ASKED))
+    },
     Sheet: () => (
       <Sheet
         open={sheet.isOpen()}

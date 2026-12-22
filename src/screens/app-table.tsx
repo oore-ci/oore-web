@@ -1,4 +1,4 @@
-// Apps as a table, the way Home and the Apps list both show them.
+// Apps as a table, the way the Apps list shows them.
 import type { Build } from '@oore/client/models'
 import { createMemo, Show } from 'solid-js'
 import type { AppLine } from '../data/apps'

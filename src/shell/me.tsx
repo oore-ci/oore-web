@@ -4,5 +4,5 @@ import { Face } from '../kit/face'
 
 export default function Me(props: { user: User }) {
   const name = () => props.user.display_name?.trim() || props.user.email
-  return <Face name={name()} size="l" />
+  return <Face name={name()} />
 }

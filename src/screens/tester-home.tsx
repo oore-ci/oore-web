@@ -25,7 +25,7 @@ export default function TesterHome() {
     return apps === 1 ? '1 app to test' : `${apps} apps to test`
   }
   return (
-    <Page title={title()} name="Home">
+    <Page title={title()} name="Inbox">
       <Show
         when={sorted().newest.length > 0}
         fallback={<Empty title="No builds to test yet" />}
@@ -61,8 +61,7 @@ function Newest(props: { build: Build; files: Array<Artifact> }) {
   const { openingId, open } = useArtifactOpen()
   const device = installDevice(navigator.userAgent)
   const mine = () => installFor(props.files, device, nowSeconds())
-  const app = () =>
-    props.build.context?.project_name ?? props.build.project_id
+  const app = () => props.build.context?.project_name ?? props.build.project_id
   const ended = () => props.build.finished_at ?? props.build.created_at
   return (
     <Row

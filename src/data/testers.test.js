@@ -4,7 +4,7 @@ import {
   editGroup,
   groupBody,
   memberCount,
-  memberLine,
+  memberNames,
 } from './testers'
 
 const member = (name) => ({
@@ -14,14 +14,10 @@ const member = (name) => ({
 })
 
 describe('tester groups', () => {
-  test('who is in a group, in one line', () => {
+  test('who is in a group', () => {
     const few = { members: [member('Priya'), { ...member('Sam'), name: null }] }
-    expect(memberLine(few)).toBe('Priya, sam@acme.dev')
+    expect(memberNames(few)).toEqual(['Priya', 'sam@acme.dev'])
     expect(memberCount(few)).toBe('2 people')
-    const many = {
-      members: ['A', 'B', 'C', 'D', 'E', 'F'].map(member),
-    }
-    expect(memberLine(many)).toBe('A, B, C, D and 2 more')
     expect(memberCount({ members: [] })).toBe('No one yet')
     expect(memberCount({ members: [member('A')] })).toBe('1 person')
   })

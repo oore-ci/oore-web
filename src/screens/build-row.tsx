@@ -2,7 +2,7 @@
 // steps drawn, and in red where it stopped.
 import type { Build } from '@oore/client/models'
 import { createMemo } from 'solid-js'
-import { going, hasBegun, ran, waiting } from '../data/board'
+import { buildLine, ran } from '../data/board'
 import { appOf, isGoing, listState, outcome, personOf } from '../data/builds'
 import { links } from '../data/links'
 import { nowSeconds, since } from '../data/time'
@@ -22,7 +22,9 @@ export function BuildRow(props: {
   const app = () => (props.app === false ? undefined : appOf(props.build))
   const pipeline = () => props.build.context?.pipeline_name
   const title = () =>
-    props.build.commit_title ?? pipeline() ?? `Build #${props.build.build_number}`
+    props.build.commit_title ??
+    pipeline() ??
+    `Build #${props.build.build_number}`
   const meta = () =>
     [
       app()?.name,
@@ -35,14 +37,11 @@ export function BuildRow(props: {
   const steps = createMemo(() => ran(props.build))
   const end = createMemo(() => {
     const now = nowSeconds()
-    if (hasBegun(props.build)) {
-      return { text: going(props.build, props.known ?? NONE, now).big }
-    }
-    if (isGoing(props.build)) return { text: waiting(props.build, now).text }
-    const ended = outcome(props.build, now)
-    return ended.bad
-      ? { text: ended.bad, bad: true }
-      : { text: ended.rest.split(' · ').slice(0, -1).join(' · ') }
+    const { bad } = outcome(props.build, now)
+    if (!isGoing(props.build) && bad) return { text: bad, bad: true }
+    const line = buildLine(props.build, props.known ?? NONE, now).text
+    const [how] = line.slice(line.indexOf(', ') + 2).split(' · ')
+    return { text: `${how[0].toUpperCase()}${how.slice(1)}` }
   })
   return (
     <Row
@@ -54,9 +53,7 @@ export function BuildRow(props: {
       meta={meta()}
       href={links.build(props.build.id)}
       who={personOf(props.build)}
-      drawing={
-        <Ticks label={`${steps().length} steps`} steps={steps()} />
-      }
+      drawing={<Ticks label={`${steps().length} steps`} steps={steps()} />}
       end={end()}
       when={since(
         props.build.finished_at ??

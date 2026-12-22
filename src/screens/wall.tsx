@@ -1,52 +1,43 @@
-// The office wall: what Home says, large enough to read across a room, with
-// nothing to press. It follows the live stream like every page does.
+// The office wall: what the inbox says, large enough to read across a room,
+// with nothing to press. It follows the live stream like every page does.
 import { For, onSettled, Show } from 'solid-js'
 import { stayAwake } from '../data/awake'
 import { leading } from '../data/needs'
 import { since } from '../data/time'
-import { Page, Row, Section } from '../kit'
-import { useGlance } from './home'
-import { NowBoard } from './now-board'
+import { useDay } from '../data/use-day'
+import { Empty, Page, Row, Runs, Section, Strip } from '../kit'
+import { BuildRow } from './build-row'
+import { useGlance } from './glance'
 import { ReleaseRow } from './release-row'
 
 /** What fits on one screen without scrolling. */
 const NEEDS = 5
+const BUILDS = 6
 const RELEASES = 5
 
 export default function Wall() {
-  const glance = useGlance()
+  const glance = useGlance(() => false)
+  const day = useDay()
   onSettled(stayAwake)
   const title = () => {
     const count = glance.needs().length
     if (count === 0) return 'All good'
     return `${count} ${count === 1 ? 'needs' : 'need'} someone`
   }
+  const quiet = () =>
+    glance.needs().length +
+      glance.moving().length +
+      glance.releases().length ===
+    0
   return (
-    <Page
-      title={title()}
-      name="Wall"
-      meta={glance.line()}
-      even
-      board={
-        <NowBoard
-          builds={glance.moving()}
-          known={glance.known()}
-          day={glance.day}
-        />
-      }
-      side={
-        <Show when={glance.releases().length > 0}>
-          <Section title="In the stores" count={glance.releases().length}>
-            <For
-              each={glance.releases().slice(0, RELEASES)}
-              keyed={(release) => release.id}
-            >
-              {(release) => <ReleaseRow release={release()} by="app" />}
-            </For>
-          </Section>
-        </Show>
-      }
-    >
+    <Page title={title()} name="Wall" meta={glance.line()}>
+      <Show when={day.builds().length > 0}>
+        <Section title="Last 24 hours" aside={day.line()}>
+          <Runs>
+            <Strip wide label="" marks={day.marks()} />
+          </Runs>
+        </Section>
+      </Show>
       <Show when={glance.needs().length > 0}>
         <Section title="Needs someone" count={glance.needs().length}>
           <For each={leading(glance.needs(), NEEDS)} keyed={(need) => need.key}>
@@ -63,6 +54,42 @@ export default function Wall() {
           </For>
         </Section>
       </Show>
+      <Under glance={glance} />
+      <Show when={quiet()}>
+        <Empty title="Nothing is building" />
+      </Show>
     </Page>
+  )
+}
+
+function Under(props: { glance: ReturnType<typeof useGlance> }) {
+  return (
+    <>
+      <Show when={props.glance.moving().length > 0}>
+        <Section title="Building" count={props.glance.moving().length}>
+          <For
+            each={props.glance.moving().slice(0, BUILDS)}
+            keyed={(build) => build.id}
+          >
+            {(build) => (
+              <BuildRow build={build()} known={props.glance.known()} />
+            )}
+          </For>
+        </Section>
+      </Show>
+      <Show when={props.glance.releases().length > 0}>
+        <Section
+          title="On the way to the stores"
+          count={props.glance.releases().length}
+        >
+          <For
+            each={props.glance.releases().slice(0, RELEASES)}
+            keyed={(release) => release.id}
+          >
+            {(release) => <ReleaseRow release={release()} by="app" />}
+          </For>
+        </Section>
+      </Show>
+    </>
   )
 }

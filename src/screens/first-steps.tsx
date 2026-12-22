@@ -1,5 +1,5 @@
 // What a new Oore still needs before its first build, in the order it needs
-// it. Home shows this until there is an app.
+// it. The inbox shows this until there is an app.
 import {
   listIntegrationsOptions,
   listRunnersOptions,
@@ -46,7 +46,6 @@ export function FirstSteps(props: { add: Act | undefined }) {
     <Section title="Before the first build">
       <Row
         state={runner() ? 'ok' : 'need'}
-        large
         title="A machine that builds"
         meta={runnerLine()}
       >
@@ -56,7 +55,6 @@ export function FirstSteps(props: { add: Act | undefined }) {
       </Row>
       <Row
         state={source() ? 'ok' : 'wait'}
-        large
         title="Where the code is"
         meta={codeLine()}
       >
@@ -64,7 +62,7 @@ export function FirstSteps(props: { add: Act | undefined }) {
           <Button href={links.sources()}>Connect source</Button>
         </Show>
       </Row>
-      <Row state="wait" large title="The first app">
+      <Row state="wait" title="The first app">
         <Show when={props.add}>
           {(add) => (
             <Button primary onClick={() => add().onAct?.()}>

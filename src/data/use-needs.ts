@@ -1,5 +1,5 @@
-// Asks the daemon everything "Needs you" is made of. Home lists the answer
-// and the shell puts a dot on the Home link when it is not empty.
+// Asks the daemon everything "Needs you" is made of. The inbox lists the answer
+// and the shell puts a dot on the Inbox link when it is not empty.
 import type { OoreClient } from '@oore/client/client'
 import { listSigningIdentities } from '@oore/client/operations'
 import {
@@ -29,6 +29,7 @@ import {
   incidentNeed,
   noRunnerNeed,
   ranked,
+  releaseNeeds,
   signingNeeds,
   testflightNeeds,
   unread,
@@ -95,7 +96,7 @@ export function useEveryRelease() {
   )
 }
 
-/** What Home itself lists. "Needs you" reads the same answers. */
+/** What the inbox itself lists. "Needs you" reads the same answers. */
 export function homeQueries(includeRunners = true) {
   const role = () => session().role
   const seesRunners = () => includeRunners && can(role(), 'runners:read')
@@ -209,6 +210,7 @@ export function useNeeds(
       ...blockedNeeds(blockedBuilds(answer(builds)?.builds ?? [])),
       ...(answer(incidents, repairs())?.incidents ?? []).map(incidentNeed),
       ...failingNeeds(answer(insights)?.failing_pipelines ?? []),
+      ...releaseNeeds(answer(releases)?.releases ?? [], nowSeconds()),
       ...signingNeeds(signingExpiries(identities, hour), names, hour),
       ...testflightNeeds(
         testflightExpiries(answer(releases)?.releases ?? [], hour),
