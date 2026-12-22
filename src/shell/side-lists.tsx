@@ -50,7 +50,17 @@ function Apps() {
   }
   const rest = () => (home.projects.data?.total ?? 0) - MOST_APPS
   return (
-    <Show when={apps().length > 0}>
+    <Show
+      when={apps().length > 0}
+      fallback={
+        <nav aria-label="Apps">
+          <a class="nav" href={links.apps()} title="Apps">
+            <Icon name="apps" />
+            <span class="nm">Apps</span>
+          </a>
+        </nav>
+      }
+    >
       <nav aria-label="Apps">
         <a class="side-title" href={links.apps()}>
           Apps
@@ -91,8 +101,12 @@ function Apps() {
   )
 }
 
+/** A pinned app leads the list of apps, where there is one. */
+const listsApps = () => look().apps && !isTester(session().role)
+
 function Pinned() {
-  const places = () => pins().filter((place) => !APP.test(place.href))
+  const places = () =>
+    pins().filter((place) => !listsApps() || !APP.test(place.href))
   return (
     <Show when={places().length > 0}>
       <nav class="pinned" aria-label="Pinned">
@@ -106,6 +120,20 @@ function Pinned() {
           )}
         </For>
       </nav>
+    </Show>
+  )
+}
+
+/** Said only of a machine that is not simply free. Building is a dot. */
+function Machine(props: { runner: Runner }) {
+  const stands = () => standsAt(props.runner)
+  const works = () => stands() === 'Building' || stands() === 'Finishing'
+  return (
+    <Show when={stands() !== 'Free'}>
+      <Show when={works()} fallback={<span class="n">{stands()}</span>}>
+        <span class="spot run" title={stands()} />
+        <span class="sr">{stands()}</span>
+      </Show>
     </Show>
   )
 }
@@ -138,7 +166,7 @@ function Machines() {
             >
               <Icon name="machine" />
               <span class="nm">{runner().name}</span>
-              <span class="n">{standsAt(runner())}</span>
+              <Machine runner={runner()} />
             </a>
           )}
         </For>
@@ -151,7 +179,7 @@ export default function SideLists() {
   return (
     <Show when={!isTester(session().role)} fallback={<Pinned />}>
       <Pinned />
-      <Show when={look().apps}>
+      <Show when={listsApps()}>
         <Apps />
       </Show>
       <Show when={look().machines}>

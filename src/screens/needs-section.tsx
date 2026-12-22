@@ -12,7 +12,7 @@ export function NeedsSection(props: { needs: Array<Need> }) {
         <For each={props.needs} keyed={(need) => need.key}>
           {(need) => (
             <Row
-              state={need().is}
+              state={need().mark ?? need().is}
               title={need().here ?? need().title}
               meta={need().meta}
               href={need().href}

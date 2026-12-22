@@ -41,8 +41,6 @@ export interface Figure {
   big: string
   /** The period before. */
   small: string | undefined
-  /** Drawn as a dial, for a share. */
-  share?: number
 }
 
 /** The period in four numbers. A number nothing was measured for is left out. */
@@ -54,7 +52,6 @@ export function healthFigures(insights: BuildInsightsResponse): Array<Figure> {
       title: 'Passed',
       big: passed(totals),
       small: was(passed(totals), passed(before)),
-      share: totals.success_rate ?? undefined,
     },
     {
       title: 'Builds',
@@ -62,12 +59,12 @@ export function healthFigures(insights: BuildInsightsResponse): Array<Figure> {
       small: was(String(totals.finished), String(before.finished)),
     },
     {
-      title: 'Typical build',
+      title: 'Typical',
       big: typicalNow,
       small: was(typicalNow, seconds(insights.previous_duration.p50_seconds)),
     },
     {
-      title: 'Typical wait',
+      title: 'Wait',
       big: seconds(insights.queue_wait.p50_seconds),
       small: undefined,
     },

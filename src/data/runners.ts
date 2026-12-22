@@ -148,7 +148,7 @@ export const ALL_RUNNERS = {
 
 /** One word on a machine, where a word is all there is room for. */
 export function standsAt(runner: Runner): string {
-  if (runner.disk_pressure === 'critical') return 'Disk low'
+  if (online(runner) && runner.disk_pressure === 'critical') return 'Disk low'
   return {
     online: 'Free',
     busy: 'Building',

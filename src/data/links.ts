@@ -5,14 +5,32 @@
 const REPAIRS = ['/settings/sources', '/settings/runners']
 /** What the inbox can open beside its own list. */
 const OPENS = /^\/(?=(?:builds|releases|approvals)\/[^/?]+(?:\?|$))/
+/** These say where in a build someone is, not what its list shows. */
+const OWN_WORDS = ['step', 'line', 'run']
+
+/** Which list an address belongs to: "inbox", "builds". */
+const listOf = (path: string) => path.split(/[/?]/)[1] || 'inbox'
+
+/** Where someone is: a router's location, or a piece of one. */
+type Here = Pick<Location, 'pathname' | 'search'>
 
 export const links = {
   home: (): string => '/',
-  /** The same thing, opened beside the inbox when that is where you are. */
-  beside: (path: string, href: string): string =>
-    path === '/' || path.startsWith('/inbox/')
-      ? href.replace(OPENS, '/inbox/')
-      : href,
+  /** What the list beside is narrowed to: "?show=failed". */
+  narrowed: (here: Here): string => {
+    const words = new URLSearchParams(here.search)
+    for (const word of OWN_WORDS) words.delete(word)
+    return words.size > 0 ? `?${words}` : ''
+  },
+  /**
+   * The same thing, opened beside the list that is on screen: under the
+   * inbox's own address there, and with the list left as it was narrowed.
+   */
+  beside: (here: Here, href: string): string => {
+    const list = listOf(here.pathname)
+    const to = list === 'inbox' ? href.replace(OPENS, '/inbox/') : href
+    return listOf(to) === list ? `${to}${links.narrowed(here)}` : to
+  },
   build: (buildId: string): string => `/builds/${buildId}`,
   builds: (): string => '/builds',
   buildsBetween: (from: number, to: number): string =>

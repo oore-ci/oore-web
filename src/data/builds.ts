@@ -301,15 +301,15 @@ export function byDay(builds: ReadonlyArray<Build>): Array<BuildDay> {
   return days
 }
 
-/** How long the build's files stay: "Until 21 Jan", "Kept by you". */
+/** How long the build's files are kept: "Until 21 Jan", "For good". */
 export function filesStay(
   retention: BuildRetention | null | undefined,
   nowSeconds: number,
 ): string | undefined {
   if (!retention) return undefined
-  if (retention.kept) return 'Kept'
+  if (retention.kept) return 'For good'
   if (retention.kept_by_release) return 'While released'
-  if (retention.kept_by_status) return 'Kept by policy'
+  if (retention.kept_by_status) return 'By policy'
   return retention.expires_at
     ? `Until ${moment(retention.expires_at, nowSeconds)}`
     : undefined

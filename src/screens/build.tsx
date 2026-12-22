@@ -50,7 +50,7 @@ import {
   stepState,
   timeline,
 } from '../data/steps'
-import { nowSeconds, since, thisSecond } from '../data/time'
+import { ago, nowSeconds, thisSecond } from '../data/time'
 import { answer } from '../data/answer'
 import {
   Button,
@@ -139,8 +139,8 @@ function facts(
     { label: 'By', value: by ? `${by}, ${how}` : how },
     { label: 'Machine', value: build.context?.runner_name },
     { label: 'Took', value: lasted },
-    { label: 'Ended', value: ended && since(ended) },
-    { label: 'Files', value: stay },
+    { label: 'Ended', value: ended && ago(nowSeconds() - ended) },
+    { label: 'Kept', value: stay },
   ].flatMap((fact) =>
     fact.value ? [{ label: fact.label, value: fact.value }] : [],
   )
@@ -209,8 +209,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const navigate = useNavigate()
   const location = useLocation()
   /** Another build opens beside the list this one is beside. */
-  const linkTo = (id: string) =>
-    links.beside(location.pathname, links.build(id))
+  const linkTo = (id: string) => links.beside(location, links.build(id))
   const overlays = useOverlays()
   const runner = useActionRunner()
   const build = () => props.detail.build
@@ -450,7 +449,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     const words = new URLSearchParams(location.search)
     words.set('step', step)
     words.set('line', String(n))
-    return `${linkTo(buildId())}?${words}`
+    return `${location.pathname}?${words}`
   }
 
   /** The log a failed build leads with, and why it stopped. */

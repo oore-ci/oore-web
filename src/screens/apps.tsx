@@ -15,7 +15,7 @@ import { useAddSampleApp, useAddsFromFolder } from '../data/use-add-app'
 import { homeQueries } from '../data/use-needs'
 import { Empty, Page, type Act, type MenuItem } from '../kit'
 import { AddApp } from './add-app'
-import { AppTable } from './app-table'
+import { AppRows } from './app-rows'
 import { useActionRunner } from './screen-helpers'
 
 /** Enough for a strip of every app that builds now and then. */
@@ -68,7 +68,7 @@ export default function Apps() {
   return (
     <Page title="Apps" action={add()} menu={menu()}>
       <Show when={apps().length > 0} fallback={<Empty title="No apps yet" />}>
-        <AppTable apps={apps()} builds={runs()} />
+        <AppRows apps={apps()} builds={runs()} />
       </Show>
       <AddApp
         open={adding()}

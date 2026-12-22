@@ -22,10 +22,10 @@ const insights = (over) => ({
 describe('insights in words', () => {
   test('the period beside the one before it', () => {
     expect(healthFigures(insights({}))).toEqual([
-      { title: 'Passed', big: '91%', small: 'was 88%', share: 0.914 },
+      { title: 'Passed', big: '91%', small: 'was 88%' },
       { title: 'Builds', big: '124', small: 'was 98' },
-      { title: 'Typical build', big: '7m 00s', small: 'was 8m 00s' },
-      { title: 'Typical wait', big: '35s', small: undefined },
+      { title: 'Typical', big: '7m 00s', small: 'was 8m 00s' },
+      { title: 'Wait', big: '35s', small: undefined },
     ])
   })
 

@@ -17,7 +17,7 @@ import {
   storeSaid,
   versionLabel,
 } from '../data/releases'
-import { nowSeconds, since } from '../data/time'
+import { ago, nowSeconds, since } from '../data/time'
 import {
   Log,
   Page,
@@ -67,7 +67,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     return [
       { label: 'Version', value: versionLabel(now) },
       { label: 'Goes to', value: placeOf(now) },
-      { label: 'Sent', value: since(now.created_at) },
+      { label: 'Sent', value: ago(nowSeconds() - now.created_at) },
       ...(staged && plan ? [{ label: 'Schedule', value: plan }] : []),
       ...(build
         ? [

@@ -65,6 +65,8 @@ const lower = (text: string) => `${text[0].toLowerCase()}${text.slice(1)}`
 export interface BuildLine {
   /** "#147 Android, 4m left". */
   text: string
+  /** Only how it goes: "4m left". */
+  how: string
   /** How far a running one is, 0 to 1. */
   share: number | undefined
 }
@@ -91,10 +93,11 @@ export function buildLine(
     )
     const how =
       left.share === undefined ? `${left.big} so far` : lower(left.big)
-    return { text: `${name}, ${how}`, share: left.share }
+    return { text: `${name}, ${how}`, how, share: left.share }
   }
   if (isGoing(build)) {
-    return { text: `${name}, ${waits(build, now)}`, share: undefined }
+    const how = waits(build, now)
+    return { text: `${name}, ${how}`, how, share: undefined }
   }
   const lasted = ranFor(build)
   const how =
@@ -102,8 +105,10 @@ export function buildLine(
       ? lasted === undefined
         ? 'passed'
         : `passed in ${span(lasted)}`
-      : lower(outcome(build, now).bad ?? outcome(build, now).rest)
-  return { text: `${name}, ${how}`, share: undefined }
+      : lower(
+          outcome(build, now).bad ?? outcome(build, now).rest.split(' · ')[0],
+        )
+  return { text: `${name}, ${how}`, how, share: undefined }
 }
 
 /** A build's steps with the share of its time each one took. */

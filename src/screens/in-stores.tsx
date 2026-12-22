@@ -16,6 +16,14 @@ export function InStores(props: {
   const stops = createMemo(() =>
     lanesOf(props.releases, nowSeconds()).flatMap((lane) => lane.stops),
   )
+  /** What this build brought to a store before a newer one took its place. */
+  const before = createMemo(() =>
+    props.releases.filter(
+      (release) =>
+        props.buildId === release.build_id &&
+        !stops().some((stop) => stop.id === release.id),
+    ),
+  )
   return (
     <Show when={stops().length > 0}>
       <Section title="In the stores now">
@@ -30,8 +38,19 @@ export function InStores(props: {
                   ? `${placeOf(stop().release)}, this build`
                   : placeOf(stop().release)
               }
-              href={links.beside(location.pathname, links.release(stop().id))}
+              href={links.beside(location, links.release(stop().id))}
               end={{ text: stop().said, bad: stop().bad }}
+            />
+          )}
+        </For>
+        <For each={before()} keyed={(release) => release.id}>
+          {(release) => (
+            <Row
+              state="skip"
+              title={release().version_name ?? 'Unversioned'}
+              meta={`${placeOf(release())}, this build`}
+              href={links.beside(location, links.release(release().id))}
+              end={{ text: 'Replaced' }}
             />
           )}
         </For>

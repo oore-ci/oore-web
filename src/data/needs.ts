@@ -21,6 +21,8 @@ export interface Need {
   key: string
   /** `bad`: something is broken or stopped. `need`: it waits for a person. */
   is: 'bad' | 'need'
+  /** The mark it wears where that says more: a stopped rollout's pause. */
+  mark?: 'halted'
   title: string
   /** The title on the app's own page, which already names the app. */
   here?: string
@@ -319,6 +321,7 @@ export const releaseNeeds = (
       {
         key: `release-${r.id}`,
         is: 'bad' as const,
+        mark: r.state === 'halted' ? ('halted' as const) : undefined,
         title: `${r.project_name ?? 'An app'} ${title}`,
         here: title,
         meta,

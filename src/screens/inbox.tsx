@@ -55,7 +55,7 @@ function TeamInbox(props: { children?: JSX.Element }) {
   }
   useOpenFirst(open, () => {
     const href = glance.settled() ? first() : undefined
-    return href && links.beside('/', href)
+    return href && links.beside(location, href)
   })
   /** A list with something to open is about to open it. */
   const beside = () =>
@@ -70,7 +70,7 @@ function TeamInbox(props: { children?: JSX.Element }) {
     <Show when={glance.apps() > 0} fallback={<NewOore />}>
       <Browse
         title="Inbox"
-        href={links.home()}
+        href={`${links.home()}${links.narrowed(location)}`}
         open={open()}
         views={
           <Views

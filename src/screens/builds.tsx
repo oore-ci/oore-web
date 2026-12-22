@@ -66,17 +66,9 @@ export default function Builds(props: { children?: JSX.Element }) {
     asked.some((page, index) => index > 0 && page.isPending)
 
   const open = () => location.pathname !== links.builds()
-  /** What the list is narrowed to stays while its rows are opened. */
-  const search = createMemo(() => {
-    const words = new URLSearchParams(location.search)
-    // These belong to the build that is open, not to the list.
-    for (const word of ['step', 'line']) words.delete(word)
-    const text = words.toString()
-    return text && `?${text}`
-  })
   useOpenFirst(open, () => {
     const first = builds()[0]
-    return first && `${links.build(first.id)}${search()}`
+    return first && links.beside(location, links.build(first.id))
   })
   const only = () => {
     const text = narrowed.line()
@@ -86,7 +78,7 @@ export default function Builds(props: { children?: JSX.Element }) {
     <>
       <Browse
         title="Builds"
-        href={`${links.builds()}${search()}`}
+        href={`${links.builds()}${links.narrowed(location)}`}
         open={open()}
         views={
           <Views
@@ -115,13 +107,7 @@ export default function Builds(props: { children?: JSX.Element }) {
                   meta={ranLine(day().builds)}
                 >
                   <For each={day().builds} keyed={(build) => build.id}>
-                    {(build) => (
-                      <BuildItem
-                        build={build()}
-                        known={builds()}
-                        search={search()}
-                      />
-                    )}
+                    {(build) => <BuildItem build={build()} known={builds()} />}
                   </For>
                 </Group>
               )}

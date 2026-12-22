@@ -237,6 +237,14 @@ describe('releases of every app', () => {
       meta: 'Open testing, crash rate 2.4%',
     })
     expect(releaseSays(of({}), NOW).title).toBe('2.5.0 is live')
+    const apple = (store_status) =>
+      releaseSays(
+        of({ store: 'app_store', state: 'in_review', store_status }),
+        NOW,
+      ).title
+    expect(apple('IN_REVIEW')).toBe('2.5.0 is in review')
+    expect(apple('WAITING_FOR_REVIEW')).toBe('2.5.0 waits for review')
+    expect(apple('PREPARE_FOR_SUBMISSION')).toBe('2.5.0 is not submitted yet')
   })
 
   test('a rollout has a stop for each step, and stands on one', () => {

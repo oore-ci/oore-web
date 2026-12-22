@@ -52,6 +52,9 @@ const shown = (selector: string) =>
     link.checkVisibility(),
   )
 
+/** What opens beside its list. A row that leads elsewhere waits for Enter. */
+const BESIDE = /^\/(?:inbox|builds|releases|approvals)\//
+
 /** The row `by` away from the one at `now`, within the list. */
 function near(
   rows: ReadonlyArray<HTMLAnchorElement>,
@@ -69,11 +72,16 @@ function near(
 function step(by: 1 | -1, acts: KeyActs): void {
   const items = shown('.main .items .item a.t')
   if (items.length > 0) {
-    const now = items.findIndex((row) => row.ariaCurrent === 'true')
+    const at = items.findIndex((row) => row === document.activeElement)
+    const now =
+      at === -1 ? items.findIndex((row) => row.ariaCurrent === 'true') : at
     const item = near(items, now, by)
+    item?.focus({ preventScroll: true })
     item?.scrollIntoView({ block: 'nearest' })
     const href = item?.getAttribute('href')
-    if (href && items[now] !== item) acts.go(href)
+    if (href && BESIDE.test(href) && item?.ariaCurrent !== 'true') {
+      acts.go(href)
+    }
     return
   }
   const rows = shown('.main .row > .cell > a.t, .main .tbl a.t')

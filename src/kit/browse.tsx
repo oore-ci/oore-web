@@ -7,17 +7,21 @@ import {
   children,
   createContext,
   createEffect,
+  Errored,
   For,
   Loading,
+  onSettled,
   Show,
   useContext,
 } from 'solid-js'
 import { ActButton, Button, type Act } from './button'
 import { Cover, type App } from './cover'
+import { Failing } from './failing'
 import type { Option } from './field'
 import { Icon } from './icon'
 import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
+import { putBeside } from './beside-page'
 import { putOnScreen } from './on-screen'
 import { Pending } from './pending'
 import { State, type StateName } from './state'
@@ -66,6 +70,22 @@ export function Browse(props: {
   list: JSX.Element
   children?: JSX.Element
 }) {
+  const Failed = useContext(Failing)
+  onSettled(() =>
+    putBeside(() => ({
+      name: props.title,
+      acts: [
+        ...(props.filter ? [props.filter] : []).map((act) => ({
+          title: act.verb,
+          run: () => act.onAct?.(),
+        })),
+        ...(props.menu ?? []).map((item) => ({
+          title: item.title,
+          run: () => item.onAct(),
+        })),
+      ],
+    })),
+  )
   createEffect(
     () => (props.open ? undefined : props.title),
     (title) => {
@@ -116,7 +136,15 @@ export function Browse(props: {
       </section>
       <div class="detail">
         <Back value={() => props.href}>
-          <Loading fallback={<Pending />}>{props.children}</Loading>
+          <Errored
+            fallback={(cause, reset) => (
+              <Loading>
+                <Failed cause={cause()} onRetry={reset} />
+              </Loading>
+            )}
+          >
+            <Loading fallback={<Pending />}>{props.children}</Loading>
+          </Errored>
         </Back>
       </div>
     </div>

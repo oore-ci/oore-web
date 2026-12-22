@@ -32,9 +32,9 @@ export default function Wall() {
   return (
     <Page title={title()} name="Wall" meta={glance.line()}>
       <Show when={day.builds().length > 0}>
-        <Section title="Last 24 hours" aside={day.line()}>
+        <Section title="Last 24 hours">
           <Runs>
-            <Strip wide label="" marks={day.marks()} />
+            <Strip wide label={day.line()} marks={day.marks()} />
           </Runs>
         </Section>
       </Show>
@@ -43,7 +43,7 @@ export default function Wall() {
           <For each={leading(glance.needs(), NEEDS)} keyed={(need) => need.key}>
             {(need) => (
               <Row
-                state={need().is}
+                state={need().mark ?? need().is}
                 app={need().app}
                 title={need().title}
                 meta={need().meta}

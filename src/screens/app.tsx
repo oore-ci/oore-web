@@ -21,7 +21,7 @@ import { useAppActions } from '../data/app-actions'
 import { buildsIn, can, manages, seesEveryApp } from '../data/permissions'
 import { startable } from '../data/run-build'
 import { session } from '../data/session'
-import { since } from '../data/time'
+import { ago, nowSeconds } from '../data/time'
 import { useNeeds } from '../data/use-needs'
 import {
   Field,
@@ -174,7 +174,8 @@ function AppPage(props: { data: AppData }) {
       {
         label: 'Built',
         value:
-          props.data.recent()[0] && since(props.data.recent()[0].queued_at),
+          props.data.recent()[0] &&
+          ago(nowSeconds() - props.data.recent()[0].queued_at),
       },
     ].flatMap((fact) =>
       fact.value ? [{ label: fact.label, value: fact.value }] : [],

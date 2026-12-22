@@ -41,7 +41,6 @@ import {
   Meter,
   Page,
   Row,
-  Runs,
   Section,
   Strip,
   Table,
@@ -311,15 +310,16 @@ export default function Insights() {
         label: figure.title,
         value: [figure.big, figure.small].filter(Boolean).join(', '),
       }))}
+      side={
+        <Section title={periodTitle(latest(days))}>
+          <Strip
+            wide
+            label={insights.isSuccess ? failedLine(insights.data) : ''}
+            marks={marks()}
+          />
+        </Section>
+      }
     >
-      <Section
-        title={periodTitle(latest(days))}
-        aside={insights.isSuccess ? failedLine(insights.data) : undefined}
-      >
-        <Runs>
-          <Strip wide label="" marks={marks()} />
-        </Runs>
-      </Section>
       <Tabs
         label="Insights"
         value={tab()}

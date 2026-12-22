@@ -579,6 +579,15 @@ const OPEN_TO = new Map([
   ['production', 'is live'],
 ])
 
+/** "In review" covers more at Apple than being looked at. */
+const APPLE_STANDS = new Map([
+  ['IN_REVIEW', 'is in review'],
+  ['IN_BETA_REVIEW', 'is in review'],
+  ['PENDING_DEVELOPER_RELEASE', 'is approved'],
+  ['READY_FOR_REVIEW', 'is not submitted yet'],
+  ['PREPARE_FOR_SUBMISSION', 'is not submitted yet'],
+])
+
 /** What a release does now, after its version. */
 function doing(r: Release): string {
   const share = percent(r.rollout_fraction)
@@ -598,9 +607,10 @@ function doing(r: Release): string {
   if (r.awaiting_approval) return 'waits for approval'
   if (r.state === 'rolling') return `is with ${share} of users`
   if (r.state === 'approved') return 'is approved'
-  return r.state === 'in_review'
-    ? 'is in review'
-    : `is ${lower(STATE[r.state])}`
+  if (r.state !== 'in_review') return `is ${lower(STATE[r.state])}`
+  return r.store === 'app_store'
+    ? (APPLE_STANDS.get(r.store_status ?? '') ?? 'waits for review')
+    : 'is in review'
 }
 
 /** A release as a sentence, and what else matters about it. */

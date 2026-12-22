@@ -179,7 +179,7 @@ test('a list of builds is split into days, in its own order', () => {
 test('files say how long they stay', () => {
   const kept = { kept: false, kept_by_release: false, kept_by_status: false }
   assert.equal(filesStay(undefined, NOW), undefined)
-  assert.equal(filesStay({ ...kept, kept: true }, NOW), 'Kept')
+  assert.equal(filesStay({ ...kept, kept: true }, NOW), 'For good')
   assert.equal(
     filesStay({ ...kept, kept_by_release: true }, NOW),
     'While released',

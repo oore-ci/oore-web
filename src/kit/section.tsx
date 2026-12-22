@@ -12,6 +12,8 @@ export function Section(props: {
   /** Absent where the page's own title already says it. */
   title?: string
   count?: number
+  /** Short rows stand side by side, for names with nothing else to say. */
+  tiled?: boolean
   /** A value for the whole section, such as "Last run 1h ago". */
   aside?: string
   /** Where the full list lives, when this section shows only part of it. */
@@ -23,7 +25,7 @@ export function Section(props: {
   children: JSX.Element
 }) {
   return (
-    <section class="part">
+    <section class={['part', { tiled: props.tiled }]}>
       <Show when={props.title}>
         <div class="part-head">
           <h2>{props.title}</h2>

@@ -25,6 +25,7 @@ import { useFind } from '../data/use-find'
 import { Key } from '../kit/button'
 import { Cover } from '../kit/cover'
 import { State } from '../kit/state'
+import { besidePage } from '../kit/beside-page'
 import { onScreen } from '../kit/on-screen'
 import { placesFor, settingsFor, wallFor } from './places'
 
@@ -51,6 +52,15 @@ function useCommands(typed: () => string, onKeys: () => void) {
       title: act.title,
       of: page.name,
       href: act.href,
+      run: act.run,
+    }))
+  })
+  const list = createMemo((): Array<Found> => {
+    const beside = besidePage()
+    return (beside?.acts ?? []).map((act) => ({
+      id: `list:${act.title}`,
+      title: act.title,
+      of: beside?.name,
       run: act.run,
     }))
   })
@@ -139,6 +149,7 @@ function useCommands(typed: () => string, onKeys: () => void) {
     if (!query.trim()) {
       return filled([
         { title: onScreen()?.name ?? 'This page', items: here() },
+        { title: besidePage()?.name ?? 'This list', items: list() },
         { title: 'Recent', items: been() },
         { title: 'Go to', items: places().filter((place) => !place.of) },
         { title: 'Oore', items: settle() },
@@ -150,7 +161,7 @@ function useCommands(typed: () => string, onKeys: () => void) {
       ...found.askedBuilds(),
     ]).slice(0, MOST_BUILDS)
     const matched = [
-      { title: 'This page', items: best(here(), query, MOST) },
+      { title: 'This page', items: best([...here(), ...list()], query, MOST) },
       { title: 'Run build', items: best(found.runs(), query, MOST) },
       { title: 'Apps', items: best(found.apps(), query, MOST) },
       { title: 'Pipelines', items: best(found.pipelines(), query, MOST) },

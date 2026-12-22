@@ -23,6 +23,7 @@ import { useNarrow } from '../data/narrow'
 import { session } from '../data/session'
 import { signInHref, standsAlone } from '../data/opening'
 import type { Blocker } from '../kit/notice'
+import { Failing } from '../kit/failing'
 import { onScreen, tabTitle } from '../kit/on-screen'
 import { Pending } from '../kit/pending'
 import { Icon, type IconName } from '../kit/icon'
@@ -163,7 +164,9 @@ export function Shell(props: { children: JSX.Element }) {
             <Show when={inSettings()}>
               <SettingsList />
             </Show>
-            <Loading fallback={<Pending />}>{props.children}</Loading>
+            <Failing value={Failed}>
+              <Loading fallback={<Pending />}>{props.children}</Loading>
+            </Failing>
           </div>
         </Errored>
       </main>
@@ -248,7 +251,9 @@ function Side(props: { user?: User }) {
   const settings = createMemo(() => settingsFor(role())[0])
   const places = createMemo(() =>
     // The apps have a list of their own below, which leads there.
-    placesFor(role()).filter((place) => place.href !== '/apps' || !look().apps),
+    placesFor(role()).filter(
+      (place) => place.href !== '/apps' || !look().apps || isTester(role()),
+    ),
   )
   const name = () => props.user?.display_name?.trim() || props.user?.email
   return (

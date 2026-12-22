@@ -114,7 +114,9 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
     ].flatMap((fact) =>
       fact.value ? [{ label: fact.label, value: fact.value }] : [],
     )
-  const said = () => answer(notes)?.text.trim() || build().changelog?.trim()
+  const said = () =>
+    answer(notes, !!build().version_name)?.text.trim() ||
+    build().changelog?.trim()
 
   return (
     <Page title={releaseTitle(build())} state={state()} facts={facts()}>

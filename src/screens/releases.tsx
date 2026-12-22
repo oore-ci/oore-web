@@ -48,12 +48,12 @@ export default function ReleasesScreen(props: { children?: JSX.Element }) {
   const open = () => location.pathname !== links.releases()
   useOpenFirst(open, () => {
     const first = stopped()[0] ?? moving()[0] ?? live()[0]
-    return first && links.release(first.id)
+    return first && links.beside(location, links.release(first.id))
   })
   return (
     <Browse
       title="Releases"
-      href={links.releases()}
+      href={`${links.releases()}${links.narrowed(location)}`}
       open={open()}
       views={
         <Views

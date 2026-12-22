@@ -30,8 +30,6 @@ const STEP = 6
 const BAR = 4
 const TALL = 28
 const LEAST = 4
-const FEW = 10
-const SOME = 48
 
 /** Drawn in this order, so what failed is never covered. */
 const LOOKS = ['skip', 'ok', 'run', 'bad'] as const
@@ -76,19 +74,12 @@ export function Strip(props: {
     const index = at()
     return index === undefined ? undefined : props.marks[index]
   })
-  /** Wide, the first and the last mark sit on the page's own edges. */
-  const span = () =>
-    props.wide && last() > 0
-      ? `${BAR / 2} 0 ${last() * STEP} ${TALL}`
-      : `0 0 ${width()} ${TALL}`
   const width = () => props.marks.length * STEP
-  /** Few marks on a wide strip are drawn broader, so it stays one shape. */
-  const broad = () =>
-    props.marks.length <= FEW
-      ? '16px'
-      : props.marks.length <= SOME
-        ? '10px'
-        : undefined
+  /** Wide, every mark has an equal part of the line, and stands in its middle. */
+  const span = () =>
+    props.wide
+      ? `${(BAR - STEP) / 2} 0 ${width()} ${TALL}`
+      : `0 0 ${width()} ${TALL}`
   const drawn = createMemo(() =>
     LOOKS.flatMap((look) => {
       const d = path(props.marks, look)
@@ -101,9 +92,7 @@ export function Strip(props: {
   const under = (event: MouseEvent & { currentTarget: Element }) => {
     const box = event.currentTarget.getBoundingClientRect()
     const share = (event.clientX - box.left) / box.width
-    const index = props.wide
-      ? Math.round(share * last())
-      : Math.floor(share * props.marks.length)
+    const index = Math.floor(share * props.marks.length)
     return Math.max(0, Math.min(last(), index))
   }
   const point = (event: PointerEvent & { currentTarget: Element }) =>
@@ -125,7 +114,7 @@ export function Strip(props: {
     <Show when={props.marks.length > 0}>
       <div
         class={['marks', { wide: props.wide }]}
-        style={{ '--broad': props.wide ? broad() : undefined }}
+        style={{ '--marks': props.wide ? props.marks.length : undefined }}
       >
         <Show when={props.name}>
           <b>{props.name}</b>

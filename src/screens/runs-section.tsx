@@ -17,7 +17,7 @@ export function RunsSection(props: {
   const marks = createMemo(() =>
     runMarks(props.runs, nowSeconds(), props.most).map((mark) => ({
       ...mark,
-      href: mark.href && links.beside(location.pathname, mark.href),
+      href: mark.href && links.beside(location, mark.href),
     })),
   )
   const failed = () => marks().filter((mark) => mark.is === 'bad').length
@@ -41,7 +41,7 @@ export function RunsSection(props: {
             <Row
               state="ok"
               title={`Last passed #${build().build_number}`}
-              href={links.beside(location.pathname, links.build(build().id))}
+              href={links.beside(location, links.build(build().id))}
               when={since(ended(build()))}
             />
           )}

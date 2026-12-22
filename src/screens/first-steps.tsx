@@ -44,24 +44,28 @@ export function FirstSteps(props: { add: Act | undefined }) {
   }
   return (
     <Section title="Before the first build">
-      <Row
-        state={runner() ? 'ok' : 'need'}
-        title="A machine that builds"
-        meta={runnerLine()}
-      >
-        <Show when={!runner() && may('runners:write')}>
-          <Button href={links.runners()}>Add runner</Button>
-        </Show>
-      </Row>
-      <Row
-        state={source() ? 'ok' : 'wait'}
-        title="Where the code is"
-        meta={codeLine()}
-      >
-        <Show when={!source() && may('integrations:write')}>
-          <Button href={links.sources()}>Connect source</Button>
-        </Show>
-      </Row>
+      <Show when={may('runners:read')}>
+        <Row
+          state={runner() ? 'ok' : 'need'}
+          title="A machine that builds"
+          meta={runnerLine()}
+        >
+          <Show when={!runner() && may('runners:write')}>
+            <Button href={links.runners()}>Add runner</Button>
+          </Show>
+        </Row>
+      </Show>
+      <Show when={may('integrations:write')}>
+        <Row
+          state={source() ? 'ok' : 'wait'}
+          title="Where the code is"
+          meta={codeLine()}
+        >
+          <Show when={!source()}>
+            <Button href={links.sources()}>Connect source</Button>
+          </Show>
+        </Row>
+      </Show>
       <Row state="wait" title="The first app">
         <Show when={props.add}>
           {(add) => (

@@ -53,10 +53,11 @@ function Entry(props: { row: AuditRow }) {
     return id ? links.build(id) : undefined
   })
   const chip = () =>
-    said().problem ??
-    (props.row.repeats.length > 0
+    props.row.repeats.length > 0
       ? `${props.row.repeats.length + 1} times`
-      : (entry().token_name ?? undefined))
+      : said().problem
+        ? undefined
+        : (entry().token_name ?? undefined)
   return (
     <Row
       tag={auditTime(entry().created_at)}
@@ -68,8 +69,9 @@ function Entry(props: { row: AuditRow }) {
       <Show when={said().turn}>
         {(turn) => <Turn from={turn().from} to={turn().to} />}
       </Show>
-      <Show when={chip()}>
-        {(text) => <Chip bad={said().problem !== null}>{text()}</Chip>}
+      <Show when={chip()}>{(text) => <Chip>{text()}</Chip>}</Show>
+      <Show when={said().problem}>
+        {(problem) => <Chip bad>{problem()}</Chip>}
       </Show>
     </Row>
   )

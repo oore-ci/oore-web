@@ -39,8 +39,7 @@ export function BuildRow(props: {
     const now = nowSeconds()
     const { bad } = outcome(props.build, now)
     if (!isGoing(props.build) && bad) return { text: bad, bad: true }
-    const line = buildLine(props.build, props.known ?? NONE, now).text
-    const [how] = line.slice(line.indexOf(', ') + 2).split(' · ')
+    const { how } = buildLine(props.build, props.known ?? NONE, now)
     return { text: `${how[0].toUpperCase()}${how.slice(1)}` }
   })
   return (
