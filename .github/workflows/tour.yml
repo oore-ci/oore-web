@@ -1,0 +1,53 @@
+# Compares the demo of a pull request with the demo it starts from. The
+# artifact is one page that opens in the browser from the run's summary.
+name: Before and after
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tools/tour/**'
+      - '.github/workflows/tour.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tour-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .before
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - name: Build the demo before
+        working-directory: .before
+        run: |
+          bun install --frozen-lockfile
+          VITE_DEMO_MODE=true bun run vite build --outDir "$RUNNER_TEMP/before"
+      - name: Build the demo after
+        run: |
+          bun install --frozen-lockfile
+          VITE_DEMO_MODE=true bun run vite build --outDir "$RUNNER_TEMP/after"
+      - run: node tools/tour/tour.ts "$RUNNER_TEMP/before" "$RUNNER_TEMP/after" "$RUNNER_TEMP/before-and-after.html"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: page
+        with:
+          path: ${{ runner.temp }}/before-and-after.html
+          archive: false
+          retention-days: 30
+      - run: echo "[Open before and after](${{ steps.page.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
