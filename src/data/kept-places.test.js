@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { placesFrom, withRecent } from './pins'
+import { placesFrom, withRecent } from './kept-places'
 
 test('only addresses inside Oore are kept', () => {
   expect(
