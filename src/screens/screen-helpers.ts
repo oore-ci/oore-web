@@ -3,7 +3,8 @@
 import type { Artifact } from '@oore/client/models'
 import { createSignal } from 'solid-js'
 import { downloadAddress, installAddress } from '../data/build-actions'
-import { isPinned, PIN, pin, UNPIN, unpin, type KeptPlace } from '../data/pins'
+import type { KeptPlace } from '../data/kept-places'
+import { isPinned, PIN, pin, UNPIN, unpin } from '../data/pins'
 import { refusal } from '../data/refusal'
 import { useOverlays, type MenuItem } from '../kit'
 
