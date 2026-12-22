@@ -28,6 +28,11 @@ export interface Need {
   href: string | undefined
   /** The app it is about, when it is about one. */
   projectId?: string
+  /**
+   * Set on what only informs: the name it is put away under. A newer note
+   * has another name, so it shows again.
+   */
+  note?: string
 }
 
 const DAY = 86_400
@@ -273,6 +278,7 @@ export function feedbackNeeds(
         verb: 'Read',
         href: links.build(buildId),
         projectId: newest.project_id,
+        note: `feedback-${buildId}-${newest.feedback.created_at}`,
       }
     },
   )
@@ -322,3 +328,10 @@ export const ranked = (found: ReadonlyArray<Need>): Array<Need> => [
   ...found.filter((i) => i.is === 'bad'),
   ...found.filter((i) => i.is === 'need'),
 ]
+
+/** Without the notes that were put away. Nothing else can be. */
+export const unread = (
+  found: ReadonlyArray<Need>,
+  dismissed: ReadonlyArray<string>,
+): Array<Need> =>
+  found.filter((need) => !need.note || !dismissed.includes(need.note))

@@ -7,6 +7,7 @@ import { demoRetention } from './testers'
 import { demoNotesForBuild } from './release-notes'
 import { demoBuildWorkflow, demoSigningError } from '../pipeline-workflows'
 import { demoBuildInsights } from '../data/build-insights'
+import { demoLogOf } from '../data/build-logs'
 import {
   buildOnly,
   demoDelay,
@@ -543,6 +544,19 @@ export const buildHandlers = [
     }),
   ),
 
+  demoApi.keepBuild(
+    buildOnly('builds:write', 150, (_context, build) => {
+      demoState.keptBuilds.add(build.id)
+      return new Response(null, { status: 204 })
+    }),
+  ),
+  demoApi.unkeepBuild(
+    buildOnly('builds:write', 150, (_context, build) => {
+      demoState.keptBuilds.delete(build.id)
+      return new Response(null, { status: 204 })
+    }),
+  ),
+
   demoApi.streamBuildLogs(() =>
     demoError('Demo mode: live streaming unavailable', 'demo_mode', 503),
   ),
@@ -554,8 +568,9 @@ export const buildHandlers = [
   demoApi.getBuildLogs(async ({ params, request }) => {
     await demoDelay(200)
     const buildId = String(params.build_id)
-    if (!findVisibleBuild(request, buildId)) return demoNotFound('Build')
-    const allLogs = demoState.buildLogs[buildId] ?? []
+    const build = findVisibleBuild(request, buildId)
+    if (!build) return demoNotFound('Build')
+    const allLogs = demoState.buildLogs[buildId] ?? demoLogOf(build)
     const sp = new URL(request.url).searchParams
     const after = Number(sp.get('after_sequence') ?? -1)
     const limit = Number(sp.get('limit')) || 1000

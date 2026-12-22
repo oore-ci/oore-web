@@ -8,8 +8,13 @@ export const links = {
   home: (): string => '/',
   build: (buildId: string): string => `/builds/${buildId}`,
   builds: (): string => '/builds',
+  buildsBetween: (from: number, to: number): string =>
+    `/builds?from=${from}&to=${to}`,
+  releases: (): string => '/releases',
   app: (projectId: string): string => `/apps/${projectId}`,
   apps: (): string => '/apps',
+  /** The app with its Run build sheet open. */
+  run: (projectId: string): string => `/apps/${projectId}?run=1`,
   appBuilds: (projectId: string): string => `/apps/${projectId}?tab=builds`,
   pipeline: (projectId: string, pipelineId: string): string =>
     `/apps/${projectId}/pipelines/${pipelineId}`,

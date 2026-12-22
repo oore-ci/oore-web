@@ -64,6 +64,10 @@ export function Steps(props: {
   /** The build these steps belong to. The open step resets when it changes. */
   of: string
   steps: Array<Step>
+  /** Opens this step at first. */
+  open?: string
+  /** Opens none: the page already shows the log that matters. */
+  shut?: boolean
   /**
    * Renders under the timeline for the open step. It is given an accessor:
    * the same view stays while another step opens or a running one grows.
@@ -75,7 +79,13 @@ export function Steps(props: {
   )
   const items = createMemo(() => props.steps.map(toItem))
   const attention = () =>
-    props.steps.find((step) => step.state === 'bad' || step.state === 'run')
+    props.open !== undefined
+      ? byId().get(props.open)
+      : props.shut
+        ? undefined
+        : props.steps.find(
+            (step) => step.state === 'bad' || step.state === 'run',
+          )
 
   // Until the reader picks a step, the one that needs attention is open,
   // and a running build's open step moves on with it. Both signals are
@@ -213,7 +223,7 @@ export function Steps(props: {
             </For>
           </Waterfall>
         </div>
-        <Show when={props.children && open()}>
+        <Show when={props.children && open()?.state !== 'wait' && open()}>
           {(step) => props.children?.(step)}
         </Show>
       </Section>

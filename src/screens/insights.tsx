@@ -33,6 +33,7 @@ import {
   type Period,
 } from '../data/insights'
 import { links } from '../data/links'
+import { periodMarks } from '../data/strips'
 import { since } from '../data/time'
 import {
   Bad,
@@ -40,12 +41,15 @@ import {
   Page,
   Row,
   Section,
+  Strip,
   Table,
   Tabs,
   type Column,
   type MenuItem,
 } from '../kit'
 import { useTabParam } from './screen-helpers'
+
+const UTC_OFFSET = -new Date().getTimezoneOffset()
 
 const apps: [
   Column<ProjectBuildInsights>,
@@ -240,7 +244,11 @@ export default function Insights() {
 
   const insights = useQuery(() =>
     scoped(
-      getBuildInsightsOptions({ client: client(), query: { days: days() } }),
+      getBuildInsightsOptions({
+        client: client(),
+        // Days begin at the reader's midnight, not at Greenwich's.
+        query: { days: days(), utc_offset_minutes: UTC_OFFSET },
+      }),
     ),
   )
   const trends = useQuery(() =>
@@ -265,11 +273,13 @@ export default function Insights() {
       },
     }))
 
+  const marks = createMemo(() =>
+    insights.isSuccess ? periodMarks(insights.data.daily) : [],
+  )
   return (
     <Page
       title="Insights"
-      // The period picked shows at once; its numbers follow when they land.
-      meta={periodTitle(latest(days))}
+      strip={<Strip wide label={periodTitle(latest(days))} marks={marks()} />}
       facts={insights.isSuccess ? healthFacts(insights.data) : []}
       menu={menu()}
     >

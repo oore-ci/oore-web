@@ -391,3 +391,98 @@ export function historyTitle(e: ReleaseHistoryEntry): string {
   }
   return e.from_state ? STATE[e.to_state] : 'Created'
 }
+
+const HELD = new Set<ReleaseState>(['rolling', 'paused', 'halted'])
+
+/** Whether some people already have it: only then is there a share to draw. */
+export const isStaged = (r: Pick<Release, 'state'>): boolean =>
+  HELD.has(r.state)
+
+const URGENCY = { bad: 0, need: 1, run: 2, wait: 2, ok: 3 }
+
+/**
+ * Releases that have not reached everyone: the stopped ones first, then the
+ * ones that wait for a person, then those moving on their own, the furthest
+ * along first.
+ */
+export function movingReleases(
+  releases: ReadonlyArray<Release>,
+): Array<Release> {
+  return releases
+    .filter(isLive)
+    .toSorted(
+      (a, b) =>
+        URGENCY[releaseState(a)] - URGENCY[releaseState(b)] ||
+        Number(isStaged(b)) - Number(isStaged(a)) ||
+        b.rollout_fraction - a.rollout_fraction ||
+        b.created_at - a.created_at,
+    )
+}
+
+/** What is out to everyone: the newest finished release of each track. */
+export function liveReleases(releases: ReadonlyArray<Release>): Array<Release> {
+  const newest = new Map<string, Release>()
+  for (const r of releases) {
+    if (r.state !== 'complete') continue
+    const key = `${r.project_id}:${r.store}:${r.track}`
+    const known = newest.get(key)
+    if (!known || known.updated_at < r.updated_at) newest.set(key, r)
+  }
+  return [...newest.values()].toSorted(
+    (a, b) =>
+      (a.project_name ?? '').localeCompare(b.project_name ?? '') ||
+      a.store.localeCompare(b.store) ||
+      b.updated_at - a.updated_at,
+  )
+}
+
+export interface MovingLine {
+  /** Track, version and what comes next. */
+  meta: string
+  /** The state, when the drawn share does not already say it. */
+  said: string | undefined
+  bad: boolean
+  /** Drawn as a line once some people have it. */
+  share: number | undefined
+}
+
+/** A moving release as one row: where it goes, how far it is, what is next. */
+export function movingLine(r: Release, now: number): MovingLine {
+  const bad = releaseState(r) === 'bad'
+  const crashes = crashLine(r)
+  const next =
+    r.state === 'halted' && crashes
+      ? `Crash rate ${crashes}`
+      : r.state === 'in_review' && r.typical_review_seconds
+        ? `Usually ${soon(now + r.typical_review_seconds, now).slice(3)}`
+        : nextStep(r, now)
+  return {
+    meta: [destination(r), versionLabel(r), next].join(' · '),
+    said: r.state === 'rolling' && !bad ? undefined : stateLabel(r),
+    bad,
+    share: isStaged(r) ? r.rollout_fraction : undefined,
+  }
+}
+
+const counted = (count: number, what: string) =>
+  count > 0 ? `${count} ${what}` : ''
+
+/** "2 rolling out · 1 in review · 2 stopped". */
+export function releasesLine(
+  releases: ReadonlyArray<Release>,
+): string | undefined {
+  const moving = releases.filter(isLive)
+  const stopped = moving.filter((r) => releaseState(r) === 'bad')
+  const going = moving.filter((r) => !stopped.includes(r))
+  const rolling = going.filter((r) => r.state === 'rolling').length
+  const reviewed = going.filter((r) => r.state === 'in_review').length
+  return (
+    [
+      counted(rolling, 'rolling out'),
+      counted(reviewed, 'in review'),
+      counted(stopped.length, 'stopped'),
+    ]
+      .filter(Boolean)
+      .join(' · ') || undefined
+  )
+}

@@ -18,6 +18,7 @@ import { createMemo } from 'solid-js'
 import { answer } from './answer'
 import { cache, optional, scoped, when } from './cache'
 import { client } from './client'
+import { dismissed } from './dismissed'
 import {
   agentNeeds,
   approvalNeeds,
@@ -30,6 +31,7 @@ import {
   ranked,
   signingNeeds,
   testflightNeeds,
+  unread,
   type Need,
 } from './needs'
 import { can, seesEveryApp } from './permissions'
@@ -62,6 +64,35 @@ async function signingOf(
     if (signal.aborted) throw signal.reason
     return []
   }
+}
+
+/**
+ * A browser opens six connections to a daemon. A question per app takes two
+ * of them, so a click never waits in line behind the reminders.
+ */
+const LANES = 2
+/** What is about to expire moves by the day. */
+const SIGNING_STALE_MS = 60 * 60_000
+
+async function signingOfEach(
+  api: OoreClient,
+  projectIds: Array<string>,
+  signal: AbortSignal,
+) {
+  const left = projectIds.values()
+  const lane = async () => {
+    const found = []
+    for (const id of left) found.push(...(await signingOf(api, id, signal)))
+    return found
+  }
+  return (await Promise.all(Array.from({ length: LANES }, lane))).flat()
+}
+
+/** Every release the person can see, for a page that can do without. */
+export function useEveryRelease() {
+  return useQuery(() =>
+    optional(listReleasesOptions({ client: client(), query: { limit: 200 } })),
+  )
 }
 
 /** What Home itself lists. "Needs you" reads the same answers. */
@@ -116,9 +147,7 @@ export function useNeeds(
     ),
   )
   const inbox = useQuery(() => optional(getInboxOptions({ client: client() })))
-  const releases = useQuery(() =>
-    optional(listReleasesOptions({ client: client(), query: { limit: 200 } })),
-  )
+  const releases = useEveryRelease()
   const agents = useQuery(() =>
     optional(
       listApprovalRequestsOptions({
@@ -154,11 +183,13 @@ export function useNeeds(
           queryKey: apps.queryKey,
           queryFn: apps.queryFn,
         })
-        const found = await Promise.all(
-          every.map((project) => signingOf(api, project.id, signal)),
+        return signingOfEach(
+          api,
+          every.map((project) => project.id),
+          signal,
         )
-        return found.flat()
       },
+      staleTime: SIGNING_STALE_MS,
     }
   })
 
@@ -168,8 +199,11 @@ export function useNeeds(
     const hour = Math.floor(now / HOUR) * HOUR
     const everyApp = answer(projects)?.projects ?? []
     const names = new Map(everyApp.map((project) => [project.id, project.name]))
-    const identities = answer(signing, seesSigning()) ?? []
-    return ranked([
+    // A question per app is the slowest answer here, so the rest does not
+    // wait for it: what is about to expire joins the list as it lands.
+    const identities =
+      seesSigning() && signing.isSuccess ? (answer(signing) ?? []) : []
+    const found = ranked([
       ...(answer(runners, seesRunners())?.online_total === 0
         ? [noRunnerNeed()]
         : []),
@@ -185,5 +219,6 @@ export function useNeeds(
       ...agentNeeds(answer(agents)?.approval_requests ?? [], now),
       ...feedbackNeeds(answer(feedback)?.feedback ?? [], now),
     ])
+    return unread(found, dismissed())
   })
 }

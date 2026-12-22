@@ -61,6 +61,9 @@
             meta.media = meta.dataset.theme === saved ? 'all' : 'not all'
           }
         }
+        if (localStorage.getItem('oore_look')?.includes('"compact"')) {
+          document.documentElement.dataset.density = 'compact'
+        }
       } catch {}
     </script>
     <script>

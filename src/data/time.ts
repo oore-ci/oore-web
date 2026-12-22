@@ -1,6 +1,7 @@
 // The clock, as a signal that moves while subscribers listen, so timers stop
 // once no view or test observes them.
 import { createSignal, getObserver } from 'solid-js'
+import { look } from './look'
 
 const TICK_MS = 30_000
 const MINUTE = 60
@@ -51,15 +52,73 @@ export function span(seconds: number): string {
   return `${Math.floor(total / DAY)}d`
 }
 
-/** "just now", "5m ago": how long ago something `seconds` back was. */
+const hours = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
+const date = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  month: 'short',
+})
+
+/** "14:05", in the reader's own time zone. */
+export function clockTime(epochSeconds: number): string {
+  return hours.format(epochSeconds * 1000)
+}
+
+/** "14:05" today, "Mon 14:05" this week, "12 Dec" before that. */
+export function moment(epochSeconds: number, atSeconds: number): string {
+  const then = new Date(epochSeconds * 1000)
+  if (then.toDateString() === new Date(atSeconds * 1000).toDateString()) {
+    return hours.format(then)
+  }
+  return Math.abs(atSeconds - epochSeconds) < 6 * DAY
+    ? `${weekday.format(then)} ${hours.format(then)}`
+    : date.format(then)
+}
+
+const longDate = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+})
+
+/** "Mon 21 Dec", in the reader's own time zone. */
+export function dayName(epochSeconds: number): string {
+  return longDate.format(epochSeconds * 1000)
+}
+
+/** "Today", "Yesterday", "Mon 21 Dec": the day a list is split by. */
+export function dayTitle(epochSeconds: number, atSeconds: number): string {
+  const day = new Date(epochSeconds * 1000).toDateString()
+  if (day === new Date(atSeconds * 1000).toDateString()) return 'Today'
+  if (day === new Date((atSeconds - DAY) * 1000).toDateString()) {
+    return 'Yesterday'
+  }
+  return dayName(epochSeconds)
+}
+
+/**
+ * When something `seconds` back was: "just now", "5m ago", or "14:05" for
+ * a reader who asked for clock times.
+ */
 export function ago(seconds: number): string {
+  if (look().times === 'clock') {
+    const at = nowSeconds()
+    return moment(at - seconds, at)
+  }
   const said = span(seconds)
   return said === 'now' ? 'just now' : `${said} ago`
 }
 
-/** How long ago `epochSeconds` was. Tracks the clock. */
+/** How long ago `epochSeconds` was, or when. Tracks the clock. */
 export function since(epochSeconds: number): string {
-  return span(nowSeconds() - epochSeconds)
+  const at = nowSeconds()
+  return look().times === 'clock'
+    ? moment(epochSeconds, at)
+    : span(at - epochSeconds)
 }
 
 const second = clock(1000)

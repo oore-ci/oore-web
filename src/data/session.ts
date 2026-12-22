@@ -26,6 +26,8 @@ export const tokenKey = (instanceId: string) => `oore_auth_token_${instanceId}`
 export const expiresKey = (instanceId: string) =>
   `oore_auth_expires_${instanceId}`
 export const userKey = (instanceId: string) => `oore_auth_user_${instanceId}`
+/** The answers `kept.ts` holds on to between two loads of a tab. */
+export const keptKey = (instanceId: string) => `oore_kept_${instanceId}`
 export const lastWayKey = (instanceId: string) =>
   `oore_auth_last_method_${instanceId}`
 export const lastAtKey = (instanceId: string) =>
@@ -137,12 +139,18 @@ export function restoreSession(): Session {
   return next
 }
 
+/** What tells one sign-in from the next without repeating its token. */
+export function signInOf(instanceId: string): string {
+  return localStorage.getItem(expiresKey(instanceId)) ?? ''
+}
+
 /** Drops what is kept for a sign-in to that Oore. */
 export function forgetSession(instanceId: string): void {
   try {
     localStorage.removeItem(tokenKey(instanceId))
     localStorage.removeItem(expiresKey(instanceId))
     localStorage.removeItem(userKey(instanceId))
+    sessionStorage.removeItem(keptKey(instanceId))
   } catch {
     // Storage is blocked: there was nothing kept to forget.
   }

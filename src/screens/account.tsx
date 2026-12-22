@@ -26,6 +26,7 @@ import { session } from '../data/session'
 import { switchInstance } from '../data/session-edit'
 import { signOut } from '../data/sign-in-actions'
 import { Field, Page, Section, useOverlays } from '../kit'
+import { AccountLook } from './account-look'
 import { useOtherOores } from './other-oores'
 
 export default function Account() {
@@ -156,6 +157,7 @@ function AccountPage(props: {
           </>
         )}
       </Show>
+      <AccountLook />
       <oores.Rows />
       <oores.Sheet />
     </Page>

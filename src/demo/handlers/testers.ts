@@ -39,11 +39,12 @@ export function demoRetention(buildId: string): BuildRetention {
       ['rolling', 'paused', 'in_review', 'complete'].includes(r.state),
   )
   const b = demoState.builds.find((c) => c.id === buildId)
+  const kept = demoState.keptBuilds.has(buildId)
   return {
-    kept: false,
+    kept,
     kept_by_release: live,
     kept_by_status: false,
-    expires_at: live ? null : (b?.created_at ?? ago(0)) + 30 * DAY,
+    expires_at: live || kept ? null : (b?.created_at ?? ago(0)) + 30 * DAY,
   }
 }
 

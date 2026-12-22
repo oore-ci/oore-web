@@ -94,9 +94,14 @@ const Router = createRouter({
       component: lazy(() => import('../screens/approval')),
     },
     {
+      path: '/releases',
+      component: lazy(() => import('../screens/releases')),
+    },
+    {
       path: '/releases/:releaseId',
       component: lazy(() => import('../screens/release')),
     },
+    { path: '/wall', component: lazy(() => import('../screens/wall')) },
     { path: '/account', component: lazy(() => import('../screens/account')) },
     { path: '/device', component: lazy(() => import('../screens/device')) },
     { path: '/connect', component: lazy(() => import('../screens/connect')) },

@@ -49,27 +49,23 @@ export function Row(props: {
   wrap?: boolean
   children?: JSX.Element
 }) {
-  const inner = () => (
-    <>
+  // The title is the link and its hit area covers the row, so a row can
+  // hold other links (a strip, a button) beside it.
+  return (
+    <div class={['row', { wrap: props.wrap }]}>
       <State is={props.state ?? 'none'} />
       <div class="cell">
-        <span class="t">{props.title}</span>
+        <Show when={props.href} fallback={<span class="t">{props.title}</span>}>
+          <a class="t" href={props.href}>
+            {props.title}
+          </a>
+        </Show>
         <Show when={props.meta}>
           <span class="m">{props.meta}</span>
         </Show>
       </div>
       <div class="r">{props.children}</div>
-    </>
-  )
-  return (
-    <Show
-      when={props.href}
-      fallback={<div class={['row', { wrap: props.wrap }]}>{inner()}</div>}
-    >
-      <a class={['row', { wrap: props.wrap }]} href={props.href}>
-        {inner()}
-      </a>
-    </Show>
+    </div>
   )
 }
 

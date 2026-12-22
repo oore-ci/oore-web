@@ -125,6 +125,11 @@
     border: 0;
     width: 100%;
   }
+  @media (hover: none) {
+    .find > span + span {
+      display: none;
+    }
+  }
   .nav {
     display: flex;
     flex-direction: column;
@@ -178,6 +183,57 @@
   .app.alone > .main {
     padding: 44px 20px 72px;
   }
+  /* The office wall: Home at twice the size, on a screen nobody touches. */
+  .app.wall {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .app.wall > * {
+    flex: none;
+    zoom: 1.25;
+  }
+  @media (min-width: 1800px) {
+    .app.wall > * {
+      zoom: 1.6;
+    }
+  }
+  @media (min-width: 2500px) {
+    .app.wall > * {
+      zoom: 2.2;
+    }
+  }
+  @media (min-width: 3600px) {
+    .app.wall > * {
+      zoom: 3.2;
+    }
+  }
+  .app.wall > .top {
+    padding: 20px 40px 0;
+  }
+  .app.wall > .main {
+    padding: 20px 40px 40px;
+  }
+  .app.wall .brand {
+    margin-left: 0;
+  }
+  .app.wall .page {
+    max-width: none;
+  }
+  /* What needs someone across, then builds beside stores. */
+  @media (min-width: 1200px) {
+    .app.wall .page {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 48px;
+    }
+    .app.wall .page > * {
+      grid-column: 1 / -1;
+    }
+    .app.wall .page > section:nth-last-child(-n + 2) {
+      grid-column: auto;
+    }
+  }
   .notice {
     display: flex;
     align-items: center;
@@ -199,6 +255,38 @@
     padding: 0 8px 6px;
     font-size: 12px;
     color: var(--muted);
+  }
+  .nav .n {
+    font-size: 12px;
+    color: var(--need);
+  }
+  .nav.pins a > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nav.pins .navh {
+    padding-bottom: 5px;
+  }
+  /* The Settings heading is the button that folds its links. */
+  .nav.s > .btn {
+    justify-content: space-between;
+    padding: 0 8px;
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .nav.s > .btn::after {
+    content: '';
+    width: 5px;
+    height: 5px;
+    margin-right: 3px;
+    border: solid currentColor;
+    border-width: 0 1.4px 1.4px 0;
+    rotate: -45deg;
+    transition: rotate 0.12s;
+  }
+  .nav.s > .btn[aria-expanded='true']::after {
+    rotate: 45deg;
   }
   .who {
     margin-top: auto;
@@ -248,10 +336,24 @@
     flex-direction: column;
   }
 
+  .head + .tbl {
+    margin-top: 20px;
+  }
+
   .crumbs {
     font-size: 13px;
     color: var(--muted);
     margin-bottom: 6px;
+  }
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.4em;
+  }
+  .beside {
+    display: flex;
+    gap: 16px;
+    margin-left: auto;
   }
   .crumbs a:hover {
     color: var(--ink);
@@ -429,9 +531,23 @@
     padding: 7px 0;
     border-bottom: 1px solid var(--line);
   }
-  a.row:hover .t {
+  .row:has(> .cell > a.t) {
+    position: relative;
+  }
+  .row > .cell > a.t::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .row:has(a.t:hover) .t {
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+  /* What can be pressed on its own sits above the row's link. */
+  .row > .r > :is(a, button, .strip, .copy),
+  .tbl .cell > .strip {
+    position: relative;
+    z-index: 1;
   }
   .row.set {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -509,6 +625,80 @@
     .g.run {
       animation: none;
     }
+  }
+
+  /* Meter: a line filled to a share. Strip: a run of marks. Both keep their
+     size while they are empty, so nothing moves when the numbers land. */
+  .meter {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+  }
+  .meter [data-slot='meter-track'] {
+    position: relative;
+    width: 72px;
+    height: 2px;
+    background: var(--line);
+  }
+  .meter [data-slot='meter-indicator'] {
+    height: 100%;
+    background: var(--ink);
+  }
+  .meter [data-slot='meter-value'] {
+    min-width: 5ch;
+    text-align: right;
+  }
+  .meter.bad [data-slot='meter-indicator'] {
+    background: var(--bad);
+  }
+  .strip {
+    flex: none;
+    min-height: 20px;
+    line-height: 0;
+  }
+  .strip a {
+    display: block;
+    outline-offset: 4px;
+  }
+  .strip svg {
+    display: block;
+    overflow: visible;
+  }
+  .strip path {
+    fill: none;
+    stroke: var(--bar);
+    stroke-width: var(--broad, 4px);
+    vector-effect: non-scaling-stroke;
+  }
+  .strip path.bad {
+    stroke: var(--bad);
+  }
+  .strip path.run {
+    stroke: var(--ink);
+  }
+  .strip path.skip,
+  .strip path.none {
+    stroke: var(--line);
+  }
+  .strip path.at {
+    stroke: var(--fill);
+    stroke-width: calc(var(--broad, 4px) + 8px);
+  }
+  .strip.wide {
+    margin-top: 20px;
+    min-height: 60px;
+  }
+  .strip.wide svg {
+    width: calc(100% - var(--broad, 4px));
+    margin-inline: calc(var(--broad, 4px) / 2);
+    height: 36px;
+  }
+  .strip .said {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted);
   }
 
   /* Build facts: label over value, no boxes */
@@ -640,8 +830,9 @@
     position: absolute;
     top: 50%;
     translate: 0 -50%;
-    inset-inline-start: var(--waterfall-start);
-    width: max(var(--waterfall-size), 3px);
+    --w: max(var(--waterfall-size), 3px);
+    inset-inline-start: min(var(--waterfall-start), 100% - var(--w));
+    width: var(--w);
     height: 8px;
     border-radius: 2px;
     background: var(--bar);
@@ -660,6 +851,13 @@
   }
   [data-slot='waterfall-row'][data-skipped] [data-slot='waterfall-bar']::after {
     display: none;
+  }
+  /* Not begun yet: how long it usually takes, in outline. */
+  [data-slot='waterfall-row'][data-state='wait'][data-skipped]
+    [data-slot='waterfall-bar']::after {
+    display: block;
+    background: none;
+    border: 1px solid var(--bar);
   }
 
   /* Log: the one filled block on a page */
@@ -759,7 +957,7 @@
   .log.ts .ln {
     grid-template-columns: var(--num) 72px 1fr;
   }
-  .ln i {
+  .ln :is(i, .i) {
     font-style: normal;
     color: var(--muted);
     text-align: right;
@@ -785,8 +983,17 @@
     color: var(--bad);
     box-shadow: inset 2px 0 0 var(--bad);
   }
-  .ln.err i {
+  .ln.err :is(i, .i) {
     color: var(--bad);
+  }
+  .ln .i:hover {
+    color: var(--ink);
+  }
+  .ln.at {
+    box-shadow: inset 2px 0 0 var(--ink);
+  }
+  .ln.at:not(.err) {
+    background: var(--line);
   }
   .ln mark {
     background: color-mix(in srgb, var(--need) 28%, transparent);
@@ -957,6 +1164,7 @@
   [data-slot='dialog-content'] {
     width: min(520px, calc(100vw - 32px));
     padding: 0;
+    outline: 0;
   }
   :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']):is(
     [data-starting-style],
@@ -1056,6 +1264,44 @@
     padding: 7px 10px;
     border-radius: 6px;
     cursor: default;
+  }
+  [data-slot='command-item'] {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+  }
+  [data-slot='command-item'] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-slot='command-item'] > .m {
+    flex: none;
+    max-width: 45%;
+    font-size: 13px;
+  }
+  .keys[data-slot='dialog-content'] {
+    width: min(420px, calc(100vw - 32px));
+    padding: 0 20px 8px;
+    overflow-y: auto;
+  }
+  .keys .sec {
+    margin-top: 18px;
+  }
+  .keys .row {
+    min-height: 32px;
+    padding: 3px 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .keys .row .g {
+    display: none;
+  }
+  .keys .row:last-child {
+    border-bottom: 0;
+  }
+  kbd {
+    font: inherit;
+    letter-spacing: 0.08em;
   }
   [data-slot='command-item'][data-highlighted] {
     background: var(--fill);
@@ -1252,6 +1498,25 @@
     border-radius: 4px;
     background: var(--fill);
     margin-top: 8px;
+    /* An answer that is nearly here should not flash a placeholder first. */
+    animation: appear 0s 140ms backwards;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Compact: the same rows, closer together. */
+  :root[data-density='compact'] :is(.row, .tbl [role='row']:not(.th)) {
+    min-height: 34px;
+    padding-block: 2px;
+  }
+  :root[data-density='compact'] .sec {
+    margin-top: 24px;
+  }
+  :root[data-density='compact'] .main {
+    padding-top: 24px;
   }
 
   @media (max-width: 720px) {

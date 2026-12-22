@@ -10,7 +10,7 @@ import { useDeviceDecision } from '../data/grant-actions'
 import { deviceCode, isDeviceCode, outcome } from '../data/grants'
 import { can } from '../data/permissions'
 import { session } from '../data/session'
-import { since } from '../data/time'
+import { ago, nowSeconds } from '../data/time'
 import { Empty, Field, Mono, Page, Row, Section, type StateName } from '../kit'
 import { GrantReview, grantSaid } from './grant-screen'
 
@@ -119,7 +119,9 @@ function Review(props: { request: DeviceLoginRequestSummary }) {
           <Row title="Asked from">
             {props.request.requester_ip ?? 'Unknown address'}
           </Row>
-          <Row title="Asked">{since(props.request.created_at)} ago</Row>
+          <Row title="Asked">
+            {ago(nowSeconds() - props.request.created_at)}
+          </Row>
           <Show when={props.request.requester_user_agent}>
             {(agent) => (
               <Row title="Client">

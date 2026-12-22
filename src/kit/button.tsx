@@ -21,6 +21,8 @@ export function Button(props: {
   href?: string
   pending?: boolean
   submit?: boolean
+  /** It opens and folds what follows it; says which of the two it is now. */
+  expanded?: boolean
   onClick?: () => void
   children: JSX.Element
 }) {
@@ -36,6 +38,13 @@ export function Button(props: {
           disabled={props.pending}
           focusableWhenDisabled
           aria-busy={props.pending ? 'true' : undefined}
+          aria-expanded={
+            props.expanded === undefined
+              ? undefined
+              : props.expanded
+                ? 'true'
+                : 'false'
+          }
           onClick={() => props.onClick?.()}
         >
           {props.children}

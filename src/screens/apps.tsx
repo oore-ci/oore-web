@@ -1,9 +1,13 @@
 // Every app, the one built last first.
 import { useNavigate, useSearchParams } from '@solidjs/router'
+import { listBuildsOptions } from '@oore/client/solid-query'
+import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appLines } from '../data/apps'
 import { askedToAdd } from '../data/add-app'
+import { optional } from '../data/cache'
+import { client } from '../data/client'
 import { links } from '../data/links'
 import { can } from '../data/permissions'
 import { session } from '../data/session'
@@ -14,6 +18,9 @@ import { AddApp } from './add-app'
 import { AppTable } from './app-table'
 import { useActionRunner } from './screen-helpers'
 
+/** Enough for a strip of every app that builds now and then. */
+const KNOWN = 200
+
 export default function Apps() {
   const { builds, insights, projects } = homeQueries(false)
   const apps = createMemo(() =>
@@ -23,6 +30,11 @@ export default function Apps() {
       answer(builds)?.builds ?? [],
     ),
   )
+  const known = useQuery(() =>
+    optional(listBuildsOptions({ client: client(), query: { limit: KNOWN } })),
+  )
+  // The strips join the table when they land; it does not wait for them.
+  const runs = () => (known.isSuccess ? (answer(known)?.builds ?? []) : [])
   // `oore setup` ends on this page with the app's folder ready to add.
   const [search, setSearch] = useSearchParams()
   const asked = createMemo(() => askedToAdd(search))
@@ -56,7 +68,7 @@ export default function Apps() {
   return (
     <Page title="Apps" action={add()} menu={menu()}>
       <Show when={apps().length > 0} fallback={<Empty title="No apps yet" />}>
-        <AppTable apps={apps()} />
+        <AppTable apps={apps()} builds={runs()} />
       </Show>
       <AddApp
         open={adding()}

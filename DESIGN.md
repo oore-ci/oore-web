@@ -13,7 +13,7 @@ One flat surface. Everything is a row. Colour reports state and nothing else.
 1. No boxes. There is no card, panel or well; the only filled block is a log.
 2. Screens write no `class`, no `style` and no HTML element except a link.
    Lint: `kit/no-class`, `kit/kit-only`.
-3. The kit is closed: fifteen parts. `src/kit/kit.test.js` pins its exports.
+3. The kit is closed: seventeen parts. `src/kit/kit.test.js` pins its exports.
    Every control in them is a UI SDK component (`@ui-sdk/solid`): a press is
    its `Button`, a text box its `Input`, a label its `FieldLabel` or `Label`,
    and so on. Nothing in the app writes a native `<button>`, `<input>`,
@@ -24,19 +24,34 @@ One flat surface. Everything is a row. Colour reports state and nothing else.
    string of more than eight words fails lint (`kit/no-prose`), outside a
    confirm's consequence and an empty line.
 5. Colour is for failed (red) and needs you (amber). Buttons are ink. Every
-   colour is a token in `kit.css`; the kit test fails on any other.
+   colour is a token in `kit.css`; the kit test fails on any other. A mark in
+   a Strip or Meter follows the same rule: ink, muted, red or amber.
 6. At most three sections in a route or tab (`kit/max-sections`).
 7. Nothing renders empty: a section with no rows is not drawn, and a link in
    `shell/places.ts` arrives with its screen.
 8. A budget, in `budget.json`: the runtime dependencies allowed, the script a
    first paint may download, the size of the one stylesheet.
-   `tools/check-build.ts` fails the build that breaks it.
+   `tools/check-build.ts` fails the build that breaks it. Anything not needed
+   for the first screen is its own chunk.
+9. A drawing is data. Strip and Meter are the only drawn parts. Each mark is
+   one build, one slot of time or one percentage, links to what it stands
+   for, and has the same fact in text. No axes, legends, gradients or motion,
+   except a running mark.
+10. A preference changes how much you see, never what is true. A person can
+    set theme, density, time format, single-key shortcuts and pins. Nobody can
+    hide "Needs you", recolour a state or reorder a screen. Preferences live
+    in the browser (`src/data/look.ts`, `src/data/pins.ts`).
+11. Every action is in the command bar. It reads them from the open Page, so a
+    screen does nothing for it. A key never does what no visible control
+    does, and single keys are off inside a field.
+12. The tab names the screen: thing, app, Oore. The Page part writes it.
 
 ## Building a screen
 
 - A screen is a `Page` with at most three `Section`s of `Row`s. Its title,
   one state line, a few facts and one lead action sit at the top; other
   actions go in the page menu.
+- A failed thing leads with why. A moving thing leads with how long is left.
 - Forms are a `Sheet` of `Field`s. A destructive action asks through
   `Confirm`, which says what will be lost.
 - A warning that must be read before acting is the page's amber state line.

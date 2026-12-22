@@ -1,5 +1,5 @@
 import { BUILD_IDS } from '../seed'
-import type { BuildLogChunk } from '@oore/client/models'
+import type { Build, BuildLogChunk } from '@oore/client/models'
 
 const lines = (
   contents: Array<string>,
@@ -131,7 +131,13 @@ export const demoBuildLogs = {
   [BUILD_IDS.failedPublish1]: stepped(`
 === checkout | git checkout b7c8d9e ===
 HEAD is now at b7c8d9e
-=== flutter build appbundle --release ===
+=== vm-start | Start a clean Tart VM for this build ===
+VM is ready
+=== pre_build-1 | flutter pub get ===
+Got dependencies!
+=== pre_build-2 | flutter analyze ===
+No issues found!
+=== build-1 | flutter build appbundle --release ===
 Running Gradle task 'bundleRelease'...
 ✓ Built build/app/outputs/bundle/release/app-release.aab (38.2 MB)
 === artifacts | Upload artifacts ===
@@ -170,14 +176,7 @@ Found 1 artifact(s) to upload
       flutterBuildLogs.slice(16, 20),
     ],
   ]),
-  [BUILD_IDS.running2]: flutterBuildLogs.slice(0, 8),
-  [BUILD_IDS.succeeded1]: withSteps([
-    [
-      'flutter pub get',
-      'flutter pub get',
-      'succeeded',
-      flutterBuildLogs.slice(0, 9),
-    ],
+  [BUILD_IDS.running2]: withSteps([
     [
       'flutter analyze',
       'flutter analyze --no-fatal-infos',
@@ -185,16 +184,30 @@ Found 1 artifact(s) to upload
       flutterBuildLogs.slice(9, 16),
     ],
     [
-      'flutter build apk --release',
+      'Android release',
+      'flutter build appbundle --release',
+      'running',
+      flutterBuildLogs.slice(17, 20),
+    ],
+  ]),
+  [BUILD_IDS.succeeded1]: withSteps([
+    [
+      'pre_build-1',
+      'flutter pub get',
+      'succeeded',
+      flutterBuildLogs.slice(0, 9),
+    ],
+    [
+      'pre_build-2',
+      'flutter analyze --no-fatal-infos',
+      'succeeded',
+      flutterBuildLogs.slice(9, 16),
+    ],
+    [
+      'build-1',
       'flutter build apk --release --split-per-abi',
       'succeeded',
       flutterBuildLogs.slice(16, 27),
-    ],
-    [
-      'flutter test --coverage',
-      'flutter test --coverage',
-      'succeeded',
-      flutterBuildLogs.slice(27),
     ],
   ]),
   [BUILD_IDS.succeeded2]: flutterBuildLogs.slice(0, 8).concat(
@@ -244,6 +257,37 @@ Running Gradle task 'assembleDebug'...                       48.1s
 [oore-device] saved a screenshot of the device: .oore/device-captures/UI-tests--Android-.png
 [oore-device] removed pixel_7 (API 36)
 [oore-device] Uploaded the failure screenshot as the artifact device-failure-UI-tests--Android-.png`),
+  [BUILD_IDS.rehearsalFailed]: stepped(`
+=== build-android | flutter build appbundle --release ===
+Running Gradle task 'bundleRelease'...                      391.2s
+✓ Built build/app/outputs/bundle/release/app-release.aab (41.7 MB)
+=== build-ios | flutter build ipa --release ===
+Archiving build.oore.nativepayments...
+Running Xcode build...
+Xcode build done.                                           604.8s
+✓ Built IPA to build/ios/ipa (38.9 MB)
+=== artifacts | Upload artifacts ===
+Found 2 artifacts to upload
+=== rehearse-play | Check the release with Google Play ===
+[oore-publish] Validating app-release.aab against the production track
+[oore-publish] Google Play accepts this release. Nothing was published
+=== rehearse-app-store | Check the release with App Store Connect | failed ===
+[oore-publish] Validating NativePayments.ipa with App Store Connect
+[oore-publish] Version 3.3.0 (48) is new to App Store Connect
+![oore-publish] App Store Connect refused the build (90683): Missing purpose string in Info.plist. The app references NSCameraUsageDescription, which has no value
+[oore-publish] Nothing was submitted`),
+  [BUILD_IDS.timedOut1]: stepped(`
+=== flutter pub get ===
+Resolving dependencies...
+Got dependencies!
+=== flutter analyze ===
+No issues found!
+=== flutter build apk --release | flutter build apk --release | timed_out ===
+Running Gradle task 'assembleRelease'...
+> Task :app:compileReleaseKotlin
+> Task :app:minifyReleaseWithR8
+Waiting for another Gradle daemon to release the build cache lock
+![oore] The step ran out of time after 30 minutes and was stopped`),
   [BUILD_IDS.failed2]: stepped(`
 === flutter pub get ===
 $ flutter pub get
@@ -277,3 +321,73 @@ BUILD FAILED in 3m 52s
 319 actionable tasks: 247 executed, 72 up-to-date
 Build failed: flutter build apk exited with code 2`),
 } satisfies Record<string, Array<BuildLogChunk>>
+
+/** What a step of a build that has no log of its own would have written. */
+const STEP_LINES = new Map<string, string>([
+  ['checkout', 'HEAD is now at {sha}'],
+  ['vm-start', 'VM is ready'],
+  ['pre_build-1', 'Resolving dependencies...\nGot dependencies!'],
+  ['pre_build-2', 'Analyzing flutter_shop...\nNo issues found!'],
+  ['build-1', "Running Gradle task 'assembleRelease'..."],
+  ['artifacts', 'Found 1 artifact(s) to upload'],
+  ['publish-play', '[oore-publish] Google Play has the release'],
+  ['publish-app-store', '[oore-publish] App Store Connect has the build'],
+  ['flutter pub get', 'Resolving dependencies...\nGot dependencies!'],
+  ['flutter analyze', 'No issues found!'],
+])
+
+const STEP_FAILURES = new Map<string, string>([
+  [
+    'pre_build-2',
+    `
+  error - The method 'trackOrder' isn't defined for the type 'OrderRepository' - lib/orders/order_page.dart:88:21 - undefined_method
+
+!1 issue found. (1 error)`,
+  ],
+  [
+    'build-1',
+    `
+!lib/checkout/address_form.dart:42:18: Error: Required named parameter 'region' must be provided.
+!      AddressSummary(address: address),
+!                 ^
+!FAILURE: Build failed with an exception.
+* What went wrong:
+!Execution failed for task ':app:compileFlutterBuildRelease'.`,
+  ],
+  [
+    'publish-app-store',
+    `
+![oore-publish] App Store Connect refused the build (409): The bundle version must be higher than the previously uploaded version`,
+  ],
+  [
+    'iOS release',
+    `
+!error: No profiles for 'build.oore.nativepayments' were found
+!Encountered error while archiving for device.`,
+  ],
+])
+
+const PLAIN_FAILURE = `
+!Error: The Android Gradle plugin needs Java 21, and this runner has Java 17
+!FAILURE: Build failed with an exception.`
+
+/** A log to match the steps of a build whose log is not written out above. */
+export function demoLogOf(build: Build): Array<BuildLogChunk> {
+  const steps = build.step_results ?? []
+  if (steps.length === 0) return []
+  return stepped(
+    steps
+      .map((step) => {
+        const lines = (STEP_LINES.get(step.name) ?? `$ ${step.name}`).replace(
+          '{sha}',
+          build.commit_sha?.slice(0, 7) ?? 'HEAD',
+        )
+        const failure =
+          step.status === 'failed'
+            ? (STEP_FAILURES.get(step.name) ?? PLAIN_FAILURE)
+            : ''
+        return `=== ${step.name} | ${step.name} | ${step.status} ===\n${lines}${failure}`
+      })
+      .join('\n'),
+  )
+}

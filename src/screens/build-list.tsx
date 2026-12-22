@@ -3,9 +3,10 @@ import type { Build } from '@oore/client/models'
 import { listBuildsOptions } from '@oore/client/solid-query'
 import { useQueries } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { isGoing, movingFirst } from '../data/builds'
+import { byDay, isGoing, movingFirst } from '../data/builds'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
+import { dayTitle, nowSeconds } from '../data/time'
 import { Empty, Section } from '../kit'
 import { BuildRow } from './build-row'
 import { usePagedList } from './screen-helpers'
@@ -20,6 +21,10 @@ export interface BuildFilter {
   pipeline_id?: string
   branch?: string
   actor?: string
+  trigger?: string
+  q?: string
+  created_after?: number
+  created_before?: number
 }
 
 export function BuildList(props: {
@@ -52,7 +57,10 @@ export function BuildList(props: {
   const loadingMore = () =>
     asked.some((page, index) => index > 0 && page.isPending)
   const moving = createMemo(() => movingFirst(builds()))
-  const finished = createMemo(() => builds().filter((build) => !isGoing(build)))
+  // The day a build came in, not the one it ended: the list is in that order.
+  const days = createMemo(() =>
+    byDay(builds().filter((build) => !isGoing(build))),
+  )
 
   return (
     <Show when={builds().length > 0} fallback={<Empty title={props.nothing} />}>
@@ -63,13 +71,15 @@ export function BuildList(props: {
           </For>
         </Section>
       </Show>
-      <Show when={finished().length > 0}>
-        <Section title="Finished">
-          <For each={finished()} keyed={(build) => build.id}>
-            {(build) => <BuildRow build={build()} app={props.app} />}
-          </For>
-        </Section>
-      </Show>
+      <For each={days()} keyed={(day) => day.start}>
+        {(day) => (
+          <Section title={dayTitle(day().start, nowSeconds())}>
+            <For each={day().builds} keyed={(build) => build.id}>
+              {(build) => <BuildRow build={build()} app={props.app} />}
+            </For>
+          </Section>
+        )}
+      </For>
       <ShowMoreRow
         shown={builds().length}
         total={total()}

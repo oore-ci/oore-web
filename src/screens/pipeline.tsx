@@ -31,12 +31,15 @@ import {
 import { workflowLine } from '../data/pipeline-setup'
 import { sendsEvents, trouble } from '../data/pipelines'
 import { session } from '../data/session'
+import { runMarks, runsLine } from '../data/strips'
+import { nowSeconds } from '../data/time'
 import {
   Field,
   Page,
   Row,
   Section,
   Sheet,
+  Strip,
   Tabs,
   useOverlays,
   type Act,
@@ -46,7 +49,12 @@ import {
 import { BuildRow } from './build-row'
 import { PipelineSetup } from './pipeline-setup'
 import { RunBuild } from './run-build'
-import { useActionRunner, useSheetDraft, useTabParam } from './screen-helpers'
+import {
+  pinItem,
+  useActionRunner,
+  useSheetDraft,
+  useTabParam,
+} from './screen-helpers'
 
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
@@ -56,6 +64,7 @@ const Secrets = lazy(() =>
 )
 
 const RECENT = 5
+const KNOWN = 30
 
 function Overview(props: {
   pipeline: Pipeline
@@ -101,7 +110,10 @@ function Overview(props: {
       </Show>
       <Show when={props.recentBuilds.length > 0}>
         <Section title="Recent builds" all={allBuilds()}>
-          <For each={props.recentBuilds} keyed={(build) => build.id}>
+          <For
+            each={props.recentBuilds.slice(0, RECENT)}
+            keyed={(build) => build.id}
+          >
             {(build) => <BuildRow build={build()} app={false} />}
           </For>
         </Section>
@@ -169,9 +181,17 @@ function PipelinePage(props: {
       { done: `Deleted ${name}`, failed: 'Could not delete the pipeline' },
     )
   }
+  const pinning = () =>
+    pinItem({
+      title: pipeline().name,
+      of: props.project.name,
+      href: links.pipeline(props.project.id, pipeline().id),
+    })
+  const marks = createMemo(() => runMarks(props.recentBuilds, nowSeconds()))
   const menu = (): Array<MenuItem> =>
     edits()
       ? [
+          pinning(),
           {
             title: 'Edit',
             onAct: () => sheet.open(editOf(pipeline())),
@@ -181,7 +201,7 @@ function PipelinePage(props: {
             : { title: 'Turn on', onAct: () => void turn(true) },
           { title: 'Delete pipeline', onAct: () => void remove() },
         ]
-      : []
+      : [pinning()]
 
   const tabs = (): [Tab, Tab, ...Array<Tab>] => [
     {
@@ -228,6 +248,9 @@ function PipelinePage(props: {
         { title: props.project.name, href: links.app(props.project.id) },
       ]}
       state={state()}
+      strip={
+        <Strip wide label={runsLine(props.recentBuilds)} marks={marks()} />
+      }
       action={action()}
       menu={menu()}
     >
@@ -322,7 +345,7 @@ function Loaded(props: { projectId: string; pipelineId: string }) {
     optional(
       listBuildsOptions({
         client: client(),
-        query: { pipeline_id: props.pipelineId, limit: RECENT },
+        query: { pipeline_id: props.pipelineId, limit: KNOWN },
       }),
     ),
   )

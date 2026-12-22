@@ -1,0 +1,102 @@
+// Single keys, for people who would rather not reach for the pointer. A key
+// only does what something on the page also does, and none of them act while
+// someone types or has something open.
+export const LETTERS = [
+  { key: 'h', title: 'Home', href: '/' },
+  { key: 'a', title: 'Apps', href: '/apps' },
+  { key: 'b', title: 'Builds', href: '/builds' },
+  { key: 'r', title: 'Releases', href: '/releases' },
+  { key: 'i', title: 'Insights', href: '/insights' },
+  { key: 'w', title: 'Wall', href: '/wall' },
+] as const
+
+/** How long `g` waits for the letter that says where to. */
+const WAIT_MS = 1200
+
+export interface KeyActs {
+  /** Whether single keys are on. */
+  on: () => boolean
+  go: (href: string) => void
+  find: () => void
+  help: () => void
+}
+
+const TYPING =
+  'input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="menu"], [role="slider"]'
+const OPEN = '[role="dialog"], [role="alertdialog"], [role="menu"]'
+
+/** Whether this press belongs to a field, a menu or something open. */
+export function isTaken(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey) return true
+  if (event.altKey || event.isComposing) return true
+  if (event.target instanceof Element && event.target.closest(TYPING)) {
+    return true
+  }
+  return document.querySelector(OPEN) !== null
+}
+
+/** Moves the focus among the links of the page's rows. */
+function step(by: 1 | -1): void {
+  const rows = [
+    ...document.querySelectorAll<HTMLAnchorElement>(
+      '.main .row > .cell > a.t, .main .tbl a.t',
+    ),
+  ].filter((row) => row.checkVisibility())
+  if (rows.length === 0) return
+  const now = rows.findIndex((row) => row === document.activeElement)
+  const next = now === -1 ? (by === 1 ? 0 : rows.length - 1) : now + by
+  const row = rows[Math.max(0, Math.min(rows.length - 1, next))]
+  row?.focus({ preventScroll: true })
+  row?.scrollIntoView({ block: 'nearest' })
+}
+
+/** Follows the page's own link to a neighbour, when it has one. */
+function turn(rel: 'prev' | 'next', acts: KeyActs): void {
+  const link = document.querySelector<HTMLAnchorElement>(`.main a[rel=${rel}]`)
+  const href = link?.getAttribute('href')
+  if (href) acts.go(href)
+}
+
+export function listenForKeys(acts: KeyActs): () => void {
+  let going = 0
+  const press = (event: KeyboardEvent) => {
+    if (!acts.on() || isTaken(event)) return
+    if (going && performance.now() - going < WAIT_MS) {
+      going = 0
+      const to = LETTERS.find((letter) => letter.key === event.key)
+      if (!to) return
+      event.preventDefault()
+      acts.go(to.href)
+      return
+    }
+    going = 0
+    switch (event.key) {
+      case 'g':
+        going = performance.now()
+        break
+      case 'j':
+        step(1)
+        break
+      case 'k':
+        step(-1)
+        break
+      case '[':
+        turn('prev', acts)
+        break
+      case ']':
+        turn('next', acts)
+        break
+      case '/':
+        acts.find()
+        break
+      case '?':
+        acts.help()
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+  }
+  addEventListener('keydown', press)
+  return () => removeEventListener('keydown', press)
+}

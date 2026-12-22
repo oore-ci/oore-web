@@ -4,9 +4,13 @@ import {
   crashLine,
   destination,
   historyTitle,
+  liveReleases,
+  movingLine,
+  movingReleases,
   nextStep,
   offered,
   releaseState,
+  releasesLine,
   rolloutError,
   schedule,
   standing,
@@ -159,5 +163,68 @@ describe('releases in words', () => {
     expect(
       storeSaid(release({ state: 'complete', state_reason: 'Done' })),
     ).toEqual([])
+  })
+})
+
+describe('releases of every app', () => {
+  const NOW = 1_800_000_000
+  const of = (over) =>
+    release({
+      project_id: 'p',
+      project_name: 'Shop',
+      store: 'google_play',
+      track: 'production',
+      state: 'complete',
+      health: 'unknown',
+      rollout_fraction: 1,
+      created_at: NOW - 100,
+      updated_at: NOW - 100,
+      ...over,
+    })
+
+  test('what is stopped leads, then the furthest along', () => {
+    const moving = movingReleases([
+      of({ id: 'done' }),
+      of({ id: 'fifth', state: 'rolling', rollout_fraction: 0.2 }),
+      of({ id: 'half', state: 'rolling', rollout_fraction: 0.5 }),
+      of({ id: 'halted', state: 'halted', rollout_fraction: 0.1 }),
+    ])
+    expect(moving.map((each) => each.id)).toEqual(['halted', 'half', 'fifth'])
+  })
+
+  test('live is the newest finished release of a track', () => {
+    const live = liveReleases([
+      of({ id: 'old', updated_at: NOW - 900 }),
+      of({ id: 'new' }),
+      of({ id: 'beta', track: 'beta', updated_at: NOW - 500 }),
+      of({ id: 'rolling', state: 'rolling' }),
+    ])
+    expect(live.map((each) => each.id)).toEqual(['new', 'beta'])
+  })
+
+  test('a rollout draws its share; a stopped one says so too', () => {
+    const rolling = movingLine(
+      of({ state: 'rolling', rollout_fraction: 0.2 }),
+      NOW,
+    )
+    expect(rolling).toMatchObject({ share: 0.2, bad: false, said: undefined })
+    const halted = movingLine(
+      of({ state: 'halted', rollout_fraction: 0.5 }),
+      NOW,
+    )
+    expect(halted).toMatchObject({ share: 0.5, bad: true, said: 'Halted' })
+    expect(movingLine(of({ state: 'in_review' }), NOW).share).toBeUndefined()
+  })
+
+  test('the line under the title counts what moves', () => {
+    expect(
+      releasesLine([
+        of({ state: 'rolling' }),
+        of({ state: 'halted' }),
+        of({ state: 'in_review' }),
+        of({}),
+      ]),
+    ).toBe('1 rolling out · 1 in review · 1 stopped')
+    expect(releasesLine([of({})])).toBeUndefined()
   })
 })

@@ -7,25 +7,35 @@ import {
   listArtifactsOptions,
   listReleasesOptions,
 } from '@oore/client/solid-query'
-import { useNavigate } from '@solidjs/router'
+import { useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, lazy, Loading, Show } from 'solid-js'
 import { useBuildActions } from '../data/build-actions'
 import { useBuildLog } from '../data/build-log'
-import { inWords, isGoing, verdict } from '../data/builds'
+import {
+  buildTitle,
+  filesStay,
+  inWords,
+  isGoing,
+  verdict,
+} from '../data/builds'
 import { installDevice, installFor } from '../data/installs'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { copyText, fileSize, saveText } from '../data/files'
 import { links } from '../data/links'
 import { pollNow } from '../data/live'
+import { pace, typicalRun, usualSteps } from '../data/pace'
 import { can, isTester } from '../data/permissions'
 import { refresh } from '../data/refresh'
 import { session } from '../data/session'
 import { testsLine, type TestsLine } from '../data/tests'
 import { useBuildTests, useExplanation } from '../data/use-explanation'
+import { lastPassed, useNeighbours } from '../data/use-neighbours'
 import {
   failureLine,
+  leadCause,
+  leadStep,
   logLines,
   logText,
   looseLog,
@@ -35,7 +45,7 @@ import {
   timeline,
   type StepLog,
 } from '../data/steps'
-import { nowSeconds, thisSecond } from '../data/time'
+import { ago, nowSeconds, thisSecond } from '../data/time'
 import { answer } from '../data/answer'
 import {
   Bad,
@@ -99,7 +109,11 @@ function version(build: Build): string | undefined {
     : build.version_name
 }
 
-function facts(build: Build, tests: TestsLine | undefined): Array<Fact> {
+function facts(
+  build: Build,
+  tests: TestsLine | undefined,
+  stay: string | undefined,
+): Array<Fact> {
   const ref = build.branch ?? build.trigger_ref
   const commit = [build.commit_sha?.slice(0, SHA), ref].filter(Boolean)
   const by = [
@@ -118,6 +132,7 @@ function facts(build: Build, tests: TestsLine | undefined): Array<Fact> {
       label: 'Tests',
       value: tests?.failed ? <Bad>{tests.text}</Bad> : tests?.text,
     },
+    { label: 'Files', value: stay },
   ].flatMap((fact) =>
     fact.value ? [{ label: fact.label, value: fact.value }] : [],
   )
@@ -328,6 +343,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       ...(writes() && build().status === 'succeeded'
         ? [{ title: 'Run again', onAct: () => void runAgain() }]
         : []),
+      ...(writes() && !going() && props.detail.retention
+        ? [
+            props.detail.retention.kept
+              ? { title: 'Stop keeping files', onAct: () => void keep(false) }
+              : { title: 'Keep files', onAct: () => void keep(true) },
+          ]
+        : []),
       ...(commit && host && repository
         ? [
             {
@@ -364,6 +386,76 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     ]
   }
 
+  const neighbours = useNeighbours(build)
+  const beside = () => {
+    const prev = neighbours.earlier()[0]
+    const next = neighbours.next()
+    return {
+      prev: prev && {
+        title: `#${prev.build_number}`,
+        href: links.build(prev.id),
+      },
+      next: next && {
+        title: `#${next.build_number}`,
+        href: links.build(next.id),
+      },
+    }
+  }
+  const passed = createMemo(() =>
+    stopped() ? lastPassed(neighbours.earlier()) : undefined,
+  )
+  const typical = createMemo(() => typicalRun(build(), neighbours.earlier()))
+  const usual = createMemo(() =>
+    build().status === 'running'
+      ? usualSteps(build(), neighbours.earlier())
+      : [],
+  )
+  const left = () => pace(build(), typical(), thisSecond())
+  const state = () => {
+    const now = verdict(
+      build(),
+      steps(),
+      props.detail.queue,
+      going() ? thisSecond() : nowSeconds(),
+    )
+    const time = going() ? left()?.text : undefined
+    return time
+      ? { ...now, meta: [time, now.meta].filter(Boolean).join(' · ') }
+      : now
+  }
+
+  // A line of the log can be linked to: the address names step and line.
+  const [search] = useSearchParams()
+  const one = (value: string | Array<string> | undefined) =>
+    Array.isArray(value) ? value[0] : value
+  const linked = () => {
+    const line = Number(one(search.line))
+    return line > 0 ? { step: one(search.step) ?? '', line } : undefined
+  }
+  const lineOf = (step: string) => {
+    const to = linked()
+    return to?.step === step ? to.line : undefined
+  }
+  const lineHref = (step: string) => (n: number) =>
+    `${links.build(buildId())}?${new URLSearchParams({ step, line: String(n) })}`
+
+  /** The log a failed build leads with, and why it stopped. */
+  const lead = createMemo(() => {
+    if (!stopped()) return undefined
+    const step = whole() ?? leadStep(steps())
+    if (!step) return undefined
+    const said = answer(hint, true)?.hint
+    return {
+      step,
+      cause: leadCause(steps(), said?.cause) ?? failureLine(step),
+    }
+  })
+  const keep = (on: boolean) =>
+    runner.run(() => actions.keep.mutate(on), {
+      done: on ? 'These files stay' : 'These files may be cleaned up',
+      failed: 'Could not change that',
+    })
+
   const cause = (step: StepLog) => {
     const said = answer(hint, stopped())?.hint
     if (said && (!said.step || said.step === step.name)) return said.cause
@@ -375,19 +467,60 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     <Page
       crumbs={crumbs(build())}
       title={build().commit_title ?? `Build #${build().build_number}`}
-      state={verdict(
+      name={`#${build().build_number}`}
+      progress={going() && left()?.percent ? `${left()?.percent}%` : undefined}
+      beside={beside()}
+      state={state()}
+      facts={facts(
         build(),
-        steps(),
-        props.detail.queue,
-        going() ? thisSecond() : nowSeconds(),
+        testsLine(answer(tests, !going())?.summary),
+        build().status === 'succeeded'
+          ? filesStay(props.detail.retention, nowSeconds())
+          : undefined,
       )}
-      facts={facts(build(), testsLine(answer(tests, !going())?.summary))}
       action={action()}
       menu={menu()}
     >
       <Show when={build().status === 'succeeded'}>
-        <Released buildId={buildId()} />
         <Files files={answer(files)?.artifacts ?? []} />
+        <Released buildId={buildId()} />
+      </Show>
+      <Show when={lead()}>
+        {(first) => (
+          <Log
+            of={`${buildId()}:lead`}
+            title={first().step.title}
+            state={stepState(first().step.status)}
+            took={
+              first().step.result
+                ? took(first().step.result?.duration_ms ?? 0)
+                : undefined
+            }
+            cause={first().cause}
+            lines={logLines(first().step)}
+            at={lineOf(first().step.name)}
+            lineHref={lineHref(first().step.name)}
+          />
+        )}
+      </Show>
+      <Show when={passed()}>
+        {(good) => (
+          <Section title="Last passed">
+            <Row
+              state="ok"
+              title={buildTitle(good().build)}
+              meta={ago(
+                nowSeconds() -
+                  (good().build.finished_at ?? good().build.updated_at),
+              )}
+              href={links.build(good().build.id)}
+            >
+              {good().since === 1
+                ? '1 build ago'
+                : `${good().since} builds ago`}
+            </Row>
+          </Section>
+        )}
       </Show>
       <Show when={explanation()}>
         {(written) => (
@@ -408,7 +541,14 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           steps(),
           build().started_at ?? undefined,
           going() ? thisSecond() : (build().finished_at ?? 0),
+          usual(),
         )}
+        open={
+          linked() && !lineOf(lead()?.step.name ?? '')
+            ? linked()?.step
+            : undefined
+        }
+        shut={lead() !== undefined}
       >
         {(step) => (
           <Show when={stepLog(step().id)}>
@@ -439,13 +579,15 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
                   cause={cause(shown())}
                   lines={logLines(shown())}
                   live={shown().status === 'running'}
+                  at={lineOf(step().id)}
+                  lineHref={lineHref(step().id)}
                 />
               </Show>
             )}
           </Show>
         )}
       </Steps>
-      <Show when={whole()}>
+      <Show when={lead() ? undefined : whole()}>
         {(all) => (
           <Log
             of={buildId()}
@@ -454,6 +596,8 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
             cause={cause(all())}
             lines={logLines(all())}
             live={going()}
+            at={lineOf('')}
+            lineHref={lineHref('')}
           />
         )}
       </Show>

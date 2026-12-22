@@ -5,20 +5,22 @@ import { test } from 'bun:test'
 const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8')
 
 // The kit is closed. A new export is a new thing every screen may use, so it
-// is added here on purpose, in a change that says why the fourteen parts a
-// screen has were not enough. (Notice, the fifteenth, belongs to the shell.)
+// is added here on purpose, in a change that says why the sixteen parts a
+// screen has were not enough. (Notice, the seventeenth, belongs to the shell.)
 const PARTS = [
   'Button',
   'Empty',
   'Field',
   'Log',
   'Menu',
+  'Meter', // how far a rollout has got
   'Page',
   'Row',
   'Section',
   'Sheet',
   'State',
   'Steps',
+  'Strip', // a run of builds, or a day of them
   'Table',
   'Tabs',
   'useOverlays', // Confirm, and the toast line

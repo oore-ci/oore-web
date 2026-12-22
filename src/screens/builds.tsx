@@ -30,6 +30,7 @@ export default function Builds() {
   return (
     <Page
       title="Builds"
+      name={narrowed.line()}
       meta={narrowed.line() ?? workload(answer(insights)?.queue, undefined)}
       action={narrowed.act()}
       menu={narrowed.menu()}

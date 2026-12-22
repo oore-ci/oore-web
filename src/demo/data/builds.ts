@@ -73,7 +73,7 @@ const EXTRA = new Map<string, Partial<Build>>([
       trigger_token_id: 'token-demo-003',
       trigger_token_name: 'Local CLI',
       changelog: 'Adds receipt sharing and improves payment retry messaging.',
-      step_results: parseSteps('flutter pub get:90-60'),
+      step_results: parseSteps('flutter analyze:90-31'),
     },
   ],
   [
@@ -108,15 +108,15 @@ const EXTRA = new Map<string, Partial<Build>>([
     B.rehearsalPassed,
     {
       trigger_type: 'manual',
-      version_name: '2.5.2',
-      version_code: 147,
+      version_name: '2.5.0',
+      version_code: 144,
       commit_title: 'Order tracking map',
       commit_author: 'Mina Patel',
       changelog: 'Order tracking map.',
       config_snapshot: { rehearsal: true },
       rehearsal: true,
       step_results: parseSteps(
-        'build-android:3000-2580,artifacts:2585-2580,rehearse-play:2580-2540',
+        'build-android:6000-5580,artifacts:5585-5580,rehearse-play:5580-5540',
       ),
     },
   ],
@@ -126,11 +126,19 @@ const EXTRA = new Map<string, Partial<Build>>([
       changelog: 'Fixes the checkout total on iPad.',
       store_notes:
         '• The checkout total is right on iPad again\n• Faster loading of your order history',
+      step_results: parseSteps(
+        'checkout:1200-1195,vm-start:1195-1166,pre_build-1:1166-1130,build-1:1130-330,artifacts:330-310,publish-app-store:310-240',
+      ),
     },
   ],
   [
     B.succeeded7,
-    { changelog: 'Order tracking on the home screen and smaller app size.' },
+    {
+      changelog: 'Order tracking on the home screen and smaller app size.',
+      step_results: parseSteps(
+        'checkout:5340-5336,vm-start:5336-5310,pre_build-1:5310-5279,pre_build-2:5279-5221,build-1:5221-4840,artifacts:4840-4826,publish-play:4826-4800',
+      ),
+    },
   ],
   [
     B.succeeded1,
@@ -138,7 +146,7 @@ const EXTRA = new Map<string, Partial<Build>>([
       version_name: '2.4.0',
       changelog: SHOP_CL,
       step_results: parseSteps(
-        'flutter pub get:7500-7440,flutter analyze:7440-7380,flutter build apk --release:7380-7140,flutter test --coverage:7140-7020',
+        'checkout:7500-7496,vm-start:7496-7470,pre_build-1:7470-7441,pre_build-2:7441-7380,build-1:7380-7058,artifacts:7058-7044,publish-play:7044-7020',
       ),
     },
   ],
@@ -156,7 +164,7 @@ const EXTRA = new Map<string, Partial<Build>>([
       trigger_type: 'manual',
       changelog: SHOP_CL,
       step_results: parseSteps(
-        'flutter pub get:28800-28740,flutter build ipa --release:28740-28260',
+        'checkout:28800-28795,vm-start:28795-28767,pre_build-1:28767-28729,build-1:28729-28308,artifacts:28308-28290,publish-app-store:28290-28260',
       ),
     },
   ],
@@ -164,7 +172,7 @@ const EXTRA = new Map<string, Partial<Build>>([
     B.failedPublish1,
     {
       step_results: parseSteps(
-        'checkout:3600-3590,flutter build appbundle --release:3590-3020,artifacts:3020-3000,publish-play:3000-2990:failed',
+        'checkout:6800-6790,vm-start:6790-6765,pre_build-1:6765-6735,pre_build-2:6735-6678,build-1:6678-6220,artifacts:6220-6200,publish-play:6200-6190:failed',
       ),
     },
   ],
@@ -237,18 +245,18 @@ const BUILD_STATUSES = new Map<string, Build['status']>([
 
 // id|pipeline|num|status|sha|queued,started,finished,updated|runner|branch|actor|event|ref
 const BUILD_ROWS = `
-${B.running1}|${P.shopAndroid}|142|running|a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0|300,180,,30|${R.macStudio}|main|mina-patel|push|refs/heads/main
-${B.running2}|${P.paymentsAll}|47|running|f0e1d2c3b4a5f6e7d8c9b0a1f2e3d4c5b6a7f8e9|120,90,,15|${R.macMini}|main|demo+developer@oore.build||
-${B.queued1}|${P.shopIos}|143|queued|a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0|60|||main|jordan-kim|push|refs/heads/main
-${B.awaitingApproval1}|${P.shopIos}|144|queued|c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3|240||||octocat|tag_push|v2.4.0
+${B.running1}|${P.shopAndroid}|147|running|a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0|300,180,,30|${R.macStudio}|main|mina-patel|push|refs/heads/main
+${B.running2}|${P.paymentsAll}|49|running|f0e1d2c3b4a5f6e7d8c9b0a1f2e3d4c5b6a7f8e9|120,90,,15|${R.macMini}|main|demo+developer@oore.build||
+${B.queued1}|${P.shopIos}|149|queued|a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0|60||main|jordan-kim|push|refs/heads/main
+${B.awaitingApproval1}|${P.shopIos}|148|queued|c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3|240||||octocat|tag_push|v2.4.0
 ${B.rehearsalFailed}|${P.paymentsAll}|48|failed|a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0|1560,1500,300|${R.macMini}|release/3.3.0|demo+developer@oore.build||
-${B.rehearsalPassed}|${P.shopAndroid}|147|succeeded|b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0|3060,3000,2540|${R.macStudio}|main|demo+owner@oore.build||
+${B.rehearsalPassed}|${P.shopAndroid}|144|succeeded|b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0|6060,6000,5540|${R.macStudio}|main|demo+owner@oore.build||
 ${B.succeeded8}|${P.shopIos}|146|succeeded|f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5|1260,1200,240|${R.macStudio}|||tag_push|v2.5.1
 ${B.succeeded7}|${P.shopAndroid}|145|succeeded|e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4|5400,5340,4800|${R.macStudio}|main||push|refs/heads/main
 ${B.succeeded1}|${P.shopAndroid}|141|succeeded|b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1|7560,7500,7020|${R.macStudio}|main|octocat|push|refs/heads/main
 ${B.succeeded2}|${P.adminAndroid}|89|succeeded|c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2|14460,14400,14160|${R.linuxBuilder}|develop|priya-shah|push|
 ${B.succeeded3}|${P.shopIos}|140|succeeded|d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3|28860,28800,28260|${R.macStudio}|main|demo+owner@oore.build||
-${B.failedPublish1}|${P.shopAndroid}|141|failed|b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6|3620,3600,2990|${R.macStudio}|main|mina-patel|push|refs/heads/main
+${B.failedPublish1}|${P.shopAndroid}|143|failed|b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6|6820,6800,6190|${R.macStudio}|main|mina-patel|push|refs/heads/main
 ${B.failed1}|${P.paymentsAll}|46|failed|e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4|43260,43200,43080|${R.macStudio}|feature/stripe-v3|jordan-kim|push|
 ${B.failed2}|${P.adminAndroid}|88|failed|f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5|57660,57600,57300|${R.linuxBuilder}|develop|octocat|push|
 ${B.deviceTestsFailed}|${P.paymentsAll}|47|failed|c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3|5430,5400,4980|${R.macStudio}|feature/receipt-sharing|mina-patel|pull_request|
@@ -303,18 +311,100 @@ export const demoBuilds: Array<Build> = BUILD_ROWS.map((line) => {
   return item
 })
 
-const HISTORY_APPS = [
-  [P.shopAndroid, 'main', 137],
-  [P.adminAndroid, 'develop', 86],
-  [P.paymentsAll, 'main', 43],
-] as const
+type HistoryStep = readonly [name: string, seconds: number]
+
+const GRADLE_STEPS: ReadonlyArray<HistoryStep> = [
+  ['checkout', 4],
+  ['vm-start', 26],
+  ['pre_build-1', 30],
+  ['pre_build-2', 58],
+  ['build-1', 330],
+  ['artifacts', 14],
+  ['publish-play', 25],
+]
+const XCODE_STEPS: ReadonlyArray<HistoryStep> = [
+  ['checkout', 5],
+  ['vm-start', 28],
+  ['pre_build-1', 37],
+  ['build-1', 640],
+  ['artifacts', 18],
+  ['publish-app-store', 55],
+]
+const DEBUG_STEPS: ReadonlyArray<HistoryStep> = [
+  ['flutter pub get', 35],
+  ['flutter build apk --debug', 230],
+]
+const PAYMENT_STEPS: ReadonlyArray<HistoryStep> = [
+  ['flutter analyze', 60],
+  ['Android release', 350],
+  ['iOS release', 520],
+]
+
+interface History {
+  pipelineId: string
+  branch: string
+  /** The newest number; an app's pipelines share one count. */
+  first: number
+  every: number
+  steps: ReadonlyArray<HistoryStep>
+  /** Which builds failed, and at which step. */
+  failed: ReadonlyMap<number, number>
+  /** Which builds a newer push replaced. */
+  replaced: ReadonlySet<number>
+}
+
+const HISTORY: ReadonlyArray<History> = [
+  {
+    pipelineId: P.shopAndroid,
+    branch: 'main',
+    first: 137,
+    every: 2,
+    steps: GRADLE_STEPS,
+    failed: new Map([
+      [6, 4],
+      [7, 4],
+      [17, 3],
+    ]),
+    replaced: new Set([11]),
+  },
+  {
+    pipelineId: P.adminAndroid,
+    branch: 'develop',
+    first: 86,
+    every: 1,
+    steps: DEBUG_STEPS,
+    failed: new Map([[14, 1]]),
+    replaced: new Set([3, 19]),
+  },
+  {
+    pipelineId: P.paymentsAll,
+    branch: 'main',
+    first: 43,
+    every: 1,
+    steps: PAYMENT_STEPS,
+    failed: new Map([
+      [0, 2],
+      [4, 0],
+      [9, 2],
+      [10, 2],
+      [16, 1],
+    ]),
+    replaced: new Set([13]),
+  },
+  {
+    pipelineId: P.shopIos,
+    branch: 'main',
+    first: 136,
+    every: 2,
+    steps: XCODE_STEPS,
+    failed: new Map([
+      [2, 3],
+      [12, 5],
+    ]),
+    replaced: new Set([5, 18]),
+  },
+]
 const ACTORS = ['octocat', 'mina-patel', 'jordan-kim', 'priya-shah']
-const SHOP_STEPS = [
-  ['flutter pub get', 40],
-  ['flutter analyze', 55],
-  ['flutter build apk --release', 300],
-  ['flutter test --coverage', 100],
-] as const
 
 function historyTrigger(
   index: number,
@@ -334,28 +424,55 @@ function historyTrigger(
   }
 }
 
-for (const [
-  projectIndex,
-  [pipelineId, branch, firstNum],
-] of HISTORY_APPS.entries()) {
+const HISTORY_STARTS = 52 * 3600
+const HISTORY_EVERY = 14_400
+/** Builds take a little more or less time each, the same on every load. */
+const jitter = (seed: number, seconds: number) =>
+  Math.round(seconds * (0.88 + ((seed * 37) % 25) / 100))
+
+for (const [at, history] of HISTORY.entries()) {
   for (let i = 0; i < 24; i += 1) {
-    const age = 259_200 + i * 14_400 + projectIndex * 600
-    const finish = age - 360 - ((i * 97 + projectIndex * 61) % 340)
-    const status =
-      i % 6 === 4 ? 'failed' : i % 6 === 5 ? 'canceled' : 'succeeded'
+    const age = HISTORY_STARTS + i * HISTORY_EVERY + at * 1900
+    const failedAt = history.failed.get(i)
+    const replaced = history.replaced.has(i)
+    const status = replaced
+      ? 'canceled'
+      : failedAt === undefined
+        ? 'succeeded'
+        : 'failed'
+    const ran = history.steps.slice(
+      0,
+      replaced ? 2 : failedAt === undefined ? undefined : failedAt + 1,
+    )
     let stepAge = age - 60
+    const results = ran.map(([name, seconds], si) => {
+      const started = stepAge
+      stepAge -= jitter(i * 3 + si + at, seconds)
+      const how =
+        si < ran.length - 1 || status === 'succeeded'
+          ? 'succeeded'
+          : replaced
+            ? 'canceled'
+            : 'failed'
+      return step(name, started, stepAge, how)
+    })
     demoBuilds.push({
-      id: `build-demo-history-${projectIndex + 1}-${String(i + 1).padStart(2, '0')}`,
-      project_id: PIPE_PROJECT.get(pipelineId) ?? PROJECT_IDS.flutterShop,
-      pipeline_id: pipelineId,
-      build_number: firstNum - i,
+      id: `build-demo-history-${at + 1}-${String(i + 1).padStart(2, '0')}`,
+      project_id:
+        PIPE_PROJECT.get(history.pipelineId) ?? PROJECT_IDS.flutterShop,
+      pipeline_id: history.pipelineId,
+      build_number: history.first - i * history.every,
       status,
       ...historyTrigger(i),
-      trigger_ref: `refs/heads/${branch}`,
-      commit_sha: (projectIndex * 24 + i + 1).toString(16).padStart(40, '0'),
-      branch,
+      trigger_ref: `refs/heads/${history.branch}`,
+      commit_sha: Array.from({ length: 5 }, (_, part) =>
+        (((at * 24 + i + 1) * 2_654_435_761 * (part + 1)) % 4_294_967_296)
+          .toString(16)
+          .padStart(8, '0'),
+      ).join(''),
+      branch: history.branch,
       workflow:
-        pipelineId === P.paymentsAll
+        history.pipelineId === P.paymentsAll
           ? i % 3 === 1
             ? 'adhoc'
             : 'release'
@@ -368,20 +485,12 @@ for (const [
       runner_id: i % 2 === 0 ? R.macStudio : R.macMini,
       exit_code:
         status === 'succeeded' ? 0 : status === 'failed' ? 1 : undefined,
-      step_results:
-        projectIndex === 0 && status !== 'canceled'
-          ? SHOP_STEPS.map(([name, secs], si) => {
-              const dur = secs + (((i + 1) * (si + 3) * 7) % 21) - 10
-              const res = step(name, stepAge, stepAge - dur)
-              stepAge -= dur
-              return res
-            })
-          : undefined,
+      step_results: results,
       queued_at: ago(age),
       started_at: ago(age - 60),
-      finished_at: ago(finish),
+      finished_at: ago(stepAge),
       created_at: ago(age),
-      updated_at: ago(finish),
+      updated_at: ago(stepAge),
     })
   }
 }
@@ -421,10 +530,9 @@ for (const item of demoBuilds) {
     item.version_code ??= item.build_number
   }
   if (item.status === 'canceled' && item.id.startsWith('build-demo-history')) {
-    const newer = demoBuilds.find(
+    const newer = demoBuilds.findLast(
       (c) =>
-        c.pipeline_id === item.pipeline_id &&
-        c.build_number === item.build_number + 1,
+        c.pipeline_id === item.pipeline_id && c.created_at > item.created_at,
     )
     if (newer)
       item.superseded_by = { id: newer.id, build_number: newer.build_number }

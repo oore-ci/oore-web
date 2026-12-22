@@ -12,12 +12,16 @@ const PLACES: Array<{ place: Place; team?: boolean }> = [
   { place: { title: 'Home', href: '/' } },
   { place: { title: 'Apps', href: '/apps' } },
   { place: { title: 'Builds', href: '/builds' } },
+  { place: { title: 'Releases', href: '/releases' }, team: true },
   { place: { title: 'Insights', href: '/insights' }, team: true },
   { place: { title: 'Approvals', href: '/approvals' }, team: true },
   ...(import.meta.env.DEV
     ? [{ place: { title: 'Kit', href: '/kit' }, team: true }]
     : []),
 ]
+
+/** The office screen. It has no sidebar, so nothing in it links there. */
+export const WALL: Place = { title: 'Wall', href: '/wall' }
 
 /** A tester installs builds; how the team is doing is not their page. */
 export function placesFor(role: UserRole | undefined): Array<Place> {

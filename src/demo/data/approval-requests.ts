@@ -75,7 +75,7 @@ export const demoApprovalRequests: Array<ApprovalRequest> = [
       result: {
         status: 200,
         body: {
-          build: { id: 'build-demo-001', build_number: 142, status: 'queued' },
+          build: { id: 'build-demo-001', build_number: 147, status: 'queued' },
         },
       },
     },

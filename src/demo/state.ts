@@ -1079,6 +1079,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     playConfigs,
     playChecks,
     releaseFreezes: new Map<string, ReleaseFreeze>(),
+    keptBuilds: new Set<string>(),
     appStoreConnectKeys: [
       {
         id: DEMO_SHARED_KEY_ID,

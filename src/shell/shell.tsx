@@ -21,8 +21,9 @@ import { isTester } from '../data/permissions'
 import { session } from '../data/session'
 import { signInHref, standsAlone } from '../data/opening'
 import type { Blocker } from '../kit/notice'
+import { onScreen, tabTitle } from '../kit/on-screen'
 import { Pending } from '../kit/pending'
-import { placesFor, settingsFor } from './places'
+import { placesFor, settingsFor, WALL } from './places'
 import { Wordmark } from './wordmark'
 
 const demo = import.meta.env.VITE_DEMO_MODE === 'true'
@@ -31,6 +32,8 @@ const Search = lazy(() =>
   import('./search').then((module) => ({ default: module.Search })),
 )
 const NeedsDot = lazy(() => import('./needs-dot'))
+const ApprovalsCount = lazy(() => import('./approvals-count'))
+const SideMore = lazy(() => import('./side-more'))
 const RoutingProgress = lazy(() => import('./routing-progress'))
 const Failed = lazy(() =>
   import('./failed').then((module) => ({ default: module.Failed })),
@@ -55,6 +58,15 @@ export function Shell(props: { children: JSX.Element }) {
   const location = useLocation()
   // Signing in and first setup stand alone, without the sidebar.
   const alone = () => standsAlone(location.pathname)
+  // The office wall is read from across the room: large, and no sidebar.
+  const wall = () => location.pathname === WALL.href
+
+  createEffect(
+    () => tabTitle(onScreen()),
+    (title) => {
+      document.title = title
+    },
+  )
 
   // The demo answers every request in the browser and has no event stream.
   // The stream's code arrives after the first paint; it is not needed for it.
@@ -102,12 +114,16 @@ export function Shell(props: { children: JSX.Element }) {
   }
 
   return (
-    <div class={['app', { alone: alone() }]}>
+    <div class={['app', { alone: alone(), wall: wall() }]}>
       <Show
-        when={!alone()}
+        when={!alone() && !wall()}
         fallback={
           <header class="top">
-            <Wordmark />
+            <Show when={wall()} fallback={<Wordmark />}>
+              <a href="/" aria-label="Oore home">
+                <Wordmark />
+              </a>
+            </Show>
           </header>
         }
       >
@@ -170,6 +186,13 @@ function Sidebar(props: { user?: User }) {
                   </Loading>
                 </Errored>
               </Show>
+              <Show when={place().href === '/approvals'}>
+                <Errored fallback={() => undefined}>
+                  <Loading>
+                    <ApprovalsCount />
+                  </Loading>
+                </Errored>
+              </Show>
             </a>
           )}
         </For>
@@ -184,20 +207,9 @@ function Sidebar(props: { user?: User }) {
           )}
         </Show>
       </nav>
-      <Show when={settings().length > 0}>
-        <nav class="nav s" aria-labelledby="nav-settings">
-          <div class="navh" id="nav-settings">
-            Settings
-          </div>
-          <For each={settings()} keyed={(place) => place.href}>
-            {(place) => (
-              <a href={place().href}>
-                <span>{place().title}</span>
-              </a>
-            )}
-          </For>
-        </nav>
-      </Show>
+      <Loading>
+        <SideMore settings={settings()} />
+      </Loading>
       <Errored fallback={() => undefined}>
         <Loading>
           <Show when={props.user}>

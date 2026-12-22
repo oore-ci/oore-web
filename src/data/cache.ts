@@ -11,6 +11,7 @@ import {
   type QueryKey,
   type SkipToken,
 } from '@tanstack/solid-query'
+import { neverHold } from './never-hold'
 import { endSession, session } from './session'
 
 const UNAUTHORIZED = 401
@@ -40,6 +41,8 @@ export const cache = new QueryClient({
     },
   },
 })
+
+neverHold(cache.getQueryCache())
 
 interface GeneratedOptions<TData, TKey extends QueryKey> {
   queryFn?: QueryFunction<TData, TKey> | SkipToken

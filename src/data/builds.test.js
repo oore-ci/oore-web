@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  byDay,
+  filesStay,
+  homeLine,
   inProgress,
   listState,
   outcome,
@@ -149,4 +152,46 @@ test('a finished row ends with how it went', () => {
     { bad: undefined, rest: '17m 00s · 4m ago' },
   )
   assert.equal(listState(build({ approval: { state: 'pending' } })), 'need')
+})
+
+test('home always says something: quiet is an answer', () => {
+  const runners = { total: 2, online_total: 2 }
+  assert.equal(homeLine(undefined, undefined, 0), 'All quiet')
+  assert.equal(
+    homeLine(undefined, runners, 0),
+    'All quiet · 2 of 2 runners online',
+  )
+  assert.equal(
+    homeLine({ running: 1 }, runners, 0),
+    '1 running · 2 of 2 runners online',
+  )
+  assert.equal(homeLine(undefined, undefined, 2), '2 rolling out')
+})
+
+test('a list of builds is split into days, in its own order', () => {
+  const noon = new Date(2026, 11, 22, 12).getTime() / 1000
+  const days = byDay([
+    build({ id: 'c', created_at: noon }),
+    build({ id: 'b', created_at: noon - 3600 }),
+    build({ id: 'a', created_at: noon - 86_400 }),
+  ])
+  assert.deepEqual(
+    days.map((day) => day.builds.map((each) => each.id)),
+    [['c', 'b'], ['a']],
+  )
+})
+
+test('files say how long they stay', () => {
+  const kept = { kept: false, kept_by_release: false, kept_by_status: false }
+  assert.equal(filesStay(undefined, NOW), undefined)
+  assert.equal(filesStay({ ...kept, kept: true }, NOW), 'Kept')
+  assert.equal(
+    filesStay({ ...kept, kept_by_release: true }, NOW),
+    'While released',
+  )
+  assert.match(
+    filesStay({ ...kept, expires_at: NOW + 30 * 86_400 }, NOW),
+    /^Until /,
+  )
+  assert.equal(filesStay(kept, NOW), undefined)
 })

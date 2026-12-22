@@ -9,9 +9,9 @@ import {
   listBuildsOptions,
   listPipelinesOptions,
 } from '@oore/client/solid-query'
-import { useNavigate } from '@solidjs/router'
+import { useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, lazy, Show } from 'solid-js'
+import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
@@ -21,6 +21,8 @@ import { buildsIn, can, manages, seesEveryApp } from '../data/permissions'
 import { sendsEvents, triggers, trouble } from '../data/pipelines'
 import { startable } from '../data/run-build'
 import { session } from '../data/session'
+import { byPipeline, runMarks, runsLine } from '../data/strips'
+import { nowSeconds } from '../data/time'
 import { useNeeds } from '../data/use-needs'
 import {
   Empty,
@@ -29,6 +31,7 @@ import {
   Row,
   Section,
   Sheet,
+  Strip,
   Tabs,
   useOverlays,
   type Act,
@@ -41,7 +44,12 @@ import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
 import { NeedsSection } from './needs-section'
 import { RunBuild } from './run-build'
-import { useActionRunner, useSheetDraft, useTabParam } from './screen-helpers'
+import {
+  pinItem,
+  useActionRunner,
+  useSheetDraft,
+  useTabParam,
+} from './screen-helpers'
 
 const AppReleases = lazy(() =>
   import('./app-releases').then((module) => ({ default: module.AppReleases })),
@@ -54,6 +62,8 @@ const BuildList = lazy(() =>
 )
 
 const RECENT = 5
+/** Enough for a strip of each pipeline an app usually has. */
+const KNOWN = 100
 
 function useAppData(id: string) {
   const found = useQuery(() =>
@@ -68,7 +78,7 @@ function useAppData(id: string) {
     optional(
       listBuildsOptions({
         client: client(),
-        query: { project_id: id, limit: RECENT },
+        query: { project_id: id, limit: KNOWN },
       }),
     ),
   )
@@ -91,7 +101,13 @@ function useAppData(id: string) {
 
 type AppData = NonNullable<ReturnType<typeof useAppData>['data']>
 
-function PipelineRow(props: { pipeline: Pipeline; sendsEvents: boolean }) {
+function PipelineRow(props: {
+  pipeline: Pipeline
+  sendsEvents: boolean
+  /** Its last runs, newest first. */
+  runs: Array<Build>
+}) {
+  const marks = createMemo(() => runMarks(props.runs, nowSeconds()))
   const wrong = () => trouble(props.pipeline)
   const meta = () => {
     if (!props.pipeline.enabled) return 'Off'
@@ -103,7 +119,9 @@ function PipelineRow(props: { pipeline: Pipeline; sendsEvents: boolean }) {
       title={props.pipeline.name}
       meta={meta()}
       href={links.pipeline(props.pipeline.project_id, props.pipeline.id)}
-    />
+    >
+      <Strip label={runsLine(props.runs)} marks={marks()} />
+    </Row>
   )
 }
 
@@ -118,6 +136,7 @@ function Overview(props: {
   const everyNeed = useNeeds()
   const needs = () =>
     everyNeed().filter((need) => need.projectId === project().id)
+  const runs = createMemo(() => byPipeline(props.recent))
   const allBuilds = () =>
     props.detail.build_count > RECENT
       ? { title: 'All builds', href: links.appBuilds(project().id) }
@@ -135,6 +154,7 @@ function Overview(props: {
               <PipelineRow
                 pipeline={pipeline()}
                 sendsEvents={sendsEvents(project())}
+                runs={runs().get(pipeline().id) ?? []}
               />
             )}
           </For>
@@ -142,7 +162,7 @@ function Overview(props: {
       </Show>
       <Show when={props.recent.length > 0}>
         <Section title="Recent builds" all={allBuilds()}>
-          <For each={props.recent} keyed={(build) => build.id}>
+          <For each={props.recent.slice(0, RECENT)} keyed={(build) => build.id}>
             {(build) => <BuildRow build={build()} app={false} />}
           </For>
         </Section>
@@ -160,7 +180,13 @@ function AppPage(props: { data: AppData }) {
   const detail = () => props.data.detail
   const project = () => detail().project
   const pipelines = () => props.data.pipelines()
-  const [running, setRunning] = createSignal(false)
+  // The command bar opens this page with the sheet asked for.
+  const [search, setSearch] = useSearchParams()
+  const [running, setRunning] = createSignal(() => search.run === '1')
+  const stopRunning = () => {
+    onFlush(() => setRunning(false))
+    if (search.run) setSearch({ run: undefined }, { replace: true })
+  }
   const [tab, setTab] = useTabParam(TABS, 'overview', 'tab', [
     ['environments', 'releases'],
   ])
@@ -228,6 +254,7 @@ function AppPage(props: { data: AppData }) {
     })
   }
   const menu = (): Array<MenuItem> => [
+    pinItem({ title: project().name, href: links.app(project().id) }),
     {
       title: project().is_favorite ? 'Stop following' : 'Follow',
       onAct: () => void follow(),
@@ -309,7 +336,7 @@ function AppPage(props: { data: AppData }) {
           open={running()}
           project={project()}
           pipelines={pipelines()}
-          onClose={() => setRunning(false)}
+          onClose={stopRunning}
         />
       </Show>
       <AddPipeline

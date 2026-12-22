@@ -1,5 +1,6 @@
 import type {
   Build,
+  BuildRetention,
   BuildQueueEstimate,
   BuildQueueSnapshot,
   BuildStatus,
@@ -11,7 +12,7 @@ import type { StateName } from '../kit'
 // where nothing draws.
 import { took } from '../kit/took'
 import { stepTitle, type StepLog } from './steps'
-import { ago, span } from './time'
+import { ago, moment, span } from './time'
 
 /** How a build's status reads as the one state glyph. */
 export function buildState(status: BuildStatus): StateName {
@@ -73,12 +74,13 @@ export function buildTitle(build: Build): string {
 }
 
 /**
- * The line under "Home": what the instance is doing right now. Parts with
- * nothing to say are left out, and so is the whole line.
+ * The line under a list of builds: what the instance is doing right now.
+ * Parts with nothing to say are left out, and so is the whole line.
  */
 export function workload(
   queue: BuildQueueSnapshot | undefined,
   runners: ListRunnersResponse | undefined,
+  rolling = 0,
 ): string | undefined {
   const parts = [
     queue?.running ? `${queue.running} running` : '',
@@ -86,11 +88,23 @@ export function workload(
     queue?.awaiting_approval
       ? `${queue.awaiting_approval} waiting for approval`
       : '',
+    rolling ? `${rolling} rolling out` : '',
     runners?.total
       ? `${runners.online_total} of ${runners.total} ${runners.total === 1 ? 'runner' : 'runners'} online`
       : '',
   ].filter(Boolean)
   return parts.length > 0 ? parts.join(' · ') : undefined
+}
+
+/** The line under "Home". It always says something: quiet is an answer. */
+export function homeLine(
+  queue: BuildQueueSnapshot | undefined,
+  runners: ListRunnersResponse | undefined,
+  rolling: number,
+): string {
+  const line = workload(queue, runners, rolling)
+  const busy = rolling || queue?.running || queue?.waiting
+  return busy && line ? line : ['All quiet', line].filter(Boolean).join(' · ')
 }
 
 export const BLOCK_REASON = {
@@ -267,4 +281,36 @@ export function outcome(build: Build, nowSeconds: number): Outcome {
 /** Trigger names as the daemon writes them, in words: "tag push". */
 export function inWords(value: string): string {
   return value.replace(/[_-]+/g, ' ')
+}
+
+export interface BuildDay {
+  /** When the day began, in the reader's own time zone. */
+  start: number
+  builds: Array<Build>
+}
+
+/** A list of builds split into days, in the order it came. */
+export function byDay(builds: ReadonlyArray<Build>): Array<BuildDay> {
+  const days: Array<BuildDay> = []
+  for (const build of builds) {
+    const start = new Date(build.created_at * 1000).setHours(0, 0, 0, 0) / 1000
+    const day = days.at(-1)
+    if (day?.start === start) day.builds.push(build)
+    else days.push({ start, builds: [build] })
+  }
+  return days
+}
+
+/** How long the build's files stay: "Until 21 Jan", "Kept by you". */
+export function filesStay(
+  retention: BuildRetention | null | undefined,
+  nowSeconds: number,
+): string | undefined {
+  if (!retention) return undefined
+  if (retention.kept) return 'Kept'
+  if (retention.kept_by_release) return 'While released'
+  if (retention.kept_by_status) return 'Kept by policy'
+  return retention.expires_at
+    ? `Until ${moment(retention.expires_at, nowSeconds)}`
+    : undefined
 }
