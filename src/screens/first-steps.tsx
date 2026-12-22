@@ -34,17 +34,21 @@ export function FirstSteps(props: { add: Act | undefined }) {
     may('runners:read') ? answer(runners)?.runners[0] : undefined
   const source = () =>
     may('integrations:write') ? answer(sources)?.integrations[0] : undefined
+  const runnerLine = () => {
+    const one = runner()
+    return one && `${one.name} · ${machine(one)}`
+  }
+  const codeLine = () => {
+    const one = source()
+    return one && sourceLine(one)
+  }
   return (
     <Section title="Before the first build">
       <Row
         state={runner() ? 'ok' : 'need'}
         large
         title="A machine that builds"
-        meta={
-          <Show when={runner()}>
-            {(one) => `${one().name} · ${machine(one())}`}
-          </Show>
-        }
+        meta={runnerLine()}
       >
         <Show when={!runner() && may('runners:write')}>
           <Button href={links.runners()}>Add runner</Button>
@@ -54,7 +58,7 @@ export function FirstSteps(props: { add: Act | undefined }) {
         state={source() ? 'ok' : 'wait'}
         large
         title="Where the code is"
-        meta={<Show when={source()}>{(one) => sourceLine(one())}</Show>}
+        meta={codeLine()}
       >
         <Show when={!source() && may('integrations:write')}>
           <Button href={links.sources()}>Connect source</Button>

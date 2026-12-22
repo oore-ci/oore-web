@@ -86,6 +86,25 @@ function TeamHome() {
       : undefined
 
   const some = () => glance.apps() > 0
+  /** Nothing else stands on the left: the stores move over. */
+  const alone = () =>
+    some() && glance.needs().length === 0 && glance.only() === undefined
+  const Stores = () => (
+    <Show when={look().stores && glance.releases().length > 0}>
+      <Section
+        title="In the stores"
+        count={glance.releases().length}
+        all={{ title: 'All releases', href: links.releases() }}
+      >
+        <For
+          each={glance.releases().slice(0, RELEASES)}
+          keyed={(release) => release.id}
+        >
+          {(release) => <ReleaseRow release={release()} by="app" />}
+        </For>
+      </Section>
+    </Show>
+  )
   return (
     <Page
       title={some() ? needsLine(glance.needs().length) : 'New here'}
@@ -104,22 +123,8 @@ function TeamHome() {
       }
       side={
         <Show when={some()}>
-          <Show when={glance.only()}>
-            {(app) => <HomePipelines app={app()} builds={glance.known()} />}
-          </Show>
-          <Show when={look().stores && glance.releases().length > 0}>
-            <Section
-              title="In the stores"
-              count={glance.releases().length}
-              all={{ title: 'All releases', href: links.releases() }}
-            >
-              <For
-                each={glance.releases().slice(0, RELEASES)}
-                keyed={(release) => release.id}
-              >
-                {(release) => <ReleaseRow release={release()} by="app" />}
-              </For>
-            </Section>
+          <Show when={!alone()}>
+            <Stores />
           </Show>
           <Show when={look().latest && glance.builds().length > 0}>
             <Latest builds={glance.builds().slice(0, LATEST)} />
@@ -128,6 +133,12 @@ function TeamHome() {
       }
     >
       <NeedsSection needs={glance.needs()} most={NEEDS} />
+      <Show when={glance.only()}>
+        {(app) => <HomePipelines app={app()} builds={glance.known()} />}
+      </Show>
+      <Show when={alone()}>
+        <Stores />
+      </Show>
       <Show when={!some()}>
         <FirstSteps add={firstApp()} />
       </Show>

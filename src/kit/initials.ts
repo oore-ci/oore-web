@@ -1,7 +1,7 @@
 // What a Face draws for a name.
 const TOOL = /(?:^|[\s_-])(?:bot|agent|ci|automation|service)$/i
 /** Round the colour wheel in steps far enough apart to tell two people. */
-const HUE_STEP = 47
+const TONES = 12
 const WHEEL = 360
 
 /** "Mina Patel" is MP, "jordan-kim" is JK, "sam@acme.dev" is S. */
@@ -15,12 +15,14 @@ export function initials(name: string): string {
 
 export const isTool = (name: string): boolean => TOOL.test(name.trim())
 
+const OFFSET = 0x811c9dc5
+const PRIME = 0x01000193
+
 /** A hue in degrees; the same name always has the same one. */
 export function toneOf(name: string): number {
-  const said = initials(name) + name.trim().toLowerCase().replaceAll(/\W+/g, '')
-  let sum = 0
-  for (let index = 0; index < said.length; index += 1) {
-    sum = (sum * 31 + said.charCodeAt(index)) % 9973
+  let value = OFFSET
+  for (const letter of name.trim().toLowerCase().replaceAll(/\W+/g, '')) {
+    value = Math.imul(value ^ (letter.codePointAt(0) ?? 0), PRIME)
   }
-  return (sum * HUE_STEP) % WHEEL
+  return (((value ^ (value >>> 15)) >>> 0) % TONES) * (WHEEL / TONES)
 }
