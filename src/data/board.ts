@@ -104,7 +104,7 @@ function leftLine(left: Left, typical: number | undefined, end: number) {
 export interface Told {
   state: StateName
   share: number | undefined
-  /** "Failed at Rehearse App Store", "Passed in 16m". */
+  /** "Failed at Rehearse App Store", "Succeeded in 16m". */
   title: string
   /** The sentence under it. */
   why: string | undefined
@@ -165,7 +165,7 @@ export function stands(
     share: undefined,
     title:
       build.status === 'succeeded' && lasted !== undefined
-        ? `Passed in ${span(lasted)}`
+        ? `Succeeded in ${span(lasted)}`
         : flagged(said.text),
     why: cause,
     took: ranTo || undefined,

@@ -82,7 +82,7 @@ describe('the storage form', () => {
         },
         NOW,
       ),
-    ).toBe('Last run 1h ago · 3 builds, 1.00 GB freed')
+    ).toBe('Last run 1h ago · 3 builds, 1 GB freed')
     expect(lastRun(null, NOW)).toBeUndefined()
   })
 })

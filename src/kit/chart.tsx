@@ -24,7 +24,7 @@ export function Chart(props: {
   return (
     <div class="chart">
       <div class="keys">
-        <span class="ok">Passed</span>
+        <span class="ok">Succeeded</span>
         <span class="bad">Failed</span>
         <span>Canceled</span>
       </div>

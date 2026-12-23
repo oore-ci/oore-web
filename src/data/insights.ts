@@ -67,7 +67,7 @@ export function healthFigures(insights: BuildInsightsResponse): Array<Stat> {
       ? {
           title: 'Success rate',
           value: rate,
-          note: `${totals.succeeded} of ${totals.finished} passed`,
+          note: `${totals.succeeded} of ${totals.finished} succeeded`,
           turn: turn(
             apart(share(totals), share(before)),
             (size) => `${size} pts`,

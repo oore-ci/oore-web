@@ -24,7 +24,7 @@ describe('insights in words', () => {
       {
         title: 'Success rate',
         value: '91%',
-        note: '114 of 124 passed',
+        note: '114 of 124 succeeded',
         turn: { is: 'ok', text: '+3 pts' },
       },
       {

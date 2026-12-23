@@ -146,9 +146,9 @@ function Machines() {
     sees() && listed.isSuccess ? (answer(listed)?.runners ?? []) : []
   return (
     <Show when={runners().length > 0}>
-      <nav class="machines" aria-label="Machines">
+      <nav class="machines" aria-label="Runners">
         <a class="nav-title" href={links.runners()}>
-          Machines
+          Runners
         </a>
         <For
           each={runners().slice(0, MOST_MACHINES)}

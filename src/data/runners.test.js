@@ -49,7 +49,7 @@ describe('a runner in words', () => {
     expect(machine({ capabilities: { memory_gb: 'lots' } })).toBe('')
     expect(
       cacheSize(runner({ capabilities: { caches: { total_bytes: 2 * GIB } } })),
-    ).toBe('2.00 GB')
+    ).toBe('2 GB')
   })
 
   test('a Mac-only tool is no fault on Linux', () => {
@@ -99,7 +99,7 @@ describe('a runner in words', () => {
           },
         }),
       ),
-    ).toBe('CPU 42% · Memory 50% · 412.00 GB free')
+    ).toBe('CPU 42% · Memory 50% · 412 GB free')
     expect(load(runner({ status: 'offline', metrics: {} }))).toBeUndefined()
   })
 

@@ -8,8 +8,8 @@ test('a file says how much it grew or shrank', () => {
     baseline: { build_number: 140 },
     artifacts: [{ artifact_id: 'a', delta_bytes }],
   })
-  expect(sizeChange(report(2 * MB), 'a')).toBe('2.0 MB more than #140')
-  expect(sizeChange(report(-2 * MB), 'a')).toBe('2.0 MB less than #140')
+  expect(sizeChange(report(2 * MB), 'a')).toBe('2 MB more than #140')
+  expect(sizeChange(report(-2 * MB), 'a')).toBe('2 MB less than #140')
   expect(sizeChange(report(12), 'a')).toBeUndefined()
   expect(sizeChange(report(2 * MB), 'b')).toBeUndefined()
   expect(sizeChange({ artifacts: [] }, 'a')).toBeUndefined()

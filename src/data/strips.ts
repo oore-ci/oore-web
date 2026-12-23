@@ -40,7 +40,7 @@ function runMark(build: Build, longest: number, now: number): Mark {
       return {
         is: 'ok',
         size,
-        title: `${name} passed${lasted && ` in ${lasted}`} · ${when}`,
+        title: `${name} succeeded${lasted && ` in ${lasted}`} · ${when}`,
         href,
       }
     case 'bad':

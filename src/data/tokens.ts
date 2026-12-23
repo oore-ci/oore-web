@@ -40,7 +40,7 @@ const RANKED: Array<{ id: UserRole; title: string }> = [
   { id: 'owner', title: 'Owner' },
   { id: 'admin', title: 'Admin' },
   { id: 'developer', title: 'Developer' },
-  { id: 'qa_viewer', title: 'QA viewer' },
+  { id: 'qa_viewer', title: 'Tester' },
 ]
 
 function rank(role: UserRole | undefined): number {

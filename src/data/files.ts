@@ -40,13 +40,13 @@ function copyByCommand(text: string): boolean {
   return copied
 }
 
-/** "812 B", "1.4 MB": a file size in the largest unit that fits. */
+/** "812 B", "1.4 MB", "64 GB": a size in the largest unit that fits. */
 export function fileSize(bytes: number): string {
   const KB = 1024
   if (bytes < KB) return `${bytes} B`
-  if (bytes < KB ** 2) return `${(bytes / KB).toFixed(1)} KB`
-  if (bytes < KB ** 3) return `${(bytes / KB ** 2).toFixed(1)} MB`
-  return `${(bytes / KB ** 3).toFixed(2)} GB`
+  if (bytes < KB ** 2) return `${Number((bytes / KB).toFixed(1))} KB`
+  if (bytes < KB ** 3) return `${Number((bytes / KB ** 2).toFixed(1))} MB`
+  return `${Number((bytes / KB ** 3).toFixed(2))} GB`
 }
 
 /** A picked file as the daemon takes uploads: its bytes in base64. */

@@ -25,7 +25,7 @@ export async function tellOf(event: BuildChangedEvent): Promise<void> {
     if (build.trigger_actor !== user.email) return
     const how = outcome(build, build.finished_at ?? build.updated_at).bad
     const note = new Notification(
-      `#${build.build_number} ${how?.toLowerCase() ?? 'passed'}`,
+      `#${build.build_number} ${how?.toLowerCase() ?? 'succeeded'}`,
       {
         body: [build.context?.project_name, build.commit_title]
           .filter(Boolean)

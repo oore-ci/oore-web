@@ -28,7 +28,7 @@ describe('accounts in words', () => {
   })
 
   test('role and standing', () => {
-    expect(userRole(user({ role: 'qa_viewer' }))).toBe('QA viewer')
+    expect(userRole(user({ role: 'qa_viewer' }))).toBe('Tester')
     expect(userStanding(user({}))).toBeUndefined()
     expect(userStanding(user({ status: 'invited' }))).toBe('Invited')
     expect(userStanding(user({ status: 'disabled' }))).toBe('Disabled')

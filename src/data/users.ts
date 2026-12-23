@@ -5,7 +5,7 @@ const ROLE = {
   owner: 'Owner',
   admin: 'Admin',
   developer: 'Developer',
-  qa_viewer: 'QA viewer',
+  qa_viewer: 'Tester',
 } satisfies Record<UserRole, string>
 
 /** The roles a person can be given. There is one owner, set at setup. */
