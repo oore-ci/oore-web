@@ -113,9 +113,7 @@ function GeneralPage(props: {
   const saveNetwork = async () => {
     const edit = netSheet.draft()
     if (!edit) return
-    const wrong = networkError(edit)
-    netSheet.setMissing(wrong)
-    if (wrong) return
+    if (netSheet.stopped(networkError(edit))) return
     await netSheet.submit(
       () => actions.network.mutate(edit),
       () => overlays.notify('Saved'),
@@ -124,9 +122,7 @@ function GeneralPage(props: {
   const saveSignIn = async () => {
     const edit = signInSheet.draft()
     if (!edit) return
-    const wrong = signInError(edit)
-    signInSheet.setMissing(wrong)
-    if (wrong) return
+    if (signInSheet.stopped(signInError(edit))) return
     await signInSheet.submit(
       () => actions.signIn.mutate({ preferences: props.preferences, edit }),
       () => overlays.notify('Saved'),
@@ -318,18 +314,21 @@ function GeneralPage(props: {
           label="Public URL"
           placeholder="https://ci.team.dev"
           value={netSheet.draft()?.publicUrl ?? ''}
+          error={netSheet.wrong('publicUrl')}
           onChange={netSheet.field('publicUrl')}
         />
         <Field
           kind="code"
           label="Allowed origins"
           value={netSheet.draft()?.origins ?? ''}
+          error={netSheet.wrong('origins')}
           onChange={netSheet.field('origins')}
         />
         <Field
           kind="code"
           label="Downloads URL"
           value={netSheet.draft()?.artifactUrl ?? ''}
+          error={netSheet.wrong('artifactUrl')}
           onChange={netSheet.field('artifactUrl')}
         />
       </Sheet>
@@ -349,7 +348,6 @@ function GeneralPage(props: {
           options={SIGN_INS}
           onChange={(next) => {
             const picked = SIGN_INS.find((each) => each.id === next)
-            signInSheet.setMissing(undefined)
             if (picked) signInSheet.patch({ mode: picked.id })
           }}
         />
@@ -361,12 +359,14 @@ function GeneralPage(props: {
                 kind="code"
                 label="Issuer URL"
                 value={signInSheet.draft()?.issuer ?? ''}
+                error={signInSheet.wrong('issuer')}
                 onChange={signInSheet.field('issuer')}
               />
               <Field
                 kind="code"
                 label="Client ID"
                 value={signInSheet.draft()?.clientId ?? ''}
+                error={signInSheet.wrong('clientId')}
                 onChange={signInSheet.field('clientId')}
               />
               <Field
@@ -383,6 +383,7 @@ function GeneralPage(props: {
             kind="code"
             label="Email header"
             value={signInSheet.draft()?.header ?? ''}
+            error={signInSheet.wrong('header')}
             onChange={signInSheet.field('header')}
           />
           <Field
@@ -390,6 +391,7 @@ function GeneralPage(props: {
             label="Proxy addresses"
             placeholder="10.0.0.0/8"
             value={signInSheet.draft()?.proxies ?? ''}
+            error={signInSheet.wrong('proxies')}
             onChange={signInSheet.field('proxies')}
           />
           <Field

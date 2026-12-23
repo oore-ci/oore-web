@@ -94,6 +94,13 @@ export function useSheetDraft<Draft>(
     setWrongField(() => key)
     setWrong(says)
   }
+  /** Refuses what a rule in `src/data` found, and says whether it did. */
+  const stopped = (
+    found: readonly [key: keyof Draft, says: string] | undefined,
+  ): boolean => {
+    if (found) refuse(...found)
+    return found !== undefined
+  }
   const wrong = (key: keyof Draft): string | undefined =>
     wrongField() === key ? wrongSays() : undefined
   const closeAnd = (after: () => void) => {
@@ -129,6 +136,7 @@ export function useSheetDraft<Draft>(
     missing,
     setMissing,
     refuse,
+    stopped,
     wrong,
     close,
     closeAnd,

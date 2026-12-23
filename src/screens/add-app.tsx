@@ -32,7 +32,9 @@ export function AddApp(props: {
   const [path, setPath] = createSignal(() => props.path ?? '')
   const [typedName, setTypedName] = createSignal<string>()
   const [typedBranch, setTypedBranch] = createSignal<string>()
-  const [missing, setMissing] = createSignal<string>()
+  const [missing, setMissing] = createSignal<ReturnType<typeof appMissing>>()
+  const wrong = (key: 'name' | 'path' | 'repositoryId') =>
+    missing()?.[0] === key ? missing()?.[1] : undefined
 
   const resetDraft = () => {
     add.reset()
@@ -110,7 +112,7 @@ export function AddApp(props: {
       title="Add app"
       verb="Add app"
       pending={add.isPending}
-      error={missing() ?? (add.isError ? addAppRefusal(add.error) : undefined)}
+      error={add.isError ? addAppRefusal(add.error) : undefined}
       onClose={() => {
         resetDraft()
         props.onClose()
@@ -126,6 +128,7 @@ export function AddApp(props: {
             value={repositoryId()}
             none="No repositories"
             find={find}
+            error={wrong('repositoryId')}
             onChange={setRepositoryId}
           />
         }
@@ -135,10 +138,17 @@ export function AddApp(props: {
           label="Path"
           value={path()}
           placeholder="/Users/you/code/my_app"
+          error={wrong('path')}
           onChange={setPath}
         />
       </Show>
-      <Field kind="text" label="Name" value={name()} onChange={setTypedName} />
+      <Field
+        kind="text"
+        label="Name"
+        value={name()}
+        error={wrong('name')}
+        onChange={setTypedName}
+      />
       <Field
         kind="code"
         label="Default branch"

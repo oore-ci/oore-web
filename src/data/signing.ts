@@ -81,10 +81,16 @@ export function complete(upload: IdentityUpload): boolean {
 }
 
 /** The first thing the sheet still needs, in the order it asks. */
-export function stillNeeds(upload: IdentityUpload): string {
-  if (!upload.name.trim()) return 'Name the identity'
+export function stillNeeds(
+  upload: IdentityUpload,
+): [key: keyof IdentityUpload, says: string] {
+  if (!upload.name.trim()) return ['name', 'Name the identity']
   if (upload.kind === 'ios_distribution') {
-    return upload.file ? 'Add a provisioning profile' : 'Add the certificate'
+    return upload.file
+      ? ['profiles', 'Add a provisioning profile']
+      : ['file', 'Add the certificate']
   }
-  return upload.file ? 'Add the key alias' : 'Add the keystore'
+  return upload.file
+    ? ['keyAlias', 'Add the key alias']
+    : ['file', 'Add the keystore']
 }

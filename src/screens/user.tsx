@@ -133,7 +133,7 @@ function UserPage(props: { user: User }) {
     const now = sheet.draft()
     if (!now) return
     if (now.apps.length === 0) {
-      sheet.setMissing('Pick an app')
+      sheet.refuse('apps', 'Pick an app')
       return
     }
     await sheet.submit(() =>
@@ -242,6 +242,7 @@ function UserPage(props: { user: User }) {
           label="Apps"
           value={sheet.draft()?.apps ?? []}
           options={others()}
+          error={sheet.wrong('apps')}
           onChange={sheet.field('apps')}
         />
       </Sheet>

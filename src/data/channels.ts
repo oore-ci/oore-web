@@ -164,23 +164,26 @@ function addresses(text: string): Array<string> {
 }
 
 /** What stops a channel from being saved, or nothing. */
-export function channelError(edit: ChannelEdit): string | undefined {
-  if (edit.name.trim() === '') return 'Name the channel'
+export function channelError(
+  edit: ChannelEdit,
+): [key: keyof ChannelEdit, says: string] | undefined {
+  if (edit.name.trim() === '') return ['name', 'Name the channel']
   if (edit.sends === 'some' && edit.events.length === 0) {
-    return 'Choose at least one event'
+    return ['events', 'Choose at least one event']
   }
   if (edit.kind === 'email') {
-    if (edit.host.trim() === '') return 'Add the SMTP host'
-    if (edit.from.trim() === '') return 'Add the from address'
-    if (addresses(edit.recipients).length === 0) return 'Add a recipient'
+    if (edit.host.trim() === '') return ['host', 'Add the SMTP host']
+    if (edit.from.trim() === '') return ['from', 'Add the from address']
+    if (addresses(edit.recipients).length === 0)
+      return ['recipients', 'Add a recipient']
     return undefined
   }
   // A stored URL stays unless a new one is typed.
   const url = edit.url.trim()
-  if (url === '') return edit.id ? undefined : 'Add the URL'
+  if (url === '') return edit.id ? undefined : ['url', 'Add the URL']
   return URL.canParse(url) && /^https?:/i.test(url)
     ? undefined
-    : 'The URL must start with https://'
+    : ['url', 'The URL must start with https://']
 }
 
 function chosen(edit: ChannelEdit): Array<string> {

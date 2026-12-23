@@ -110,6 +110,7 @@ function ProviderPage(props: {
           <Field
             kind="text"
             label="Issuer"
+            like="url"
             value={issuer()}
             placeholder={provider(chosen())?.example}
             onChange={setIssuer}

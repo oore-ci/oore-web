@@ -56,8 +56,11 @@ export function SigningSheet(props: {
     keyPassword: keyPassword(),
   })
   const [missing, setMissing] = createSignal(false)
-  const says = () =>
-    missing() && !complete(upload()) ? stillNeeds(upload()) : undefined
+  const wrong = (key: keyof IdentityUpload) => {
+    if (!missing() || complete(upload())) return undefined
+    const [at, says] = stillNeeds(upload())
+    return at === key ? says : undefined
+  }
   const close = () => {
     setMissing(false)
     setTypedName(undefined)
@@ -92,10 +95,9 @@ export function SigningSheet(props: {
       verb="Save"
       pending={actions.save.isPending}
       error={
-        says() ??
-        (actions.save.isError
+        actions.save.isError
           ? refusal(actions.save.error, 'Could not save the files')
-          : undefined)
+          : undefined
       }
       onClose={close}
       onDone={() => void save()}
@@ -113,7 +115,13 @@ export function SigningSheet(props: {
           }
         />
       </Show>
-      <Field kind="text" label="Name" value={name()} onChange={setTypedName} />
+      <Field
+        kind="text"
+        label="Name"
+        value={name()}
+        error={wrong('name')}
+        onChange={setTypedName}
+      />
       <Show
         when={kind() === 'ios_distribution'}
         fallback={
@@ -123,6 +131,7 @@ export function SigningSheet(props: {
               label="Keystore"
               accept=".jks,.keystore"
               value={picked()}
+              error={wrong('file')}
               onChange={(files) => setFile(files[0])}
             />
             <Field
@@ -135,6 +144,7 @@ export function SigningSheet(props: {
               kind="code"
               label="Key alias"
               value={upload().keyAlias}
+              error={wrong('keyAlias')}
               onChange={setKeyAlias}
             />
             <Field
@@ -151,6 +161,7 @@ export function SigningSheet(props: {
           label="Certificate"
           accept=".p12"
           value={picked()}
+          error={wrong('file')}
           onChange={(files) => setFile(files[0])}
         />
         <Field
@@ -165,6 +176,7 @@ export function SigningSheet(props: {
           accept=".mobileprovision"
           many
           value={profiles()}
+          error={wrong('profiles')}
           onChange={setProfiles}
         />
       </Show>

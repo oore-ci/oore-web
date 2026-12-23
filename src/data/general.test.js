@@ -70,9 +70,10 @@ describe('general settings', () => {
       artifact_delivery_url: undefined,
       allowed_origins: ['https://ci.acme.dev', 'http://localhost:8787'],
     })
-    expect(networkError({ ...edit, origins: ' ' })).toBe(
+    expect(networkError({ ...edit, origins: ' ' })).toEqual([
+      'origins',
       'Add at least one allowed origin',
-    )
+    ])
     expect(networkLine({ public_url: 'https://ci.acme.dev/' })).toBe(
       'ci.acme.dev',
     )
@@ -90,7 +91,10 @@ describe('general settings', () => {
     })
     expect(signInLine('oidc', oidc, undefined)).toBe('OIDC · accounts.acme.dev')
     const proxy = signInEdit('trusted_proxy', undefined, undefined)
-    expect(signInError(proxy)).toBe('Add the proxy address range')
+    expect(signInError(proxy)).toEqual([
+      'proxies',
+      'Add the proxy address range',
+    ])
     expect(
       proxyBody({ ...proxy, proxies: '10.0.0.0/8, 192.168.1.4/32' }),
     ).toEqual({

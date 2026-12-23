@@ -186,18 +186,23 @@ export function newSource(kind: ScmProvider): SourceEdit {
 export function sourceError(
   edit: SourceEdit,
   remote: boolean,
-): string | undefined {
+): [key: keyof SourceEdit, says: string] | undefined {
   if (edit.kind === 'local_git') {
-    return edit.path.trim() === '' ? 'Add the folder path' : undefined
+    return edit.path.trim() === '' ? ['path', 'Add the folder path'] : undefined
   }
-  if (!remote) return 'Turn on external access in General first'
+  if (!remote) return ['kind', 'Turn on external access in General first']
   if (edit.kind === 'github') return undefined
-  if (!gitlabHost(edit.host)) return 'Use a host like https://gitlab.com'
+  if (!gitlabHost(edit.host))
+    return ['host', 'Use a host like https://gitlab.com']
   if (edit.signIn === 'personal_token') {
-    return edit.token.trim() === '' ? 'Add the access token' : undefined
+    return edit.token.trim() === ''
+      ? ['token', 'Add the access token']
+      : undefined
   }
-  if (edit.clientId.trim() === '') return 'Add the application ID'
-  return edit.clientSecret.trim() === '' ? 'Add the secret' : undefined
+  if (edit.clientId.trim() === '') return ['clientId', 'Add the application ID']
+  return edit.clientSecret.trim() === ''
+    ? ['clientSecret', 'Add the secret']
+    : undefined
 }
 
 export function gitlabBody(edit: SourceEdit): GitLabStartRequest {

@@ -129,7 +129,14 @@ export default function Users() {
     const names = now.what === 'person' ? emailsIn(now.name) : [now.name.trim()]
     const wrong = now.what === 'person' ? notEmail(names) : undefined
     if (wrong || !names[0]) {
-      sheet.refuse('name', wrong ? `${wrong} is not an email` : 'Type a name')
+      sheet.refuse(
+        'name',
+        wrong
+          ? `${wrong} is not an email`
+          : now.what === 'person'
+            ? 'Type an email'
+            : 'Type a name',
+      )
       return
     }
     const send = (name: string) =>
@@ -203,6 +210,7 @@ export default function Users() {
         <Field
           kind="text"
           label={adding()?.what === 'service' ? 'Name' : 'Emails'}
+          like={adding()?.what === 'service' ? undefined : 'emails'}
           value={adding()?.name ?? ''}
           error={sheet.wrong('name')}
           onChange={sheet.field('name')}

@@ -4,10 +4,13 @@ import { editKey, inUse, keyError, keyLine, newKey } from './store-keys'
 describe('store keys', () => {
   test('a new App Store Connect key needs every part', () => {
     const edit = newKey('app_store')
-    expect(keyError(edit, 0)).toBe('Name the key')
-    expect(keyError({ ...edit, name: 'Team' }, 0)).toBe('Add the key ID')
+    expect(keyError(edit, 0)).toEqual(['name', 'Name the key'])
+    expect(keyError({ ...edit, name: 'Team' }, 0)).toEqual([
+      'keyId',
+      'Add the key ID',
+    ])
     const full = { ...edit, name: 'Team', keyId: 'K1', issuerId: 'I1' }
-    expect(keyError(full, 0)).toBe('Pick the .p8 file')
+    expect(keyError(full, 0)).toEqual(['files', 'Pick the .p8 file'])
     expect(keyError(full, 1)).toBe(undefined)
   })
 
@@ -23,9 +26,10 @@ describe('store keys', () => {
   })
 
   test('Google Play needs only the file', () => {
-    expect(keyError(newKey('google_play'), 0)).toBe(
+    expect(keyError(newKey('google_play'), 0)).toEqual([
+      'files',
       'Pick the service account .json',
-    )
+    ])
     expect(keyError(newKey('google_play'), 1)).toBe(undefined)
   })
 

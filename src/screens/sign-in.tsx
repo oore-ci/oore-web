@@ -133,6 +133,7 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
           <Field
             kind="text"
             label="Email"
+            like="email"
             value={email()}
             placeholder="Only with several people"
             onChange={setEmail}

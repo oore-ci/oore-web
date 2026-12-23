@@ -53,9 +53,7 @@ export default function StoreKeys() {
   const save = async () => {
     const now = edit()
     if (!now) return
-    const stops = keyError(now, now.files.length)
-    sheet.setMissing(stops)
-    if (stops) return
+    if (sheet.stopped(keyError(now, now.files.length))) return
     await sheet.submit(
       () =>
         actions.save.mutate({ edit: now, playStored: play() !== undefined }),
@@ -162,18 +160,21 @@ export default function StoreKeys() {
             kind="text"
             label="Name"
             value={edit()?.name ?? ''}
+            error={sheet.wrong('name')}
             onChange={sheet.field('name')}
           />
           <Field
             kind="code"
             label="Key ID"
             value={edit()?.keyId ?? ''}
+            error={sheet.wrong('keyId')}
             onChange={sheet.field('keyId')}
           />
           <Field
             kind="code"
             label="Issuer ID"
             value={edit()?.issuerId ?? ''}
+            error={sheet.wrong('issuerId')}
             onChange={sheet.field('issuerId')}
           />
         </Show>
@@ -182,6 +183,7 @@ export default function StoreKeys() {
           label={apple() ? 'Private key' : 'Service account'}
           accept={apple() ? '.p8' : '.json'}
           value={edit()?.files ?? []}
+          error={sheet.wrong('files')}
           onChange={sheet.field('files')}
         />
       </Sheet>

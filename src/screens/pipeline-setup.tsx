@@ -305,10 +305,12 @@ export function PipelineSetup(props: {
     const now = edit()
     if (!now) return
     if (now.part === 'ios' && now.identity === FROM_APPLE && !appleRequest()) {
-      sheet.setMissing('Type the team ID and a bundle ID')
+      sheet.refuse(
+        'apple',
+        now.apple.teamId.trim() ? 'Add a bundle ID' : 'Add the team ID',
+      )
       return
     }
-    sheet.setMissing(undefined)
     await sheet.submit(
       () => send(now),
       () => overlays.notify('Saved'),
@@ -414,6 +416,9 @@ export function PipelineSetup(props: {
                 kind="code"
                 label="Team ID"
                 value={edit()?.apple.teamId ?? ''}
+                error={
+                  edit()?.apple.teamId.trim() ? undefined : sheet.wrong('apple')
+                }
                 onChange={(teamId) => patchApple({ teamId })}
               />
               <Field
@@ -421,6 +426,9 @@ export function PipelineSetup(props: {
                 label="Bundle IDs"
                 value={edit()?.apple.bundleIds ?? ''}
                 placeholder="com.example.app"
+                error={
+                  edit()?.apple.teamId.trim() ? sheet.wrong('apple') : undefined
+                }
                 onChange={(bundleIds) => patchApple({ bundleIds })}
               />
               <Field

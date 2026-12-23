@@ -45,6 +45,7 @@ export default function SetupOwner(props: {
             <Field
               kind="text"
               label="Email"
+              like="email"
               value={email()}
               onChange={setEmail}
             />

@@ -68,18 +68,21 @@ describe('sources', () => {
   })
 
   test('what connecting needs', () => {
-    expect(sourceError(newSource('local_git'), false)).toBe(
+    expect(sourceError(newSource('local_git'), false)).toEqual([
+      'path',
       'Add the folder path',
-    )
-    expect(sourceError(newSource('github'), false)).toBe(
+    ])
+    expect(sourceError(newSource('github'), false)).toEqual([
+      'kind',
       'Turn on external access in General first',
-    )
+    ])
     expect(sourceError(newSource('github'), true)).toBe(undefined)
     const gitlab = newSource('gitlab')
-    expect(sourceError(gitlab, true)).toBe('Add the access token')
-    expect(sourceError({ ...gitlab, host: 'gitlab' }, true)).toBe(
+    expect(sourceError(gitlab, true)).toEqual(['token', 'Add the access token'])
+    expect(sourceError({ ...gitlab, host: 'gitlab' }, true)).toEqual([
+      'host',
       'Use a host like https://gitlab.com',
-    )
+    ])
     expect(gitlabBody({ ...gitlab, token: ' glpat-1 ' })).toEqual({
       host_url: 'https://gitlab.com',
       auth_mode: 'personal_token',
