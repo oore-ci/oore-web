@@ -72,7 +72,11 @@ export function usePromotion(release: () => Release) {
       ? { projectId: projectId(), environmentId: to.id, buildId }
       : undefined
   })
-  const start = () => sheet.open({ picked: targets()[0]?.id ?? '', reason: '' })
+  const start = () => {
+    const freeze = held()
+    if (freeze) overlays.notify(`Releases are frozen: ${freeze.reason}`)
+    else sheet.open({ picked: targets()[0]?.id ?? '', reason: '' })
+  }
   const promote = async () => {
     const to = target()
     const draft = sheet.draft()
