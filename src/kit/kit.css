@@ -2953,6 +2953,12 @@
     }
   }
   @media (width < 1180px) {
+    .waits.home {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .waits.home i:nth-child(n + 7) {
+      margin: 48px 0 0;
+    }
     .cols.lead > :last-child {
       order: -1;
     }
