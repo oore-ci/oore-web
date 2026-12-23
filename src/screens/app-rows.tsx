@@ -2,11 +2,10 @@
 // and the version its users have.
 import type { Build } from '@oore/client/models'
 import { createMemo, Show } from 'solid-js'
-import type { AppLine } from '../data/apps'
+import { aboutApp, type AppLine } from '../data/apps'
 import { statusWord } from '../data/build-cells'
 import { buildState } from '../data/builds'
 import { links } from '../data/links'
-import { platformName } from '../data/pipelines'
 import { byApp, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
 import { Badge, Lines, Mono, Strip, Table } from '../kit'
@@ -15,46 +14,40 @@ import { Badge, Lines, Mono, Strip, Table } from '../kit'
 const RUNS = 20
 const NONE: ReadonlyArray<Build> = []
 
+/** How the last build that ended went, and when that very build did. */
 function LastBuild(props: { app: AppLine }) {
-  const at = () => props.app.project.last_build_at
+  const begun = () => props.app.project.last_build_at
   const rate = () => props.app.passed
   return (
-    <Show when={props.app.status} fallback={at() ? since(at() ?? 0) : '–'}>
-      {(status) => (
+    <Show when={props.app.last} fallback={begun() ? since(begun() ?? 0) : '–'}>
+      {(last) => (
         <Lines
           sub={[
-            at() ? since(at() ?? 0) : undefined,
-            rate() === undefined
-              ? undefined
-              : `${Math.round((rate() ?? 0) * 100)}% succeeded`,
+            since(last().at),
+            rate() !== undefined &&
+              `${Math.round((rate() ?? 0) * 100)}% succeeded`,
           ]
             .filter(Boolean)
             .join(' · ')}
+          phone={{ under: [since(last().at)] }}
         >
-          <Badge
-            is={buildState(status())}
-            text={statusWord({ status: status() })}
-          />
+          <Badge is={buildState(last().status)} text={statusWord(last())} />
         </Lines>
       )}
     </Show>
   )
 }
 
+/** Newest first: the build that ended last, or began where none has ended. */
+const builtAt = (app: AppLine) => app.last?.at ?? app.project.last_build_at ?? 0
+
 export function AppRows(props: {
   apps: ReadonlyArray<AppLine>
   /** Recent builds of every app, newest first. */
   builds: ReadonlyArray<Build>
+  total?: number
 }) {
   const runs = createMemo(() => byApp(props.builds))
-  const about = ({ project }: AppLine) =>
-    [
-      project.repository_full_name,
-      project.platforms.map(platformName).join(', '),
-      project.live_version && `Live ${project.live_version}`,
-    ]
-      .filter(Boolean)
-      .join(' · ')
   return (
     <Table
       label="Apps"
@@ -62,22 +55,34 @@ export function AppRows(props: {
       id={(app) => app.project.id}
       href={(app) => links.app(app.project.id)}
       app={(app) => ({ id: app.project.id, name: app.project.name })}
+      total={props.total}
       find={{
         label: 'Search apps',
-        text: (app) => `${app.project.name} ${about(app)}`,
+        text: (app) => `${app.project.name} ${aboutApp(app.project)}`,
       }}
       columns={[
         {
           title: 'App',
           grow: 2,
           sort: (a, b) => a.project.name.localeCompare(b.project.name),
-          cell: (app) => <Lines sub={about(app)}>{app.project.name}</Lines>,
+          cell: ({ project }) => (
+            <Lines
+              sub={aboutApp(project)}
+              phone={{
+                under: [
+                  aboutApp({ ...project, repository_full_name: null }) ||
+                    (project.repository_full_name ?? undefined),
+                ],
+              }}
+            >
+              {project.name}
+            </Lines>
+          ),
         },
         {
           title: 'Last build',
           keep: true,
-          sort: (a, b) =>
-            (b.project.last_build_at ?? 0) - (a.project.last_build_at ?? 0),
+          sort: (a, b) => builtAt(b) - builtAt(a),
           cell: (app) => <LastBuild app={app} />,
         },
         {

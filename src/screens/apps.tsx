@@ -1,4 +1,4 @@
-// Every app, the pinned ones first and then the one built last.
+// Every app, the followed ones first and then the one built last.
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { listBuildsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
@@ -23,14 +23,20 @@ const KNOWN = 200
 
 export default function Apps() {
   const { insights, projects } = homeQueries(false)
-  const apps = createMemo(() =>
-    appLines(projects.data?.projects ?? [], answer(insights)?.projects ?? []),
-  )
   const known = useQuery(() =>
     optional(listBuildsOptions({ client: client(), query: { limit: KNOWN } })),
   )
   // The strips join the table when they land; it does not wait for them.
-  const runs = () => (known.isSuccess ? (answer(known)?.builds ?? []) : [])
+  const runs = createMemo(() =>
+    known.isSuccess ? (answer(known)?.builds ?? []) : [],
+  )
+  const apps = createMemo(() =>
+    appLines(
+      projects.data?.projects ?? [],
+      answer(insights)?.projects ?? [],
+      runs(),
+    ),
+  )
   // `oore setup` ends on this page with the app's folder ready to add.
   const [search, setSearch] = useSearchParams()
   const asked = createMemo(() => askedToAdd(search))
@@ -79,7 +85,7 @@ export default function Apps() {
           />
         }
       >
-        <AppRows apps={apps()} builds={runs()} />
+        <AppRows apps={apps()} builds={runs()} total={projects.data?.total} />
       </Show>
       <AddApp
         open={adding()}
