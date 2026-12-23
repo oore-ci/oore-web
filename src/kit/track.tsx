@@ -1,5 +1,5 @@
 // Kit: Track and Stage. Track is a release's way to everyone: a piece for
-// each step, filled as far as it has come and hatched where it is held.
+// each step, filled as far as it has come and hollow where it is stopped.
 // Stage is the same in a list: the thing, its state, a bar and what comes next.
 import type { JSX } from '@solidjs/web'
 import { For, Show } from 'solid-js'

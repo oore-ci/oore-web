@@ -653,7 +653,7 @@
   }
   .part.tiled > .box {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 1px;
   }
   .part.tiled :is(.row, .stage-row) {
@@ -1378,11 +1378,17 @@
   .track .now i {
     background: var(--run);
   }
-  .track .held i {
-    background: var(--need);
+  /* Hollow where it was stopped, so that it is not told by its hue alone. */
+  .track :is(.held, .stop) i,
+  .way :is(.held, .stop),
+  .way:is(.halted, .bad, .paused) u {
+    border: 2px solid var(--bad);
+    background: none;
   }
-  .track .stop i {
-    background: var(--bad);
+  .track .held i,
+  .way .held,
+  .way.paused u {
+    border-color: var(--need);
   }
   .track b {
     font-weight: 500;
@@ -1399,7 +1405,15 @@
     position: relative;
     display: grid;
     gap: 4px;
+    align-content: start;
     padding: var(--pad);
+  }
+  /* What it is waiting for takes a line of its own before it is squeezed. */
+  .stage-row > div:last-child {
+    flex-wrap: wrap;
+  }
+  .stage-row .acts {
+    margin-left: auto;
   }
   .stage-row + .stage-row {
     border-top: 1px solid var(--line);
@@ -1434,19 +1448,14 @@
     background: var(--raised);
     overflow: hidden;
   }
+  .way u {
+    border-radius: 4px;
+  }
   .way :is(u, .done) {
     background: var(--pri);
   }
   .way .now {
     background: var(--run);
-  }
-  .way .held,
-  .way.paused u {
-    background: var(--need);
-  }
-  .way .stop,
-  .way:is(.halted, .bad) u {
-    background: var(--bad);
   }
 
   /* ---- Strip: one mark a build, or one a slot of time. */
