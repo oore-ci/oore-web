@@ -10,6 +10,7 @@ import {
 import { useLocation, useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import {
+  createEffect,
   createMemo,
   createSignal,
   For,
@@ -737,8 +738,23 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     const at = cause()?.at
     return logHref(at?.step ?? openStep(), at)
   }
+  // Asked for while the log is still on its way: which line it is follows, if
+  // the reader has not gone elsewhere by then.
+  let owed: string | undefined
+  createEffect(
+    () => ({
+      to: log.loading() ? undefined : whyHref(),
+      here: location.pathname + location.search,
+    }),
+    ({ to, here: now }) => {
+      if (!owed || !to) return
+      if (now === owed) navigate(to, stay)
+      owed = undefined
+    },
+  )
   const openLog = () => {
     const to = whyHref()
+    owed = log.loading() ? to : undefined
     // Already there: the log goes back to the line that was left.
     if (location.pathname + location.search === to) {
       setNudged((count) => count + 1)
