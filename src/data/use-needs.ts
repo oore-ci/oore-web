@@ -83,10 +83,13 @@ async function signingOf(
 const SIGNING_STALE_MS = 60 * 60_000
 
 /** Every release the person can see, for a page that can do without. */
-export function useEveryRelease() {
-  return useQuery(() =>
-    optional(listReleasesOptions({ client: client(), query: { limit: 200 } })),
-  )
+export function useEveryRelease(meta?: Beside) {
+  return useQuery(() => ({
+    ...optional(
+      listReleasesOptions({ client: client(), query: { limit: 200 } }),
+    ),
+    meta,
+  }))
 }
 
 /**
@@ -100,22 +103,24 @@ export function homeQueries(includeRunners = true, meta?: Beside) {
     ...scoped(listBuildsOptions({ client: client(), query: { limit: 50 } })),
     meta,
   }))
-  const insights = useQuery(() =>
-    optional(
+  const insights = useQuery(() => ({
+    ...optional(
       getBuildInsightsOptions({
         client: client(),
         query: { days: INSIGHTS_DAYS },
       }),
     ),
-  )
+    meta,
+  }))
   const projects = useQuery(() => ({ ...everyApp(), meta }))
-  const runners = useQuery(() =>
-    when(
+  const runners = useQuery(() => ({
+    ...when(
       optional(listRunnersOptions({ client: client(), query: { limit: 1 } })),
       seesRunners(),
     ),
-  )
-  return { builds, insights, projects, runners, seesRunners }
+    meta,
+  }))
+  return { builds, insights, projects, runners, seesRunners, meta }
 }
 
 /** Asks again whatever did not answer the last time. */
@@ -129,15 +134,16 @@ export const askAgain = (): Promise<void> =>
   )
 
 /** Asked together with `useNeeds`, so the count is the same everywhere. */
-export function useWaiting() {
-  return useQuery(() =>
-    optional(
+export function useWaiting(meta?: Beside) {
+  return useQuery(() => ({
+    ...optional(
       listApprovalRequestsOptions({
         client: client(),
         query: { status: 'pending', limit: 20 },
       }),
     ),
-  )
+    meta,
+  }))
 }
 
 /**
@@ -200,10 +206,10 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
   const repairs = () => can(role(), 'integrations:write')
   const seesSigning = () => seesEveryApp(role())
 
-  const { builds, insights, projects, runners, seesRunners } =
+  const { builds, insights, projects, runners, seesRunners, meta } =
     sharedHome ?? homeQueries()
-  const incidents = useQuery(() =>
-    when(
+  const incidents = useQuery(() => ({
+    ...when(
       optional(
         listOperatorIncidentsOptions({
           client: client(),
@@ -212,19 +218,24 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
       ),
       repairs(),
     ),
-  )
-  const inbox = useQuery(() => optional(getInboxOptions({ client: client() })))
-  const releases = useEveryRelease()
-  const agents = useWaiting()
-  const feedback = useQuery(() =>
-    optional(
+    meta,
+  }))
+  const inbox = useQuery(() => ({
+    ...optional(getInboxOptions({ client: client() })),
+    meta,
+  }))
+  const releases = useEveryRelease(meta)
+  const agents = useWaiting(meta)
+  const feedback = useQuery(() => ({
+    ...optional(
       listRecentFeedbackOptions({
         client: client(),
         query: { days: FEEDBACK_DAYS },
       }),
     ),
-  )
-  const vitals = useVitals()
+    meta,
+  }))
+  const vitals = useVitals(meta)
   // Signing reminders look across every app, so only people who can see
   // every app's signing get them. It is one question whose inputs never
   // change: a question keyed on the list of apps starts over whenever an
@@ -245,6 +256,7 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
         return found.flat()
       },
       staleTime: SIGNING_STALE_MS,
+      meta,
     }
   })
 
