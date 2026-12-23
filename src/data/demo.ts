@@ -11,7 +11,7 @@ import { DEMO_INSTANCE_ID, DEMO_INSTANCE_LABEL } from '../demo/seed'
 import { readDemoScenario, resetDemoState } from '../demo/state'
 import { isDemoMutationBlocked, READ_ONLY_REASON } from '../demo/demo-mode'
 import { client, guardRequests } from './client'
-import { restoreSession } from './session'
+import { keptKey, restoreSession } from './session'
 import { standsAlone } from './opening'
 
 function seedInstance(): void {
@@ -50,8 +50,19 @@ async function signInAsOwner(): Promise<void> {
   )
 }
 
+const SCENARIO_KEY = 'oore_demo_scenario'
+
+/** Another scenario starts without what the last one's lists said. */
+function forgetOtherScenario(scenario: string): void {
+  if (sessionStorage.getItem(SCENARIO_KEY) === scenario) return
+  sessionStorage.setItem(SCENARIO_KEY, scenario)
+  sessionStorage.removeItem(keptKey(DEMO_INSTANCE_ID))
+}
+
 export async function enableDemo(): Promise<void> {
-  resetDemoState(readDemoScenario(location.search))
+  const scenario = readDemoScenario(location.search)
+  resetDemoState(scenario)
+  forgetOtherScenario(scenario)
 
   defineNetwork({
     handlers: allHandlers,
