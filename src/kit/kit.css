@@ -449,7 +449,7 @@
   /* The office wall: large, on a screen nobody touches, and never scrolled. */
   .wall .page {
     max-width: none;
-    zoom: 1.35;
+    zoom: 1.1;
   }
 
   /* ---- Page */
