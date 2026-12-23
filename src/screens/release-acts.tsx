@@ -1,156 +1,128 @@
 // What can be done to a release, wherever it is drawn: the actions the
-// daemon allows now, each asking before it acts, and the sheet that asks how
-// far to raise a rollout.
+// daemon allows now, each asking before it acts, and the way to the store's
+// console where only that helps.
 import type { Release, ReleaseAction } from '@oore/client/models'
-import { createSignal } from 'solid-js'
+import { createMemo, createSignal, flush, lazy, Loading, Show } from 'solid-js'
 import { useReleaseAction } from '../data/release-actions'
 import {
-  ACTIONS,
-  destination,
+  doneSays,
+  failedSays,
+  heldBack,
   offered,
-  percent,
-  rolloutError,
-  versionLabel,
-  type ActionCopy,
-} from '../data/releases'
-import { Field, Sheet, useOverlays, type Act, type MenuItem } from '../kit'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+  questionOf,
+  rowOffers,
+  verbOf,
+  type Offer,
+} from '../data/release-decisions'
+import { useNarrow } from '../data/narrow'
+import { useFreezes } from '../data/promotion-actions'
+import { useOverlays, type Act, type MenuItem } from '../kit'
+import { useActionRunner } from './screen-helpers'
+
+const Raise = lazy(() => import('./release-raise'))
 
 export function useReleaseActs() {
   const overlays = useOverlays()
   const runner = useActionRunner()
+  const freeze = useFreezes()
+  const narrow = useNarrow()
   const send = useReleaseAction()
   /** The release that is being changed; the others keep their buttons. */
   const [sending, setSending] = createSignal<string>()
-  const sheet = useSheetDraft<{
-    release: Release
-    /** The share typed, in percent. */
-    share: number
-    tried: boolean
-  }>(send)
+  const [raising, setRaising] = createSignal<Release>()
+  /** The sheet stays once it was opened, so that it can slide away. */
+  const asked = createMemo((was) => Boolean(was) || raising() !== undefined)
 
+  // The change is over once the lists were read again, so the button waits
+  // until the row beside it says the new state.
   const tell = async (release: Release, action: ReleaseAction) => {
     setSending(release.id)
+    // Drawn before the request starts: it holds what is written after it.
+    flush()
     try {
       return await send.mutate({ id: release.id, action })
     } finally {
       setSending(undefined)
     }
   }
-  const choose = async (release: Release, action: ReleaseAction) => {
-    const copy: ActionCopy = ACTIONS[action]
-    if (action === 'raise') {
-      sheet.open({
-        release,
-        share: Math.round(
-          (release.next_fraction ?? release.rollout_fraction) * 100,
-        ),
-        tried: false,
-      })
+  const choose = async (release: Release, offer: Offer) => {
+    if (offer === 'open_store') {
+      window.open(release.console_url ?? '', '_blank', 'noopener')
+      return
+    }
+    const held = heldBack(offer, freeze(release.project_id))
+    if (held) {
+      overlays.notify(held)
+      return
+    }
+    if (offer === 'raise') {
+      setRaising(() => release)
       return
     }
     const messages = {
-      done: `${versionLabel(release)} ${copy.done}`,
-      failed: `Could not ${copy.verb.toLowerCase()}`,
+      done: doneSays(release, offer),
+      failed: failedSays(release, offer),
     }
-    const work = () => tell(release, action)
-    await (copy.ask
-      ? runner.confirmAndRun(
-          {
-            title: copy.ask.title,
-            consequence: copy.ask.consequence(release),
-            verb: copy.verb,
-          },
-          work,
-          messages,
-        )
+    const work = () => tell(release, offer)
+    const question = questionOf(release, offer)
+    await (question
+      ? runner.confirmAndRun(question, work, messages)
       : runner.run(work, messages))
   }
-  const act = (release: Release, action: ReleaseAction): Act => ({
-    verb:
-      action === 'raise' && release.next_fraction
-        ? `Raise to ${percent(release.next_fraction)}`
-        : ACTIONS[action].verb,
-    plain: action === 'halt',
-    pending: sending() === release.id,
-    onAct: () => void choose(release, action),
+  const act = (release: Release, offer: Offer): Act => ({
+    verb: verbOf(release, offer),
+    plain: offer === 'halt',
+    pending: offer !== 'open_store' && sending() === release.id,
+    onAct: () => void choose(release, offer),
   })
-  const wrongShare = () => {
-    const draft = sheet.draft()
-    return rolloutError(
-      draft?.share ?? Number.NaN,
-      draft?.release.rollout_fraction ?? 0,
-    )
-  }
-  const raise = async () => {
-    sheet.patch({ tried: true })
-    const draft = sheet.draft()
-    if (!draft || wrongShare()) return
-    await sheet.submit(
-      () =>
-        send.mutate({
-          id: draft.release.id,
-          action: 'raise',
-          fraction: draft.share / 100,
-        }),
-      () =>
-        overlays.notify(
-          `${versionLabel(draft.release)} goes to ${draft.share}% of users`,
-        ),
-    )
-  }
-  const title = () => {
-    const release = sheet.draft()?.release
-    return release
-      ? `Raise ${release.project_name ?? ''} ${versionLabel(release)}`
-      : 'Raise rollout'
-  }
+  const items = (
+    release: Release,
+    offers: ReadonlyArray<Offer>,
+  ): Array<MenuItem> =>
+    offers.map((offer) => ({
+      title: verbOf(release, offer),
+      onAct: () => void choose(release, offer),
+    }))
 
   return {
+    /** Whether a freeze holds its schedule. */
+    frozen: (release: Release): boolean =>
+      freeze(release.project_id) !== undefined,
     /** The one that moves it on. */
     lead: (release: Release): Act | undefined => {
       const { lead } = offered(release)
       return lead ? act(release, lead) : undefined
     },
-    /** What stops it, beside what moves it on. */
-    stop: (release: Release): Act | undefined => {
-      const { stop } = offered(release)
-      return stop ? act(release, stop) : undefined
+    /** What stands beside it: what stops it, or the second choice. */
+    beside: (release: Release): Act | undefined => {
+      const { beside } = offered(release)
+      return beside ? act(release, beside) : undefined
     },
-    /** The two that belong beside a crash rate: stop it, or let it go on. */
-    pair: (release: Release): Array<Act> =>
-      (['halt', 'resume', 'raise'] as const).flatMap((action) =>
-        release.allowed_actions.includes(action) ? [act(release, action)] : [],
-      ),
     /** Everything else the daemon allows. */
     rest: (release: Release): Array<MenuItem> =>
-      offered(release).rest.map((action) => ({
-        title: ACTIONS[action].verb,
-        onAct: () => void choose(release, action),
-      })),
+      items(release, offered(release).rest),
+    /** At most two buttons, for a row, and what is left for its menu. */
+    row: (release: Release) => {
+      const { buttons, rest } = rowOffers(release, narrow())
+      return {
+        buttons: buttons.map((offer) => act(release, offer)),
+        rest: items(release, rest),
+      }
+    },
+    /** Everything at once, for a table's menu. */
+    menu: (release: Release): Array<MenuItem> => {
+      const { lead, beside, rest } = offered(release)
+      return items(
+        release,
+        [lead, beside, ...rest].filter((offer) => offer !== undefined),
+      )
+    },
     Sheet: () => (
-      <Sheet
-        open={sheet.isOpen()}
-        title={title()}
-        verb="Raise"
-        pending={send.isPending}
-        error={sheet.error(send, 'Could not update')}
-        onClose={sheet.close}
-        onDone={() => void raise()}
-      >
-        <Field
-          kind="number"
-          label={
-            sheet.draft()
-              ? `Share on ${destination(sheet.draft()?.release ?? { store: 'google_play', track: 'production' })}`
-              : 'Share'
-          }
-          unit="%"
-          value={sheet.draft()?.share ?? 0}
-          error={sheet.draft()?.tried ? wrongShare() : undefined}
-          onChange={sheet.field('share')}
-        />
-      </Sheet>
+      <Show when={asked()}>
+        <Loading>
+          <Raise release={raising()} onClose={() => setRaising(undefined)} />
+        </Loading>
+      </Show>
     ),
   }
 }

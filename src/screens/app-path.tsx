@@ -1,8 +1,7 @@
-// The path an app's releases take, a row for each step in order, with the
-// release that stands there. People who own the app change it from here.
+// The path an app's releases take, a row for each step in order. What stands
+// on each is in the rows above it, so only an empty step says anything here. People who own the app change it from here.
 import type { ProjectEnvironment } from '@oore/client/models'
 import { For, Show } from 'solid-js'
-import { links } from '../data/links'
 import {
   APPLE_TRACKS,
   APP_STORE,
@@ -17,7 +16,6 @@ import {
 } from '../data/path'
 import { usePathActions } from '../data/path-actions'
 import { useTracks } from '../data/promotion-actions'
-import { stateLabel } from '../data/releases'
 import {
   Empty,
   Field,
@@ -30,7 +28,12 @@ import {
 } from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
-export function AppPath(props: { projectId: string; edits: boolean }) {
+export function AppPath(props: {
+  projectId: string
+  edits: boolean
+  /** The steps a release stands on. */
+  taken: ReadonlySet<string>
+}) {
   const overlays = useOverlays()
   const runner = useActionRunner()
   const tracks = useTracks(() => props.projectId)
@@ -103,31 +106,21 @@ export function AppPath(props: { projectId: string; edits: boolean }) {
           keyed={(step) => step.id}
           fallback={<Empty title="Releases go straight to their track" />}
         >
-          {(step, index) => {
-            const now = () => step().latest_release ?? undefined
-            return (
-              <Row
-                tag={String(index() + 1)}
-                title={step().name}
-                meta={stepLine(step())}
-                href={now() && links.release(now()?.id ?? '')}
-                end={
-                  now() && {
-                    text: [now()?.version_name, now() && stateLabel(now()!)]
-                      .filter(Boolean)
-                      .join(', '),
-                  }
-                }
-              >
-                <Show when={props.edits}>
-                  <Menu
-                    label={`Actions for ${step().name}`}
-                    items={menu(step(), index())}
-                  />
-                </Show>
-              </Row>
-            )
-          }}
+          {(step, index) => (
+            <Row
+              tag={String(index() + 1)}
+              title={step().name}
+              meta={stepLine(step())}
+              end={props.taken.has(step().id) ? undefined : { text: 'Empty' }}
+            >
+              <Show when={props.edits}>
+                <Menu
+                  label={`Actions for ${step().name}`}
+                  items={menu(step(), index())}
+                />
+              </Show>
+            </Row>
+          )}
         </For>
         <Sheet
           open={sheet.isOpen()}

@@ -53,13 +53,19 @@ export function useAppRole(projectId: () => string) {
 
 /** The freeze that holds an app's releases, if one does. */
 export function useFreeze(projectId: () => string) {
+  const held = useFreezes()
+  return () => held(projectId())
+}
+
+/** The same for any app, on a page of more than one. */
+export function useFreezes() {
   const asked = useQuery(() =>
     optional(listReleaseFreezesOptions({ client: client() })),
   )
-  return () =>
+  return (projectId: string) =>
     activeFreeze(
       (asked.isSuccess ? asked.data : undefined)?.freezes ?? [],
-      projectId(),
+      projectId,
     )
 }
 

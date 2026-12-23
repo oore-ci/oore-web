@@ -1,18 +1,25 @@
 // One release: where it stands in its store, what comes next, what the
 // store said, and everything that happened to it.
 import type { ReleaseDetailResponse } from '@oore/client/models'
-import { getReleaseOptions } from '@oore/client/solid-query'
+import {
+  getReleaseOptions,
+  listReleasesOptions,
+} from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { scoped } from '../data/cache'
+import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import {
   historyTitle,
-  nextStep,
+  moveLine,
+  nameOf,
+  nextInLine,
+  percent,
   placeOf,
   releaseSays,
+  replacedBy,
   schedule,
   stopsOf,
   storeSaid,
@@ -31,13 +38,15 @@ import {
   type Fact,
   type MenuItem,
 } from '../kit'
-import { HealthBeside } from './app-health'
-import { CrashMeter } from './crash-meter'
+import { ReleaseHealth } from './release-crashes'
 import { DetailRoute } from './detail-route'
 import { useReleaseActs } from './release-acts'
 import { Person } from './person'
 import { ReleaseNotes } from './release-notes'
 import { usePromotion } from './release-promote'
+
+/** The same as the app's own list asks for, so it is asked once. */
+const MOST = 200
 
 function ReleasePage(props: { detail: ReleaseDetailResponse }) {
   const release = () => props.detail.release
@@ -108,6 +117,17 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     ]
   }
 
+  // One that everybody had until a newer one came is no longer live.
+  const others = useQuery(() =>
+    optional(
+      listReleasesOptions({
+        client: client(),
+        query: { project_id: release().project_id, limit: MOST },
+      }),
+    ),
+  )
+  const all = () => (others.isSuccess ? (others.data?.releases ?? []) : [])
+  const newer = createMemo(() => replacedBy(release(), all()))
   const promotion = usePromotion(release)
   // A release with nothing of its own to do leads with its promotion.
   const action = (): Act | undefined => acts.lead(release()) ?? promotion.act()
@@ -124,6 +144,20 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     const why = promotion.frozen()
     return why ? { is: 'need' as const, text: `Frozen: ${why}` } : undefined
   }
+  const title = () => {
+    if (newer()) return `${nameOf(release())} was replaced`
+    const says = releaseSays(release(), nowSeconds()).title
+    const app = release().project_name
+    return app ? `${app} ${says}` : says
+  }
+  const why = () => {
+    const next = newer()
+    if (next) return `${versionLabel(next)} took its place`
+    const coming = nextInLine(release(), all())
+    return coming
+      ? `${versionLabel(coming)} is with ${percent(coming.rollout_fraction)} of users`
+      : moveLine(release(), nowSeconds(), acts.frozen(release()))
+  }
   const stops = createMemo(() => stopsOf(release(), nowSeconds()))
   const said = () =>
     storeSaid(release()).map((text, index) => ({
@@ -134,28 +168,16 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
 
   return (
     <Page
-      title={releaseSays(release(), nowSeconds()).title}
-      name={versionLabel(release())}
+      title={title()}
+      name={nameOf(release())}
       crumbs={crumbs()}
       state={held()}
-      why={nextStep(release(), nowSeconds())}
+      why={why()}
       about="Release"
-      side={
-        <>
-          <Show when={release().crash_rate != null}>
-            <Section title="Crashes">
-              <CrashMeter release={release()} />
-            </Section>
-          </Show>
-          <HealthBeside
-            projectId={release().project_id}
-            store={release().store}
-          />
-        </>
-      }
+      side={<ReleaseHealth release={release()} />}
       facts={facts()}
       action={action()}
-      other={acts.stop(release())}
+      other={acts.beside(release())}
       menu={menu()}
     >
       <Track label="On its way" stops={stops()} />

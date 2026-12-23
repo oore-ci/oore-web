@@ -5,20 +5,22 @@ import {
   destination,
   historyTitle,
   liveReleases,
+  moveLine,
   movingReleases,
   nextStep,
-  offered,
   releaseLine,
   releaseSays,
   releaseState,
-  rolloutError,
+  replacedBy,
   schedule,
-  standing,
+  standings,
+  standsSince,
   stateLabel,
   stopsOf,
   storeSaid,
   trackTitle,
   versionLabel,
+  whoseMove,
 } from './releases'
 
 const NOW = 1_800_000_000
@@ -54,7 +56,7 @@ describe('releases in words', () => {
       nextStep(release({ next_fraction: 0.2, next_step_at: NOW + 7200 }), NOW),
     ).toBe('20% in 2h')
     expect(nextStep(release({ auto_rollout: false }), NOW)).toBe(
-      'No schedule; raise it when ready',
+      'Raise it when ready',
     )
     expect(nextStep(release({ state: 'paused' }), NOW)).toBe(
       'Held at 5% until resumed',
@@ -65,37 +67,22 @@ describe('releases in words', () => {
           store: 'app_store',
           state: 'in_review',
           store_status: 'IN_REVIEW',
+          updated_at: NOW - 6 * 3600,
+          typical_review_seconds: 86_400,
         }),
         NOW,
       ),
-    ).toBe('Apple is reviewing it')
+    ).toBe('With Apple 6h, usually 1d')
   })
 
   test('a store refusal is what the row says and how it is drawn', () => {
     const refused = release({ store_error: 'Missing export compliance' })
     expect(stateLabel(refused)).toBe('Needs attention')
     expect(releaseState(refused)).toBe('bad')
-    expect(nextStep(refused, NOW)).toBe('Fix the issue in the store')
+    expect(nextStep(refused, NOW)).toBe('Fix the issue in Play Console')
     expect(releaseState(release({ awaiting_approval: true }))).toBe('need')
     expect(releaseState(release({ state: 'complete' }))).toBe('ok')
     expect(releaseState(release({}))).toBe('run')
-  })
-
-  test('what moves a release on leads, and what halts it is beside', () => {
-    expect(
-      offered(release({ allowed_actions: ['halt', 'pause', 'raise'] })),
-    ).toEqual({ lead: 'raise', stop: 'halt', rest: ['pause'] })
-    expect(offered(release({ allowed_actions: ['halt'] }))).toEqual({
-      lead: undefined,
-      stop: 'halt',
-      rest: [],
-    })
-  })
-
-  test('a rollout only moves up, and not past everyone', () => {
-    expect(rolloutError(5, 0.05)).toBe('Enter more than the current 5%')
-    expect(rolloutError(120, 0.05)).toBe('Enter 100% or less')
-    expect(rolloutError(20, 0.05)).toBeUndefined()
   })
 
   test('history and crash rate', () => {
@@ -120,23 +107,6 @@ describe('releases in words', () => {
     expect(trackTitle(release({ track: 'open' }))).toBe('Open testing')
     expect(trackTitle({ store: 'app_store', track: 'Beta' })).toBe(
       'TestFlight · Beta',
-    )
-    expect(
-      standing(release({ rollout_fraction: 0.2, next_fraction: 0.5 }), NOW),
-    ).toBe('20% · Next: 50%')
-    expect(
-      standing(
-        release({
-          state: 'halted',
-          rollout_fraction: 0.5,
-          crash_rate: 0.024,
-          crash_rate_threshold: 0.02,
-        }),
-        NOW,
-      ),
-    ).toBe('Halted at 50% · Crash rate 2.4%, limit 2%')
-    expect(standing(release({ state: 'complete' }), NOW)).toBe(
-      'Live for all users',
     )
   })
 
@@ -164,6 +134,10 @@ describe('releases in words', () => {
     ).toEqual(['One', '- two'])
     expect(
       storeSaid(release({ state: 'complete', state_reason: 'Done' })),
+    ).toEqual([])
+    // Oore's own notes on a healthy rollout are not the store refusing it.
+    expect(
+      storeSaid(release({ state_reason: 'scheduled rollout step' })),
     ).toEqual([])
   })
 })
@@ -209,7 +183,11 @@ describe('releases of every app', () => {
       of({ state: 'rolling', rollout_fraction: 0.2 }),
       NOW,
     )
-    expect(rolling).toMatchObject({ share: 0.2, bad: false, said: undefined })
+    expect(rolling).toMatchObject({
+      share: 0.2,
+      bad: false,
+      said: 'Rolling out',
+    })
     const halted = releaseLine(
       of({ state: 'halted', rollout_fraction: 0.5 }),
       NOW,
@@ -248,7 +226,7 @@ describe('releases of every app', () => {
         }),
         NOW,
       ).meta,
-    ).toBe('Open testing, until somebody resumes it')
+    ).toBe('Open testing, until someone resumes it')
     expect(releaseSays(of({}), NOW).title).toBe('2.5.0 is live')
     const apple = (store_status) =>
       releaseSays(
@@ -275,5 +253,140 @@ describe('releases of every app', () => {
       'next',
       'next',
     ])
+  })
+})
+
+describe('every state a release can be in', () => {
+  const apple = (over) =>
+    release({
+      store: 'app_store',
+      track: 'app_store',
+      rollout_fraction: 0,
+      created_at: NOW - 86_400,
+      updated_at: NOW - 6 * 3600,
+      ...over,
+    })
+
+  test('Apple files several things under one state; each has its name', () => {
+    const said = (over) => [
+      stateLabel(apple(over), NOW),
+      nextStep(apple(over), NOW),
+      whoseMove(apple(over)),
+    ]
+    expect(
+      said({ state: 'approved', store_status: 'PENDING_DEVELOPER_RELEASE' }),
+    ).toEqual(['Approved', 'Release it when ready', 'person'])
+    expect(
+      said({ state: 'approved', store_status: 'PENDING_APPLE_RELEASE' }),
+    ).toEqual(['Scheduled', 'Apple releases it on its date', 'Apple'])
+    expect(
+      said({ state: 'rejected', store_status: 'DEVELOPER_REJECTED' }),
+    ).toEqual(['Pulled from review', 'Submit it again when ready', 'person'])
+    expect(said({ state: 'rejected', store_status: 'REJECTED' })).toEqual([
+      'Rejected',
+      'Answer in App Store Connect, or send a new build',
+      'person',
+    ])
+    expect(said({ state: 'halted', rollout_fraction: 1 })[0]).toBe(
+      'Removed from sale',
+    )
+    expect(
+      said({ state: 'complete', state_reason: 'Superseded by a newer one' })[0],
+    ).toBe('Replaced')
+    expect(
+      said({ state: 'complete', track: 'Beta', created_at: NOW - 91 * 86_400 }),
+    ).toEqual(['Expired', 'Testers can no longer open it', undefined])
+  })
+
+  test('what was asked of Apple shows before Apple has answered', () => {
+    const asked = apple({
+      state: 'rejected',
+      store_status: 'REJECTED',
+      state_reason: 'Submitted the version for App Review again',
+    })
+    expect(nextStep(asked, NOW)).toBe(
+      'Submitted again; Apple has not answered yet',
+    )
+    expect(whoseMove(asked)).toBe('Apple')
+    expect(storeSaid(asked)).toEqual([])
+  })
+
+  test('whose move it is, and since when', () => {
+    const rejected = apple({ state: 'rejected', store_status: 'REJECTED' })
+    expect(moveLine({ ...rejected, allowed_actions: ['resubmit'] }, NOW)).toBe(
+      'Your move for 6h: answer in App Store Connect, or send a new build',
+    )
+    // A viewer can do nothing about it, and is not told to.
+    expect(moveLine(rejected, NOW)).toStartWith('Waiting for someone for 6h')
+    expect(standsSince(rejected, NOW)).toBe('for 6h')
+    expect(
+      standsSince(
+        release({ rollout_fraction: 0.2, updated_at: NOW - 15 * 3600 }),
+        NOW,
+      ),
+    ).toBe('20%, for 15h')
+  })
+
+  test('a held schedule is not given a time', () => {
+    const rolling = release({ next_fraction: 0.5, next_step_at: NOW + 7200 })
+    expect(nextStep(rolling, NOW, true)).toBe(
+      '50% waits for the freeze to lift',
+    )
+    expect(
+      nextStep(
+        { ...rolling, state_reason: 'Rollout held: crash rate unavailable' },
+        NOW,
+      ),
+    ).toBe('50% waits for a crash rate')
+  })
+
+  test('a rate at its limit is over it, as the daemon counts', () => {
+    const halted = release({
+      state: 'halted',
+      crash_rate: 0.02,
+      crash_rate_threshold: 0.02,
+    })
+    expect(releaseLine(halted, NOW).rest).toBe('crash rate 2%, limit 2%')
+  })
+})
+
+describe('what stands on an app’s tracks', () => {
+  const steps = [
+    { id: 'e1', name: 'QA', store: 'google_play', track: 'closed' },
+    { id: 'e2', name: 'Shops', store: 'google_play', track: 'production' },
+  ]
+  const at = (id, track, state, created_at, over) =>
+    release({ id, track, state, created_at, project_id: 'p', ...over })
+  const all = [
+    at('new', 'production', 'rolling', 5),
+    at('still', 'production', 'complete', 4),
+    at('gone', 'production', 'complete', 3),
+    at('other', 'internal', 'complete', 6),
+    at('qa', 'closed', 'complete', 2, { environment_id: 'e1' }),
+  ]
+
+  test('the path orders them, and the live one stays under the new one', () => {
+    const { play, earlier } = standings(all, steps)
+    expect(play.map((row) => [row.release.id, row.place])).toEqual([
+      ['qa', 'QA'],
+      ['new', 'Shops'],
+      ['still', 'Shops'],
+      ['other', 'Internal testing'],
+    ])
+    expect(earlier.map((row) => row.release.id)).toEqual(['gone'])
+  })
+
+  test('without a path, the store’s own order', () => {
+    expect(standings(all, []).play.map((row) => row.release.id)).toEqual([
+      'other',
+      'qa',
+      'new',
+      'still',
+    ])
+  })
+
+  test('only a finished release takes the place of another', () => {
+    expect(replacedBy(all[2], all)?.id).toBe('still')
+    expect(replacedBy(all[1], all)).toBeUndefined()
   })
 })

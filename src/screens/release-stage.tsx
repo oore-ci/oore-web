@@ -4,11 +4,11 @@ import type { Release } from '@oore/client/models'
 import { createMemo, Loading, Show } from 'solid-js'
 import { links } from '../data/links'
 import {
+  cardNote,
   destination,
   isStaged,
-  nextStep,
-  percent,
   releaseDial,
+  standsSince,
   stateLabel,
   stopsOf,
   versionLabel,
@@ -27,17 +27,18 @@ export function ReleaseStage(props: {
   const stops = createMemo(() => stopsOf(props.release, nowSeconds()))
   const where = () => destination(props.release)
   const version = () => versionLabel(props.release)
+  // While it opens up by itself, stopping it is what a hand is for.
   const lead = () => {
     const { acts, release } = props
-    const stop = acts?.stop(release)
+    const beside = acts?.beside(release)
     const next = acts?.lead(release)
-    return release.state === 'rolling' ? (stop ?? next) : (next ?? stop)
+    return release.state === 'rolling' ? (beside ?? next) : next
   }
   /** Everything that is not on the button. */
   const rest = () => {
     const { acts, release } = props
     if (!acts) return []
-    const other = [acts.lead(release), acts.stop(release)].filter(
+    const other = [acts.lead(release), acts.beside(release)].filter(
       (act) => act !== undefined && act.verb !== lead()?.verb,
     )
     return [
@@ -57,13 +58,17 @@ export function ReleaseStage(props: {
       href={links.release(props.release.id)}
       meta={props.app === false ? where() : `${where()} · ${version()}`}
       badge={{
-        is: releaseDial(props.release),
-        text: stateLabel(props.release),
+        is: releaseDial(props.release, nowSeconds()),
+        text: stateLabel(props.release, nowSeconds()),
       }}
-      end={staged() ? percent(props.release.rollout_fraction) : undefined}
+      end={standsSince(props.release, nowSeconds())}
       share={staged() ? props.release.rollout_fraction : undefined}
       stops={staged() ? undefined : stops()}
-      note={nextStep(props.release, nowSeconds())}
+      note={cardNote(
+        props.release,
+        nowSeconds(),
+        props.acts?.frozen(props.release),
+      )}
     >
       <Show when={lead()}>{(act) => <ActButton act={act()} />}</Show>
       <Show when={rest().length > 0}>

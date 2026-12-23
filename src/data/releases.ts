@@ -1,12 +1,13 @@
 // A release in words: where it stands in the store, what happens next, and
-// what each action does. The wording follows apps/web/src/lib/releases.ts.
+// who has to do something about it. What each action does is in
+// `release-decisions.ts`.
 import type {
   Release,
-  ReleaseAction,
   ReleaseHistoryEntry,
   ReleaseState,
 } from '@oore/client/models'
 import type { StateName, Stop } from '../kit'
+import { testflightEnds } from './testflight-expiry'
 import { span } from './time'
 
 const STATE = {
@@ -84,11 +85,46 @@ export function trackTitle(r: Pick<Release, 'store' | 'track'>): string {
   return `${name[0].toUpperCase()}${name.slice(1)}`
 }
 
+/** Apple's word for what Oore calls approved: not all of it waits for you. */
+const APPROVED = new Map([
+  ['PENDING_APPLE_RELEASE', 'Scheduled'],
+  ['PROCESSING_FOR_DISTRIBUTION', 'Going live'],
+  ['PROCESSING_FOR_APP_STORE', 'Going live'],
+])
+
+/** A person took it out of review. The daemon files that under rejected. */
+export const isPulled = (r: Pick<Release, 'state' | 'store_status'>): boolean =>
+  r.state === 'rejected' && r.store_status === 'DEVELOPER_REJECTED'
+
+/** On Google Play as a draft: nobody has it, and nothing was stopped. */
+export const isDraft = (
+  r: Pick<Release, 'rollout_fraction' | 'state' | 'store'>,
+): boolean =>
+  r.store === 'google_play' && r.state === 'paused' && r.rollout_fraction === 0
+
+/** The daemon closes a release as finished when a newer one took its place. */
+export const isReplaced = (
+  r: Pick<Release, 'state' | 'state_reason'>,
+): boolean =>
+  r.state === 'complete' && (r.state_reason ?? '').startsWith('Superseded')
+
+/** Testers can no longer open a TestFlight build after its 90 days. */
+const hasEnded = (r: Release, now: number): boolean =>
+  r.state === 'complete' && (testflightEnds(r) ?? now + 1) <= now
+
 /** The state in a word or two; the store's own while it reviews. */
-export function stateLabel(r: Release): string {
+export function stateLabel(r: Release, now = 0): string {
   if (r.state === 'blocked') return STATE.blocked
   if (storeError(r)) return 'Needs attention'
   if (r.awaiting_approval) return 'Waiting for approval'
+  if (isPulled(r)) return 'Pulled from review'
+  if (isDraft(r)) return 'Draft'
+  if (isReplaced(r)) return 'Replaced'
+  if (hasEnded(r, now)) return 'Expired'
+  if (r.state === 'halted' && r.store === 'app_store')
+    return 'Removed from sale'
+  if (r.state === 'approved')
+    return APPROVED.get(r.store_status ?? '') ?? STATE.approved
   const status = storeStatus(r)
   return r.state === 'in_review' && status ? status : STATE[r.state]
 }
@@ -104,8 +140,10 @@ const BAD_STATES = new Set<ReleaseState>([
 export function releaseState(
   r: Release,
 ): 'bad' | 'need' | 'ok' | 'run' | 'wait' {
-  if (BAD_STATES.has(r.state) || r.health === 'breached' || storeError(r))
-    return 'bad'
+  if (isPulled(r)) return 'need'
+  if (BAD_STATES.has(r.state) || storeError(r)) return 'bad'
+  // The rate was measured while it opened up; it says nothing of a done one.
+  if (r.health === 'breached' && isLive(r)) return 'bad'
   if (r.awaiting_approval || r.store_status === 'PENDING_DEVELOPER_RELEASE')
     return 'need'
   if (r.state === 'complete') return 'ok'
@@ -113,10 +151,11 @@ export function releaseState(
 }
 
 /** The release as a Dial: the disc is as large as the share that has it. */
-export function releaseDial(r: Release): StateName {
+export function releaseDial(r: Release, now = 0): StateName {
   if (r.state === 'halted' || r.state === 'paused') return r.state
   const is = releaseState(r)
   if (is === 'bad' || is === 'need') return is
+  if (isReplaced(r) || hasEnded(r, now)) return 'skip'
   if (r.state === 'complete') return 'live'
   if (r.state === 'rolling') return 'rollout'
   return r.state === 'in_review' ? 'review' : 'wait'
@@ -130,79 +169,184 @@ function soon(at: number, now: number): string {
   return `in ${Math.round(s / 86_400)}d`
 }
 
-const APPLE_REVIEW = new Map([
-  ['IN_REVIEW', 'Apple is reviewing it'],
-  ['IN_BETA_REVIEW', 'Apple is reviewing it'],
-  ['PENDING_DEVELOPER_RELEASE', 'Release it in App Store Connect'],
-  ['READY_FOR_REVIEW', 'Submit it for review in App Store Connect'],
-  ['PREPARE_FOR_SUBMISSION', 'Submit it for review in App Store Connect'],
+const APPLE_WANTS = new Map([
+  ['READY_FOR_REVIEW', 'Submit it in App Store Connect'],
+  ['PREPARE_FOR_SUBMISSION', 'Submit it in App Store Connect'],
+  ['PENDING_CONTRACT', 'Accept the agreement in App Store Connect'],
 ])
 
-/** One line on what happens next, without opening the release. */
-export function nextStep(r: Release, now: number): string {
-  const apple = r.store === 'app_store'
-  if (r.state === 'blocked') {
-    return apple
-      ? 'Fix it in App Store Connect'
-      : 'Send it for review in Play Console'
-  }
-  if (r.state === 'rejected') return 'Fix and resubmit'
-  if (r.state === 'approved') {
-    return r.store_status === 'PENDING_DEVELOPER_RELEASE'
-      ? 'Approved; release it when ready'
-      : 'Approved; releasing soon'
-  }
-  if (storeError(r)) {
-    return apple
-      ? 'Fix the issue in App Store Connect'
-      : 'Fix the issue in the store'
-  }
-  if (r.awaiting_approval) return 'Waiting for approval'
+/**
+ * What Oore wrote down after asking Apple for something. Apple's answer
+ * comes with the next reading, and until then the state is the old one.
+ */
+const ASKED = new Map([
+  [
+    'Submitted the version for App Review again',
+    'Submitted again; Apple has not answered yet',
+  ],
+  [
+    'Asked App Store Connect to release the approved version now',
+    'Release asked for; Apple has not answered yet',
+  ],
+  [
+    'Took the version out of App Review',
+    'Taken out of review; Apple has not answered yet',
+  ],
+])
+
+/** What was asked of the store and is not in the state yet. */
+export const askedOfStore = (
+  r: Pick<Release, 'state' | 'state_reason' | 'store'>,
+): string | undefined =>
+  r.store === 'app_store' && isLive(r)
+    ? ASKED.get(r.state_reason ?? '')
+    : undefined
+
+/** Whose turn it is: a person's, or the store's by name. */
+export function whoseMove(
+  r: Release,
+): 'person' | 'Apple' | 'Google' | undefined {
+  const theirs = r.store === 'app_store' ? 'Apple' : 'Google'
+  if (askedOfStore(r)) return theirs
+  if (storeError(r) || r.awaiting_approval) return 'person'
   switch (r.state) {
-    case 'uploading':
-      return 'Uploading to the store'
-    case 'processing':
-      return apple ? 'Apple is processing the build' : 'Store is processing'
-    case 'in_review':
-      return !apple
-        ? 'Waiting for store review'
-        : (APPLE_REVIEW.get(r.store_status ?? '') ??
-            "In Apple's queue; review hasn't started")
-    case 'paused':
-      return `Held at ${percent(r.rollout_fraction)} until resumed`
+    case 'blocked':
+    case 'rejected':
     case 'halted':
-      return 'Stopped for new users until resumed'
-    case 'complete':
-      return isTesting(r) ? 'With every tester' : 'Live for all users'
-    case 'failed':
-      return 'Release failed'
-    case 'rolling': {
-      if (!apple && r.auto_rollout === false)
-        return 'No schedule; raise it when ready'
-      if (r.next_fraction == null) return 'Waiting to complete'
-      const target = percent(r.next_fraction)
-      return r.next_step_at
-        ? `${target} ${soon(r.next_step_at, now)}`
-        : `Next: ${target}`
-    }
+    case 'paused':
+      return 'person'
+    case 'approved':
+      return r.store_status === 'PENDING_DEVELOPER_RELEASE' ? 'person' : theirs
+    case 'processing':
+    case 'in_review':
+      return theirs
+    default:
+      return undefined
   }
 }
 
-/** One line for a list: how far it is and what comes next. */
-export function standing(r: Release, now: number): string {
-  const share = percent(r.rollout_fraction)
-  if (r.state === 'rolling') return `${share} · ${nextStep(r, now)}`
-  if (r.state === 'halted') {
-    const crashes = crashLine(r)
-    return crashes
-      ? `Halted at ${share} · Crash rate ${crashes}`
-      : `Halted at ${share}`
+/** "With Apple 6h, usually 1d". */
+function withStore(r: Release, now: number): string {
+  const store = r.store === 'app_store' ? 'Apple' : 'Google'
+  const since = span(now - r.updated_at)
+  const usual = r.typical_review_seconds
+  return [
+    since === 'now' ? `With ${store}` : `With ${store} ${since}`,
+    usual && `usually ${span(usual)}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+function whenApproved(r: Release): string {
+  switch (r.store_status) {
+    case 'PENDING_DEVELOPER_RELEASE':
+      return 'Release it when ready'
+    case 'PENDING_APPLE_RELEASE':
+      return 'Apple releases it on its date'
+    case 'PROCESSING_FOR_DISTRIBUTION':
+    case 'PROCESSING_FOR_APP_STORE':
+      return 'Apple is preparing it for the App Store'
+    default:
+      return 'Approved by the store'
   }
-  if (r.state === 'paused') return `Paused at ${share}`
-  if (r.state === 'blocked' || r.state === 'rejected') {
-    return `${STATE[r.state]} · ${nextStep(r, now)}`
+}
+
+function whenRejected(r: Release): string {
+  if (isPulled(r)) return 'Submit it again when ready'
+  if (r.store === 'google_play')
+    return 'Fix it in Play Console, or send a new build'
+  return r.store_status === 'INVALID_BINARY'
+    ? 'Send a new build'
+    : 'Answer in App Store Connect, or send a new build'
+}
+
+function whenRolling(r: Release, now: number, frozen: boolean): string {
+  if (r.store === 'app_store') return 'Apple raises it a step each day'
+  if (r.auto_rollout === false) return 'Raise it when ready'
+  if (r.next_fraction == null) return 'Waiting to complete'
+  const target = percent(r.next_fraction)
+  if (frozen) return `${target} waits for the freeze to lift`
+  // The daemon takes no step while it cannot see the crash rate.
+  if (r.state_reason?.startsWith('Rollout held'))
+    return `${target} waits for a crash rate`
+  return r.next_step_at
+    ? `${target} ${soon(r.next_step_at, now)}`
+    : `Next: ${target}`
+}
+
+/**
+ * One line on what happens next, without opening the release. A freeze holds
+ * the schedule, so a frozen app's next step has no time.
+ */
+export function nextStep(r: Release, now: number, frozen = false): string {
+  const apple = r.store === 'app_store'
+  const asked = askedOfStore(r)
+  if (asked) return asked
+  if (r.state === 'blocked') {
+    if (!apple) return 'Send it for review in Play Console'
+    return r.store_error
+      ? 'Fix it in App Store Connect'
+      : (APPLE_WANTS.get(r.store_status ?? '') ?? 'Fix it in App Store Connect')
   }
-  return nextStep(r, now)
+  if (r.state === 'rejected') return whenRejected(r)
+  if (storeError(r)) {
+    return apple
+      ? 'Fix the issue in App Store Connect'
+      : 'Fix the issue in Play Console'
+  }
+  if (r.state === 'approved') return whenApproved(r)
+  if (r.awaiting_approval) return 'Waiting for approval'
+  switch (r.state) {
+    case 'uploading':
+      return 'Oore is sending it to the store'
+    case 'processing':
+      return apple ? 'Apple is processing the build' : 'Store is processing'
+    case 'in_review':
+      return withStore(r, now)
+    case 'paused':
+      return isDraft(r)
+        ? 'Nobody has it until someone starts it'
+        : `Held at ${percent(r.rollout_fraction)} until resumed`
+    case 'halted':
+      return apple
+        ? 'Nobody new can get it on the App Store'
+        : 'Nobody new gets it until someone resumes it'
+    case 'complete': {
+      if (isReplaced(r)) return 'A newer version took its place'
+      const ends = testflightEnds(r)
+      if (ends !== undefined && ends <= now)
+        return 'Testers can no longer open it'
+      return isTesting(r) ? 'With every tester' : 'With everyone'
+    }
+    case 'failed':
+      return r.state_reason?.startsWith('No longer on')
+        ? 'Discarded or replaced in Play Console'
+        : 'Never reached the store'
+    case 'rolling':
+      return whenRolling(r, now, frozen)
+  }
+}
+
+/** What a card says under its bar: what broke it, or what comes next. */
+export function cardNote(r: Release, now: number, frozen = false): string {
+  const crashes =
+    isStaged(r) && r.store === 'google_play' && overLimit(r)
+      ? crashLine(r)
+      : undefined
+  return crashes ? `Crash rate ${crashes}` : nextStep(r, now, frozen)
+}
+
+/** The line under a release's title: whose move it is, since when, and what. */
+export function moveLine(r: Release, now: number, frozen = false): string {
+  const next = nextStep(r, now, frozen)
+  if (whoseMove(r) !== 'person') return next
+  // Who may do nothing here is not told to.
+  const mine = r.allowed_actions.length > 0
+  const what = lower(mine && r.awaiting_approval ? 'Approve it' : next)
+  const since = span(now - r.updated_at)
+  const turn = mine ? 'Your move' : 'Waiting for someone'
+  return since === 'now' ? `${turn}: ${what}` : `${turn} for ${since}: ${what}`
 }
 
 /** The newest release on each track of each store, and the ones before. */
@@ -242,16 +386,14 @@ export function lanesOf(releases: ReadonlyArray<Release>, now: number) {
     stops: on
       .toSorted((a, b) => alongTrack(a) - alongTrack(b))
       .map((release) => {
-        const line = releaseLine(release, now, false)
+        const line = releaseLine(release, now)
         const share = percent(release.rollout_fraction)
         const said =
-          release.state === 'complete'
-            ? 'Live'
-            : line.share === undefined
-              ? (line.said ?? '')
-              : line.said
-                ? `${line.said} at ${share}`
-                : share
+          line.share === undefined
+            ? line.said
+            : release.state === 'rolling' && !line.bad
+              ? share
+              : `${line.said} at ${share}`
         return {
           id: release.id,
           release,
@@ -275,6 +417,79 @@ export function lanesOf(releases: ReadonlyArray<Release>, now: number) {
   )
 }
 
+export interface Standing {
+  release: Release
+  /** The path's name for where it stands, or the store's own. */
+  place: string
+  /** The step of the path it stands on. */
+  stepId: string | undefined
+}
+
+interface PathStep {
+  id: string
+  name: string
+  store: Release['store']
+  track: string
+}
+
+/**
+ * What stands on an app's tracks now, a store at a time: the path's steps
+ * in their order, then the other tracks. A version that is still live while
+ * a newer one is on its way stands there too, under the newer one.
+ */
+export function standings(
+  releases: ReadonlyArray<Release>,
+  steps: ReadonlyArray<PathStep>,
+) {
+  const stepAt = (r: Release) => {
+    const own = steps.findIndex((step) => step.id === r.environment_id)
+    return own === -1
+      ? steps.findIndex(
+          (step) => step.store === r.store && step.track === r.track,
+        )
+      : own
+  }
+  const tracks = new Map<string, Array<Release>>()
+  for (const r of releases.toSorted((a, b) => b.created_at - a.created_at)) {
+    const key = `${r.store}:${r.track}`
+    tracks.set(key, [...(tracks.get(key) ?? []), r])
+  }
+  const shown = [...tracks.values()].flatMap((here) => {
+    const newest = here[0]
+    const at = stepAt(newest)
+    const place = steps[at]?.name ?? trackTitle(newest)
+    const live =
+      newest.state === 'complete'
+        ? undefined
+        : here.find((r) => r.state === 'complete' && !isReplaced(r))
+    return [newest, ...(live ? [live] : [])].map((release) => ({
+      release,
+      place,
+      stepId: steps[at]?.id,
+      order: at === -1 ? steps.length + alongTrack(newest) : at,
+    }))
+  })
+  shown.sort((a, b) => a.order - b.order)
+  const standing = new Set(shown.map((each) => each.release.id))
+  const of = (store: Release['store']): Array<Standing> =>
+    shown
+      .filter((each) => each.release.store === store)
+      .map(({ release, place, stepId }) => ({ release, place, stepId }))
+  return {
+    play: of('google_play'),
+    appStore: of('app_store'),
+    earlier: [...tracks.values()]
+      .flat()
+      .filter((r) => !standing.has(r.id))
+      .toSorted((a, b) => b.created_at - a.created_at)
+      .map((release) => ({
+        release,
+        place: steps[stepAt(release)]?.name ?? trackTitle(release),
+        stepId: undefined,
+      })),
+  }
+}
+
 /** The steps still ahead, in a line: "50%, 100% every 24h". */
 export function schedule(r: Release): string | undefined {
   if (r.auto_rollout === false) return undefined
@@ -286,10 +501,14 @@ export function schedule(r: Release): string | undefined {
     : shares
 }
 
-/** The store's own words on why a release is stuck, a line each. */
+/** Why a release is stuck, in the store's words where it gave some. */
 export function storeSaid(r: Release): Array<string> {
+  // In any other state the reason is Oore's own note, not a refusal.
+  const refused =
+    r.state === 'blocked' || r.state === 'rejected' || r.state === 'failed'
   const said =
-    storeError(r) ?? (r.state === 'complete' ? undefined : r.state_reason)
+    storeError(r) ??
+    (refused && !askedOfStore(r) && !isPulled(r) ? r.state_reason : undefined)
   return said ? said.split('\n').filter((line) => line.trim()) : []
 }
 
@@ -302,11 +521,11 @@ export function crashLine(r: Release): string | undefined {
     : rate
 }
 
-const overLimit = (r: Release): boolean =>
+export const overLimit = (r: Release): boolean =>
   r.health === 'breached' ||
   (r.crash_rate != null &&
     r.crash_rate_threshold != null &&
-    r.crash_rate > r.crash_rate_threshold)
+    r.crash_rate >= r.crash_rate_threshold)
 
 /** Where the limit is drawn: halfway, so a rate past it has room to show. */
 const LIMIT_AT = 0.5
@@ -320,161 +539,8 @@ export function crashShare(r: Release) {
     limit,
     share: limit ? (r.crash_rate / limit) * LIMIT_AT : r.crash_rate,
     limitAt: limit ? LIMIT_AT : undefined,
-    over: limit !== undefined && r.crash_rate > limit,
+    over: limit !== undefined && r.crash_rate >= limit,
   }
-}
-
-/** Actions in the order a person reaches for them; the first leads. */
-const ORDER: Array<ReleaseAction> = [
-  'approve',
-  'release_now',
-  'resubmit',
-  'retry',
-  'mark_sent_for_review',
-  'raise',
-  'resume',
-  'pause',
-  'complete',
-  'attach_schedule',
-  'detach_schedule',
-  'pull_from_review',
-  'mark_rejected',
-  'halt',
-]
-
-export interface ActionCopy {
-  verb: string
-  /** Said after the version once it is done: "2.4.0 is halted". */
-  done: string
-  /** Asked before it is done. Absent where the action asks for a number. */
-  ask?: { title: string; consequence: (release: Release) => string }
-}
-
-const ask = (
-  verb: string,
-  done: string,
-  title: string,
-  consequence: (r: Release) => string,
-): ActionCopy => ({ verb, done, ask: { title, consequence } })
-
-const store = (r: Release) =>
-  r.store === 'app_store' ? 'App Store Connect' : 'Play Console'
-
-export const ACTIONS = {
-  approve: ask(
-    'Approve',
-    'is approved',
-    'Approve release?',
-    (r) =>
-      `${versionLabel(r)} continues to ${destination(r).replace(' · ', ' ')}.`,
-  ),
-  raise: { verb: 'Raise', done: 'goes to more people' },
-  resume: ask(
-    'Resume',
-    'goes on',
-    'Resume rollout?',
-    (r) =>
-      `${versionLabel(r)} continues its schedule from ${percent(r.rollout_fraction)}.`,
-  ),
-  pause: ask(
-    'Pause',
-    'is paused',
-    'Pause rollout?',
-    (r) =>
-      `${versionLabel(r)} stays at ${percent(r.rollout_fraction)} until resumed.`,
-  ),
-  complete: ask(
-    'Release to everyone',
-    'goes to everyone',
-    'Release to everyone?',
-    (r) => `${versionLabel(r)} goes to 100% of ${r.track} users.`,
-  ),
-  halt: ask(
-    'Halt',
-    'is halted',
-    'Halt rollout?',
-    (r) =>
-      `New users of ${destination(r)} stop getting ${versionLabel(r)}; people who updated keep it.`,
-  ),
-  retry: { verb: 'Check again now', done: 'is being checked again' },
-  release_now: ask(
-    'Release now',
-    'is on its way',
-    'Release on the App Store now?',
-    (r) => `${versionLabel(r)} goes live once Apple processes the request.`,
-  ),
-  resubmit: ask(
-    'Resubmit for review',
-    'is back in review',
-    'Resubmit for review?',
-    (r) => `${versionLabel(r)} goes back to App Review with the same build.`,
-  ),
-  pull_from_review: ask(
-    'Pull from review',
-    'left review',
-    'Pull from review?',
-    (r) =>
-      `${versionLabel(r)} leaves App Review and waits to be submitted again.`,
-  ),
-  mark_sent_for_review: ask(
-    'Mark sent for review',
-    'is in review',
-    'Did you send it for review?',
-    (r) => `Oore follows ${versionLabel(r)} once it is sent in ${store(r)}.`,
-  ),
-  mark_rejected: ask(
-    'Mark rejected',
-    'is marked rejected',
-    'Did Google reject it?',
-    (r) => `Records that Google Play rejected ${versionLabel(r)}.`,
-  ),
-  attach_schedule: ask(
-    'Manage rollout with Oore',
-    'is managed by Oore now',
-    'Manage this rollout with Oore?',
-    (r) =>
-      `Oore raises ${versionLabel(r)} on its schedule and halts it on crash spikes.`,
-  ),
-  detach_schedule: ask(
-    'Stop scheduled steps',
-    'stays where it is',
-    'Stop scheduled steps?',
-    (r) =>
-      `${versionLabel(r)} stays at ${percent(r.rollout_fraction)} until someone raises it.`,
-  ),
-} satisfies Record<ReleaseAction, ActionCopy>
-
-/** Actions that stop or undo something are never the page's way forward. */
-const STOPS = new Set<ReleaseAction>([
-  'halt',
-  'pause',
-  'pull_from_review',
-  'mark_rejected',
-  'detach_schedule',
-])
-
-/** What the daemon allows now, in order; the first that moves it on leads. */
-export function offered(r: Release) {
-  const allowed = ORDER.filter((a) => r.allowed_actions.includes(a))
-  const lead = allowed.find((a) => !STOPS.has(a))
-  // Stopping a rollout is never a menu away.
-  const stop = lead === 'halt' ? undefined : allowed.find((a) => a === 'halt')
-  return {
-    lead,
-    stop,
-    rest: allowed.filter((a) => a !== lead && a !== stop),
-  }
-}
-
-/** Why a typed rollout share cannot be sent, or nothing when it can. */
-export function rolloutError(
-  share: number,
-  currentFraction: number,
-): string | undefined {
-  const current = Math.round(currentFraction * 10_000) / 100
-  if (!Number.isFinite(share)) return 'Enter a number'
-  if (share <= current) return `Enter more than the current ${current}%`
-  return share > 100 ? 'Enter 100% or less' : undefined
 }
 
 /** What one history entry changed: "5% to 20%", "Rolling out". */
@@ -491,6 +557,19 @@ const HELD = new Set<ReleaseState>(['rolling', 'paused', 'halted'])
 /** Whether some people already have it: only then is there a share to draw. */
 export const isStaged = (r: Pick<Release, 'state'>): boolean =>
   HELD.has(r.state)
+
+/**
+ * How far it is and since when, for the end of a card's line: "20%, for 15h".
+ * One that is with the store says its time in the line below.
+ */
+export function standsSince(r: Release, now: number): string | undefined {
+  const since = span(now - r.updated_at)
+  const time = since === 'now' ? undefined : `for ${since}`
+  const said = reaches(r)
+    ? [percent(r.rollout_fraction), time]
+    : [whoseMove(r) === 'person' ? time : undefined]
+  return said.filter(Boolean).join(', ') || undefined
+}
 
 const URGENCY = { bad: 0, need: 1, run: 2, wait: 2, ok: 3 }
 
@@ -511,6 +590,43 @@ export function movingReleases(
         b.rollout_fraction - a.rollout_fraction ||
         b.created_at - a.created_at,
     )
+}
+
+/** The newer release that took this one's place on its track, if one did. */
+export function replacedBy(
+  r: Release,
+  releases: ReadonlyArray<Release>,
+): Release | undefined {
+  return r.state === 'complete'
+    ? releases
+        .filter(
+          (other) =>
+            other.state === 'complete' &&
+            !isReplaced(other) &&
+            other.project_id === r.project_id &&
+            other.store === r.store &&
+            other.track === r.track &&
+            other.created_at > r.created_at,
+        )
+        .toSorted((a, b) => b.created_at - a.created_at)[0]
+    : undefined
+}
+
+/** The newer version that opens up to the people who have this one now. */
+export function nextInLine(
+  r: Release,
+  releases: ReadonlyArray<Release>,
+): Release | undefined {
+  return r.state === 'complete'
+    ? releases.find(
+        (other) =>
+          reaches(other) &&
+          other.project_id === r.project_id &&
+          other.store === r.store &&
+          other.track === r.track &&
+          other.created_at > r.created_at,
+      )
+    : undefined
 }
 
 /** What is out to everyone: the newest finished release of each track. */
@@ -538,48 +654,64 @@ export function shortDestination(r: Pick<Release, 'store' | 'track'>): string {
   return `Play ${PLAY_TRACK.get(r.track) ?? r.track}`
 }
 
+/** Whether its share is the share of people who can get it now. */
+const reaches = (r: Release): boolean =>
+  isStaged(r) &&
+  !isDraft(r) &&
+  !(r.state === 'halted' && r.store === 'app_store')
+
 export interface ReleaseLine {
-  /** The state, when the drawing does not already say it. */
-  said: string | undefined
+  said: string
   bad: boolean
-  /** Where it goes and what comes next. */
+  /** Where it goes and the one fact that matters there. */
   rest: string
   /** How many people have it, once some do. */
   share: number | undefined
+}
+
+export interface LineAbout {
+  /** Where it stands, unless the page around it says so. */
+  place?: string
+  /** A newer version on the same track is out to everyone. */
+  replaced?: boolean
+  /** Live while a newer version is on its way to the same people. */
+  beside?: boolean
+  /** The app's releases are frozen, which holds its schedule. */
+  frozen?: boolean
+}
+
+/** The one fact a row has room for. */
+function factOf(r: Release, now: number, frozen = false): string | undefined {
+  if (isStaged(r) && r.store === 'google_play') {
+    const crashes = overLimit(r) ? crashLine(r) : undefined
+    if (crashes) return `crash rate ${crashes}`
+    if (r.state === 'halted') return 'until someone resumes it'
+  }
+  // Its state already says so.
+  if (r.awaiting_approval && isLive(r) && !storeError(r)) return undefined
+  return lower(nextStep(r, now, frozen))
 }
 
 /** A release as the second line of a row. */
 export function releaseLine(
   r: Release,
   now: number,
-  /** Left out on a page that already says where. */
-  where = true,
+  about: LineAbout = {},
 ): ReleaseLine {
-  const bad = releaseState(r) === 'bad'
-  const share = isStaged(r) ? r.rollout_fraction : undefined
-  const crashes = crashLine(r)
-  const next =
-    r.state === 'halted' && crashes
-      ? `crash rate ${crashes}`
-      : r.state === 'in_review' && r.typical_review_seconds
-        ? `usually ${soon(now + r.typical_review_seconds, now).slice(3)}`
-        : lower(nextStep(r, now))
+  const replaced = about.replaced === true && r.state === 'complete'
+  const fact =
+    replaced || about.beside ? undefined : factOf(r, now, about.frozen)
   return {
-    said:
-      (r.state === 'rolling' && !bad) || r.state === 'complete'
-        ? undefined
-        : stateLabel(r),
-    bad,
-    rest: [where ? shortDestination(r) : undefined, next]
-      .filter(Boolean)
-      .join(' · '),
-    share,
+    said: replaced ? 'Replaced' : stateLabel(r, now),
+    bad: releaseState(r) === 'bad',
+    rest: [about.place, fact].filter(Boolean).join(' · '),
+    share: reaches(r) ? r.rollout_fraction : undefined,
   }
 }
 
 /** A sentence that goes on after a dot. Names keep their capital. */
 function lower(text: string): string {
-  return /^(?:Apple|Oore|In Apple)/.test(text)
+  return /^(?:Apple|Google|Oore)/.test(text)
     ? text
     : `${text[0].toLowerCase()}${text.slice(1)}`
 }
@@ -605,24 +737,34 @@ const APPLE_STANDS = new Map([
 ])
 
 /** What a release does now, after its version. */
-function doing(r: Release): string {
+function doing(r: Release, now: number): string {
   const share = percent(r.rollout_fraction)
-  if (r.state === 'halted') return `stopped at ${share}`
+  if (r.state === 'blocked') return 'is blocked'
+  if (isPulled(r)) return 'was pulled from review'
+  if (r.state === 'rejected') return 'was rejected'
+  if (r.state === 'failed') return 'did not go out'
+  if (storeError(r)) return 'needs attention'
+  if (isDraft(r)) return 'is a draft'
+  if (r.state === 'halted')
+    return r.store === 'app_store'
+      ? 'was removed from sale'
+      : `stopped at ${share}`
   if (r.state === 'paused') return `paused at ${share}`
   if (r.state === 'complete') {
+    if (isReplaced(r)) return 'was replaced'
+    if (hasEnded(r, now)) return 'expired on TestFlight'
     const live = OPEN_TO.get(r.track)
     if (live) return live
     return r.store === 'app_store'
       ? 'is on TestFlight'
       : `is in ${PLAY_TRACK.get(r.track) ?? r.track}`
   }
-  if (r.state === 'rejected') return 'was rejected'
-  if (r.state === 'failed') return 'did not go out'
-  if (r.state === 'blocked') return 'is blocked'
-  if (storeError(r)) return 'needs attention'
   if (r.awaiting_approval) return 'waits for approval'
   if (r.state === 'rolling') return `is with ${share} of users`
-  if (r.state === 'approved') return 'is approved'
+  if (r.state === 'approved') {
+    if (r.store_status === 'PENDING_APPLE_RELEASE') return 'is scheduled'
+    return APPROVED.has(r.store_status ?? '') ? 'is going live' : 'is approved'
+  }
   if (r.state !== 'in_review') return `is ${lower(STATE[r.state])}`
   return r.store === 'app_store'
     ? (APPLE_STANDS.get(r.store_status ?? '') ?? 'waits for review')
@@ -633,18 +775,24 @@ function doing(r: Release): string {
 export function releaseSays(r: Release, now: number) {
   const crashes = crashLine(r)?.split(',')[0]
   const next =
-    r.state === 'halted'
+    r.state === 'halted' && r.store === 'google_play'
       ? overLimit(r)
         ? crashes && `crash rate ${crashes}`
-        : 'until somebody resumes it'
+        : 'until someone resumes it'
       : r.state === 'complete'
         ? undefined
         : lower(nextStep(r, now))
   return {
-    title: `${r.version_name ?? 'A build'} ${doing(r)}`,
+    title: `${r.version_name ?? 'A build'} ${doing(r, now)}`,
     meta: [placeOf(r), next].filter(Boolean).join(', '),
   }
 }
+
+/** What a sentence calls it: "FlutterShop 2.4.0". */
+export const nameOf = (
+  r: Pick<Release, 'project_name' | 'version_code' | 'version_name'>,
+): string =>
+  [r.project_name, r.version_name ?? versionLabel(r)].filter(Boolean).join(' ')
 
 const HOUR = 3600
 
@@ -685,7 +833,7 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
     })
   }
   const tests = r.store === 'app_store' && r.track !== 'app_store'
-  const names = tests
+  const names: Array<string> = tests
     ? ['Sent', 'Processed', 'With testers']
     : ['Sent', 'Reviewed', 'Live']
   const at =
@@ -712,4 +860,4 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
 
 /** Stopped until a person does something about it. */
 export const isStopped = (r: Release): boolean =>
-  releaseState(r) === 'bad' || r.state === 'paused'
+  releaseState(r) === 'bad' || r.state === 'paused' || isPulled(r)

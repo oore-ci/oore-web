@@ -1,0 +1,103 @@
+// A release's crash rates. There are two, and they are not the same number:
+// this version on its latest day, which Oore halts a rollout by, and the
+// whole app over 28 days, which Google counts against it.
+import type { Release } from '@oore/client/models'
+import { createMemo, For, Show } from 'solid-js'
+import { answer } from '../data/answer'
+import { readings, vitalsOf } from '../data/health'
+import { links } from '../data/links'
+import { crashShare, isStaged, percent } from '../data/releases'
+import { useVitals } from '../data/use-vitals'
+import { Meter, Row, Section } from '../kit'
+import { HealthBeside } from './app-health'
+
+/** This version's own rate, or that nobody knows it yet. */
+export function VersionCrashes(props: { release: Release }) {
+  const label = () =>
+    `${props.release.version_name ?? 'This version'}, latest day`
+  return (
+    <Show
+      when={crashShare(props.release)}
+      fallback={<Row title={label()} end={{ text: 'No crash data yet' }} />}
+    >
+      {(crashes) => (
+        <Meter
+          label={label()}
+          share={crashes().share}
+          text={percent(crashes().rate)}
+          limit={crashes().limitAt}
+          end={
+            crashes().limit === undefined
+              ? undefined
+              : `halts at ${percent(crashes().limit ?? 0)}`
+          }
+          bad={crashes().over}
+        />
+      )}
+    </Show>
+  )
+}
+
+const WHOLE = new Map([
+  ['crash_rate', 'Whole app, 28 days'],
+  ['anr_rate', 'ANRs, 28 days'],
+])
+
+function PlayCrashes(props: { release: Release }) {
+  const vitals = useVitals()
+  // The page does not wait for what stands beside it.
+  const whole = createMemo(() =>
+    vitalsOf(
+      vitals.isSuccess ? (answer(vitals)?.apps ?? []) : [],
+      props.release.project_id,
+      'google_play',
+    )
+      .slice(0, 1)
+      .flatMap(readings)
+      .filter((reading) => WHOLE.has(reading.kind)),
+  )
+  const own = () => isStaged(props.release) || props.release.crash_rate != null
+  return (
+    <Show when={own() || whole().length > 0}>
+      <Section
+        title="Crashes"
+        all={{
+          title: 'Open',
+          href: links.appHealth(props.release.project_id),
+        }}
+      >
+        <Show when={own()}>
+          <VersionCrashes release={props.release} />
+        </Show>
+        <For each={whole()} keyed={(reading) => reading.kind}>
+          {(reading) => (
+            <Meter
+              label={WHOLE.get(reading().kind) ?? ''}
+              share={reading().share}
+              text={reading().text}
+              limit={reading().limitAt}
+              end={reading().limit && `Google's limit ${reading().limit}`}
+              bad={reading().over}
+            />
+          )}
+        </For>
+      </Section>
+    </Show>
+  )
+}
+
+export function ReleaseHealth(props: { release: Release }) {
+  return (
+    <Show
+      when={props.release.store === 'google_play'}
+      fallback={
+        <HealthBeside
+          projectId={props.release.project_id}
+          store={props.release.store}
+        />
+      }
+    >
+      <PlayCrashes release={props.release} />
+    </Show>
+  )
+}
