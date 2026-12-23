@@ -5,6 +5,7 @@ import {
   getBuildSizeReportOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
+import { coming } from './answer'
 import { optional, when } from './cache'
 import { client } from './client'
 
@@ -23,6 +24,8 @@ export function useBuildQuality(buildId: () => string, wanted: () => boolean) {
     ),
   )
   return {
+    /** Still being asked. */
+    asking: () => coming(sizes) || coming(analysis),
     sizes: () => (sizes.isSuccess ? sizes.data : undefined),
     analysis: () => (analysis.isSuccess ? analysis.data : undefined),
   }

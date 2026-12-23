@@ -25,7 +25,7 @@ import { client } from '../data/client'
 import { copyText } from '../data/files'
 import { usePublishReadiness } from '../data/readiness'
 import { links } from '../data/links'
-import { buildsIn, can } from '../data/permissions'
+import { buildsIn } from '../data/permissions'
 import {
   changes,
   editOf,
@@ -34,7 +34,6 @@ import {
 } from '../data/pipeline-actions'
 import { workflowLine } from '../data/pipeline-setup'
 import { ownBuild, trouble } from '../data/pipelines'
-import { session } from '../data/session'
 import { typicalRun } from '../data/pace'
 import { span } from '../data/time'
 import {
@@ -60,6 +59,7 @@ import { Findings } from './readiness'
 import { RunBuild } from './run-build'
 import { RunsSection } from './runs-section'
 import {
+  offered,
   pinItem,
   useActionRunner,
   useSheetDraft,
@@ -190,11 +190,11 @@ function PipelinePage(props: {
   }
   const sheet = useSheetDraft<PipelineEdit>(actions.update)
   const [tab, setTab] = useTabParam(TABS, 'overview')
-  const edits = () =>
-    can(session().role, 'builds:write') || buildsIn(props.projectRole)
+  const edits = () => buildsIn(props.projectRole)
   const wrong = () => trouble(pipeline())
   // Said only for settings Oore keeps: a file may bring its own signing.
   const signs = () =>
+    edits() &&
     ownBuild(pipeline()) !== undefined &&
     pipeline().execution_config.platforms.includes('ios')
   const signing = useQuery(() =>
@@ -390,9 +390,14 @@ function PipelinePage(props: {
       action={action()}
       menu={menu()}
     >
-      <Tabs label="Pipeline" value={tab()} onChange={setTab} tabs={tabs()} />
+      <Tabs
+        label="Pipeline"
+        value={offered(tabs(), tab())}
+        onChange={setTab}
+        tabs={tabs()}
+      />
       <RunBuild
-        open={running()}
+        open={edits() && running()}
         project={props.project}
         pipelines={[pipeline()]}
         pipelineId={pipeline().id}

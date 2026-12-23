@@ -13,7 +13,7 @@ import {
   listReleaseFreezesOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { optional } from './cache'
+import { optional, when } from './cache'
 import { client } from './client'
 import { activeFreeze } from './promotions'
 import { mutateAction } from './refresh'
@@ -39,13 +39,16 @@ export function useTracks(projectId: () => string) {
 }
 
 /** What the person looking is in an app, once the daemon has said. */
-export function useAppRole(projectId: () => string) {
+export function useAppRole(projectId: () => string, asks = () => true) {
   const asked = useQuery(() =>
-    optional(
-      getProjectOptions({
-        client: client(),
-        path: { project_id: projectId() },
-      }),
+    when(
+      optional(
+        getProjectOptions({
+          client: client(),
+          path: { project_id: projectId() },
+        }),
+      ),
+      asks(),
     ),
   )
   return () => (asked.isSuccess ? asked.data : undefined)?.current_user_role

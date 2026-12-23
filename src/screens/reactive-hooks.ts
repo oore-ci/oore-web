@@ -22,6 +22,13 @@ export interface SheetMutationState {
 /** What a table was narrowed to in one tab says nothing about the next. */
 const NARROWED = { q: undefined, sort: undefined, rows: undefined }
 
+/** The tab an address asks for, or the first where this page has no such tab. */
+export const offered = (
+  tabs: ReadonlyArray<{ id: string }>,
+  wanted: string,
+): string =>
+  tabs.some(({ id }) => id === wanted) ? wanted : (tabs[0]?.id ?? wanted)
+
 /** Keeps an active tab synchronized with a URL search parameter. */
 export function useTabParam<TabId extends string>(
   valid: ReadonlyArray<TabId>,

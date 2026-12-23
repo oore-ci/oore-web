@@ -14,13 +14,7 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useAppActions } from '../data/app-actions'
-import {
-  buildsIn,
-  can,
-  isTester,
-  manages,
-  seesEveryApp,
-} from '../data/permissions'
+import { buildsIn, isTester, manages, seesEveryApp } from '../data/permissions'
 import { movingReleases } from '../data/releases'
 import { startable } from '../data/run-build'
 import { session } from '../data/session'
@@ -48,7 +42,12 @@ import { ReadyToInstall } from './ready-to-install'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
 import { RunBuild } from './run-build'
-import { pinItem, useActionRunner, useTabParam } from './screen-helpers'
+import {
+  offered,
+  pinItem,
+  useActionRunner,
+  useTabParam,
+} from './screen-helpers'
 
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
@@ -215,8 +214,7 @@ function AppPage(props: { data: AppData }) {
       .filter(Boolean)
       .join(' · ')
   }
-  const builds = () =>
-    can(session().role, 'builds:write') || buildsIn(detail().current_user_role)
+  const builds = () => buildsIn(detail().current_user_role)
   const runs = () => builds() && startable(pipelines()).length > 0
   const action = (): Act | undefined =>
     runs()
@@ -353,7 +351,12 @@ function AppPage(props: { data: AppData }) {
       action={action()}
       menu={menu()}
     >
-      <Tabs label="App" value={tab()} onChange={setTab} tabs={tabs()} />
+      <Tabs
+        label="App"
+        value={offered(tabs(), tab())}
+        onChange={setTab}
+        tabs={tabs()}
+      />
       <Show when={runs()}>
         <RunBuild
           open={running()}
@@ -363,7 +366,7 @@ function AppPage(props: { data: AppData }) {
         />
       </Show>
       <AddPipeline
-        open={addingPipeline()}
+        open={builds() && addingPipeline()}
         project={project()}
         onClose={stopAdding}
       />

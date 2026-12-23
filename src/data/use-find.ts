@@ -11,7 +11,7 @@ import { optional, when } from './cache'
 import { client } from './client'
 import type { Found } from './find'
 import { links } from './links'
-import { can, seesEveryApp } from './permissions'
+import { buildsIn, can, seesEveryApp } from './permissions'
 import { nameAct, offered, type Offer } from './release-decisions'
 import { destination, releaseDial, stateLabel, versionLabel } from './releases'
 import { ALL_RUNNERS, standsAt } from './runners'
@@ -49,6 +49,8 @@ function buildFound(build: Build): Found {
 
 /** An app whose pipelines build for something, so that it has one to run. */
 const runs = (app: Project): boolean => app.platforms.length > 0
+/** An app a person only watches is not theirs to run. */
+const theirs = (app: Project): boolean => buildsIn(app.current_user_role)
 
 const runApp = (app: Pick<Project, 'id' | 'name'>): Found => ({
   id: `run-app:${app.id}`,
@@ -182,16 +184,17 @@ export function useFind(typed: () => string) {
       })
       lately.set(app, its)
     }
-    const byApp = everyApp().flatMap(
-      (app) => lately.get(app.id) ?? (runs(app) ? [runApp(app)] : []),
-    )
-    return byApp.length > 0 ? byApp : [...lately.values()].flat()
+    const byApp = everyApp()
+      .filter(theirs)
+      .flatMap((app) => lately.get(app.id) ?? (runs(app) ? [runApp(app)] : []))
+    return apps.isSuccess ? byApp : [...lately.values()].flat()
   })
   /** The same for each app, for a pipeline that did not build lately. */
   const runAnyFound = createMemo((): Array<Found> => {
     if (!can(session().role, 'builds:write')) return []
     const listed = new Set(runsFound().map((item) => item.id))
     return everyApp()
+      .filter(theirs)
       .map((app) =>
         runs(app)
           ? runApp(app)

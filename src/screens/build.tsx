@@ -19,6 +19,7 @@ import {
   untrack,
 } from 'solid-js'
 import { useBuildActions } from '../data/build-actions'
+import { useAppRole } from '../data/promotion-actions'
 import {
   branchOf,
   shortSha,
@@ -66,7 +67,7 @@ import {
   type LogSpot,
 } from '../data/steps'
 import { nowSeconds, thisSecond } from '../data/time'
-import { answer } from '../data/answer'
+import { answer, coming } from '../data/answer'
 import { useNoRunner } from '../data/use-no-runner'
 import { forColleague, whyFailed } from '../data/why-failed'
 import {
@@ -100,6 +101,7 @@ import { ReleaseNotes } from './release-notes'
 import { ReleaseStage } from './release-stage'
 import { RunsSection } from './runs-section'
 import {
+  offered,
   useActionRunner,
   useArtifactOpen,
   useSheetDraft,
@@ -179,7 +181,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       ? looseLog(read().loose, build().status)
       : undefined,
   )
-  const writes = () => can(session().role, 'builds:write')
+  // A developer may only watch this app. Owners and admins never do.
+  const role = useAppRole(
+    () => build().project_id,
+    () => session().role === 'developer',
+  )
+  const writes = () =>
+    can(session().role, 'builds:write') && role() !== 'viewer'
   const waitsForApproval = () => build().approval?.state === 'pending'
 
   const rejectSheet = useSheetDraft<{ reason: string }>(actions.reject)
@@ -523,6 +531,11 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const unread = () => !going() && tests.isSuccess && tests.data === null
   const found = () => quality.analysis()?.analysis?.counts
   const [tab, setTab] = useTabParam(TABS, untrack(mark) ? 'logs' : 'summary')
+  /** The build may have no tests or files; that is known once all answered. */
+  const shown = () =>
+    [tests, files, released].some(coming) || quality.asking()
+      ? tab()
+      : offered(tabs(), tab())
 
   const Summary = () => (
     <Columns
@@ -831,7 +844,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           }}
         />
       </Show>
-      <Tabs label="Build" value={tab()} onChange={setTab} tabs={tabs()} />
+      <Tabs label="Build" value={shown()} onChange={setTab} tabs={tabs()} />
       <testers.Sheet />
       <notes.Sheet />
       <ShareLink

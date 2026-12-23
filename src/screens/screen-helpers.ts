@@ -10,6 +10,7 @@ import { refusal } from '../data/refusal'
 import { useOverlays, type MenuItem } from '../kit'
 
 export {
+  offered,
   useAskedToAdd,
   usePagedList,
   useSheetDraft,

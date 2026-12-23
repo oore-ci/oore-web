@@ -131,7 +131,7 @@ export function PipelineSetup(props: {
       optional(
         getPipelineIosSigningOptions({ client: client(), path: path() }),
       ),
-      builds('ios'),
+      props.edits && builds('ios'),
     ),
   )
   const android = useQuery(() =>
@@ -139,7 +139,7 @@ export function PipelineSetup(props: {
       optional(
         getPipelineAndroidSigningOptions({ client: client(), path: path() }),
       ),
-      builds('android'),
+      props.edits && builds('android'),
     ),
   )
   const appStore = useQuery(() =>
@@ -187,8 +187,8 @@ export function PipelineSetup(props: {
     ),
   )
 
-  const iosNow = () => answer(ios, builds('ios'))
-  const androidNow = () => answer(android, builds('android'))
+  const iosNow = () => answer(ios, props.edits && builds('ios'))
+  const androidNow = () => answer(android, props.edits && builds('android'))
   const appStoreNow = () => answer(appStore, builds('ios'))
   const playNow = () => answer(play, builds('android'))
   const lineOf = {

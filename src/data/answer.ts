@@ -21,3 +21,14 @@ export function unanswered(source: Asked<unknown>, asked = true): boolean {
   if (!asked) return false
   return source.isError ? !source.dataUpdatedAt : source.data === null
 }
+
+/**
+ * Its first answer is on the way. `isLoading` would hold the page for good
+ * behind a question that is not asked.
+ */
+export function coming(source: {
+  fetchStatus: string
+  isPending: boolean
+}): boolean {
+  return source.fetchStatus === 'fetching' && source.isPending
+}
