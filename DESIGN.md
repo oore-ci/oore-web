@@ -118,5 +118,8 @@ at seven sizes from 320 to 3440 wide, then what people do most
 Here, with one browser: `node tools/browsers/browsers.ts <demo build> chromium`,
 with `CHROME` naming the program.
 
+Safari is asked for no script ahead of time (`vite.config.ts`): it keeps a
+preload that was cut short as a failure until it is closed.
+
 Chunks have no names, only a hash: their names alone cost a first paint more
 than a kilobyte. `bunx vite build --sourcemap` says what is in one.

@@ -28,8 +28,43 @@ function preloadFonts(): Plugin {
   }
 }
 
+/**
+ * Safari keeps a preload that was cut short, by a reload or a lost network,
+ * and answers every later import of that file with the failure until the
+ * browser is closed (https://bugs.webkit.org/show_bug.cgi?id=270357). So
+ * WebKit is asked for no script ahead of time; the others still are.
+ */
+function preloadScriptsOutsideWebKit(): Plugin {
+  const others = `navigator.vendor!=='Apple Computer, Inc.'`
+  const asks = '__VITE_IS_MODERN__ && deps'
+  const link = /\s*<link rel="modulepreload" crossorigin href="([^"]+)">/g
+  return {
+    name: 'oore:preload-scripts-outside-webkit',
+    apply: 'build',
+    transform(code, id) {
+      if (id !== '\0vite/preload-helper.js') return undefined
+      if (!code.includes(asks)) this.error('Vite preloads another way now')
+      return { code: code.replace(asks, `${others} && ${asks}`), map: null }
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const files = Array.from(html.matchAll(link), ([, file]) => file)
+        if (files.length === 0) return html
+        const ask = `if(${others})for(const f of ${JSON.stringify(files)}){const l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=f;document.head.append(l)}`
+        return html
+          .replace(link, '')
+          .replace(
+            '<script type="module"',
+            `<script>${ask}</script>\n    <script type="module"`,
+          )
+      },
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [solid(), preloadFonts()],
+  plugins: [solid(), preloadFonts(), preloadScriptsOutsideWebKit()],
   optimizeDeps: { exclude: ['@ui-sdk/core'] },
   server: {
     proxy: {

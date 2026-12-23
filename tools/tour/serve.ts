@@ -22,13 +22,6 @@ export async function serve(dist: string) {
       existsSync(wanted) && statSync(wanted).isFile()
         ? wanted
         : join(dist, 'index.html')
-    // Node hangs up on a line it finds idle. WebKit may be asking for the
-    // next file on it, and calls that a script that failed. So no line is
-    // used twice.
-    response.setHeader('connection', 'close')
-    response.on('close', () => {
-      if (!response.writableFinished) console.error(`${url} was cut short`)
-    })
     response.setHeader(
       'content-type',
       TYPES.get(extname(file)) ?? 'application/octet-stream',
@@ -38,9 +31,5 @@ export async function serve(dist: string) {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   const at = server.address()
   if (at === null || !(at instanceof Object)) throw new Error('No port')
-  const stop = () => {
-    server.close()
-    server.closeAllConnections()
-  }
-  return { base: `http://localhost:${at.port}`, stop }
+  return { base: `http://localhost:${at.port}`, stop: () => server.close() }
 }
