@@ -42,6 +42,7 @@ const Bell = lazy(() => import('./bell'))
 const ApprovalsCount = lazy(() => import('./approvals-count'))
 const SideLists = lazy(() => import('./side-lists'))
 const PlacesMenu = lazy(() => import('./places-menu'))
+const Crumbs = lazy(() => import('./crumbs'))
 const Oores = lazy(() => import('./oores'))
 const Person = lazy(() => import('./person'))
 const SideToggle = lazy(() => import('./side-toggle'))
@@ -242,36 +243,10 @@ function PlaceLink(props: { place: Place }) {
   )
 }
 
-interface Step {
-  title: string
-  href?: string
-}
-
-/** The way from a place to the page, as the bar shows it. */
-function useTrail() {
-  const location = useLocation()
-  return createMemo((): Array<Step> => {
-    const path = location.pathname
-    const page = onScreen()
-    const { role } = session()
-    const settings = path.startsWith('/settings/')
-    const root = (settings ? settingsFor(role) : placesFor(role)).find(
-      (place) => isHere(path, place.href),
-    )
-    const own = (page?.crumbs ?? []).filter(
-      (crumb) => crumb.href && crumb.href !== root?.href,
-    )
-    const trail: Array<Step> = [
-      ...(settings ? [{ title: 'Settings' }] : []),
-      ...(root && root.href !== path ? [root, ...own] : own),
-      ...(page ? [{ title: page.title }] : []),
-    ]
-    return trail.length > 1 ? trail : []
-  })
-}
-
 function TopBar(props: { narrow: boolean }) {
-  const trail = useTrail()
+  const location = useLocation()
+  /** Beside the way here there is room for the mark alone. */
+  const inside = () => location.pathname.lastIndexOf('/') > 0
   return (
     <header class="topbar">
       <Show
@@ -286,27 +261,14 @@ function TopBar(props: { narrow: boolean }) {
         }
       >
         <a href="/" class="home" aria-label="Oore home">
-          <Show when={trail().length > 0} fallback={<Wordmark />}>
+          <Show when={inside()} fallback={<Wordmark />}>
             <Mark />
           </Show>
         </a>
       </Show>
-      <Show when={trail().length > 0}>
-        <nav class="crumbs" aria-label="Breadcrumb">
-          <For each={trail()} keyed={false}>
-            {(step, index) => (
-              <>
-                <Show when={index > 0}>
-                  <Drawing d={PLACE_ICONS.right} />
-                </Show>
-                <Show when={step().href} fallback={<span>{step().title}</span>}>
-                  <a href={step().href}>{step().title}</a>
-                </Show>
-              </>
-            )}
-          </For>
-        </nav>
-      </Show>
+      <Loading>
+        <Crumbs />
+      </Loading>
       <div class="end">
         <Errored fallback={() => undefined}>
           <Loading fallback={<span class="btn q icon" />}>
