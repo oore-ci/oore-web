@@ -89,8 +89,11 @@ people to learn the product again has to be worth more than that.
 
 ## Building a screen
 
-- Many things people look for are a `Table`: search over it, columns that
-  sort, how many there are below. A few things to act on are `Row`s.
+- Many things people look for are a `Table`: search over it once there are
+  more than 12, columns that sort, 50 rows and then "Show more", the true total
+  below. The address keeps all three, so Back finds the list as it was. As the
+  panel narrows, columns go: a `spare` one first, those with `keep` last. A
+  state is never cut. A few things to act on are `Row`s.
 - A thing on its own is a `Page` with a badge beside its facts.
 - A failed thing leads with why, in a `Callout`. A moving thing leads with how long is left.
 - A second line is a phrase with commas: "#147 Android Release, 5m left".

@@ -1,7 +1,13 @@
 // Pure Solid 2.0 screen hooks with no UI kit (.tsx) dependencies so unit
 // tests can import and verify them directly under Bun's browser condition.
 import { useSearchParams } from '@solidjs/router'
-import { createSignal, onCleanup, onFlush } from 'solid-js'
+import {
+  createEffect,
+  createSignal,
+  onCleanup,
+  onFlush,
+  untrack,
+} from 'solid-js'
 import { refusal } from '../data/refusal'
 
 export interface SheetResettable {
@@ -12,6 +18,9 @@ export interface SheetMutationState {
   isError: boolean
   error: Error | null
 }
+
+/** What a table was narrowed to in one tab says nothing about the next. */
+const NARROWED = { q: undefined, sort: undefined, rows: undefined }
 
 /** Keeps an active tab synchronized with a URL search parameter. */
 export function useTabParam<TabId extends string>(
@@ -33,9 +42,8 @@ export function useTabParam<TabId extends string>(
   const pick = (next: string) => {
     const chosen = valid.find((id) => id === next)
     if (!chosen) return
-    onFlush(() =>
-      setSearch({ [key]: chosen === fallback ? undefined : chosen }),
-    )
+    const told = { [key]: chosen === fallback ? undefined : chosen }
+    onFlush(() => setSearch(key === 'tab' ? { ...NARROWED, ...told } : told))
   }
   return [current, pick]
 }
@@ -144,13 +152,31 @@ export function useUnsavedDraft<Draft extends object>(before: () => Draft) {
   return { now, set, discard }
 }
 
-/** Tracks loaded page count for incrementally expanded lists. */
-export function usePagedList(resetKey?: () => string) {
+/**
+ * Tracks loaded page count for incrementally expanded lists. With a `key` the
+ * address carries it, so Back finds the list as long as it was left.
+ */
+export function usePagedList(resetKey?: () => string, key?: string) {
+  const [search, setSearch] = key ? useSearchParams() : []
+  let first = true
   const [pages, setPages] = createSignal(() => {
     resetKey?.()
-    return 1
+    const asked = first && key ? Number(untrack(() => search?.[key])) : 1
+    first = false
+    return Number.isInteger(asked) && asked > 1 ? asked : 1
   })
   const more = () => setPages((count) => count + 1)
+  if (key) {
+    createEffect(
+      pages,
+      (count) =>
+        setSearch?.(
+          { [key]: count > 1 ? count : undefined },
+          { replace: true },
+        ),
+      { defer: true },
+    )
+  }
   return { pages, more }
 }
 

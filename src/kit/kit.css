@@ -1593,6 +1593,7 @@
     flex-direction: column;
     gap: 16px;
     min-width: 0;
+    container: list / inline-size;
   }
   .tools {
     display: flex;
@@ -1641,6 +1642,32 @@
     border-radius: var(--round);
     overflow: clip;
   }
+  /* Columns go by the room the table has, not the window. */
+  @container list (width < 960px) {
+    .tbl {
+      grid-template-columns: var(--cols-5);
+    }
+    .x5 {
+      display: none;
+    }
+  }
+  @container list (width < 800px) {
+    .tbl {
+      grid-template-columns: var(--cols-4);
+    }
+    .x4 {
+      display: none;
+    }
+  }
+  @container list (width < 640px) {
+    .tbl {
+      grid-template-columns: var(--cols-phone);
+      column-gap: 12px;
+    }
+    .hs {
+      display: none;
+    }
+  }
   .box > .tbl {
     border: 0;
     border-radius: 0;
@@ -1673,6 +1700,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    height: 40px;
     padding: 0;
     border: 0;
     background: none;
@@ -1691,6 +1719,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* A heading and a state are never cut: their column is as wide as they are,
+     and the line under a state gives way. */
+  .tbl :is(.th .cell, .cell:has(.badge)) {
+    overflow: visible;
+  }
+  .lines2:has(.badge) > .m {
+    width: 0;
+    min-width: 100%;
+  }
   .tbl .t {
     display: flex;
     align-items: center;
@@ -1703,6 +1740,10 @@
   .tbl .act {
     display: flex;
     justify-content: flex-end;
+  }
+  .tbl .act .btn {
+    flex: none;
+    width: 28px;
   }
   .lines2 {
     display: grid;
@@ -2704,8 +2745,7 @@
     }
     .crumbs > a:not(:last-of-type) + .icon,
     .find > :not(.icon),
-    .beside,
-    .hs {
+    .beside {
       display: none;
     }
     .find.btn {
@@ -2855,10 +2895,6 @@
     .stats {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
-    }
-    .tbl {
-      grid-template-columns: var(--cols-phone);
-      column-gap: 12px;
     }
     .copy .mono {
       max-width: 60vw;

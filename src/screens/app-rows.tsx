@@ -94,6 +94,7 @@ export function AppRows(props: {
         },
         {
           title: 'Default branch',
+          spare: true,
           cell: (app) => <Mono>{app.project.default_branch ?? '–'}</Mono>,
         },
         {

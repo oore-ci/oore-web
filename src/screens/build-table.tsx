@@ -112,6 +112,7 @@ export function BuildTable(props: {
       { title: 'Source', cell: from },
       {
         title: 'Run',
+        spare: true,
         cell: (build) => (
           <Lines sub={platformsText(build)}>{ranText(build) ?? '–'}</Lines>
         ),

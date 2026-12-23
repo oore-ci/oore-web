@@ -191,4 +191,60 @@ export const TASKS: Array<Task> = [
       await page.locator('.app:not(.shut)').waitFor()
     },
   },
+  {
+    name: 'Search a table, sort it, open a row and find it as it was',
+    path: '/apps',
+    act: async (page) => {
+      const box = page.getByRole('searchbox', { name: 'Search apps' })
+      await box.fill('acme')
+      await page.waitForURL('**q=acme**')
+      await page.getByRole('button', { name: 'App', exact: true }).click()
+      await page.waitForURL('**sort=app**')
+      const first = await page.locator('.tbl a.t').first().innerText()
+      await page.locator('.tbl a.t').first().click()
+      await page.waitForURL('**/apps/**')
+      await page.goBack()
+      await page.waitForURL('**q=acme**')
+      if ((await box.inputValue()) !== 'acme') throw new Error('Words are lost')
+      const again = await page.locator('.tbl a.t').first().innerText()
+      if (again !== first) throw new Error('The order is lost')
+    },
+  },
+  {
+    name: 'Pick one of many apps by typing',
+    path: '/builds',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Filters' }).click()
+      const box = page.getByRole('combobox', { name: 'App', exact: true })
+      await box.fill('native')
+      await page.getByRole('option', { name: 'NativePayments' }).waitFor()
+      await page.keyboard.press('Enter')
+      await page.getByRole('button', { name: 'Show', exact: true }).click()
+      await page.waitForURL('**app=**')
+    },
+  },
+  {
+    name: 'Keep what was typed when a sheet is closed by accident',
+    path: '/settings/testers',
+    act: async (page) => {
+      await button(page, 'New group').click()
+      const sheet = page.getByRole('dialog', { name: 'New group' })
+      const name = sheet.getByRole('textbox', { name: 'Name' })
+      // The cursor starts in the first field, and a refusal goes to its own.
+      await page.waitForFunction(
+        () => document.activeElement?.tagName === 'INPUT',
+      )
+      await sheet.getByRole('button', { name: 'Save' }).click()
+      await sheet.getByText('Name the group').waitFor()
+      await name.fill('Beta crew')
+      await page.keyboard.press('Escape')
+      const ask = page.getByRole('alertdialog')
+      await ask.getByRole('button', { name: 'Keep editing' }).click()
+      await ask.waitFor({ state: 'detached' })
+      if ((await name.inputValue()) !== 'Beta crew') throw new Error('Lost')
+      await page.keyboard.press('Escape')
+      await ask.getByRole('button', { name: 'Discard' }).click()
+      await sheet.waitFor({ state: 'detached' })
+    },
+  },
 ]

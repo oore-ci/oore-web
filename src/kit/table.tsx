@@ -1,8 +1,10 @@
 // Kit: Table. Rows that share columns, with what narrows them above and how
 // many there are below. The first column names the row and, when the row leads
-// somewhere, is its link; the link covers the whole row.
+// somewhere, is its link; the link covers the whole row. What was looked for,
+// the order and how far down it went stay in the address.
 import { Button as Press } from '@ui-sdk/solid/button'
 import { Input } from '@ui-sdk/solid/input'
+import { useSearchParams } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import {
   children,
@@ -10,14 +12,26 @@ import {
   createSignal,
   For,
   Loading,
+  onCleanup,
+  onFlush,
   Show,
 } from 'solid-js'
+import { Button } from './button'
 import { Cover, type App } from './cover'
 import { Face } from './face'
 import { Icon } from './icon'
 import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
 import { State, type StateName } from './state'
+import {
+  FEW,
+  orderFrom,
+  orderWord,
+  PAGE,
+  pagesFrom,
+  ranks,
+  turned,
+} from './table-rows'
 
 export interface Column<Item> {
   title: string
@@ -28,6 +42,8 @@ export interface Column<Item> {
   fit?: boolean
   /** Stays on a phone. The first column always does. */
   keep?: boolean
+  /** The first to go where the table has less room. */
+  spare?: boolean
   /** Which of two rows comes first when its heading is pressed. */
   sort?: (a: Item, b: Item) => number
 }
@@ -50,6 +66,55 @@ function Named(props: { app?: App; face?: string; children: JSX.Element }) {
   )
 }
 
+/** Long enough that the address changes once for a word, not for a letter. */
+const SETTLES_MS = 250
+
+/** What the address says a table shows, and a way to say something else. */
+function useKept(name: string) {
+  const [search, setSearch] = useSearchParams()
+  const [q, sort, rows] = [`${name}q`, `${name}sort`, `${name}rows`]
+  const one = (key: string) => {
+    const said = search[key]
+    return Array.isArray(said) ? said[0] : said
+  }
+  // Its own words come back from the address after more of them are typed.
+  let wrote: string | undefined
+  const [words, setWords] = createSignal((before?: string) => {
+    const there = one(q) ?? ''
+    if (before !== undefined && there === wrote) return before
+    wrote = undefined
+    return there
+  })
+  const keep = (next: { q?: string; sort?: string; rows?: number }) => {
+    const said = Object.entries(next).map(([key, value]) => [
+      `${name}${key}`,
+      value || undefined,
+    ])
+    onFlush(() => setSearch(Object.fromEntries(said), { replace: true }))
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  onCleanup(() => clearTimeout(timer))
+  const settle = (next: string) => {
+    clearTimeout(timer)
+    if (next === (one(q) ?? '')) return
+    wrote = next
+    // Other words are another list, from its first page.
+    keep({ q: next, rows: undefined })
+  }
+  return {
+    words,
+    type: (next: string) => {
+      setWords(() => next)
+      clearTimeout(timer)
+      timer = setTimeout(settle, SETTLES_MS, next)
+    },
+    settle,
+    sort: () => one(sort),
+    pages: () => pagesFrom(one(rows)),
+    keep,
+  }
+}
+
 export function Table<Item>(props: {
   label: string
   columns: [Column<Item>, ...Array<Column<Item>>]
@@ -62,10 +127,14 @@ export function Table<Item>(props: {
   face?: (item: Item) => string | undefined
   href?: (item: Item) => string | undefined
   menu?: (item: Item) => Array<MenuItem>
+  /** The row by name, for its menu, where it has no app and no face. */
+  called?: (item: Item) => string
   /** A box over the rows. */
   search?: Finder
   /** The same for rows that are all here: the text a row is found by. */
   find?: { label: string; text: (item: Item) => string }
+  /** The second table of a page keeps its place in the address by this name. */
+  place?: string
   /** What else narrows them, at the end of that line. */
   tools?: JSX.Element
   /** How many there are, where these are only the first. */
@@ -75,20 +144,31 @@ export function Table<Item>(props: {
   /** What brings the rest of the rows. */
   children?: JSX.Element
 }) {
-  const [words, setWords] = createSignal('')
-  const [order, setOrder] = createSignal<{ by: string; down: boolean }>()
+  const place = createMemo(() => (props.place ? `${props.place}-` : ''))
+  const kept = useKept(place())
+  /** A few rows need no search. A box that is there stays. */
+  const many = createMemo(
+    (before?: boolean) =>
+      Boolean(before) || kept.words() !== '' || props.items.length > FEW,
+  )
   const search = (): Finder | undefined =>
     props.search ??
-    (props.find
-      ? { label: props.find.label, value: words(), onChange: setWords }
+    (props.find && many()
+      ? { label: props.find.label, value: kept.words(), onChange: kept.type }
       : undefined)
+  const order = createMemo(() =>
+    orderFrom(
+      kept.sort(),
+      props.columns.map((column) => column.title),
+    ),
+  )
+  const needle = () => (props.find ? kept.words().trim().toLowerCase() : '')
   const rows = createMemo((): ReadonlyArray<Item> => {
-    const needle = words().trim().toLowerCase()
     const { find } = props
     const left =
-      find && needle
+      find && needle()
         ? props.items.filter((item) =>
-            find.text(item).toLowerCase().includes(needle),
+            find.text(item).toLowerCase().includes(needle()),
           )
         : props.items
     const { by, down } = order() ?? {}
@@ -98,10 +178,7 @@ export function Table<Item>(props: {
     return down ? sorted.toReversed() : sorted
   })
   const turn = (title: string) =>
-    setOrder((now) => ({
-      by: title,
-      down: now?.by === title ? !now.down : false,
-    }))
+    kept.keep({ sort: orderWord(turned(order(), title)) })
   const sorting = (column: Column<Item>) =>
     order()?.by === column.title
       ? order()?.down
@@ -110,11 +187,31 @@ export function Table<Item>(props: {
       : 'none'
   const tools = children(() => props.tools)
   const more = children(() => props.children)
-  const tracks = (phone: boolean) => {
+  // A screen that asks for its pages itself has only those rows.
+  const paged = () => Boolean(props.search) || more.toArray().some(Boolean)
+  const shown = createMemo(() =>
+    paged() ? rows() : rows().slice(0, kept.pages() * PAGE),
+  )
+  const total = () => Math.max(needle() ? 0 : (props.total ?? 0), rows().length)
+  let body: HTMLDivElement | undefined
+  const showMore = () => {
+    const next = shown().length
+    kept.keep({ rows: kept.pages() + 1 })
+    // The button goes with the last page, so the cursor goes on to what came.
+    setTimeout(() =>
+      body?.children[next]
+        ?.querySelector<HTMLElement>('a, button')
+        ?.focus({ preventScroll: true }),
+    )
+  }
+  const lasts = createMemo(() => ranks(props.columns))
+  const tracks = (most: number) => {
     const columns = props.columns
-      .filter((column, index) => !phone || index === 0 || column.keep)
+      .filter((column, index) =>
+        most ? (lasts()[index] ?? 0) < most : index === 0 || column.keep,
+      )
       .map((column) =>
-        column.fit ? 'auto' : `minmax(0, ${column.grow ?? 1}fr)`,
+        column.fit ? 'auto' : `minmax(auto, ${column.grow ?? 1}fr)`,
       )
     return [props.state ? '16px' : '', ...columns, props.menu ? '28px' : '']
       .filter(Boolean)
@@ -122,8 +219,10 @@ export function Table<Item>(props: {
   }
   const style = createMemo(
     () => ({
-      '--cols': tracks(false),
-      '--cols-phone': tracks(true),
+      '--cols': tracks(99),
+      '--cols-5': tracks(5),
+      '--cols-4': tracks(4),
+      '--cols-phone': tracks(0),
     }),
     {
       equals: (a, b) =>
@@ -132,8 +231,15 @@ export function Table<Item>(props: {
   )
   const look = (column: Column<Item>, index: number) => [
     'cell',
-    { end: column.fit && index > 0, hs: index > 0 && !column.keep },
+    {
+      end: column.fit && index > 0,
+      hs: index > 0 && !column.keep,
+      x4: (lasts()[index] ?? 0) >= 4,
+      x5: (lasts()[index] ?? 0) >= 5,
+    },
   ]
+  const named = (item: Item) =>
+    props.called?.(item) ?? props.app?.(item)?.name ?? props.face?.(item)
 
   return (
     <div class="list">
@@ -148,6 +254,7 @@ export function Table<Item>(props: {
                 placeholder={box().label}
                 value={box().value}
                 onValueChange={(next) => box().onChange(next)}
+                onBlur={() => props.search ?? kept.settle(kept.words())}
               />
             )}
           </Show>
@@ -197,10 +304,10 @@ export function Table<Item>(props: {
               </Show>
             </div>
           </div>
-          <div role="rowgroup">
-            <For each={rows()} keyed={(item) => props.id(item)}>
+          <div role="rowgroup" ref={(rowgroup) => (body = rowgroup)}>
+            <For each={shown()} keyed={(item) => props.id(item)}>
               {(item) => {
-                const named = () => (
+                const name = () => (
                   <Named app={props.app?.(item())} face={props.face?.(item())}>
                     {props.columns[0].cell(item())}
                   </Named>
@@ -223,11 +330,11 @@ export function Table<Item>(props: {
                           >
                             <Show
                               when={props.href?.(item())}
-                              fallback={<span class="t">{named()}</span>}
+                              fallback={<span class="t">{name()}</span>}
                             >
                               {(href) => (
                                 <a class="t" href={href()}>
-                                  {named()}
+                                  {name()}
                                 </a>
                               )}
                             </Show>
@@ -240,7 +347,10 @@ export function Table<Item>(props: {
                         <span class="act" role="cell">
                           <Show when={menu()(item()).length > 0}>
                             <Loading>
-                              <LazyMenu items={menu()(item())} />
+                              <LazyMenu
+                                label={`Actions for ${named(item()) ?? 'this'}`}
+                                items={menu()(item())}
+                              />
                             </Loading>
                           </Show>
                         </span>
@@ -253,12 +363,19 @@ export function Table<Item>(props: {
           </div>
         </div>
       </Show>
-      <Show when={props.total !== undefined && rows().length > 0}>
+      <Show
+        when={
+          rows().length > 0 &&
+          (props.total !== undefined || rows().length > PAGE)
+        }
+      >
         <div class="foot">
           <span>
-            1–{rows().length} of {Math.max(props.total ?? 0, rows().length)}
+            {total() === 1 ? '1' : `1–${shown().length}`} of {total()}
           </span>
-          {more()}
+          <Show when={shown().length < rows().length} fallback={more()}>
+            <Button onClick={showMore}>Show more</Button>
+          </Show>
         </div>
       </Show>
     </div>

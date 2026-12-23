@@ -48,7 +48,7 @@ export function BuildList(props: {
     q: looked.words() || undefined,
   }))
   // Another filter is another list: it starts at its first page again.
-  const { pages, more } = usePagedList(() => JSON.stringify(filter()))
+  const { pages, more } = usePagedList(() => JSON.stringify(filter()), 'rows')
   const asked = useQueries(() => ({
     queries: Array.from({ length: pages() }, (_, page) => ({
       ...scoped(
