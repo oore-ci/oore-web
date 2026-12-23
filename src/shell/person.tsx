@@ -13,7 +13,7 @@ import { Icon } from '../kit/icon'
 
 const DOCS = 'https://docs.oore.build'
 
-export default function Person(props: { user: User }) {
+export default function Person(props: { user: User; named: boolean }) {
   const navigate = useNavigate()
   const name = () => props.user.display_name?.trim() || props.user.email
   const act = (id: string) => {
@@ -24,7 +24,7 @@ export default function Person(props: { user: User }) {
   }
   return (
     <Menu onAction={(id) => act(String(id))}>
-      <MenuTrigger class="who-btn">
+      <MenuTrigger class="who-btn" title={props.named ? name() : undefined}>
         <Face name={name()} />
         <span class="nm">
           <span class="nm">{name()}</span>

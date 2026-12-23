@@ -83,4 +83,44 @@ export const TASKS: Array<Task> = [
       await page.goBack()
     },
   },
+  {
+    name: 'Shut the sidebar to its icons and open it',
+    path: '/apps',
+    act: async (page) => {
+      const wide = page.viewportSize()
+      // A phone has its places at the foot.
+      if (!wide || wide.width < 800) return
+      const width = (selector: string) =>
+        page
+          .locator(selector)
+          .evaluate((element) => element.getBoundingClientRect().width)
+      const fills = async (window: number) => {
+        const both = (await width('.side')) + (await width('.main'))
+        if (Math.abs(both - window) > 24) {
+          throw new Error(`${both} of ${window} pixels are used`)
+        }
+      }
+      await page.getByRole('button', { name: 'Shut sidebar' }).click()
+      await page.locator('.app.shut').waitFor()
+      await fills(wide.width)
+      await page.reload()
+      await page.locator('.app.shut .side').waitFor()
+      const main = page.getByRole('navigation', { name: 'Main' })
+      await main.getByRole('link', { name: 'Builds' }).click()
+      await page.waitForURL('**/builds')
+      await page.getByRole('button', { name: 'Open sidebar' }).click()
+      await page.locator('.app:not(.shut)').waitFor()
+      await fills(wide.width)
+      // A small window starts with icons and keeps its own choice.
+      await page.setViewportSize({ width: 900, height: wide.height })
+      await page.locator('.app.shut').waitFor()
+      await fills(900)
+      await page.getByRole('button', { name: 'Open sidebar' }).click()
+      await page.locator('.app:not(.shut)').waitFor()
+      await fills(900)
+      await page.getByRole('button', { name: 'Shut sidebar' }).click()
+      await page.setViewportSize(wide)
+      await page.locator('.app:not(.shut)').waitFor()
+    },
+  },
 ]

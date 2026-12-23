@@ -14,7 +14,10 @@ import { Icon } from '../kit/icon'
 import { isHere, settingGroups } from './places'
 import { SETTINGS_ICONS } from './settings-icons'
 
-export default function SettingsGroup() {
+export default function SettingsGroup(props: {
+  /** Its icons stand alone, and say their names under a pointer. */
+  named: boolean
+}) {
   const location = useLocation()
   const groups = createMemo(() => settingGroups(session().role))
   return (
@@ -23,7 +26,10 @@ export default function SettingsGroup() {
         open={!look().folded}
         onOpenChange={(open) => setLook({ folded: !open })}
       >
-        <CollapsibleTrigger class="nav-title">
+        <CollapsibleTrigger
+          class="nav-title"
+          title={props.named ? 'Settings' : undefined}
+        >
           Settings
           <Icon name="down" />
         </CollapsibleTrigger>
@@ -42,6 +48,7 @@ export default function SettingsGroup() {
                         class={['nav', { on: on() }]}
                         href={place().href}
                         aria-current={on() ? 'page' : undefined}
+                        title={props.named ? place().title : undefined}
                       >
                         <Drawing d={SETTINGS_ICONS.get(place().href) ?? ''} />
                         <span class="nm">{place().title}</span>

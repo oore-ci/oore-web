@@ -165,7 +165,8 @@
   .mono {
     font: 400 13px/20px var(--mono);
   }
-  .sr {
+  .sr,
+  .shut > .side .nm {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -215,7 +216,7 @@
     padding-inline: env(safe-area-inset-left, 0) env(safe-area-inset-right, 0);
   }
   .app.shut {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 64px minmax(0, 1fr);
   }
   .main {
     display: flex;
@@ -227,12 +228,6 @@
     background: var(--canvas);
     box-shadow: var(--rest);
     overflow: hidden;
-  }
-  .shut > .side {
-    display: none;
-  }
-  .shut > .main {
-    margin-left: 8px;
   }
   .stage {
     flex: 1;
@@ -426,6 +421,43 @@
   .brand {
     display: block;
     height: 16px;
+  }
+  /* Shut, it keeps its icons: a count is a dot, and what would be the same
+     icon over and over is left out. */
+  .shut > .side {
+    > * {
+      padding-inline: 4px;
+    }
+    :is(.nav-title, .nav-sub):not(button),
+    :is(.pinned, .machines),
+    .who-btn > .icon {
+      display: none;
+    }
+    button.nav-title {
+      justify-content: center;
+      padding: 0;
+      font-size: 0;
+    }
+    :is(.nav, .who-btn) {
+      position: relative;
+      justify-content: center;
+      padding-inline: 0;
+    }
+    .nav > .nm + * {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      font-size: 0;
+    }
+    .n:not(:empty) {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--run);
+    }
+    [href='/approvals'] .n {
+      background: var(--need);
+    }
   }
 
   /* Signing in and first setup: one narrow column under the wordmark. */
@@ -2567,7 +2599,7 @@
     }
   }
   @media (800px <= width < 1024px) {
-    .app:not(.alone, .wall) {
+    .app:not(.alone, .wall, .shut) {
       grid-template-columns: 236px minmax(0, 1fr);
     }
     .page {
@@ -2588,8 +2620,7 @@
       padding-top: env(safe-area-inset-top, 0);
       background: var(--canvas);
     }
-    .main,
-    .shut > .main {
+    .main {
       flex: 1;
       margin: 0;
       border-radius: 0;

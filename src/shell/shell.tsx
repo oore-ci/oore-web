@@ -20,7 +20,7 @@ import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { look, setLook } from '../data/look'
 import { isTester } from '../data/permissions'
-import { useNarrow } from '../data/narrow'
+import { useNarrow, useSmall } from '../data/narrow'
 import { session } from '../data/session'
 import { signInHref, standsAlone } from '../data/opening'
 import type { Blocker } from '../kit/notice'
@@ -76,6 +76,10 @@ export function Shell(props: { children: JSX.Element }) {
   const wall = () => location.pathname === WALL.href
 
   const narrow = useNarrow()
+  const small = useSmall()
+  /** Shut to icons. A small window starts so, and has its own choice. */
+  const shut = () => (small() ? look().slim : look().shut)
+  const turn = () => setLook(small() ? { slim: !shut() } : { shut: !shut() })
   /** A settings page this role has no use for says so, whatever it asks. */
   const opens = (role: UserRole) =>
     settingsFor(role).some((place) => location.pathname.startsWith(place.href))
@@ -141,7 +145,7 @@ export function Shell(props: { children: JSX.Element }) {
     <div
       class={[
         'app',
-        { alone: alone(), wall: wall(), shut: framed() && look().shut },
+        { alone: alone(), wall: wall(), shut: framed() && shut() },
       ]}
     >
       <Show
@@ -157,7 +161,7 @@ export function Shell(props: { children: JSX.Element }) {
         }
       >
         <Show when={!narrow()}>
-          <Side user={me.data?.user} />
+          <Side user={me.data?.user} shut={shut()} />
         </Show>
       </Show>
       <main class="main">
@@ -167,7 +171,7 @@ export function Shell(props: { children: JSX.Element }) {
           </Show>
         </Loading>
         <Show when={framed()}>
-          <TopBar narrow={narrow()} />
+          <TopBar narrow={narrow()} shut={shut()} onTurn={turn} />
         </Show>
         <Show when={!alone() && blocker()}>
           {(now) => (
@@ -227,7 +231,7 @@ const ICONS = new Map<string, string>([
   ['/insights', PLACE_ICONS.insights],
 ])
 
-function PlaceLink(props: { place: Place }) {
+function PlaceLink(props: { place: Place; named?: boolean }) {
   const location = useLocation()
   const on = () => isHere(location.pathname, props.place.href)
   return (
@@ -235,6 +239,7 @@ function PlaceLink(props: { place: Place }) {
       href={props.place.href}
       class={['nav', { on: on() }]}
       aria-current={on() ? 'page' : undefined}
+      title={props.named ? props.place.title : undefined}
     >
       <Drawing d={ICONS.get(props.place.href) ?? ''} />
       <span class="nm">{props.place.title}</span>
@@ -243,7 +248,7 @@ function PlaceLink(props: { place: Place }) {
   )
 }
 
-function TopBar(props: { narrow: boolean }) {
+function TopBar(props: { narrow: boolean; shut: boolean; onTurn: () => void }) {
   const location = useLocation()
   /** Beside the way here there is room for the mark alone. */
   const inside = () => location.pathname.lastIndexOf('/') > 0
@@ -253,10 +258,7 @@ function TopBar(props: { narrow: boolean }) {
         when={props.narrow}
         fallback={
           <Loading fallback={<span class="btn q icon" />}>
-            <SideToggle
-              open={!look().shut}
-              onToggle={() => setLook({ shut: !look().shut })}
-            />
+            <SideToggle open={!props.shut} onToggle={props.onTurn} />
           </Loading>
         }
       >
@@ -285,21 +287,21 @@ function TopBar(props: { narrow: boolean }) {
   )
 }
 
-function Side(props: { user?: User }) {
+function Side(props: { user?: User; shut: boolean }) {
   const role = createMemo(() => session().role)
   const places = createMemo(() => placesFor(role()))
   return (
     <aside class="side">
       <div class="side-head">
         <Loading fallback={<Instance />}>
-          <Oores />
+          <Oores named={props.shut} />
         </Loading>
       </div>
       <div class="side-body">
         <nav aria-label="Main">
           <span class="nav-title">Workspace</span>
           <For each={places()} keyed={(place) => place.href}>
-            {(place) => <PlaceLink place={place()} />}
+            {(place) => <PlaceLink place={place()} named={props.shut} />}
           </For>
         </nav>
         <Errored fallback={() => undefined}>
@@ -309,13 +311,15 @@ function Side(props: { user?: User }) {
         </Errored>
         <Show when={settingsFor(role()).length > 0}>
           <Loading>
-            <SettingsGroup />
+            <SettingsGroup named={props.shut} />
           </Loading>
         </Show>
       </div>
       <div class="side-foot">
         <Loading fallback={<span class="who-btn" />}>
-          <Show when={props.user}>{(user) => <Person user={user()} />}</Show>
+          <Show when={props.user}>
+            {(user) => <Person user={user()} named={props.shut} />}
+          </Show>
         </Loading>
       </div>
     </aside>

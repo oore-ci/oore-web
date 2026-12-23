@@ -12,8 +12,9 @@ people to learn the product again has to be worth more than that.
 ## The frame
 
 - The sidebar is 256 wide: which Oore this is, the places, the settings in a
-  group that folds, and who is signed in. It can be shut to icons, and is so
-  under 1024.
+  group that folds, and who is signed in. It can be shut to a rail of icons,
+  where a name is a tooltip and a count a dot. Under 1024 it starts so. Each
+  of the two widths keeps its own choice.
 - The bar over the panel holds the way here, the bell and Quick open.
 - A page is a title with what can be done, a line of facts under it, then
   tabs or sections. It stops at 1280 wide.

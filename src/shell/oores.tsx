@@ -9,7 +9,7 @@ import { Mark } from './wordmark'
 
 const ADD = 'add'
 
-export default function Oores() {
+export default function Oores(props: { named: boolean }) {
   const oores = useOtherOores(switchInstance)
   const others = () =>
     savedInstances().filter((each) => each.id !== session().instance.id)
@@ -21,7 +21,10 @@ export default function Oores() {
           else switchInstance({ id: String(id) })
         }}
       >
-        <MenuTrigger class="who-btn">
+        <MenuTrigger
+          class="who-btn"
+          title={props.named ? session().instance.label : undefined}
+        >
           <span class="tile">
             <Mark />
           </span>
