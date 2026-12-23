@@ -197,6 +197,7 @@ export default function ApiTokens() {
           columns={columns}
           items={tokens()}
           id={(token) => token.id}
+          called={(token) => token.name}
           menu={(token) =>
             works(token)
               ? [{ title: 'Revoke', onAct: () => void revoke(token) }]
