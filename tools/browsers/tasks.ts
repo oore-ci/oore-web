@@ -52,7 +52,7 @@ export const TASKS: Array<Task> = [
     name: 'Choose from a menu with the keyboard',
     path: '/settings/users',
     act: async (page) => {
-      const menu = page.locator('.row .btn[aria-haspopup]').first()
+      const menu = page.locator('.tbl .btn[aria-haspopup]').first()
       await menu.focus()
       await page.keyboard.press('Enter')
       await page.getByRole('menuitem').first().waitFor()

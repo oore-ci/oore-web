@@ -74,7 +74,7 @@ export function destination(r: Pick<Release, 'store' | 'track'>): string {
   if (r.store === 'app_store') {
     return r.track === 'app_store' ? 'App Store' : `TestFlight · ${r.track}`
   }
-  return `Google Play · ${PLAY_TRACK.get(r.track) ?? r.track}`
+  return `Google Play · ${trackTitle(r)}`
 }
 
 /** A track as a row names it: "Production", "TestFlight · Beta". */

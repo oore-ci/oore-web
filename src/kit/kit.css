@@ -264,7 +264,7 @@
   .crumbs a:hover {
     color: var(--ink);
   }
-  .crumbs > span {
+  .crumbs > span:last-child {
     color: var(--ink);
   }
   .crumbs > .icon {
@@ -1156,6 +1156,7 @@
   }
   .stat {
     display: grid;
+    grid-template-columns: 1fr auto;
     gap: 6px;
     align-content: start;
     padding: 16px;
@@ -1167,6 +1168,13 @@
   }
   .stat > span:first-child {
     color: var(--mute);
+  }
+  .stat > .badge {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .stat > :is(b, .m) {
+    grid-column: 1 / -1;
   }
   .stat > b {
     font-size: 24px;
@@ -1395,16 +1403,69 @@
     width: 100%;
     height: 44px;
   }
+  .marks.tall path {
+    stroke-width: min(24px, calc(80cqw / var(--marks)));
+  }
   .marks.tall svg {
-    height: 160px;
+    height: 210px;
   }
-  .marks.wide b {
-    font-weight: 500;
+  .chart {
+    position: relative;
+    padding: 14px 16px;
+    & .marks {
+      position: relative;
+      margin-left: 36px;
+    }
   }
-  .marks .said {
+  .chart > div:not(.marks) {
+    display: flex;
     color: var(--mute);
     font-size: 12px;
-    line-height: 17px;
+    line-height: 16px;
+  }
+  .chart .keys {
+    gap: 14px;
+    & span {
+      color: var(--mute);
+    }
+    margin-bottom: 18px;
+    & span::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--off);
+    }
+    & .ok::before {
+      background: var(--bar);
+    }
+    & .bad::before {
+      background: var(--bad);
+    }
+  }
+  .chart .axis {
+    position: absolute;
+    inset: 48px 16px auto;
+    height: 210px;
+    flex-direction: column;
+    justify-content: space-between;
+    & span {
+      height: 0;
+      line-height: 0;
+      border-top: 1px solid var(--line);
+      margin-left: 36px;
+      text-indent: -36px;
+    }
+  }
+  .chart .ends {
+    position: absolute;
+    inset: auto 16px 14px 52px;
+    justify-content: space-between;
+  }
+  .chart .said {
+    text-align: center;
   }
 
   /* ---- Meter: a value against what it may be. */

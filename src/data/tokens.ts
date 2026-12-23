@@ -6,8 +6,7 @@ import type {
   TokenAbility,
   UserRole,
 } from '@oore/client/models'
-import { ago, span } from './time'
-import { byEmail, type Named } from './users'
+import { span } from './time'
 
 const DAY = 86_400
 
@@ -118,34 +117,30 @@ export function works(
   return !token.is_expired && !token.is_revoked
 }
 
-/** "deploy-bot · Developer · Read, Build · asks first · 1 app". */
-export function tokenLine(
-  token: ApiTokenSummary,
-  named: Named = byEmail,
-): string {
-  const role = RANKED.find((each) => each.id === token.role)?.title
-  const apps = (token.project_ids ?? []).length
-  return [
-    named(token.created_by_email),
-    role,
-    (token.abilities ?? []).map(abilityTitle).join(', '),
-    (token.approval_abilities ?? []).length > 0 ? 'asks first' : undefined,
-    apps === 0 ? undefined : apps === 1 ? '1 app' : `${apps} apps`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+export function tokenRole(token: Pick<ApiTokenSummary, 'role'>) {
+  return RANKED.find((each) => each.id === token.role)?.title
 }
 
-/** "Revoked", "Expired", "Used 2h ago", "Never used". */
-export function tokenStanding(
-  token: ApiTokenSummary,
-  nowSeconds: number,
+/** "Read, Build". */
+export function abilitiesLine(
+  token: Pick<ApiTokenSummary, 'abilities'>,
+): string {
+  return (token.abilities ?? []).map(abilityTitle).join(', ')
+}
+
+/** What a person is asked about first: "Asks first: Build". */
+export function asksLine(
+  token: Pick<ApiTokenSummary, 'approval_abilities'>,
+): string | undefined {
+  const asks = (token.approval_abilities ?? []).map(abilityTitle).join(', ')
+  return asks ? `Asks first: ${asks}` : undefined
+}
+
+export function tokenWord(
+  token: Pick<ApiTokenSummary, 'is_expired' | 'is_revoked'>,
 ): string {
   if (token.is_revoked) return 'Revoked'
-  if (token.is_expired) return 'Expired'
-  return token.last_used_at
-    ? `Used ${ago(nowSeconds - token.last_used_at)}`
-    : 'Never used'
+  return token.is_expired ? 'Expired' : 'Active'
 }
 
 /** With this many days left, whoever uses it should have a new one. */

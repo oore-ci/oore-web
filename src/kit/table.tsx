@@ -238,9 +238,11 @@ export function Table<Item>(props: {
                     <Show when={props.menu}>
                       {(menu) => (
                         <span class="act" role="cell">
-                          <Loading>
-                            <LazyMenu items={menu()(item())} />
-                          </Loading>
+                          <Show when={menu()(item()).length > 0}>
+                            <Loading>
+                              <LazyMenu items={menu()(item())} />
+                            </Loading>
+                          </Show>
                         </span>
                       )}
                     </Show>

@@ -1,6 +1,7 @@
 // A runner in words: the machine, how busy it is, and what stops it from
 // building. The daemon passes on what the runner reports about itself.
 import type {
+  BuildPlatform,
   ListRunnersResponse,
   Runner,
   RunnerToolchainCheck,
@@ -137,6 +138,56 @@ export function runnerStatus(runner: Runner, nowSeconds: number): string {
         ? `Offline, seen ${ago(nowSeconds - runner.last_heartbeat_at)}`
         : 'Never connected'
   }
+}
+
+/** A machine's status as a badge. Offline is red, as builds may wait for it. */
+export const RUNNER_LOOK = {
+  online: 'ok',
+  busy: 'run',
+  draining: 'need',
+  offline: 'bad',
+} as const
+
+export function runnerWord(runner: Pick<Runner, 'status'>): string {
+  return {
+    online: 'Online',
+    busy: 'Busy',
+    draining: 'Draining',
+    offline: 'Offline',
+  }[runner.status]
+}
+
+/** The platforms no missing tool stands in the way of. */
+export function canBuild(
+  runner: Pick<Runner, 'capabilities' | 'toolchain'>,
+): string {
+  const checks = runner.toolchain ?? []
+  if (checks.length === 0) return 'Not reported'
+  const stopped = (platform: BuildPlatform) =>
+    checks.some(
+      (check) =>
+        check.status === 'missing' &&
+        (!check.platforms?.length || check.platforms.includes(platform)),
+    )
+  const able = [
+    stopped('android') ? undefined : 'Android',
+    ...(isMac(runner)
+      ? [
+          stopped('ios') ? undefined : 'iOS',
+          stopped('macos') ? undefined : 'macOS',
+        ]
+      : []),
+  ].filter(Boolean)
+  return able.length > 0 ? able.join(', ') : 'Nothing yet'
+}
+
+/** Every label a pipeline can ask for: "arm64, macos, release". */
+export function allLabels(
+  runner: Pick<Runner, 'custom_labels' | 'labels'>,
+): string {
+  return [
+    ...new Set([...(runner.labels ?? []), ...(runner.custom_labels ?? [])]),
+  ].join(', ')
 }
 
 /** Every machine by name: the question the sidebar and Runners share. */

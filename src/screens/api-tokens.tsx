@@ -7,31 +7,46 @@ import {
   listUsersOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
-import { nowSeconds } from '../data/time'
+import { nowSeconds, since } from '../data/time'
 import { useTokenActions } from '../data/token-actions'
 import {
   ABILITIES,
+  abilitiesLine,
+  asksLine,
   canAskFirst,
   EXPIRIES,
   newToken,
   sortedTokens,
   tokenBody,
   tokenLife,
-  tokenLine,
+  tokenRole,
   tokenRoles,
-  tokenStanding,
+  tokenWord,
   works,
   type TokenEdit,
 } from '../data/tokens'
 import { isService, userName } from '../data/users'
-import { Copy, Field, Menu, Meter, Page, Row, Section, Sheet } from '../kit'
+import {
+  Badge,
+  Copy,
+  Empty,
+  Field,
+  Lines,
+  Mono,
+  Page,
+  Row,
+  Section,
+  Sheet,
+  Table,
+  type Column,
+} from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 const MOST = 100
@@ -63,8 +78,6 @@ export default function ApiTokens() {
     ),
   )
   const tokens = createMemo(() => sortedTokens(listed.data?.tokens ?? []))
-  const working = createMemo(() => tokens().filter(works))
-  const ended = createMemo(() => tokens().filter((token) => !works(token)))
 
   const sheet = useSheetDraft<TokenEdit>(actions.create)
   const edit = sheet.draft
@@ -102,8 +115,67 @@ export default function ApiTokens() {
       },
     )
 
+  const appsOf = (token: ApiTokenSummary) =>
+    (token.project_ids ?? [])
+      .map((id) => answer(apps)?.projects.find((app) => app.id === id)?.name)
+      .filter(Boolean)
+      .join(', ') || 'All apps'
+  const columns: [Column<ApiTokenSummary>, ...Array<Column<ApiTokenSummary>>] =
+    [
+      {
+        title: 'Name',
+        grow: 2,
+        cell: (token) => (
+          <Lines sub={<Mono>{token.prefix}</Mono>}>{token.name}</Lines>
+        ),
+        sort: (a, b) => a.name.localeCompare(b.name),
+      },
+      {
+        title: 'Acts as',
+        grow: 2,
+        cell: (token) => (
+          <Lines sub={tokenRole(token)}>
+            {people.named(token.created_by_email)}
+          </Lines>
+        ),
+      },
+      {
+        title: 'Can do',
+        grow: 3,
+        cell: (token) => (
+          <Lines sub={asksLine(token)}>{abilitiesLine(token)}</Lines>
+        ),
+      },
+      { title: 'Apps', cell: appsOf },
+      {
+        title: 'Last used',
+        cell: (token) =>
+          token.last_used_at ? since(token.last_used_at) : 'Never',
+        sort: (a, b) => (a.last_used_at ?? 0) - (b.last_used_at ?? 0),
+      },
+      {
+        title: 'Status',
+        keep: true,
+        cell: (token) => {
+          const life = () =>
+            works(token) ? tokenLife(token, nowSeconds()) : undefined
+          return (
+            <Lines sub={life() && `${life()?.left} left`}>
+              <Badge
+                is={token.is_revoked ? 'bad' : life()?.soon ? 'need' : 'none'}
+                text={tokenWord(token)}
+              />
+            </Lines>
+          )
+        },
+      },
+    ]
+
   return (
-    <Page title="API tokens" action={{ verb: 'Create token', onAct: open }}>
+    <Page
+      title="API tokens"
+      action={{ verb: 'Create token', icon: 'plus', onAct: open }}
+    >
       <Show when={made()}>
         {(token) => (
           <Section
@@ -116,48 +188,27 @@ export default function ApiTokens() {
           </Section>
         )}
       </Show>
-      <Section title="Tokens" count={working().length}>
-        <For each={working()} keyed={(token) => token.id}>
-          {(token) => (
-            <Row
-              face={people.named(token().created_by_email)}
-              title={token().name}
-              meta={tokenLine(token(), people.named)}
-              drawing={
-                <Show when={tokenLife(token(), nowSeconds())}>
-                  {(life) => (
-                    <Meter
-                      label="Expires in"
-                      share={life().share}
-                      text={life().left}
-                      bad={life().soon}
-                    />
-                  )}
-                </Show>
-              }
-              end={{ text: tokenStanding(token(), nowSeconds()) }}
-            >
-              <Menu
-                label={`Actions for ${token().name}`}
-                items={[{ title: 'Revoke', onAct: () => void revoke(token()) }]}
-              />
-            </Row>
-          )}
-        </For>
-      </Section>
-      <Show when={ended().length > 0}>
-        <Section title="Ended" count={ended().length}>
-          <For each={ended()} keyed={(token) => token.id}>
-            {(token) => (
-              <Row
-                face={people.named(token().created_by_email)}
-                title={token().name}
-                meta={tokenLine(token(), people.named)}
-                end={{ text: tokenStanding(token(), nowSeconds()) }}
-              />
-            )}
-          </For>
-        </Section>
+      <Show
+        when={tokens().length > 0}
+        fallback={<Empty title="No tokens yet" />}
+      >
+        <Table
+          label="API tokens"
+          columns={columns}
+          items={tokens()}
+          id={(token) => token.id}
+          menu={(token) =>
+            works(token)
+              ? [{ title: 'Revoke', onAct: () => void revoke(token) }]
+              : []
+          }
+          find={{
+            label: 'Search API tokens',
+            text: (token) =>
+              `${token.name} ${people.named(token.created_by_email)}`,
+          }}
+          total={tokens().length}
+        />
       </Show>
       <Sheet
         open={sheet.isOpen()}

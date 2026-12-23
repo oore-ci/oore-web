@@ -40,14 +40,14 @@ const IOS = `${FLUTTER_SHOP}/pipelines/pipe-demo-002`
 
 export const VIEWS: Array<View> = [
   {
-    name: 'Inbox',
-    note: 'What needs you, what is under way and what is done, with the first one open',
+    name: 'Home',
+    note: 'What needs attention, what is building and what is on its way to people',
     path: '/',
     waits: 'signing expires',
   },
   {
     name: 'Build that failed',
-    note: 'The step, the tests and the line of the log that say why, facts on the right',
+    note: 'Why it failed first, then the tabs, with the details beside them',
     path: '/builds/build-demo-007',
   },
   {
@@ -61,17 +61,22 @@ export const VIEWS: Array<View> = [
     path: '/builds/build-demo-004',
   },
   {
-    name: 'Builds, filter',
-    note: 'Words, app, branch, person, source and time, kept in the address',
+    name: 'Builds',
+    note: 'A table to search, narrow and page through',
     path: '/builds',
-    act: click('Filter'),
+  },
+  {
+    name: 'Builds, filter',
+    note: 'App, branch, person, source and time, kept in the address',
+    path: '/builds',
+    act: click('Filters'),
     shows: '[role=dialog]',
   },
   {
     name: 'Releases',
     note: 'Every rollout and review across apps, what is stopped first',
     path: '/releases',
-    shows: '.item',
+    shows: 'text=On the way',
   },
   {
     name: 'Approvals',
@@ -80,7 +85,7 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Apps',
-    note: 'The last 30 builds of each app as marks that open them',
+    note: 'Each app with its last build, how often it passes and what is live',
     path: '/apps',
   },
   {
@@ -102,7 +107,7 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'App, settings',
-    note: 'Signing, stores, who has access, secrets and how long files stay',
+    note: 'The app, who has access, secrets and how long files stay',
     path: `${FLUTTER_SHOP}?tab=settings`,
     shows: 'text=Old builds',
   },
@@ -126,7 +131,11 @@ export const VIEWS: Array<View> = [
     act: click('Run build'),
     shows: '[role=dialog]',
   },
-  { name: 'Insights', note: 'Which pipelines fail', path: '/insights' },
+  {
+    name: 'Insights',
+    note: 'The period in four numbers, builds per day and what fails',
+    path: '/insights',
+  },
   {
     name: 'Insights, stores',
     note: 'Crashes and ANRs of every app, across Google Play and the App Store',
@@ -135,12 +144,12 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Runners',
-    note: 'Settings keep their own list beside them',
+    note: 'Load, free disk and what each machine can build',
     path: '/settings/runners',
   },
   {
     name: 'Users',
-    note: 'People and service accounts, each with a page of their own',
+    note: 'People and service accounts in one table',
     path: '/settings/users',
   },
   {
@@ -183,14 +192,14 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Office wall',
-    note: 'The inbox for a screen across the room',
+    note: 'What needs someone, for a screen across the room',
     path: '/wall',
     size: 'wall',
     shows: '.app.wall',
   },
   {
-    name: 'Inbox on a phone',
-    note: 'The list is the page; what you tap covers it',
+    name: 'Home on a phone',
+    note: 'What needs attention first',
     path: '/',
     size: 'phone',
   },

@@ -152,22 +152,28 @@ export function dayMarks(
 
 const DAY = 24 * 60 * 60
 
+const ended = (day: BuildInsightsDay) => day.succeeded + day.failed + day.other
+
+/** The most builds that ended in one day. */
+export function busiestDay(days: ReadonlyArray<BuildInsightsDay>): number {
+  return Math.max(1, ...days.map(ended))
+}
+
 /** A period, a mark for each day of it. */
 export function periodMarks(
   days: ReadonlyArray<BuildInsightsDay>,
+  top = busiestDay(days),
 ): Array<Mark> {
-  const count = (day: BuildInsightsDay) =>
-    day.succeeded + day.failed + day.other
-  const busiest = Math.max(1, ...days.map(count))
   return days.map((day) => {
-    const all = count(day)
+    const all = ended(day)
     const date = dayName(day.day_start)
     if (all === 0) return { is: 'none', size: 0, title: `${date} · no builds` }
     const said = counted(all, 'build')
     return {
       is: 'ok',
-      size: all / busiest,
+      size: all / top,
       bad: day.failed / all,
+      off: day.other / all,
       title: `${date} · ${day.failed ? `${said}, ${day.failed} failed` : said}`,
       href: links.buildsBetween(day.day_start, day.day_start + DAY),
     }

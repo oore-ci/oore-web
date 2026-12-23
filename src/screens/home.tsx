@@ -146,6 +146,7 @@ function NewOore() {
     can(session().role, 'projects:write')
       ? {
           verb: 'Add app',
+          icon: 'plus',
           onAct: () => {
             setAdding(true)
           },

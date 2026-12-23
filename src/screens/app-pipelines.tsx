@@ -1,50 +1,24 @@
 // An app's pipelines: how each stands, its last runs, and how long it takes.
 import type { Build, Pipeline, Project } from '@oore/client/models'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, Show } from 'solid-js'
+import { statusWord } from '../data/build-cells'
 import { listState } from '../data/builds'
 import { links } from '../data/links'
 import { typicalRun } from '../data/pace'
 import { sendsEvents, triggers, trouble } from '../data/pipelines'
 import { byPipeline, runMarks, runsLine } from '../data/strips'
-import { nowSeconds } from '../data/time'
-import { Bad, Empty, Row, Section, Strip, took, type Act } from '../kit'
-
-function PipelineRow(props: {
-  pipeline: Pipeline
-  sendsEvents: boolean
-  /** Its last runs, newest first. */
-  runs: Array<Build>
-}) {
-  const marks = createMemo(() => runMarks(props.runs, nowSeconds()))
-  const wrong = () => trouble(props.pipeline)
-  const meta = () =>
-    props.pipeline.enabled ? triggers(props.pipeline, props.sendsEvents) : 'Off'
-  /** How its newest build stands. */
-  const state = () => {
-    if (wrong()) return 'bad'
-    const newest = props.runs[0]
-    return newest ? listState(newest) : 'wait'
-  }
-  const usually = () => {
-    const newest = props.runs.find((build) => build.status === 'succeeded')
-    const typical = newest && typicalRun(newest, props.runs)
-    return typical ? took(typical * 1000) : ''
-  }
-  return (
-    <Row
-      state={state()}
-      title={props.pipeline.name}
-      meta={
-        <Show when={wrong()} fallback={meta()}>
-          {(what) => <Bad>{what()}</Bad>}
-        </Show>
-      }
-      href={links.pipeline(props.pipeline.project_id, props.pipeline.id)}
-      drawing={<Strip label={runsLine(props.runs)} marks={marks()} />}
-      end={{ text: usually() }}
-    />
-  )
-}
+import { nowSeconds, since } from '../data/time'
+import {
+  Badge,
+  Empty,
+  Lines,
+  Section,
+  Strip,
+  Table,
+  took,
+  type Act,
+  type Column,
+} from '../kit'
 
 export function Pipelines(props: {
   app: Project
@@ -54,21 +28,83 @@ export function Pipelines(props: {
   add?: Act
 }) {
   const runs = createMemo(() => byPipeline(props.builds))
+  const runsOf = (pipeline: Pipeline) => runs().get(pipeline.id) ?? []
+  const usually = (pipeline: Pipeline) => {
+    const all = runsOf(pipeline)
+    const newest = all.find((build) => build.status === 'succeeded')
+    const typical = newest && typicalRun(newest, all)
+    return typical ? took(typical * 1000) : '–'
+  }
+  const columns: [Column<Pipeline>, ...Array<Column<Pipeline>>] = [
+    {
+      title: 'Pipeline',
+      grow: 2,
+      cell: (pipeline) => (
+        <Lines sub={triggers(pipeline, sendsEvents(props.app))}>
+          {pipeline.name}
+        </Lines>
+      ),
+      sort: (a, b) => a.name.localeCompare(b.name),
+    },
+    {
+      title: 'Status',
+      cell: (pipeline) => (
+        <Show
+          when={trouble(pipeline)}
+          fallback={
+            <Badge
+              is={pipeline.enabled ? 'ok' : 'wait'}
+              text={pipeline.enabled ? 'Enabled' : 'Off'}
+            />
+          }
+        >
+          {(what) => (
+            <Lines sub={what()}>
+              <Badge is="bad" text="Needs a fix" />
+            </Lines>
+          )}
+        </Show>
+      ),
+    },
+    {
+      title: 'Last build',
+      keep: true,
+      cell: (pipeline) => {
+        const newest = runsOf(pipeline)[0]
+        return newest ? (
+          <Lines sub={`#${newest.build_number} · ${since(newest.created_at)}`}>
+            <Badge is={listState(newest)} text={statusWord(newest)} />
+          </Lines>
+        ) : (
+          '–'
+        )
+      },
+    },
+    { title: 'Usually takes', cell: usually },
+    {
+      title: 'Last runs',
+      grow: 2,
+      cell: (pipeline) => (
+        <Strip
+          label={runsLine(runsOf(pipeline))}
+          marks={runMarks(runsOf(pipeline), nowSeconds())}
+        />
+      ),
+    },
+  ]
   return (
     <Show
       when={props.pipelines.length > 0}
       fallback={<Empty title="No pipelines yet" action={props.add} />}
     >
-      <Section title="Pipelines" action={props.add}>
-        <For each={props.pipelines} keyed={(pipeline) => pipeline.id}>
-          {(pipeline) => (
-            <PipelineRow
-              pipeline={pipeline()}
-              sendsEvents={sendsEvents(props.app)}
-              runs={runs().get(pipeline().id) ?? []}
-            />
-          )}
-        </For>
+      <Section title="Pipelines" action={props.add} bare>
+        <Table
+          label="Pipelines"
+          columns={columns}
+          items={props.pipelines}
+          id={(pipeline) => pipeline.id}
+          href={(pipeline) => links.pipeline(pipeline.project_id, pipeline.id)}
+        />
       </Section>
     </Show>
   )

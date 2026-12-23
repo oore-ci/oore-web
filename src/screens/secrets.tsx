@@ -71,7 +71,7 @@ export function Secrets(props: {
   return (
     <Section
       title="Secrets"
-      action={{ verb: 'Add secret', onAct: () => open('') }}
+      action={{ verb: 'Add secret', icon: 'plus', onAct: () => open('') }}
     >
       <Show when={actions.listed.isSuccess && secrets().length === 0}>
         <Empty title="No secrets yet" />

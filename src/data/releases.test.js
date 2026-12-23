@@ -40,7 +40,7 @@ describe('releases in words', () => {
   test('version and destination', () => {
     expect(versionLabel(release({}))).toBe('2.5.0 (143)')
     expect(versionLabel({ version_name: null })).toBe('Unversioned')
-    expect(destination(release({}))).toBe('Google Play · production')
+    expect(destination(release({}))).toBe('Google Play · Production')
     expect(destination({ store: 'app_store', track: 'Beta' })).toBe(
       'TestFlight · Beta',
     )

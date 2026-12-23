@@ -12,6 +12,7 @@ const PARTS = [
   'ActButton', // a button that is an Act, where a row has more than one
   'Button',
   'Callout', // why a build failed, over its tabs
+  'Chart', // days side by side, with their scale
   'Columns', // two of them, side by side
   'Empty',
   'Faces',
@@ -54,7 +55,7 @@ const VALUES = [
   'Turn',
   'Values',
 ]
-const HELPERS = ['Pending', 'coverLook', 'took']
+const HELPERS = ['Pending', 'coverLook', 'scaleTop', 'took']
 
 test('the kit exports exactly its parts, values and helpers', () => {
   const exported = [...read('./index.ts').matchAll(/export \{([^}]*)\}/g)]

@@ -3,7 +3,7 @@
 import type { JSX } from '@solidjs/web'
 import { children, For, Show } from 'solid-js'
 import { ActButton, type Act } from './button'
-import { State, type StateName } from './state'
+import { Badge, State, type StateName } from './state'
 
 /** Two columns on a wide panel, one under the other on a narrow one. */
 export function Columns(props: { side: JSX.Element; children: JSX.Element }) {
@@ -20,6 +20,8 @@ export interface Stat {
   value: string
   /** What it is out of, or how it compares: "12 more than before". */
   note?: string
+  /** How it moved, on the colour of whether that is good. */
+  turn?: { is: StateName; text: string }
 }
 
 /** A few numbers beside each other, each on a card. */
@@ -30,8 +32,13 @@ export function Stats(props: { of: ReadonlyArray<Stat> }) {
         {(stat) => (
           <div class="stat">
             <span>{stat().title}</span>
+            <Show when={stat().turn}>
+              {(turn) => <Badge is={turn().is} text={turn().text} />}
+            </Show>
             <b>{stat().value}</b>
-            <span class="m">{stat().note}</span>
+            <Show when={stat().note}>
+              <span class="m">{stat().note}</span>
+            </Show>
           </div>
         )}
       </For>

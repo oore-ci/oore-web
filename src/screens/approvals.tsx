@@ -52,19 +52,21 @@ export default function Approvals() {
                   meta={`${asker(request())} · asked ${since(request().created_at)}`}
                   href={links.approval(request().id)}
                 >
-                  <Button
-                    pending={pending()}
-                    onClick={() => void decision.settle(request(), false)}
-                  >
-                    Deny
-                  </Button>
-                  <Button
-                    primary
-                    pending={pending()}
-                    onClick={() => void decision.settle(request(), true)}
-                  >
-                    Approve
-                  </Button>
+                  <Show when={request().can_decide}>
+                    <Button
+                      pending={pending()}
+                      onClick={() => void decision.settle(request(), false)}
+                    >
+                      Deny
+                    </Button>
+                    <Button
+                      primary
+                      pending={pending()}
+                      onClick={() => void decision.settle(request(), true)}
+                    >
+                      Approve
+                    </Button>
+                  </Show>
                 </Row>
               )
             }}

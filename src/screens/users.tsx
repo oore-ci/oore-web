@@ -2,7 +2,7 @@
 import type { User, UserRole } from '@oore/client/models'
 import { listProjectsOptions, listUsersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
 import { scoped, when } from '../data/cache'
@@ -19,6 +19,7 @@ import {
   emailsIn,
   GIVEN_ROLES,
   givenRole,
+  isService,
   notEmail,
   split,
   userRole,
@@ -26,7 +27,18 @@ import {
   userName,
   userStanding,
 } from '../data/users'
-import { Field, Menu, Page, Row, Section, Sheet, useOverlays } from '../kit'
+import { since } from '../data/time'
+import {
+  Badge,
+  Chip,
+  Field,
+  Lines,
+  Page,
+  Sheet,
+  Table,
+  useOverlays,
+  type Column,
+} from '../kit'
 import { useSheetDraft } from './screen-helpers'
 import { useUserMenu } from './user-acts'
 
@@ -48,7 +60,10 @@ export default function Users() {
   const listed = useQuery(() =>
     scoped(listUsersOptions({ client: client(), query: { limit: MOST } })),
   )
-  const sorted = createMemo(() => split(listed.data?.users ?? []))
+  const everyone = createMemo(() => {
+    const { people, services } = split(listed.data?.users ?? [])
+    return [...people, ...services]
+  })
   const granting = useMembershipActions()
   const sheet = useSheetDraft<Adding>(
     actions.invite,
@@ -67,31 +82,46 @@ export default function Users() {
       sheet.isOpen(),
     ),
   )
-  /** "Developer, 3 apps". Owners and admins are in all of them. */
-  const place = (user: User) =>
-    [
-      userStanding(user),
-      userRole(user),
-      needsApps(user.role)
-        ? reach(user, memberships.isSuccess ? answer(memberships) : undefined)
-        : undefined,
-    ]
-      .filter(Boolean)
-      .join(', ')
-  const account = (user: () => User) => {
-    const items = createMemo(() => menu(user()))
-    return (
-      <Row
-        face={userName(user())}
-        title={userName(user())}
-        meta={userEmail(user())}
-        href={links.user(user().id)}
-        end={{ text: place(user()) }}
-      >
-        <Menu label={`Actions for ${userName(user())}`} items={items()} />
-      </Row>
-    )
-  }
+  const columns: [Column<User>, ...Array<Column<User>>] = [
+    {
+      title: 'User',
+      grow: 2,
+      cell: (user) => (
+        <Lines sub={isService(user) ? 'Service account' : userEmail(user)}>
+          {userName(user)}
+        </Lines>
+      ),
+      sort: (a, b) => userName(a).localeCompare(userName(b)),
+    },
+    {
+      title: 'Role',
+      keep: true,
+      cell: (user) => <Chip>{userRole(user)}</Chip>,
+      sort: (a, b) => userRole(a).localeCompare(userRole(b)),
+    },
+    {
+      title: 'Apps',
+      // Owners and admins are in all of them.
+      cell: (user) =>
+        needsApps(user.role)
+          ? reach(user, memberships.isSuccess ? answer(memberships) : undefined)
+          : 'Every app',
+    },
+    {
+      title: 'Status',
+      cell: (user) => (
+        <Badge
+          is={user.status === 'disabled' ? 'bad' : 'none'}
+          text={userStanding(user) ?? 'Active'}
+        />
+      ),
+    },
+    {
+      title: 'Joined',
+      cell: (user) => since(user.created_at),
+      sort: (a, b) => a.created_at - b.created_at,
+    },
+  ]
 
   const add = async () => {
     const now = adding()
@@ -138,26 +168,31 @@ export default function Users() {
   return (
     <Page
       title="Users"
-      action={{ verb: 'Invite person', onAct: () => open('person') }}
+      action={{
+        verb: 'Invite user',
+        icon: 'plus',
+        onAct: () => open('person'),
+      }}
+      menu={[{ title: 'Add service account', onAct: () => open('service') }]}
     >
-      <Section title="People" count={sorted().people.length}>
-        <For each={sorted().people} keyed={(user) => user.id}>
-          {account}
-        </For>
-      </Section>
-      <Section
-        title="Service accounts"
-        count={sorted().services.length}
-        action={{ verb: 'Add service account', onAct: () => open('service') }}
-      >
-        <For each={sorted().services} keyed={(user) => user.id}>
-          {account}
-        </For>
-      </Section>
+      <Table
+        label="Users"
+        columns={columns}
+        items={everyone()}
+        id={(user) => user.id}
+        face={userName}
+        href={(user) => links.user(user.id)}
+        menu={menu}
+        find={{
+          label: 'Search users',
+          text: (user) => `${userName(user)} ${user.email} ${userRole(user)}`,
+        }}
+        total={everyone().length}
+      />
       <Sheet
         open={sheet.isOpen()}
         title={
-          adding()?.what === 'service' ? 'Add service account' : 'Invite person'
+          adding()?.what === 'service' ? 'Add service account' : 'Invite user'
         }
         verb={adding()?.what === 'service' ? 'Add' : 'Invite'}
         pending={sending().isPending}

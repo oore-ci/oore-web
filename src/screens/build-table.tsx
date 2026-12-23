@@ -85,6 +85,7 @@ export function BuildTable(props: {
         : [
             {
               title: 'App',
+              keep: true,
               cell: (build) => (
                 <Lines sub={lane(build)}>
                   {build.context?.project_name ?? 'App'}
