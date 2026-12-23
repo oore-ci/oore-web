@@ -193,7 +193,7 @@ export function Shell(props: { children: JSX.Element }) {
         >
           <div class="stage">
             <Failing value={Failed}>
-              <Loading fallback={<Pending />}>
+              <Loading fallback={<Pending path={location.pathname} />}>
                 <Show when={!barred()} fallback={<Barred />}>
                   {props.children}
                 </Show>
@@ -333,16 +333,12 @@ function Side(props: { user?: User; shut: boolean }) {
 /** The places a phone has under the thumb; the rest are behind "More". */
 const TABS = new Set(['/', '/apps', '/builds', '/releases'])
 
-const ACCOUNT: Place = { title: 'Account', href: '/account' }
-
 function TabBar() {
   const role = createMemo(() => session().role)
   const places = createMemo(() => placesFor(role()))
-  const rest = createMemo(() => [
-    ...places().filter((place) => !TABS.has(place.href)),
-    ACCOUNT,
-    ...settingsFor(role()),
-  ])
+  const rest = createMemo(() =>
+    places().filter((place) => !TABS.has(place.href)),
+  )
   return (
     <nav class="tabbar" aria-label="Main">
       <For
@@ -352,7 +348,7 @@ function TabBar() {
         {(place) => <PlaceLink place={place()} />}
       </For>
       <Loading>
-        <PlacesMenu title="More" icon="more" places={rest()} />
+        <PlacesMenu places={rest()} />
       </Loading>
     </nav>
   )
