@@ -38,6 +38,9 @@ export const putOnScreen = (read: () => OnScreen): void => {
   setPage(() => read)
 }
 
+/** How old the page is, when it could not be refreshed: "As of 14:05". */
+export const [asOf, setAsOf] = createSignal<string>()
+
 /** "62% · #142 · FlutterShop · Oore". */
 export function tabTitle(page: OnScreen | undefined): string {
   return [

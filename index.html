@@ -71,15 +71,29 @@
     <script>
       // A page opened before a deploy can ask for script and style files the
       // deploy removed. Reload once to pick up the new files, and say what
-      // happened if that does not help.
+      // happened if that does not help. A page that is open is not given up
+      // for a server that is away: it reloads only once the server answers.
       function ooreRecoverFromLoadFailure() {
+        var open = document.getElementById('app')
+        if (!open || !open.firstChild) {
+          ooreReloadOnce()
+          return
+        }
+        fetch('/', { cache: 'no-store' }).then(
+          function (answer) {
+            if (answer.ok) ooreReloadOnce()
+          },
+          function () {},
+        )
+      }
+      function ooreReloadOnce() {
         var key = 'oore_load_failure_reload_at'
         try {
           var last = Number(sessionStorage.getItem(key)) || 0
           if (Date.now() - last > 10000) {
             sessionStorage.setItem(key, String(Date.now()))
             location.reload()
-            return true
+            return
           }
         } catch {
           // Without session storage a reload could loop, so show the message.
@@ -103,7 +117,6 @@
           failure.append(message, button)
           app.append(failure)
         }
-        return false
       }
       addEventListener(
         'error',
@@ -119,11 +132,8 @@
         },
         true,
       )
-      // A page of the app that fails to download: reload once, otherwise let
-      // the app show its own error.
-      addEventListener('vite:preloadError', function (event) {
-        if (ooreRecoverFromLoadFailure()) event.preventDefault()
-      })
+      // A page of the app that fails to download. The app says so meanwhile.
+      addEventListener('vite:preloadError', ooreRecoverFromLoadFailure)
     </script>
     <style>
       html {

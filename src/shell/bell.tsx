@@ -2,8 +2,9 @@
 // never disagree.
 import { Popover, PopoverContent, PopoverTrigger } from '@ui-sdk/solid/popover'
 import { createMemo, createSignal, For, Show } from 'solid-js'
+import { BESIDE } from '../data/as-of'
 import { since } from '../data/time'
-import { useNeeds } from '../data/use-needs'
+import { homeQueries, useNeeds } from '../data/use-needs'
 import { Icon } from '../kit/icon'
 import { State } from '../kit/state'
 
@@ -11,7 +12,7 @@ const MOST = 8
 
 export default function Bell() {
   const [open, setOpen] = createSignal(false)
-  const needs = useNeeds()
+  const needs = useNeeds(homeQueries(true, BESIDE))
   const tone = createMemo(() =>
     needs().some((need) => need.is === 'bad')
       ? 'bad'

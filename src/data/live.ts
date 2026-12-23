@@ -15,7 +15,10 @@ import {
   tagsForLiveEvent,
 } from './live-events'
 import { look } from './look'
+import { doubt } from './reach'
 import { endSession, session } from './session'
+
+const RESTART_MS = 1500
 
 const [connected, setConnected] = createSignal(false)
 
@@ -96,6 +99,8 @@ export function followLiveEvents(): () => void {
       endSession(sessionToken)
       return
     }
+    // It may be a restart, which is over in a moment.
+    setTimeout(() => void doubt(), RESTART_MS)
     retryTimer = setTimeout(() => void connect(), reconnectDelay(attempt))
   }
 

@@ -125,7 +125,7 @@ function keepPlaces() {
   return { land, stop: () => quit.abort() }
 }
 
-export default function Scroll() {
+export function useScroll(): void {
   const location = useLocation()
   let places: ReturnType<typeof keepPlaces> | undefined
   // Back and Forward leave by a number of entries, a link to an address.
@@ -145,5 +145,4 @@ export default function Scroll() {
     },
     { defer: true },
   )
-  return undefined
 }

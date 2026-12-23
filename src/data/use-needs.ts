@@ -16,6 +16,7 @@ import {
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo } from 'solid-js'
 import { answer } from './answer'
+import type { Beside } from './as-of'
 import { cache, optional, scoped, when } from './cache'
 import { client } from './client'
 import { dismissed } from './dismissed'
@@ -80,13 +81,17 @@ export function useEveryRelease() {
   )
 }
 
-/** What Home itself lists. "Needs attention" reads the same answers. */
-export function homeQueries(includeRunners = true) {
+/**
+ * What Home itself lists. "Needs attention" reads the same answers. The
+ * sidebar and the bell pass `BESIDE`, as they stand on every page.
+ */
+export function homeQueries(includeRunners = true, meta?: Beside) {
   const role = () => session().role
   const seesRunners = () => includeRunners && can(role(), 'runners:read')
-  const builds = useQuery(() =>
-    scoped(listBuildsOptions({ client: client(), query: { limit: 50 } })),
-  )
+  const builds = useQuery(() => ({
+    ...scoped(listBuildsOptions({ client: client(), query: { limit: 50 } })),
+    meta,
+  }))
   const insights = useQuery(() =>
     optional(
       getBuildInsightsOptions({
@@ -95,9 +100,10 @@ export function homeQueries(includeRunners = true) {
       }),
     ),
   )
-  const projects = useQuery(() =>
-    scoped(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-  )
+  const projects = useQuery(() => ({
+    ...scoped(listProjectsOptions({ client: client(), query: { limit: 100 } })),
+    meta,
+  }))
   const runners = useQuery(() =>
     when(
       optional(listRunnersOptions({ client: client(), query: { limit: 1 } })),

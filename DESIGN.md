@@ -17,13 +17,24 @@ people to learn the product again has to be worth more than that.
   of the two widths keeps its own choice.
 - The bar over the panel holds the way here, the bell and Quick open.
 - A page is a title with what can be done, a line of facts under it, then
-  tabs or sections. It stops at 1280 wide.
+  tabs or sections. It stops at 1280 wide. The facts stand 8 under the title
+  and the work 24 under the head, on every page.
+- What a page shows before its first answer has the shape of what comes, in
+  its place: a table, a form or cards (`kit/pending.tsx`).
+- A new page takes the focus to its heading, which is how a screen reader
+  says where it is; a tab or a filter does not. The first stop of the Tab key
+  is the way past the sidebar.
+- When the daemon is away one line says so over every page, and what is on
+  screen says how old it is: "As of 14:05". It is asked for again until it
+  answers; then every page is right by itself (`data/reach.ts`). The browser's
+  own words, "Failed to fetch", are never shown (`shell/failure.ts`).
 - The panel is what scrolls. A new page starts at its top; Back, Forward and a
   reload return to where it was left (`shell/scroll.tsx`). A tab or a filter
   does not move it.
 - A build and a pipeline have a second column of details. It moves under the
   first on a narrow panel.
-- Under 800 the sidebar is a bar of five places at the foot.
+- Under 800 the sidebar is a bar of five places at the foot. "More" has the
+  rest, in the sidebar's groups.
 
 ## The rules
 
@@ -72,7 +83,9 @@ people to learn the product again has to be worth more than that.
 12. Every action is in the command bar. It reads them from the open Page, so a
     screen does nothing for it. A key never does what no visible control
     does, and single keys are off inside a field.
-13. The tab names the screen: thing, app, Oore. The Page part writes it.
+13. The tab names the screen: thing, app, Oore. The Page part writes it. A
+    thing that belongs to an app passes its `app`, and the way to it goes
+    through that app: "NativePayments > Builds > #46".
 
 ## Building a screen
 
@@ -94,7 +107,8 @@ people to learn the product again has to be worth more than that.
   (`src/data/people.ts`). Who may not do a thing does not see its button, and
   a page that is not for a role says so in one line (`shell/failed.tsx`).
 - A form refuses beside the field that is wrong, and keeps what was typed. It
-  asks before it throws that away.
+  asks before it throws that away. On a page that is `unsaved`, or
+  `useUnsaved` in a tab; leaving the tab asks as well.
 - What an action did is one line at the foot of the window. It names the thing.
 - A store release is red when it is stopped or refused, amber when a person
   holds it, green when it is live (`kit/track.tsx`).

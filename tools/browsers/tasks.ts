@@ -132,6 +132,26 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Skip the sidebar, and start each page at its heading',
+    path: '/apps',
+    act: async (page) => {
+      const heading = (name: string) =>
+        page.waitForFunction(
+          (wanted) =>
+            document.activeElement?.matches('.stage h1') === true &&
+            document.activeElement.textContent === wanted,
+          name,
+        )
+      const skip = page.getByRole('link', { name: 'Skip to page' })
+      await skip.focus()
+      await page.keyboard.press('Enter')
+      await heading('Apps')
+      await page.locator('a[href="/builds"]').first().click()
+      await page.waitForURL('**/builds')
+      await heading('Builds')
+    },
+  },
+  {
     name: 'Shut the sidebar to its icons and open it',
     path: '/apps',
     act: async (page) => {

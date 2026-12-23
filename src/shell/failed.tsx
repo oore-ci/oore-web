@@ -2,55 +2,94 @@
 // there, it is not for this person, or its answer did not come.
 import { isOoreApiError } from '@oore/client/client'
 import { useLocation } from '@solidjs/router'
+import { createEffect, onSettled } from 'solid-js'
 import { cache } from '../data/cache'
 import { links } from '../data/links'
+import { away } from '../data/reach'
+import { session } from '../data/session'
+import type { Act } from '../kit/button'
+import { putOnScreen } from '../kit/on-screen'
 import { Empty } from '../kit/section'
+import { failure, NOT_YOURS } from './failure'
 
-const FORBIDDEN = 403
-
-/** A person who may not see a page is told so before it is asked for. */
-export const NOT_YOURS = 'This page is for people who run Oore'
+/** It has a name like any page: in the tab, in the way here and over it. */
+function Told(props: { title: string; says: string; action: Act }) {
+  onSettled(() =>
+    putOnScreen(() => ({
+      name: props.title,
+      title: props.title,
+      thing: false,
+      acts: () => [],
+    })),
+  )
+  return (
+    <div class="page">
+      <header class="lede">
+        <h1 tabindex="-1">{props.title}</h1>
+      </header>
+      <Empty title={props.says} action={props.action} />
+    </div>
+  )
+}
 
 export function Failed(props: { cause: unknown; onRetry?: () => void }) {
   const location = useLocation()
-  /** The daemon answered and said no; asking again changes nothing. */
-  const refused = () =>
-    isOoreApiError(props.cause) &&
-    props.cause.status >= 400 &&
-    props.cause.status < 500
-  const why = () => {
+  const what = () => {
     const { cause } = props
-    if (isOoreApiError(cause) && cause.status === FORBIDDEN) return NOT_YOURS
-    return cause instanceof Error
-      ? // The daemon calls an app a project.
-        cause.message.replace(/^Project\b/, 'App')
-      : 'This page did not load'
+    return failure(
+      cause instanceof Error ? cause.message : '',
+      isOoreApiError(cause) ? cause.status : undefined,
+      location.pathname,
+      session().role,
+    )
   }
+  // What a developer needs of it, as the page does not say it.
+  onSettled(() => {
+    if (!isOoreApiError(props.cause)) console.error(props.cause)
+  })
   const retry = () => {
+    // The page's own code did not come: after an update it has a new name.
+    if (what().code) {
+      window.location.reload()
+      return
+    }
     // Failed answers go back to "not asked yet", so the retry asks again.
     void cache.resetQueries({
       predicate: (query) => query.state.status === 'error',
     })
     props.onRetry?.()
   }
+  // It may have been missed while the server was away and be there by now.
+  // The page itself reloads for that, once the server answers (index.html).
+  onSettled(() => {
+    if (what().code) dispatchEvent(new Event('vite:preloadError'))
+  })
+  // Nobody has to press anything once the daemon is back.
+  let gone = false
+  createEffect(away, (now) => {
+    if (gone && !now) retry()
+    gone = now
+  })
   return (
-    <div class="page">
-      <Empty
-        title={why()}
-        action={
-          refused()
-            ? { verb: 'Go back', href: links.listOf(location.pathname) }
-            : { verb: 'Try again', onAct: retry }
-        }
-      />
-    </div>
+    <Told
+      title={what().title}
+      says={what().says}
+      action={
+        what().refused
+          ? { verb: 'Go back', href: links.listOf(location.pathname) }
+          : { verb: 'Try again', onAct: retry }
+      }
+    />
   )
 }
 
-export default function Barred() {
+export function Barred() {
+  const location = useLocation()
   return (
-    <div class="page">
-      <Empty title={NOT_YOURS} action={{ verb: 'Go back', href: '/' }} />
-    </div>
+    <Told
+      title={failure('', undefined, location.pathname, session().role).title}
+      says={NOT_YOURS}
+      action={{ verb: 'Go home', href: '/' }}
+    />
   )
 }

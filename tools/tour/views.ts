@@ -210,6 +210,21 @@ export const VIEWS: Array<View> = [
     size: 'phone',
   },
   {
+    name: 'More places on a phone',
+    note: 'In the groups the sidebar has',
+    path: '/settings/runners',
+    size: 'phone',
+    act: async (page) => {
+      await page.locator('.tabbar .btn').click()
+    },
+    shows: '[role=menuitem]',
+  },
+  {
+    name: 'A build that is not there',
+    note: 'Its name, and the way back',
+    path: '/builds/nowhere',
+  },
+  {
     name: 'App on a phone',
     note: 'The facts in a few lines, then what needs you',
     path: FLUTTER_SHOP,

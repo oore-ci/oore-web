@@ -1,7 +1,6 @@
 // The frame every screen sits in: the sidebar on the left, the panel with its
 // bar beside it, tabs at the foot of a phone, and over the page the one Notice
 // for a state that blocks the app.
-import { isOoreApiError } from '@oore/client/client'
 import type { User, UserRole } from '@oore/client/models'
 import { getMeOptions } from '@oore/client/solid-query'
 import { useIsRouting, useLocation } from '@solidjs/router'
@@ -22,8 +21,7 @@ import { look, setLook } from '../data/look'
 import { isTester } from '../data/permissions'
 import { useNarrow, useSmall } from '../data/narrow'
 import { session } from '../data/session'
-import { signInHref, standsAlone } from '../data/opening'
-import type { Blocker } from '../kit/notice'
+import { standsAlone } from '../data/opening'
 import { Failing } from '../kit/failing'
 import { onScreen, tabTitle } from '../kit/on-screen'
 import { Pending } from '../kit/pending'
@@ -46,24 +44,14 @@ const Crumbs = lazy(() => import('./crumbs'))
 const Oores = lazy(() => import('./oores'))
 const Person = lazy(() => import('./person'))
 const SideToggle = lazy(() => import('./side-toggle'))
-const Scroll = lazy(() => import('./scroll'))
-const RoutingProgress = lazy(() => import('./routing-progress'))
-const Failed = lazy(() =>
-  import('./failed').then((module) => ({ default: module.Failed })),
-)
+const Frame = lazy(() => import('./frame'))
+const Blocked = lazy(() => import('./frame'), { export: 'Blocked' })
+const RoutingProgress = lazy(() => import('./frame'), {
+  export: 'RoutingProgress',
+})
+const Failed = lazy(() => import('./frame'), { export: 'Failed' })
 const SettingsGroup = lazy(() => import('./settings-group'))
-const Barred = lazy(() => import('./failed'))
-const Notice = lazy(() =>
-  import('../kit/notice').then((module) => ({ default: module.Notice })),
-)
-
-/** Answers a proxy gives when the daemon behind it is not there. */
-const GATEWAY_ERRORS = new Set([502, 503, 504])
-
-function isUnreachable(cause: unknown): boolean {
-  if (!isOoreApiError(cause)) return true
-  return GATEWAY_ERRORS.has(cause.status)
-}
+const Barred = lazy(() => import('./frame'), { export: 'Barred' })
 
 export function Shell(props: { children: JSX.Element }) {
   const me = useQuery(() => scoped(getMeOptions({ client: client() })))
@@ -112,35 +100,6 @@ export function Shell(props: { children: JSX.Element }) {
     }
   })
 
-  const blocker = (): Blocker | undefined => {
-    if (!session().token) {
-      return {
-        is: 'need',
-        title: 'Signed out',
-        action: {
-          verb: 'Sign in',
-          href: signInHref(
-            `${location.pathname}${location.search}`,
-            window.location.origin,
-          ),
-        },
-      }
-    }
-    // Any other error status still means the daemon answered.
-    if (me.isError && isUnreachable(me.error)) {
-      return {
-        is: 'bad',
-        title: `Can't reach ${new URL(session().instance.baseUrl).host}`,
-        action: {
-          verb: 'Try now',
-          pending: me.isFetching,
-          onAct: () => void me.refetch(),
-        },
-      }
-    }
-    return undefined
-  }
-
   const framed = () => !alone() && !wall()
   return (
     <div
@@ -149,6 +108,9 @@ export function Shell(props: { children: JSX.Element }) {
         { alone: alone(), wall: wall(), shut: framed() && shut() },
       ]}
     >
+      <Loading>
+        <Frame />
+      </Loading>
       <Show
         when={framed()}
         fallback={
@@ -167,9 +129,6 @@ export function Shell(props: { children: JSX.Element }) {
       </Show>
       <main class="main">
         <Loading>
-          <Scroll />
-        </Loading>
-        <Loading>
           <Show when={routing()}>
             <RoutingProgress />
           </Show>
@@ -177,21 +136,19 @@ export function Shell(props: { children: JSX.Element }) {
         <Show when={framed()}>
           <TopBar narrow={narrow()} shut={shut()} onTurn={turn} />
         </Show>
-        <Show when={!alone() && blocker()}>
-          {(now) => (
-            <Loading>
-              <Notice blocker={now()} />
-            </Loading>
-          )}
-        </Show>
-        <Errored
-          fallback={(cause, reset) => (
-            <Loading>
-              <Failed cause={cause()} onRetry={reset} />
-            </Loading>
-          )}
-        >
-          <div class="stage">
+        <Loading>
+          <Show when={!alone()}>
+            <Blocked />
+          </Show>
+        </Loading>
+        <div class="stage">
+          <Errored
+            fallback={(cause, reset) => (
+              <Loading>
+                <Failed cause={cause()} onRetry={reset} />
+              </Loading>
+            )}
+          >
             <Failing value={Failed}>
               <Loading fallback={<Pending path={location.pathname} />}>
                 <Show when={!barred()} fallback={<Barred />}>
@@ -199,8 +156,8 @@ export function Shell(props: { children: JSX.Element }) {
                 </Show>
               </Loading>
             </Failing>
-          </div>
-        </Errored>
+          </Errored>
+        </div>
       </main>
       <Show when={narrow() && framed()}>
         <TabBar />

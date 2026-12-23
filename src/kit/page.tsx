@@ -24,7 +24,7 @@ import { Icon } from './icon'
 import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
 import { useOverlays } from './overlays'
-import { putOnScreen, type OnScreen, type PageAct } from './on-screen'
+import { asOf, putOnScreen, type OnScreen, type PageAct } from './on-screen'
 import { Unsaving, type Keeper, type Unsaved } from './unsaved'
 
 export interface Crumb {
@@ -203,10 +203,19 @@ export function Page(props: {
       if (yes) leaving.retry(true)
     })
   })
+  let heading: HTMLHeadingElement | undefined
+  let typed = false
   createEffect(
     () => unsaved() !== undefined,
     (dirty) => {
-      if (!dirty) return undefined
+      if (!dirty) {
+        // The bar that was pressed is gone, and the focus with it.
+        if (typed && document.activeElement === document.body) {
+          heading?.focus({ preventScroll: true })
+        }
+        return undefined
+      }
+      typed = true
       const stay = (event: BeforeUnloadEvent) => event.preventDefault()
       addEventListener('beforeunload', stay)
       return () => removeEventListener('beforeunload', stay)
@@ -215,7 +224,11 @@ export function Page(props: {
   const facts = () => (props.facts?.length ? props.facts : undefined)
   const side = children(() => props.side)
   const sided = () => side.toArray().some(Boolean) || facts() !== undefined
-  const meta = () => props.meta?.split(' · ')
+  /** The facts, and how old they are when they could not be refreshed. */
+  const meta = () => {
+    const known = [...(props.meta?.split(' · ') ?? []), asOf()].filter(Boolean)
+    return known.length > 0 ? known : undefined
+  }
   const acting = () =>
     props.beside?.prev ??
     props.beside?.next ??
@@ -225,7 +238,15 @@ export function Page(props: {
   return (
     <div class="page">
       <header class="lede">
-        <h1>{props.title}</h1>
+        {/* A new page takes the focus here, and so does what was saved. */}
+        <h1
+          ref={(element) => {
+            heading = element
+          }}
+          tabindex="-1"
+        >
+          {props.title}
+        </h1>
         <Show when={props.why}>
           <p>{props.why}</p>
         </Show>
