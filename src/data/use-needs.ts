@@ -172,7 +172,7 @@ export function useNeeds(
  * waits for them; hundreds take their time, and it is drawn without.
  */
 const SOON_APPS = 50
-const PATIENCE_MS = 3000
+const PATIENCE_MS = 1000
 const SHORT_PATIENCE_MS = 700
 
 /**
