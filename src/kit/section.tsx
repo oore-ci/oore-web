@@ -95,7 +95,7 @@ export function Group(props: {
   return (
     <div class="group" role="group" aria-label={props.title}>
       <div class="group-head">
-        <h3>{props.title}</h3>
+        <h2>{props.title}</h2>
         <Show when={props.meta}>
           <span>{props.meta}</span>
         </Show>

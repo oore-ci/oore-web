@@ -162,7 +162,7 @@ export function Strip(props: {
         <a
           href={(mark() ?? newest())?.href}
           // A drawing that leads nowhere is a picture, not half a link.
-          role={props.wide || newest() ? undefined : 'img'}
+          role={newest() ? undefined : 'img'}
           tabindex={props.wide ? 0 : -1}
           aria-label={mark()?.title ?? props.label}
           title={props.wide ? undefined : (mark()?.title ?? props.label)}
