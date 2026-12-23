@@ -204,6 +204,27 @@ export const VIEWS: Array<View> = [
     shows: '[role=dialog]',
   },
   {
+    name: 'Command bar, a letter off',
+    note: 'A name typed wrong is still found, and the words can be looked for in every build',
+    path: '/',
+    act: find('flutershop'),
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Run build, one pipeline',
+    note: 'Nothing to choose, so the sheet opens at once',
+    path: '/?demoScenario=solo',
+    act: click('Run build'),
+    shows: '.drawer',
+  },
+  {
+    name: 'Run build, 300 apps',
+    note: 'Followed apps first, then the ones built last; every app by name',
+    path: '/?demoScenario=portfolio',
+    act: click('Run build'),
+    shows: '[role=dialog]',
+  },
+  {
     name: 'Keyboard shortcuts',
     note: 'Press ? anywhere; every key can be turned off in Account',
     path: '/',

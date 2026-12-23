@@ -103,6 +103,30 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Start two things from the command bar',
+    path: '/',
+    act: async (page) => {
+      const start = async (words: string, sheet: string) => {
+        await page.keyboard.press('ControlOrMeta+k')
+        await page.locator('[role=dialog] input').first().waitFor()
+        await page.keyboard.type(words, { delay: 20 })
+        await page.getByRole('option').first().waitFor()
+        await page.keyboard.press('Enter')
+        await page.getByRole('dialog', { name: sheet }).waitFor()
+        await page.keyboard.press('Escape')
+        await page
+          .getByRole('dialog', { name: sheet })
+          .waitFor({ state: 'detached' })
+      }
+      await start('add secret', 'Add secret')
+      await start('invite', 'Invite user')
+      // The page is free again: a sheet that opened twice kept it shut.
+      await page.locator('.page [inert], .topbar[inert]').waitFor({
+        state: 'detached',
+      })
+    },
+  },
+  {
     name: 'Run a build',
     path: '/apps/proj-demo-001/pipelines/pipe-demo-001',
     act: async (page) => {

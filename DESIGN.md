@@ -81,8 +81,12 @@ people to learn the product again has to be worth more than that.
     attention", recolour a state or reorder a screen. Preferences live in the
     browser (`src/data/look.ts`, `src/data/pins.ts`, `src/data/covers.ts`).
 12. Every action is in the command bar. It reads them from the open Page, so a
-    screen does nothing for it. A key never does what no visible control
-    does, and single keys are off inside a field.
+    screen does nothing for it. What starts elsewhere ("Invite user") is a
+    verb in `shell/find-places.ts` that opens its page with `?add=1`, and the
+    other words people type for a place stand beside it. It never acts on a
+    release itself, and never ends at "nothing": a name a letter off is found,
+    and the words can be looked for in every build. A key never does what no
+    visible control does, and single keys are off inside a field.
 13. The tab names the screen: thing, app, Oore. The Page part writes it. A
     thing that belongs to an app passes its `app`, and the way to it goes
     through that app: "NativePayments > Builds > #46".
@@ -125,6 +129,8 @@ people to learn the product again has to be worth more than that.
 - Phones: a row is its mark, its words, a short end and one button. Words
   wrap instead of being cut; a drawing, a second button or a long end drops
   under them. A table keeps its name, its state and little else.
+- A code is drawn only where a phone can open it: `PhoneCode`. After Install
+  the row says what the phone does next (`data/phone-code.ts`).
 - People are named, never shown by email, wherever the names may be read
   (`src/data/people.ts`). Who may not do a thing does not see its button, and
   a page that is not for a role says so in one line (`shell/failed.tsx`).

@@ -106,7 +106,14 @@ export function useFind(typed: () => string) {
   const looking = createMemo<boolean>(
     (prev) => prev === true || typed().trim() !== '',
   )
-  const people = useEveryUser(() => looking() && seesEveryApp(session().role))
+  const people = useQuery(() =>
+    when(
+      optional(
+        listUsersOptions({ client: client(), query: { limit: PEOPLE } }),
+      ),
+      looking() && seesEveryApp(session().role),
+    ),
+  )
 
   const [paused, setPaused] = createSignal('')
   createEffect(

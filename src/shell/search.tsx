@@ -6,6 +6,7 @@ import { Button } from '@ui-sdk/solid/button'
 import { useShortcut, useShortcutHint } from '@ui-sdk/solid/shortcuts'
 import {
   createEffect,
+  createMemo,
   createSignal,
   lazy,
   Loading,
@@ -13,7 +14,7 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { asked, openFind } from '../data/find-open'
+import { asked, openFind, type Asked } from '../data/find-open'
 import { followLook, look } from '../data/look'
 import { remember } from '../data/pins'
 import { session } from '../data/session'
@@ -23,6 +24,7 @@ import { listenForKeys } from './keys'
 
 const loadPalette = () => import('./palette')
 const Palette = lazy(loadPalette)
+const RunOne = lazy(() => import('./run-one'))
 const KeysHelp = lazy(() => import('./keys-help'))
 
 export function Search() {
@@ -32,10 +34,15 @@ export function Search() {
   const [open, setOpen] = createSignal(false)
   const [help, setHelp] = createSignal(false)
   const [helped, setHelped] = createSignal(false)
-  createEffect(asked, (ask) => {
-    if (!ask) return
+  const [run, setRun] = createSignal<Asked>()
+  const openBar = () => {
     setWanted(true)
     setOpen(true)
+  }
+  createEffect(asked, (ask) => {
+    if (!ask) return
+    if (ask.runs) setRun(ask)
+    else openBar()
   })
   const find = () => openFind()
   const showKeys = () => {
@@ -62,20 +69,21 @@ export function Search() {
       for (const stop of stops) stop()
     }
   })
-  // The things a person opened, for the top of the command bar.
+  // The things a person opened, for the top of the command bar. A page's app
+  // may be known later than its name.
+  const opened = createMemo(() => {
+    const page = onScreen()
+    if (!page?.thing) return undefined
+    return page.title.includes(page.name)
+      ? page.title
+      : `${page.name} ${page.title}`
+  })
+  const app = createMemo(() => onScreen()?.app)
   createEffect(
-    () => {
-      const page = onScreen()
-      if (!page?.thing) return undefined
-      return page.title.includes(page.name)
-        ? page.title
-        : `${page.name} ${page.title}`
-    },
-    (title) => {
+    () => [opened(), app()] as const,
+    ([title, of]) => {
       if (title === undefined) return
-      untrack(() =>
-        remember({ title, href: location.pathname, of: onScreen()?.app }),
-      )
+      untrack(() => remember({ title, href: location.pathname, of }))
     },
   )
   return (
@@ -102,6 +110,13 @@ export function Search() {
             onKeys={showKeys}
           />
         </Loading>
+      </Show>
+      <Show when={run()}>
+        {(ask) => (
+          <Loading>
+            <RunOne asked={ask()} onMany={openBar} />
+          </Loading>
+        )}
       </Show>
       <Show when={helped()}>
         <Loading>
