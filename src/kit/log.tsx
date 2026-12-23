@@ -394,20 +394,22 @@ export function Log(props: {
 
   let picked = false
   let held = false
-  createEffect(
-    () => (lines().length > 0 ? props.at : undefined),
-    (at) => {
-      if (!at) return
-      // A line somebody just pointed at is where they look already.
-      if (picked) {
-        picked = false
-        return
-      }
-      show(at.line, () => {
-        frame?.closest('.log')?.scrollIntoView({ block: 'nearest' })
-      })
-    },
-  )
+  // A memo, so that a line written meanwhile does not go there again.
+  const due = createMemo(() => {
+    const { at } = props
+    return at && lines().length >= at.line ? at : undefined
+  })
+  createEffect(due, (at) => {
+    if (!at) return
+    // A line somebody just pointed at is where they look already.
+    if (picked) {
+      picked = false
+      return
+    }
+    show(at.line, () => {
+      frame?.closest('.log')?.scrollIntoView({ block: 'nearest' })
+    })
+  })
   // Another log starts where it is worth reading: at its end while it is
   // written, at its first line otherwise.
   createEffect(

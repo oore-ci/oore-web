@@ -49,17 +49,15 @@ export function Steps(props: {
   // On a phone the list is short and scrolls: the open step stays in it. The
   // page itself does not move.
   let list: HTMLDivElement | undefined
-  createEffect(
-    () => shown()?.id,
-    () => {
-      const on = list?.querySelector<HTMLElement>('[aria-pressed="true"]')
-      if (!list || !on) return
-      const box = list.getBoundingClientRect()
-      const at = on.getBoundingClientRect()
-      if (at.top < box.top) list.scrollTop += at.top - box.top - 8
-      if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom + 8
-    },
-  )
+  const shownId = createMemo(() => shown()?.id)
+  createEffect(shownId, () => {
+    const on = list?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!list || !on) return
+    const box = list.getBoundingClientRect()
+    const at = on.getBoundingClientRect()
+    if (at.top < box.top) list.scrollTop += at.top - box.top - 8
+    if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom + 8
+  })
   return (
     <Show when={props.steps.length > 0}>
       <div class="bench">
