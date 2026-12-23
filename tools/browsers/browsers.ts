@@ -65,18 +65,30 @@ async function signedIn(browser: Browser, base: string, size: Size) {
   await page.goto(`${base}/login`)
   await page.getByRole('button', { name: 'Sign in' }).first().click()
   await page.waitForURL((url) => url.pathname !== '/login')
+  await settled(page)
   return page
 }
 
 type Size = (typeof SIZES)[number]
 
-/** Runs `go` and notes what the page complained about while it did. */
+/**
+ * Runs `go` and notes what the page complained about while it did. A page
+ * that is being left has its requests cut short, which WebKit and Firefox
+ * call errors; what it says before the next one stands does not count.
+ */
 async function heard(page: Page, what: string, go: () => Promise<void>) {
   const says = (text: string) => wrong.push(`${what}: ${text}`)
-  const onError = (error: Error) => says(error.message)
-  const onConsole = (message: { type: () => string; text: () => string }) => {
-    if (message.type() === 'error') says(message.text())
+  let stands = false
+  const onStands = () => {
+    stands = true
   }
+  const onError = (error: Error) => {
+    if (stands) says(error.message)
+  }
+  const onConsole = (message: { type: () => string; text: () => string }) => {
+    if (stands && message.type() === 'error') says(message.text())
+  }
+  page.once('domcontentloaded', onStands)
   page.on('pageerror', onError)
   page.on('console', onConsole)
   try {
@@ -84,6 +96,7 @@ async function heard(page: Page, what: string, go: () => Promise<void>) {
   } catch (error) {
     says(error instanceof Error ? error.message.split('\n')[0] : 'failed')
   }
+  page.off('domcontentloaded', onStands)
   page.off('pageerror', onError)
   page.off('console', onConsole)
 }
@@ -99,14 +112,19 @@ async function settled(page: Page) {
   await page.waitForLoadState('networkidle')
 }
 
+/** Firefox gives up a visit when the page before it still had one. */
+async function visit(page: Page, address: string) {
+  await page.goto(address).catch(() => page.goto(address))
+  await page.locator(':is(.page, .list, .empty):visible').first().waitFor()
+  await settled(page)
+}
+
 async function look(browser: Browser, base: string, size: Size) {
   const page = await signedIn(browser, base, size)
   for (const path of PAGES) {
     const what = `${size.width}x${size.height} ${path}`
     await heard(page, what, async () => {
-      await page.goto(base + path)
-      await page.locator(':is(.page, .list, .empty):visible').first().waitFor()
-      await settled(page)
+      await visit(page, base + path)
       for (const it of await page.evaluate(outside)) {
         wrong.push(`${what}: ${it} is outside the window`)
       }
@@ -124,9 +142,7 @@ async function perform(browser: Browser, base: string, size: Size) {
   for (const task of TASKS) {
     const what = `${size.width}x${size.height} ${task.name}`
     await heard(page, what, async () => {
-      await page.goto(base + task.path)
-      await page.locator(':is(.page, .list):visible').first().waitFor()
-      await settled(page)
+      await visit(page, base + task.path)
       await task.act(page)
       await settled(page)
     })

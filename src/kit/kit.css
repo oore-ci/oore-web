@@ -651,9 +651,14 @@
     color: var(--sub);
     font-weight: 500;
   }
-  nav.where > :last-child:not(:first-child) {
+  nav.where > * {
+    flex: 0 6 auto;
+  }
+  nav.where > .cover {
     flex: none;
-    max-width: 60%;
+  }
+  nav.where > :last-child:not(:first-child) {
+    flex-shrink: 1;
   }
   nav.where a:hover {
     color: var(--ink);
@@ -757,7 +762,12 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    min-width: 0;
     margin-left: auto;
+  }
+  .part-head .more > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .part-head a:not(.btn):hover {
     color: var(--ink);
@@ -826,14 +836,6 @@
   }
 
   /* ---- Row */
-  /* A setting's value stays in reach of its name; only the lines run on. */
-  .app:has(.settings)
-    :is(.page:not(:has(.sided)) > .strip, .work .row, .work .part-head) {
-    padding-right: max(var(--pad), calc(100% - 800px));
-  }
-  .app:has(.settings) .work .drawer .row {
-    padding-right: 0;
-  }
   .row {
     --under: var(--canvas);
     position: relative;
@@ -1537,6 +1539,9 @@
   .meter.bad [data-slot='meter-indicator'] {
     background: var(--bad);
   }
+  .meter.part [data-slot='meter-track'] {
+    background: var(--bad);
+  }
   .meter .limited::after {
     content: '';
     position: absolute;
@@ -2221,6 +2226,9 @@
     gap: 4px;
     padding-block: 7px;
   }
+  .drawer .row.set.cks.long > .r {
+    max-height: none;
+  }
   .drawer .row.set > .cell {
     color: var(--sub);
     font-size: 12px;
@@ -2345,10 +2353,10 @@
   }
 
   /* ---- Toasts */
-  /* Under the page's bar: nothing to press is ever behind one. */
+  /* At the foot of the window, where nothing waits to be pressed. */
   [data-slot='toast-region'] {
     position: fixed;
-    top: calc(var(--bar-h) + 10px + env(safe-area-inset-top, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     right: max(16px, env(safe-area-inset-right, 16px));
     z-index: 20;
     width: min(300px, calc(100vw - 32px));
@@ -2358,10 +2366,10 @@
     height: calc(var(--toast-stack-height) + (var(--toast-count) - 1) * 8px);
   }
   [data-slot='toast'] {
-    --y: calc(var(--toast-index) * 8px);
+    --y: calc(var(--toast-index) * -8px);
     position: absolute;
     inset-inline: 0;
-    top: 0;
+    bottom: 0;
     z-index: calc(100 - var(--toast-index));
     overflow: hidden;
     height: var(--toast-height);
@@ -2384,14 +2392,14 @@
     height: var(--toast-front-height);
   }
   [data-slot='toast'][data-expanded] {
-    --y: calc(var(--toast-offset) + var(--toast-index) * 8px);
+    --y: calc(-1 * var(--toast-offset) - var(--toast-index) * 8px);
     scale: 1;
   }
   [data-slot='toast']:is([data-starting-style], [data-swiping]) {
     transition: none;
   }
   [data-slot='toast'][data-starting-style][data-front] {
-    --y: -100%;
+    --y: 100%;
   }
   [data-slot='toast']:is(
     [data-starting-style]:not([data-front]),
@@ -2513,13 +2521,15 @@
     }
   }
 
-  @media (800px <= width < 1280px) {
+  @media (800px <= width < 1440px) {
     .row.dense > .r {
       grid-template-columns: 116px minmax(0, 170px) 34px;
     }
     .row.dense .drawing {
       display: none;
     }
+  }
+  @media (800px <= width < 1280px) {
     .wall .main {
       zoom: 1;
     }
@@ -2527,35 +2537,18 @@
       margin-top: -1px;
     }
   }
-  /* A wide window gives the list its words, and keeps a row's ends close. */
+  /* A wide window gives the list its words. */
   @media (width >= 1680px) {
     .browse {
       grid-template-columns: clamp(356px, 22vw, 480px) minmax(0, 1fr);
     }
-    .app:not(.wall, :has(.settings))
-      .work
-      :is(.row:not(.tiled .row, .set), .part-head, .tbl, .track, .step) {
-      padding-right: max(var(--pad), calc(100% - 1240px));
-    }
-    /* Its cells keep together too, and its lines still reach the edge. */
-    .tbl {
-      overflow-x: clip;
-    }
-    .tbl [role='row'] {
-      padding-right: 0;
-    }
-    .tbl [role='row']::after {
-      content: '';
-      position: absolute;
-      inset: 0 auto -1px 100%;
-      width: 100vw;
-      border-bottom: inherit;
-      background: inherit;
-    }
-    .app:not(.wall, .alone, :has(.settings))
-      .page:not(:has(.sided), .detail .page)
-      > .strip {
-      padding-right: max(16px, calc(100% - 1240px));
+  }
+  /* Past this a row's end is out of sight of its start, so the page stops. */
+  @media (width >= 2080px) {
+    .app:not(.wall) .stage > .page,
+    .detail > .page {
+      max-width: 1840px;
+      border-right: 1px solid var(--line);
     }
   }
 
@@ -2641,7 +2634,10 @@
       margin-left: -8px;
     }
     /* The app and the thing; what is between them is on the page. */
-    nav.where > a ~ a:not(:last-child) {
+    nav.where > a ~ a:not(:last-child),
+    .strip:has(.btn:not(.icon) ~ .btn:not(.icon))
+      nav.where
+      > a:not(:last-child) {
       display: none;
     }
     .browse {
@@ -2650,6 +2646,9 @@
     .browse > * {
       flex: 1;
       border: 0;
+    }
+    [data-slot='toast-region'] {
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
     }
     .tabbar {
       flex: none;
@@ -2778,13 +2777,16 @@
     .row > .x {
       grid-row: 1;
     }
-    .row:not(.set, .dense) > .r:has(.drawing > *),
+    .row:not(.set, .dense) > .r:is(:has(.drawing > *), :has(.end + .when)),
     .row > .x:has(> .btn ~ .btn, .copy) {
       grid-row: auto;
       grid-column: 2 / -1;
       flex-wrap: wrap;
       justify-content: flex-start;
       padding-left: 0;
+    }
+    .row:not(.set, .dense) > .r:has(.drawing .marks) {
+      flex-wrap: nowrap;
     }
     .hold:has(.num) + span {
       min-width: 38px;
@@ -2853,8 +2855,11 @@
       overflow: hidden;
     }
     .row > .r > .when:last-child,
-    .row .drawing:has(.meter) ~ .end {
+    .row .drawing:is(:has(.meter), :has(.marks)) ~ .end {
       margin-left: auto;
+    }
+    .row .drawing ~ .end + .when:last-child {
+      margin-left: 0;
     }
     .row.dense > .cell,
     .row.said > .cell {
@@ -2930,6 +2935,24 @@
       display: block;
     }
   }
+  /* The narrowest phones have no room for an end beside the words. */
+  @media (width < 360px) {
+    .strip:has(.btn:not(.icon) ~ .btn:not(.icon))
+      nav.where
+      > .cover
+      ~ :last-child {
+      display: none;
+    }
+    .row:not(.set, .dense) > .r:has(.end) {
+      grid-row: auto;
+      grid-column: 2 / -1;
+      justify-content: flex-start;
+      padding-left: 0;
+    }
+    .row:not(.set, .dense) .end {
+      text-align: left;
+    }
+  }
   @media (width >= 800px) {
     .back {
       display: none;
@@ -2938,11 +2961,14 @@
 
   @media (width < 800px) or (pointer: coarse) {
     /* Under 16px, a phone zooms into the box it is typed in. */
-    .in,
+    .in:not(.sel),
     .in.mono,
     .search,
     [data-slot='command-input'] {
       font-size: 16px;
+    }
+    .in.sel {
+      font-size: 14px;
     }
     /* What is drawn small is still as large as a finger to press. */
     .btn,

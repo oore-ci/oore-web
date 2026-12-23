@@ -98,7 +98,7 @@ test('rules in words, and nothing where there are none', () => {
     'Tags wait for a maintainer',
   )
   expect(limitsLine({ cancel_previous: true, max_concurrent: 2 })).toBe(
-    '2 at once, a newer build cancels the older one of its branch',
+    '2 builds at a time, a newer build cancels the older one of its branch',
   )
   expect(limitsLine({ cancel_previous: false })).toBeUndefined()
   expect(sizesLine({ mode: 'warn', rules: [] })).toBeUndefined()

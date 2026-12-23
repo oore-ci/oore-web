@@ -82,14 +82,14 @@ export function AccountLook() {
       />
       <Field
         kind="toggle"
-        label="Tell me when my builds finish"
+        label="Notify when my builds finish"
         value={look().tells}
         onChange={(on) => void tell(on)}
       />
       <Show when={push.offered()}>
         <Field
           kind="toggle"
-          label="Tell me about new builds"
+          label="Notify about new builds"
           value={push.on()}
           onChange={(on) => void push.turn(on)}
         />

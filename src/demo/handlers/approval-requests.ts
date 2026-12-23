@@ -1,4 +1,5 @@
 import type { ApprovalRequest } from '@oore/client/models'
+import { z } from 'zod'
 import { demoApi } from './api'
 import { getDemoPersonaFromRequest } from '../personas'
 import { ago } from '../seed'
@@ -37,6 +38,21 @@ const findVisible = (p: Persona, id: string) => {
   return r && canSee(p, r) ? r : undefined
 }
 
+const RAISE = /^\/v1\/releases\/([^/]+)\/raise$/
+const raised = z.object({ fraction: z.number() })
+
+/** Does what was asked for, where the demo can show it: a rollout goes up. */
+function raise(request: ApprovalRequest) {
+  const id = RAISE.exec(request.path)?.[1]
+  const release = demoState.releases.find((each) => each.id === id)
+  const asked = raised.safeParse(request.request_body)
+  if (!release || !asked.success) return
+  release.rollout_fraction = asked.data.fraction
+  release.next_fraction = asked.data.fraction < 1 ? 1 : null
+  release.next_step_at = ago(-3600 * (release.policy.interval_hours ?? 24))
+  release.updated_at = ago(0)
+}
+
 const decide =
   (approve: boolean) =>
   async ({ params, request }: DemoCtx) => {
@@ -61,7 +77,10 @@ const decide =
     found.status = approve ? 'approved' : 'denied'
     found.decided_by_email = p.email
     found.decided_at = ago(0)
-    if (approve) found.result = { status: 200, body: { ok: true } }
+    if (approve) {
+      found.result = { status: 200, body: { ok: true } }
+      raise(found)
+    }
     return json(view(p, found))
   }
 

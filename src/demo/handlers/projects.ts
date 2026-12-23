@@ -196,8 +196,13 @@ export const projectHandlers = [
       pipeline_count: demoState.pipelines.filter(
         (p) => p.project_id === project.id,
       ).length,
-      build_count: demoState.builds.filter((b) => b.project_id === project.id)
-        .length,
+      // Builds are numbered from 1, and the demo keeps only the newest.
+      build_count: Math.max(
+        0,
+        ...demoState.builds.flatMap((b) =>
+          b.project_id === project.id ? [b.build_number] : [],
+        ),
+      ),
       current_user_role: role,
       setup: demoSetupProgress(project.id),
     })

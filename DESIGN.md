@@ -21,7 +21,8 @@ what is selected.
 Every column starts with a 46 pixel bar on one line across the window. Under
 1280 pixels the facts move into the detail, under its first words. Under 1024
 the sidebar is icons. Under 800 there is one column and a tab bar, and what
-is open covers the list.
+is open covers the list. From 2080 the page stops at 1840, so a row's end
+stays near its start.
 
 A list never stands beside a blank: where the address names nothing, the
 first row opens. On a phone the list is the page.
@@ -93,7 +94,7 @@ first row opens. On a phone the list is the page.
   a page that is not for a role says so in one line (`shell/failed.tsx`).
 - A form refuses beside the field that is wrong, and keeps what was typed. It
   asks before it throws that away.
-- What an action did is one line at the top right. It names the thing.
+- What an action did is one line at the foot of the window. It names the thing.
 - A store release is red when it is stopped or refused, amber when a person
   holds it, green when it is live (`kit/track.tsx`).
 

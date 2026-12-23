@@ -15,12 +15,14 @@ export function Meter(props: {
   limit?: number
   /** What the end of the line says: "limit 2%", "1 skipped". */
   end?: string
-  /** It is past its limit, or part of it went wrong. */
+  /** It is past its limit. */
   bad?: boolean
+  /** The rest of the line went wrong, and is drawn so. */
+  rest?: 'bad'
 }) {
   return (
     <Root
-      class={['meter', { bad: props.bad }]}
+      class={['meter', { bad: props.bad, part: props.rest === 'bad' }]}
       style={{
         '--limit':
           props.limit === undefined

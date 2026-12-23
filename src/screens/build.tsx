@@ -224,12 +224,14 @@ function Tests(props: { summary: BuildTestSummary }) {
     <Section title="Tests">
       <Meter
         label="Passed"
-        share={props.summary.passed / props.summary.total}
+        share={
+          (props.summary.total - props.summary.failed) / props.summary.total
+        }
         text={`${props.summary.passed} of ${props.summary.total}`}
         end={
           props.summary.skipped ? `${props.summary.skipped} skipped` : undefined
         }
-        bad={props.summary.failed > 0}
+        rest={props.summary.failed > 0 ? 'bad' : undefined}
       />
     </Section>
   )

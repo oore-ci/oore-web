@@ -123,9 +123,30 @@ export function vitalsOf(
   )
 }
 
+/** What all stores say together, for the column beside them. */
+export function storeFigures(
+  apps: ReadonlyArray<StoreAppVitals>,
+): Array<{ label: string; value: string }> {
+  const measured = apps.filter((app) => app.vitals.length > 0)
+  const issues = apps.flatMap((app) => app.issues)
+  const total = (of: (issue: StoreErrorIssue) => number) =>
+    issues.reduce((sum, each) => sum + of(each), 0).toLocaleString('en')
+  return [
+    { label: 'Measured', value: `${measured.length} of ${apps.length}` },
+    {
+      label: 'Over limit',
+      value: String(apps.filter((app) => overLine(app)).length),
+    },
+    { label: 'Reached', value: `${total((each) => each.users)} people` },
+    { label: 'Reported', value: `${total((each) => each.reports)} times` },
+  ]
+}
+
 export interface Issue {
   key: string
   anr: boolean
+  /** The cause as the store wrote it. */
+  whole: string
   /** "IllegalStateException": the last word of the cause's own name. */
   cause: string
   location: string
@@ -150,6 +171,7 @@ function issue(app: StoreAppVitals, found: StoreErrorIssue, now: number) {
   return {
     key: `${app.store} ${app.app_identifier} ${found.kind} ${found.cause} ${found.location}`,
     anr: found.kind === 'anr',
+    whole: found.cause,
     cause: shortCause(found.cause),
     location: found.location,
     people: counted(found.users, 'person', 'people'),

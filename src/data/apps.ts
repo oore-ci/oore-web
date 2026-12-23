@@ -19,6 +19,10 @@ function byLastBuild(a: Project, b: Project): number {
   return (b.last_build_at ?? 0) - (a.last_build_at ?? 0)
 }
 
+/** Apps to pick from: the ones built lately are the ones people mean. */
+export const appChoices = (projects: ReadonlyArray<Project>) =>
+  projects.toSorted(byLastBuild).map((app) => ({ id: app.id, title: app.name }))
+
 /** Apps with the one built last first. `recent` is newest first. */
 export function appLines(
   projects: ReadonlyArray<Project>,

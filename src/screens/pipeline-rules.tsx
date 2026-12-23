@@ -27,7 +27,7 @@ import { useSheetDraft } from './screen-helpers'
 const TITLES = {
   starts: 'Starts on',
   approval: 'Approval',
-  limits: 'At once',
+  limits: 'Together',
   sizes: 'App size',
 } satisfies Record<RulePart, string>
 
@@ -48,7 +48,7 @@ export function PipelineRules(props: {
     const events = sendsEvents(props.project)
       ? triggers({ ...pipeline(), trigger_config: config }, true)
       : undefined
-    return [events, plan].filter(Boolean).join(', ') || 'Run by hand'
+    return [events, plan].filter(Boolean).join(' · ') || 'Run by hand'
   }
   const rows = (): Array<{ part: RulePart; line: string | undefined }> => [
     { part: 'starts', line: starts() },

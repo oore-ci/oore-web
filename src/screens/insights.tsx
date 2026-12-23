@@ -33,6 +33,7 @@ import {
   issuesOf,
   overLine,
   readings,
+  storeFigures,
   storeName,
   vitalsLine,
   vitalsTrouble,
@@ -41,6 +42,7 @@ import { links } from '../data/links'
 import { periodMarks } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
 import {
+  Bad,
   Empty,
   Meter,
   Page,
@@ -204,6 +206,14 @@ function Stores(props: { vitals: StoreVitalsResponse }) {
                       {storeName(app())}
                       {' · '}
                       {vitalsLine(app()) ?? 'Nothing measured yet'}
+                      <Show when={overLine(app())}>
+                        {(over) => (
+                          <>
+                            {' · '}
+                            <Bad>{over()}</Bad>
+                          </>
+                        )}
+                      </Show>
                     </>
                   )
                 }
@@ -218,7 +228,6 @@ function Stores(props: { vitals: StoreVitalsResponse }) {
                     )}
                   </Show>
                 }
-                end={{ text: overLine(app()) ?? '' }}
               />
             )
           }}
@@ -281,23 +290,31 @@ export default function Insights() {
   const figures = createMemo(() =>
     insights.isSuccess ? healthFigures(insights.data) : [],
   )
+  /** The stores measure their own 28 days, whatever period is picked. */
+  const stores = () => tab() === 'stores'
+  const facts = () =>
+    stores()
+      ? storeFigures(vitals.isSuccess ? (vitals.data?.apps ?? []) : [])
+      : figures().map((figure) => ({
+          label: figure.title,
+          value: [figure.big, figure.small].filter(Boolean).join(', '),
+        }))
   return (
     <Page
       title="Insights"
-      picks={picks()}
-      about="Builds"
-      facts={figures().map((figure) => ({
-        label: figure.title,
-        value: [figure.big, figure.small].filter(Boolean).join(', '),
-      }))}
+      picks={stores() ? [] : picks()}
+      about={stores() ? 'Last 28 days' : 'Builds'}
+      facts={facts()}
       side={
-        <Section title={periodTitle(latest(days))}>
-          <Strip
-            wide
-            label={insights.isSuccess ? failedLine(insights.data) : ''}
-            marks={marks()}
-          />
-        </Section>
+        <Show when={!stores()}>
+          <Section title={periodTitle(latest(days))}>
+            <Strip
+              wide
+              label={insights.isSuccess ? failedLine(insights.data) : ''}
+              marks={marks()}
+            />
+          </Section>
+        </Show>
       }
     >
       <Tabs

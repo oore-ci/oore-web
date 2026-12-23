@@ -163,6 +163,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
       }
       facts={facts()}
       action={action()}
+      other={acts.stop(release())}
       menu={menu()}
     >
       <Track label="On its way" stops={stops()} />

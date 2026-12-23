@@ -175,7 +175,7 @@ export function verdict(
     case 'succeeded':
       return {
         is,
-        text: 'Succeeded',
+        text: 'Passed',
         meta: ran ? `in ${ran} · ${when}` : when,
       }
     case 'failed':

@@ -81,13 +81,14 @@ describe('releases in words', () => {
     expect(releaseState(release({}))).toBe('run')
   })
 
-  test('the first action that moves the release on leads', () => {
+  test('what moves a release on leads, and what halts it is beside', () => {
     expect(
       offered(release({ allowed_actions: ['halt', 'pause', 'raise'] })),
-    ).toEqual({ lead: 'raise', rest: ['pause', 'halt'] })
+    ).toEqual({ lead: 'raise', stop: 'halt', rest: ['pause'] })
     expect(offered(release({ allowed_actions: ['halt'] }))).toEqual({
       lead: undefined,
-      rest: ['halt'],
+      stop: 'halt',
+      rest: [],
     })
   })
 
@@ -236,6 +237,18 @@ describe('releases of every app', () => {
       title: '2.5.0 stopped at 50%',
       meta: 'Open testing, crash rate 2.4%',
     })
+    // Held by a person, not by its crashes.
+    expect(
+      releaseSays(
+        of({
+          state: 'halted',
+          crash_rate: 0.004,
+          crash_rate_threshold: 0.02,
+          track: 'open',
+        }),
+        NOW,
+      ).meta,
+    ).toBe('Open testing, until somebody resumes it')
     expect(releaseSays(of({}), NOW).title).toBe('2.5.0 is live')
     const apple = (store_status) =>
       releaseSays(

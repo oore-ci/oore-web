@@ -192,7 +192,7 @@ export function scheduleLine(
     return schedules.map((each) => each.cron).join(', ')
   const every = TIMES.find((time) => time.id === when.every)?.title
   const at = HOURS.find((hour) => hour.id === when.hour)?.title
-  return [`${every} at ${at}`, when.branch].filter(Boolean).join(', ')
+  return [`${every} at ${at}`, when.branch].filter(Boolean).join(' on ')
 }
 
 const kindsOf = (pipeline: Pipeline) =>
@@ -311,7 +311,7 @@ export function approvalLine(approval: ApprovalPolicy): string | undefined {
 export function limitsLine(policy: ConcurrencyPolicy): string | undefined {
   const most = policy.max_concurrent
   const lines = [
-    most ? `${most} at once` : undefined,
+    most ? `${most} ${most === 1 ? 'build' : 'builds'} at a time` : undefined,
     policy.cancel_previous
       ? 'a newer build cancels the older one of its branch'
       : undefined,

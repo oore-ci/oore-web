@@ -4,6 +4,7 @@ import { listProjectsOptions, listUsersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
+import { appChoices } from '../data/apps'
 import { scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -66,11 +67,6 @@ export default function Users() {
       sheet.isOpen(),
     ),
   )
-  const appChoices = () =>
-    (answer(everyApp, sheet.isOpen())?.projects ?? []).map((app) => ({
-      id: app.id,
-      title: app.name,
-    }))
   /** "Developer, 3 apps". Owners and admins are in all of them. */
   const place = (user: User) =>
     [
@@ -103,7 +99,7 @@ export default function Users() {
     const names = now.what === 'person' ? emailsIn(now.name) : [now.name.trim()]
     const wrong = now.what === 'person' ? notEmail(names) : undefined
     if (wrong || !names[0]) {
-      sheet.setMissing(wrong ? `${wrong} is not an email` : 'Type a name')
+      sheet.refuse('name', wrong ? `${wrong} is not an email` : 'Type a name')
       return
     }
     const send = (name: string) =>
@@ -173,6 +169,7 @@ export default function Users() {
           kind="text"
           label={adding()?.what === 'service' ? 'Name' : 'Emails'}
           value={adding()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Field
@@ -190,7 +187,9 @@ export default function Users() {
             kind="checks"
             label="Apps"
             value={adding()?.apps ?? []}
-            options={appChoices()}
+            options={appChoices(
+              answer(everyApp, sheet.isOpen())?.projects ?? [],
+            )}
             onChange={sheet.field('apps')}
           />
         </Show>

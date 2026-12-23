@@ -50,7 +50,7 @@ export function useReleaseActs() {
       return
     }
     const messages = {
-      done: copy.done,
+      done: `${versionLabel(release)} ${copy.done}`,
       failed: `Could not ${copy.verb.toLowerCase()}`,
     }
     const work = () => tell(release, action)
@@ -93,7 +93,10 @@ export function useReleaseActs() {
           action: 'raise',
           fraction: draft.share / 100,
         }),
-      () => overlays.notify(ACTIONS.raise.done),
+      () =>
+        overlays.notify(
+          `${versionLabel(draft.release)} goes to ${draft.share}% of users`,
+        ),
     )
   }
   const title = () => {
@@ -108,6 +111,11 @@ export function useReleaseActs() {
     lead: (release: Release): Act | undefined => {
       const { lead } = offered(release)
       return lead ? act(release, lead) : undefined
+    },
+    /** What stops it, beside what moves it on. */
+    stop: (release: Release): Act | undefined => {
+      const { stop } = offered(release)
+      return stop ? act(release, stop) : undefined
     },
     /** The two that belong beside a crash rate: stop it, or let it go on. */
     pair: (release: Release): Array<Act> =>

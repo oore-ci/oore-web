@@ -302,6 +302,12 @@ export function crashLine(r: Release): string | undefined {
     : rate
 }
 
+const overLimit = (r: Release): boolean =>
+  r.health === 'breached' ||
+  (r.crash_rate != null &&
+    r.crash_rate_threshold != null &&
+    r.crash_rate > r.crash_rate_threshold)
+
 /** Where the limit is drawn: halfway, so a rate past it has room to show. */
 const LIMIT_AT = 0.5
 
@@ -338,7 +344,7 @@ const ORDER: Array<ReleaseAction> = [
 
 export interface ActionCopy {
   verb: string
-  /** The line shown once the daemon has done it. */
+  /** Said after the version once it is done: "2.4.0 is halted". */
   done: string
   /** Asked before it is done. Absent where the action asks for a number. */
   ask?: { title: string; consequence: (release: Release) => string }
@@ -357,81 +363,81 @@ const store = (r: Release) =>
 export const ACTIONS = {
   approve: ask(
     'Approve',
-    'Release approved',
+    'is approved',
     'Approve release?',
     (r) =>
       `${versionLabel(r)} continues to ${destination(r).replace(' · ', ' ')}.`,
   ),
-  raise: { verb: 'Raise', done: 'Rollout updated' },
+  raise: { verb: 'Raise', done: 'goes to more people' },
   resume: ask(
     'Resume',
-    'Rollout resumed',
+    'goes on',
     'Resume rollout?',
     (r) =>
       `${versionLabel(r)} continues its schedule from ${percent(r.rollout_fraction)}.`,
   ),
   pause: ask(
     'Pause',
-    'Rollout paused',
+    'is paused',
     'Pause rollout?',
     (r) =>
       `${versionLabel(r)} stays at ${percent(r.rollout_fraction)} until resumed.`,
   ),
   complete: ask(
     'Release to everyone',
-    'Released to everyone',
+    'goes to everyone',
     'Release to everyone?',
     (r) => `${versionLabel(r)} goes to 100% of ${r.track} users.`,
   ),
   halt: ask(
     'Halt',
-    'Rollout halted',
+    'is halted',
     'Halt rollout?',
     (r) =>
       `New users of ${destination(r)} stop getting ${versionLabel(r)}; people who updated keep it.`,
   ),
-  retry: { verb: 'Check again now', done: 'Checking the store again' },
+  retry: { verb: 'Check again now', done: 'is being checked again' },
   release_now: ask(
     'Release now',
-    'Release requested',
+    'is on its way',
     'Release on the App Store now?',
     (r) => `${versionLabel(r)} goes live once Apple processes the request.`,
   ),
   resubmit: ask(
     'Resubmit for review',
-    'Resubmitted for review',
+    'is back in review',
     'Resubmit for review?',
     (r) => `${versionLabel(r)} goes back to App Review with the same build.`,
   ),
   pull_from_review: ask(
     'Pull from review',
-    'Pulled from review',
+    'left review',
     'Pull from review?',
     (r) =>
       `${versionLabel(r)} leaves App Review and waits to be submitted again.`,
   ),
   mark_sent_for_review: ask(
     'Mark sent for review',
-    'Marked as sent for review',
+    'is in review',
     'Did you send it for review?',
     (r) => `Oore follows ${versionLabel(r)} once it is sent in ${store(r)}.`,
   ),
   mark_rejected: ask(
     'Mark rejected',
-    'Marked as rejected',
+    'is marked rejected',
     'Did Google reject it?',
     (r) => `Records that Google Play rejected ${versionLabel(r)}.`,
   ),
   attach_schedule: ask(
     'Manage rollout with Oore',
-    'Oore manages this rollout now',
+    'is managed by Oore now',
     'Manage this rollout with Oore?',
     (r) =>
       `Oore raises ${versionLabel(r)} on its schedule and halts it on crash spikes.`,
   ),
   detach_schedule: ask(
     'Stop scheduled steps',
-    'Schedule detached',
+    'stays where it is',
     'Stop scheduled steps?',
     (r) =>
       `${versionLabel(r)} stays at ${percent(r.rollout_fraction)} until someone raises it.`,
@@ -451,7 +457,13 @@ const STOPS = new Set<ReleaseAction>([
 export function offered(r: Release) {
   const allowed = ORDER.filter((a) => r.allowed_actions.includes(a))
   const lead = allowed.find((a) => !STOPS.has(a))
-  return { lead, rest: allowed.filter((a) => a !== lead) }
+  // Stopping a rollout is never a menu away.
+  const stop = lead === 'halt' ? undefined : allowed.find((a) => a === 'halt')
+  return {
+    lead,
+    stop,
+    rest: allowed.filter((a) => a !== lead && a !== stop),
+  }
 }
 
 /** Why a typed rollout share cannot be sent, or nothing when it can. */
@@ -622,7 +634,9 @@ export function releaseSays(r: Release, now: number) {
   const crashes = crashLine(r)?.split(',')[0]
   const next =
     r.state === 'halted'
-      ? crashes && `crash rate ${crashes}`
+      ? overLimit(r)
+        ? crashes && `crash rate ${crashes}`
+        : 'until somebody resumes it'
       : r.state === 'complete'
         ? undefined
         : lower(nextStep(r, now))
@@ -649,8 +663,17 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
       if (share === r.rollout_fraction) {
         return {
           title,
-          is: r.state === 'halted' ? 'stop' : held ? 'held' : 'now',
-          note: held ? STATE[r.state] : `Now, ${since}`,
+          is:
+            r.state === 'halted' && overLimit(r)
+              ? 'stop'
+              : held
+                ? 'held'
+                : 'now',
+          note: held
+            ? STATE[r.state]
+            : since === 'now'
+              ? 'Just now'
+              : `For ${since}`,
         }
       }
       ahead += 1

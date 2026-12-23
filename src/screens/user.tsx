@@ -4,6 +4,7 @@ import { listProjectsOptions, listUsersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
+import { appChoices } from '../data/apps'
 import { APP_ROLES, roleTitle, rolesFor } from '../data/app-actions'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
@@ -71,9 +72,9 @@ function UserPage(props: { user: User }) {
   )
   const others = createMemo(() => {
     const has = new Set(mine().map((membership) => membership.app.id))
-    return (answer(everyApp)?.projects ?? [])
-      .filter((app) => !has.has(app.id))
-      .map((app) => ({ id: app.id, title: app.name }))
+    return appChoices(
+      (answer(everyApp)?.projects ?? []).filter((app) => !has.has(app.id)),
+    )
   })
   const sheet = useSheetDraft<{ apps: Array<string>; role: ProjectRole }>(
     actions.grant,

@@ -3,7 +3,7 @@
 import type { Build } from '@oore/client/models'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import type { AppLine } from '../data/apps'
-import { buildState, buildTitle, outcome } from '../data/builds'
+import { buildState, buildTitle, listState, outcome } from '../data/builds'
 import { links } from '../data/links'
 import { byApp, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
@@ -33,11 +33,17 @@ function Latest(props: { build: Build }) {
 
 function Building(props: { app: AppLine; builds: ReadonlyArray<Build> }) {
   const app = () => props.app.project
+  /** Stands for the build the row names, or for the last that ended. */
+  const mark = () => {
+    const { latest, status } = props.app
+    if (latest) return listState(latest)
+    return status ? buildState(status) : 'none'
+  }
   const marks = createMemo(() => runMarks(props.builds, nowSeconds(), RUNS))
   return (
     <Row
       app={{ id: app().id, name: app().name }}
-      state={props.app.status ? buildState(props.app.status) : 'none'}
+      state={mark()}
       title={app().name}
       meta={
         <Show when={props.app.latest}>

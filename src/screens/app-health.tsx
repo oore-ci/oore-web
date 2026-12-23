@@ -13,7 +13,16 @@ import {
 import { links } from '../data/links'
 import { ago, nowSeconds } from '../data/time'
 import { useCheckStores, useVitals } from '../data/use-vitals'
-import { Empty, Meter, Mono, Row, Section, Strip, type Act } from '../kit'
+import {
+  Empty,
+  Meter,
+  Mono,
+  Row,
+  Section,
+  Sheet,
+  Strip,
+  type Act,
+} from '../kit'
 import { useActionRunner } from './screen-helpers'
 
 const FIRST = 10
@@ -76,9 +85,51 @@ function Store(props: { app: StoreAppVitals; action?: Act }) {
   )
 }
 
+/** All a store says about one crash, and the way to its stack trace. */
+function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
+  // The words stay while the sheet slides away.
+  const shown = createMemo<Issue | undefined>((last) => props.issue ?? last)
+  const open = () => {
+    const url = shown()?.url
+    if (url) window.open(url, '_blank', 'noopener')
+    props.onClose()
+  }
+  return (
+    <Sheet
+      open={props.issue !== undefined}
+      title={shown()?.anr ? 'ANR' : 'Crash'}
+      verb={shown()?.url ? 'Open in Play Console' : 'Close'}
+      reads={!shown()?.url}
+      onClose={() => props.onClose()}
+      onDone={open}
+    >
+      <Show when={shown()}>
+        {(issue) => (
+          <>
+            <Row
+              wrap
+              title={issue().whole}
+              meta={<Mono>{issue().location}</Mono>}
+            />
+            <Row title="Reached" end={{ text: issue().people }} />
+            <Row title="Reported" end={{ text: issue().reports }} />
+            <Row title="Last seen" end={{ text: issue().last ?? 'Unknown' }} />
+            <Row
+              title="App"
+              meta={<Mono>{issue().app.app_identifier}</Mono>}
+              end={{ text: issue().app.project_name }}
+            />
+          </>
+        )}
+      </Show>
+    </Sheet>
+  )
+}
+
 /** Crashes and ANRs, the ones most people meet first. */
 export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
   const [every, setEvery] = createSignal(false)
+  const [opened, setOpened] = createSignal<Issue>()
   const shown = () => (every() ? props.issues : props.issues.slice(0, FIRST))
   const rest = (): Act | undefined =>
     props.issues.length > shown().length
@@ -109,13 +160,17 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
               }
               title={issue().anr ? `ANR: ${issue().cause}` : issue().cause}
               meta={<Mono>{issue().location}</Mono>}
-              href={issue().url}
+              press={{
+                verb: 'Details',
+                onAct: () => setOpened(issue()),
+              }}
               end={{ text: `${issue().people}, ${issue().reports}` }}
               when={issue().last}
             />
           )}
         </For>
       </Section>
+      <IssueSheet issue={opened()} onClose={() => setOpened(undefined)} />
     </Show>
   )
 }

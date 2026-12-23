@@ -192,6 +192,7 @@ function queueCloneBuild(
     started_at: undefined,
     finished_at: undefined,
     exit_code: undefined,
+    step_results: undefined,
     queued_at: now,
     created_at: now,
     updated_at: now,
