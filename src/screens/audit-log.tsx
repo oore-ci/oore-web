@@ -3,7 +3,6 @@ import type { AuditLogCategory, AuditLogEntry } from '@oore/client/models'
 import {
   getAuditLogActivityOptions,
   listAuditLogsOptions,
-  listUsersOptions,
 } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/solid-query'
@@ -21,6 +20,7 @@ import {
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { clockTime } from '../data/time'
+import { useEveryUser } from '../data/use-every-user'
 import { userName } from '../data/users'
 import {
   Empty,
@@ -38,7 +38,6 @@ import { ShowMoreRow } from './show-more'
 
 const PAGE = 100
 const DAYS = 30
-const MOST_PEOPLE = 100
 const ANYONE = 'anyone'
 const OORE = 'system'
 
@@ -154,17 +153,15 @@ export default function AuditLog() {
   const actor = () => search.by || undefined
   const words = () => search.q ?? ''
   const since = createMemo(() => auditSince(search.since))
-  const people = useQuery(() =>
-    optional(
-      listUsersOptions({ client: client(), query: { limit: MOST_PEOPLE } }),
-    ),
-  )
+  const people = useEveryUser()
   const anyone = createMemo(() => [
     { id: ANYONE, title: 'Anyone' },
-    ...(answer(people)?.users ?? []).map((user) => ({
-      id: user.id,
-      title: userName(user),
-    })),
+    ...((people.isSuccess ? answer(people) : undefined)?.users ?? []).map(
+      (user) => ({
+        id: user.id,
+        title: userName(user),
+      }),
+    ),
     { id: OORE, title: 'Oore' },
   ])
   const activity = useQuery(() =>

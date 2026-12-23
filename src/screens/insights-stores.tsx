@@ -3,7 +3,7 @@
 import type { StoreAppVitals } from '@oore/client/models'
 import { listProjectsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
@@ -18,6 +18,7 @@ import {
   measuresIn,
   NOTHING_SHOWN,
   phoneLines,
+  type PhoneLine,
   rowsShown,
   SHOW_CHOICES,
   SHOWS,
@@ -99,6 +100,20 @@ function Cell(props: {
   )
 }
 
+/** "Crashes 1.22% · ANRs 0.20%", red where it is over. */
+const onPhone = (line: PhoneLine) => (
+  <For each={line} keyed={false}>
+    {(part, index) => (
+      <>
+        {index > 0 ? ' · ' : ''}
+        <Show when={part().bad} fallback={part().text}>
+          <Bad>{part().text}</Bad>
+        </Show>
+      </>
+    )}
+  </For>
+)
+
 /** One app has one place to connect a store at; many have none in common. */
 function NoStore() {
   const asked = useQuery(() =>
@@ -148,7 +163,9 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
         cell: (row) => (
           <Lines
             sub={row.packages}
-            phone={{ under: [row.packages, ...phoneLines(row)] }}
+            phone={{
+              under: [row.packages, ...phoneLines(row).map(onPhone)],
+            }}
           >
             {row.name}
           </Lines>

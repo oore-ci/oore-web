@@ -31,9 +31,6 @@ export function Chip(props: { bad?: boolean; children: JSX.Element }) {
   return <span class={['chip', { bad: props.bad }]}>{props.children}</span>
 }
 
-/** A line of a cell on a phone, whole or in parts. */
-type PhoneLine = string | ReadonlyArray<{ text: string; bad: boolean }>
-
 /** Two lines in one cell: what it is, and what else is known. */
 export function Lines(props: {
   sub?: JSX.Element
@@ -41,10 +38,9 @@ export function Lines(props: {
   drawing?: JSX.Element
   /**
    * What the cell says in place of `sub` where the table keeps few columns:
-   * a word beside the first line, and the lines under it. A line in parts has
-   * a red one where something is wrong.
+   * a word beside the first line, and the lines under it.
    */
-  phone?: { beside?: string; under: ReadonlyArray<PhoneLine | undefined> }
+  phone?: { beside?: string; under: ReadonlyArray<JSX.Element> }
   /** It speaks for the next column too, which stays empty. */
   across?: boolean
   /** There is no value; it says why. */
@@ -54,12 +50,7 @@ export function Lines(props: {
   const sub = children(() => props.sub)
   const drawing = children(() => props.drawing)
   const drawn = () => drawing.toArray().some(Boolean)
-  const under = () =>
-    (props.phone?.under ?? [])
-      .filter((line) => line !== undefined && line !== '')
-      .map((line) =>
-        typeof line === 'string' ? [{ text: line, bad: false }] : line,
-      )
+  const under = createMemo(() => (props.phone?.under ?? []).filter(Boolean))
   return (
     <span
       class={[
@@ -77,18 +68,7 @@ export function Lines(props: {
         <span class={['m', { hs: props.phone !== undefined }]}>{sub()}</span>
       </Show>
       <For each={under()} keyed={false}>
-        {(line) => (
-          <span class="m ns">
-            <For each={line()} keyed={false}>
-              {(part, index) => (
-                <>
-                  {index > 0 ? ' · ' : ''}
-                  <span class={{ bad: part().bad }}>{part().text}</span>
-                </>
-              )}
-            </For>
-          </span>
-        )}
+        {(line) => <span class="m ns">{line()}</span>}
       </For>
       {drawing()}
     </span>

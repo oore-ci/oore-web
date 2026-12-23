@@ -1,13 +1,10 @@
 // Tester groups: named sets of people a build is sent to in one go.
 import type { TesterGroup } from '@oore/client/models'
-import {
-  listTesterGroupsOptions,
-  listUsersOptions,
-} from '@oore/client/solid-query'
+import { listTesterGroupsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { For } from 'solid-js'
 import { answer } from '../data/answer'
-import { optional, scoped } from '../data/cache'
+import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { useTesterActions } from '../data/tester-actions'
 import {
@@ -19,6 +16,7 @@ import {
   newGroup,
   type GroupEdit,
 } from '../data/testers'
+import { useEveryUser } from '../data/use-every-user'
 import {
   Empty,
   Faces,
@@ -39,9 +37,7 @@ export default function TesterGroups() {
   const listed = useQuery(() =>
     scoped(listTesterGroupsOptions({ client: client() })),
   )
-  const people = useQuery(() =>
-    optional(listUsersOptions({ client: client(), query: { limit: 200 } })),
-  )
+  const people = useEveryUser()
   const groups = () => listed.data?.groups ?? []
   const sheet = useSheetDraft<GroupEdit>(actions.save)
   const edit = sheet.draft
@@ -133,7 +129,7 @@ export default function TesterGroups() {
           label="Members"
           value={edit()?.members ?? []}
           options={candidates(
-            answer(people)?.users ?? [],
+            (people.isSuccess ? answer(people) : undefined)?.users ?? [],
             edit()?.members ?? [],
           )}
           onChange={sheet.field('members')}
