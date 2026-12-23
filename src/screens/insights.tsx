@@ -21,12 +21,14 @@ import {
   busiest,
   failingLine,
   failedLine,
+  flakyLine,
   healthFigures,
   isCut,
   passed,
   PERIODS,
   periodTitle,
   slowerLine,
+  slowerSteps,
   typical,
   worstLine,
   type Period,
@@ -161,7 +163,7 @@ function Builds(props: { insights: BuildInsightsResponse }) {
 
 function Trends(props: { trends: BuildTrendsResponse }) {
   const flaky = () => props.trends.flaky_tests
-  const slower = () => props.trends.slower_steps
+  const slower = createMemo(() => slowerSteps(props.trends.slower_steps))
   return (
     <Show
       when={flaky().length + slower().length > 0}
@@ -181,12 +183,7 @@ function Trends(props: { trends: BuildTrendsResponse }) {
                 title={found().name}
                 meta={`${found().project_name} · ${found().pipeline_name}`}
                 href={links.build(found().failed_build_id)}
-                end={{
-                  text:
-                    found().occurrences === 1
-                      ? 'Flipped once'
-                      : `Flipped ${found().occurrences} times`,
-                }}
+                end={{ text: flakyLine(found()) }}
               />
             )}
           </For>
@@ -202,7 +199,7 @@ function Trends(props: { trends: BuildTrendsResponse }) {
               <Row
                 app={{ id: step().project_id, name: step().project_name }}
                 title={step().step}
-                meta={`${step().project_name} · ${step().pipeline_name}`}
+                meta={`${step().project_name} · ${step().pipeline_name} · ${step().builds} builds`}
                 href={links.pipeline(step().project_id, step().pipeline_id)}
                 end={{ text: slowerLine(step()) }}
               />

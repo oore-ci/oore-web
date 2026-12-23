@@ -5,6 +5,7 @@ import type {
   BuildInsightsResponse,
   BuildOutcomeTotals,
   FailingPipelineInsights,
+  FlakyTest,
   ProjectBuildInsights,
   SlowerStep,
 } from '@oore/client/models'
@@ -174,6 +175,17 @@ export function failingLine(pipeline: FailingPipelineInsights): string {
   return pipeline.current_streak > 1
     ? `${share} · ${pipeline.current_streak} in a row`
     : share
+}
+
+/** Steps with enough builds behind both halves of the period. */
+export const slowerSteps = (steps: ReadonlyArray<SlowerStep>) =>
+  steps.filter((step) => step.builds >= ENOUGH)
+
+/** "Failed, then passed, 3 times": on the same commit, which is what flaky is. */
+export function flakyLine(test: Pick<FlakyTest, 'occurrences'>): string {
+  return test.occurrences === 1
+    ? 'Failed, then passed'
+    : `Failed, then passed, ${test.occurrences} times`
 }
 
 /** "2m 10s, was 1m 30s". */

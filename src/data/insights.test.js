@@ -2,9 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import {
   busiest,
   failingLine,
+  flakyLine,
   healthFigures,
   isCut,
   slowerLine,
+  slowerSteps,
   worstLine,
 } from './insights'
 
@@ -80,6 +82,14 @@ describe('insights in words', () => {
     )
     expect(rate.note).toBe('12 of 15 succeeded')
     expect(finished.note).toBe('3 failed · 5 canceled')
+  })
+
+  test('trends say what happened, and only with enough builds', () => {
+    expect(flakyLine({ occurrences: 1 })).toBe('Failed, then passed')
+    expect(flakyLine({ occurrences: 3 })).toBe('Failed, then passed, 3 times')
+    expect(slowerSteps([{ builds: 9 }, { builds: 10 }])).toEqual([
+      { builds: 10 },
+    ])
   })
 
   test('a list the daemon cut says so', () => {
