@@ -9,6 +9,7 @@ export const THEME_CHOICES = [
 ] satisfies Array<{ id: Theme; title: string }>
 
 export const ACCENT_CHOICES = [
+  { id: 'orange', title: 'Orange' },
   { id: 'blue', title: 'Blue' },
   { id: 'purple', title: 'Purple' },
   { id: 'pink', title: 'Pink' },
@@ -16,7 +17,7 @@ export const ACCENT_CHOICES = [
 ] satisfies Array<{ id: Look['accent']; title: string }>
 
 export const accentFrom = (text: string): Look['accent'] =>
-  ACCENT_CHOICES.find((accent) => accent.id === text)?.id ?? 'blue'
+  ACCENT_CHOICES.find((accent) => accent.id === text)?.id ?? 'orange'
 
 export const DENSITY_CHOICES = [
   { id: 'comfortable', title: 'Comfortable' },

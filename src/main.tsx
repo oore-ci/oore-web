@@ -1,4 +1,4 @@
-import '@fontsource-variable/inter'
+import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/jetbrains-mono'
 import '@ui-sdk/core/layer.css'
 import './kit/kit.css'

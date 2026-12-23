@@ -8,14 +8,16 @@ const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8')
 // is added here on purpose, in a change that says why the parts a screen has
 // were not enough. (Notice belongs to the shell and is not exported.)
 const PARTS = [
+  'Badge', // a state in a word
   'ActButton', // a button that is an Act, where a row has more than one
-  'Browse', // a list with the one that is open beside it
   'Button',
+  'Callout', // why a build failed, over its tabs
+  'Columns', // two of them, side by side
   'Empty',
   'Faces',
   'Field',
   'Group', // rows of a list under a day or a state
-  'Item', // one row of such a list
+  'Icon',
   'Log',
   'Menu',
   'Meter', // how far a rollout has got
@@ -24,28 +26,33 @@ const PARTS = [
   'Runs', // a line of its own for a Strip
   'Section',
   'Sheet',
+  'Stage', // a release in a list: its state, its bar, what is next
+  'Stats', // a few numbers beside each other
   'Steps',
   'Strip', // a run of builds, or a day of them
   'Table',
   'Tabs',
-  'Ticks', // a build's steps in a row, by how long each took
   'Track', // a release's way to everyone
   'useOverlays', // Confirm, and the toast line
   'Views', // what a list shows, beside its title
 ]
 // Prose: release notes and what testers wrote, with their lists.
 // Qr: a tester on a computer gets the install page onto a phone.
+// Lines: two lines in one cell of a table.
+// Values: the details beside a build's summary.
 // Shot: the screenshot a tester sent with a note.
 const VALUES = [
   'Bad',
   'Chip',
   'Copy',
+  'Lines',
   'Mono',
   'Prose',
   'Qr',
   'Sentence',
   'Shot',
   'Turn',
+  'Values',
 ]
 const HELPERS = ['Pending', 'coverLook', 'took']
 

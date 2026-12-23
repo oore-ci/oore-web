@@ -1,0 +1,76 @@
+// A release on its way, as Home and an app list it: where it stands, how far
+// it has come, what happens next, and what can be done about it.
+import type { Release } from '@oore/client/models'
+import { createMemo, Loading, Show } from 'solid-js'
+import { links } from '../data/links'
+import {
+  destination,
+  isStaged,
+  nextStep,
+  percent,
+  releaseDial,
+  stateLabel,
+  stopsOf,
+  versionLabel,
+} from '../data/releases'
+import { nowSeconds } from '../data/time'
+import { ActButton, Menu, Stage } from '../kit'
+import type { useReleaseActs } from './release-acts'
+
+export function ReleaseStage(props: {
+  release: Release
+  /** Its version names it where the page is already about one app. */
+  app?: boolean
+  acts?: ReturnType<typeof useReleaseActs>
+}) {
+  const staged = () => isStaged(props.release)
+  const stops = createMemo(() => stopsOf(props.release, nowSeconds()))
+  const where = () => destination(props.release)
+  const version = () => versionLabel(props.release)
+  const lead = () => {
+    const { acts, release } = props
+    const stop = acts?.stop(release)
+    const next = acts?.lead(release)
+    return release.state === 'rolling' ? (stop ?? next) : (next ?? stop)
+  }
+  /** Everything that is not on the button. */
+  const rest = () => {
+    const { acts, release } = props
+    if (!acts) return []
+    const other = [acts.lead(release), acts.stop(release)].filter(
+      (act) => act !== undefined && act.verb !== lead()?.verb,
+    )
+    return [
+      ...other.flatMap((act) =>
+        act ? [{ title: act.verb, onAct: () => act.onAct?.() }] : [],
+      ),
+      ...acts.rest(release),
+    ]
+  }
+  return (
+    <Stage
+      title={
+        props.app === false
+          ? version()
+          : (props.release.project_name ?? version())
+      }
+      href={links.release(props.release.id)}
+      meta={props.app === false ? where() : `${where()} · ${version()}`}
+      badge={{
+        is: releaseDial(props.release),
+        text: stateLabel(props.release),
+      }}
+      end={staged() ? percent(props.release.rollout_fraction) : undefined}
+      share={staged() ? props.release.rollout_fraction : undefined}
+      stops={staged() ? undefined : stops()}
+      note={nextStep(props.release, nowSeconds())}
+    >
+      <Show when={lead()}>{(act) => <ActButton act={act()} />}</Show>
+      <Show when={rest().length > 0}>
+        <Loading>
+          <Menu items={rest()} />
+        </Loading>
+      </Show>
+    </Stage>
+  )
+}

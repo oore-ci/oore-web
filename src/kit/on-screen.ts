@@ -19,6 +19,8 @@ export interface OnScreen {
   app?: string
   /** How long is left, for the tab of a build that runs: "4m left". */
   progress?: string
+  /** The way to it, for the bar over every page. */
+  crumbs?: ReadonlyArray<{ title: string; href?: string }>
   /** A page about one thing, as opposed to a list everyone has a link to. */
   thing: boolean
   acts: () => Array<PageAct>

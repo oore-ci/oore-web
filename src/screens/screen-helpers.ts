@@ -14,6 +14,7 @@ export {
   useSheetDraft,
   useTabParam,
   useUnsavedDraft,
+  useWords,
   type SheetMutationState,
   type SheetResettable,
 } from './reactive-hooks'

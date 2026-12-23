@@ -1,60 +1,43 @@
-// Every app: the ones that build, with how they are doing, and under them
-// the names of those that never did.
+// Every app as a table: what it is, how its last build went, its recent runs
+// and the version its users have.
 import type { Build } from '@oore/client/models'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, Show } from 'solid-js'
 import type { AppLine } from '../data/apps'
-import { buildState, buildTitle, listState, outcome } from '../data/builds'
+import { statusWord } from '../data/build-cells'
+import { buildState } from '../data/builds'
 import { links } from '../data/links'
+import { platformName } from '../data/pipelines'
 import { byApp, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
-import { Bad, Row, Section, Strip } from '../kit'
+import { Badge, Lines, Mono, Strip, Table } from '../kit'
 
 /** The runs one app's strip shows. */
-const RUNS = 30
-/** This many apps without a build are simply listed. */
-const FEW = 6
+const RUNS = 20
 const NONE: ReadonlyArray<Build> = []
 
-function Latest(props: { build: Build }) {
-  const failed = () =>
-    buildState(props.build.status) === 'bad'
-      ? outcome(props.build, nowSeconds()).bad
-      : undefined
+function LastBuild(props: { app: AppLine }) {
+  const at = () => props.app.project.last_build_at
+  const rate = () => props.app.passed
   return (
-    <Show when={failed()} fallback={buildTitle(props.build)}>
-      {(how) => (
-        <Bad>
-          #{props.build.build_number} {how().toLowerCase()}
-        </Bad>
+    <Show when={props.app.status} fallback={at() ? since(at() ?? 0) : '–'}>
+      {(status) => (
+        <Lines
+          sub={[
+            at() ? since(at() ?? 0) : undefined,
+            rate() === undefined
+              ? undefined
+              : `${Math.round((rate() ?? 0) * 100)}% succeeded`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        >
+          <Badge
+            is={buildState(status())}
+            text={statusWord({ status: status() })}
+          />
+        </Lines>
       )}
     </Show>
-  )
-}
-
-function Building(props: { app: AppLine; builds: ReadonlyArray<Build> }) {
-  const app = () => props.app.project
-  /** Stands for the build the row names, or for the last that ended. */
-  const mark = () => {
-    const { latest, status } = props.app
-    if (latest) return listState(latest)
-    return status ? buildState(status) : 'none'
-  }
-  const marks = createMemo(() => runMarks(props.builds, nowSeconds(), RUNS))
-  return (
-    <Row
-      app={{ id: app().id, name: app().name }}
-      state={mark()}
-      title={app().name}
-      meta={
-        <Show when={props.app.latest}>
-          {(latest) => <Latest build={latest()} />}
-        </Show>
-      }
-      href={links.app(app().id)}
-      drawing={<Strip label={runsLine(props.builds, RUNS)} marks={marks()} />}
-      end={{ text: app().live_version ?? '' }}
-      when={app().last_build_at ? since(app().last_build_at ?? 0) : undefined}
-    />
   )
 }
 
@@ -64,53 +47,61 @@ export function AppRows(props: {
   builds: ReadonlyArray<Build>
 }) {
   const runs = createMemo(() => byApp(props.builds))
-  const built = () => props.apps.filter((app) => app.project.last_build_at)
-  const rest = () => props.apps.filter((app) => !app.project.last_build_at)
-  /** Apps nobody built stay out of the way of the ones that ship. */
-  const [open, setOpen] = createSignal(false)
-  const folds = () => built().length > 0 && rest().length > FEW
+  const about = ({ project }: AppLine) =>
+    [
+      project.repository_full_name,
+      project.platforms.map(platformName).join(', '),
+      project.live_version && `Live ${project.live_version}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
   return (
-    <>
-      <Show when={built().length > 0}>
-        <Section title="Building" count={built().length}>
-          <For each={built()} keyed={(app) => app.project.id}>
-            {(app) => (
-              <Building
-                app={app()}
-                builds={runs().get(app().project.id) ?? NONE}
+    <Table
+      label="Apps"
+      items={props.apps}
+      id={(app) => app.project.id}
+      href={(app) => links.app(app.project.id)}
+      app={(app) => ({ id: app.project.id, name: app.project.name })}
+      find={{
+        label: 'Search apps',
+        text: (app) => `${app.project.name} ${about(app)}`,
+      }}
+      columns={[
+        {
+          title: 'App',
+          grow: 2,
+          sort: (a, b) => a.project.name.localeCompare(b.project.name),
+          cell: (app) => <Lines sub={about(app)}>{app.project.name}</Lines>,
+        },
+        {
+          title: 'Last build',
+          keep: true,
+          sort: (a, b) =>
+            (b.project.last_build_at ?? 0) - (a.project.last_build_at ?? 0),
+          cell: (app) => <LastBuild app={app} />,
+        },
+        {
+          title: 'Recent builds',
+          cell: (app) => {
+            const own = () => runs().get(app.project.id) ?? NONE
+            return (
+              <Strip
+                label={runsLine(own(), RUNS)}
+                marks={runMarks(own(), nowSeconds(), RUNS)}
               />
-            )}
-          </For>
-        </Section>
-      </Show>
-      <Show when={rest().length > 0}>
-        <Section
-          title="No builds yet"
-          count={rest().length}
-          tiled
-          action={
-            folds()
-              ? {
-                  verb: open() ? 'Hide' : 'Show',
-                  onAct: () => setOpen((now) => !now),
-                }
-              : undefined
-          }
-        >
-          <For
-            each={open() || !folds() ? rest() : []}
-            keyed={(app) => app.project.id}
-          >
-            {(app) => (
-              <Row
-                app={{ id: app().project.id, name: app().project.name }}
-                title={app().project.name}
-                href={links.app(app().project.id)}
-              />
-            )}
-          </For>
-        </Section>
-      </Show>
-    </>
+            )
+          },
+        },
+        {
+          title: 'Default branch',
+          cell: (app) => <Mono>{app.project.default_branch ?? '–'}</Mono>,
+        },
+        {
+          title: 'Updated',
+          sort: (a, b) => b.project.updated_at - a.project.updated_at,
+          cell: (app) => since(app.project.updated_at),
+        },
+      ]}
+    />
   )
 }

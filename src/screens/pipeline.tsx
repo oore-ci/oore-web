@@ -131,12 +131,7 @@ function Overview(props: {
             keyed={(build) => build.id}
           >
             {(build) => (
-              <BuildRow
-                build={build()}
-                app={false}
-                pipeline={false}
-                known={props.recentBuilds}
-              />
+              <BuildRow build={build()} app={false} pipeline={false} />
             )}
           </For>
         </Section>
@@ -196,7 +191,7 @@ function PipelinePage(props: {
   }
   const action = (): Act | undefined =>
     edits() && pipeline().enabled
-      ? { verb: 'Run build', onAct: () => setRunning(true) }
+      ? { verb: 'Run build', icon: 'play', onAct: () => setRunning(true) }
       : undefined
 
   const turn = (on: boolean) =>
@@ -342,12 +337,8 @@ function PipelinePage(props: {
     <Page
       title={pipeline().name}
       crumbs={[
-        {
-          title: props.project.name,
-          href: links.app(props.project.id),
-          app: { id: props.project.id, name: props.project.name },
-        },
-        { title: pipeline().name },
+        { title: 'Apps', href: links.apps() },
+        { title: props.project.name, href: links.app(props.project.id) },
       ]}
       state={state()}
       about="Pipeline"

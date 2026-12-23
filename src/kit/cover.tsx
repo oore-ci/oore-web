@@ -1,8 +1,7 @@
-// Kit: Cover. An app as a phone shows it: one picture on one colour. How it
-// is doing may sit on its corner, and never changes the picture.
+// Kit: Cover. An app as a small disc: its letters, or the picture a person
+// chose for it, on a colour of its own.
 import { createMemo, Show } from 'solid-js'
 import { coverLook, type Art } from './cover-look'
-import { State, type StateName } from './state'
 
 export interface App {
   id: string
@@ -54,13 +53,10 @@ const ART: Drawings = {
   bolt: { d: 'M35 14 19 36h11l-2 14 17-23H33z' },
 }
 
-export function Cover(props: {
-  app: App
-  size?: 's' | 'l'
-  /** How its newest build stands, on the corner. */
-  state?: StateName
-  share?: number
-}) {
+/** The first two letters of a name: "FL" for FlutterShop. */
+const letters = (name: string) => name.trim().slice(0, 2).toUpperCase()
+
+export function Cover(props: { app: App; size?: 's' | 'l' }) {
   const look = createMemo(() => coverLook(props.app))
   const drawn = () => {
     const { art } = look()
@@ -69,17 +65,14 @@ export function Cover(props: {
   return (
     <span
       class={['cover', props.size]}
-      style={{
-        '--c1': `var(--app-${look().hue})`,
-        '--c2': `var(--app-${look().hue}-2)`,
-      }}
+      style={{ '--c1': `var(--app-${look().hue})` }}
     >
       <svg viewBox="0 0 64 64" role="img" aria-label={props.app.name}>
         <Show
           when={drawn()}
           fallback={
-            <text x="32" y="44" text-anchor="middle">
-              {props.app.name.trim().charAt(0).toUpperCase()}
+            <text x="32" y="40.5" text-anchor="middle">
+              {letters(props.app.name)}
             </text>
           }
         >
@@ -93,9 +86,6 @@ export function Cover(props: {
           )}
         </Show>
       </svg>
-      <Show when={props.state !== 'none' && props.state}>
-        {(state) => <State is={state()} share={props.share} />}
-      </Show>
     </span>
   )
 }

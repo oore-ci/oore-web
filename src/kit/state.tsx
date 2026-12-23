@@ -1,6 +1,7 @@
-// Kit: State. The one way a state is drawn: a small round mark with a shape
-// of its own for each, so none is told by colour alone.
-import { createMemo, Match, Switch } from 'solid-js'
+// Kit: State and Badge. The two ways a state is drawn: a small outline with a
+// shape of its own for each, or a word on its colour. Neither is told by
+// colour alone.
+import { createMemo, Match, Show, Switch } from 'solid-js'
 
 export type StateName =
   | 'ok'
@@ -21,11 +22,11 @@ export type StateName =
   | 'review'
 
 const said = {
-  ok: 'Passed',
+  ok: 'Succeeded',
   run: 'Running',
   wait: 'Queued',
   bad: 'Failed',
-  need: 'Needs you',
+  need: 'Needs attention',
   skip: 'Canceled',
   none: '',
   rollout: 'Rolling out',
@@ -50,32 +51,30 @@ const TONE = {
   review: '',
 } satisfies Record<StateName, string>
 
-const ROUND = 2 * Math.PI * 6
+/** The old outlines: a ring round a sign, and a triangle for what waits. */
+const RING = 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z'
+const HOLD = `${RING}M9.5 9v6M14.5 9v6`
+const DONE = `${RING}M8 12.5l2.5 2.5L16 9`
+const SIGNS = new Map<StateName, string>([
+  ['ok', DONE],
+  ['live', DONE],
+  ['bad', `${RING}M12 8v4.5M12 16v.01`],
+  [
+    'need',
+    'M5.3 9.5C8.4 4.2 9.9 3 12 3s3.6 1.2 6.7 6.5c3.1 5.2 4 7.7 3 9.5S18.2 21 12 21s-8.7-.2-9.7-2-.1-4.3 3-9.5ZM12 9v4M12 17v.01',
+  ],
+  ['halted', HOLD],
+  ['paused', HOLD],
+  ['skip', `${RING}M8 12h8`],
+])
+
+const RADIUS = 9
+const ROUND = 2 * Math.PI * RADIUS
 /** What is drawn of a run whose usual length nobody knows yet. */
 const UNKNOWN = 0.25
 const LEAST = 0.06
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
-
-/** What stands on a filled mark. */
-const SIGNS = {
-  ok: 'm5 8.2 2.1 2.1L11 6.3',
-  live: 'm5 8.2 2.1 2.1L11 6.3',
-  bad: 'm5.7 5.7 4.6 4.6m0-4.6-4.6 4.6',
-  need: 'M8 4.6v4.2M8 11.2v.01',
-  halted: 'M6.3 5.7v4.6m3.4-4.6v4.6',
-  paused: 'M6.3 5.7v4.6m3.4-4.6v4.6',
-}
-
-const signOf = (is: StateName): string | undefined =>
-  new Map<StateName, string>([
-    ['ok', SIGNS.ok],
-    ['live', SIGNS.live],
-    ['bad', SIGNS.bad],
-    ['need', SIGNS.need],
-    ['halted', SIGNS.halted],
-    ['paused', SIGNS.paused],
-  ]).get(is)
 
 export function State(props: {
   is: StateName
@@ -97,38 +96,61 @@ export function State(props: {
   return (
     <svg
       class={['st', TONE[props.is], { turns: props.is === 'run' }]}
-      viewBox="0 0 16 16"
+      viewBox="0 0 24 24"
       role="img"
       aria-label={label()}
       aria-hidden={props.is === 'none' ? 'true' : undefined}
     >
       <Switch>
-        <Match when={signOf(props.is)}>
-          {(sign) => (
-            <>
-              <circle class="disc" cx="8" cy="8" r="7" />
-              <path class="sign" d={sign()} />
-            </>
-          )}
+        <Match when={SIGNS.get(props.is)}>
+          {(sign) => <path d={sign()} />}
         </Match>
         <Match when={moves()}>
-          <circle class="faint" cx="8" cy="8" r="6" />
+          <circle class="faint" cx="12" cy="12" r={RADIUS} />
           <circle
             class="arc"
-            cx="8"
-            cy="8"
-            r="6"
+            cx="12"
+            cy="12"
+            r={RADIUS}
             stroke-dasharray={`${(arc() * ROUND).toFixed(1)} ${ROUND.toFixed(1)}`}
           />
         </Match>
         <Match when={props.is === 'wait' || props.is === 'review'}>
-          <circle class="dashes" cx="8" cy="8" r="6" />
-        </Match>
-        <Match when={props.is === 'skip'}>
-          <circle class="ring" cx="8" cy="8" r="6" />
-          <path class="ring" d="M5.5 8h5" />
+          <circle class="dashes" cx="12" cy="12" r={RADIUS} />
         </Match>
       </Switch>
     </svg>
+  )
+}
+
+/** Each state's tone as a badge. A rollout is grey: it is going as planned. */
+const TINT = {
+  ok: 'ok',
+  live: 'ok',
+  bad: 'bad',
+  halted: 'bad',
+  need: 'need',
+  paused: 'need',
+  run: 'run',
+  review: 'run',
+  wait: 'wait',
+  rollout: '',
+  skip: '',
+  none: '',
+} satisfies Record<StateName, string>
+
+/** A state in a word or two, on its own colour. */
+export function Badge(props: {
+  is: StateName
+  /** Said as it is where the state has a better word: "Timed out". */
+  text?: string
+}) {
+  return (
+    <span class={['badge', TINT[props.is]]}>
+      <Show when={props.is === 'run'}>
+        <i />
+      </Show>
+      {props.text ?? said[props.is]}
+    </span>
   )
 }

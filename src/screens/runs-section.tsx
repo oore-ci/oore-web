@@ -1,6 +1,5 @@
 // A pipeline's last runs drawn as a strip, and the last one that passed.
 import type { Build } from '@oore/client/models'
-import { useLocation } from '@solidjs/router'
 import { createMemo, Show } from 'solid-js'
 import { links } from '../data/links'
 import { runMarks } from '../data/strips'
@@ -13,13 +12,7 @@ export function RunsSection(props: {
   runs: ReadonlyArray<Build>
   most: number
 }) {
-  const location = useLocation()
-  const marks = createMemo(() =>
-    runMarks(props.runs, nowSeconds(), props.most).map((mark) => ({
-      ...mark,
-      href: mark.href && links.beside(location, mark.href),
-    })),
-  )
+  const marks = createMemo(() => runMarks(props.runs, nowSeconds(), props.most))
   const failed = () => marks().filter((mark) => mark.is === 'bad').length
   /** The newest one that passed, where the newest of all did not. */
   const passed = createMemo(() =>
@@ -41,7 +34,7 @@ export function RunsSection(props: {
             <Row
               state="ok"
               title={`Last passed #${build().build_number}`}
-              href={links.beside(location, links.build(build().id))}
+              href={links.build(build().id)}
               when={since(ended(build()))}
             />
           )}

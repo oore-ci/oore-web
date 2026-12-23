@@ -47,19 +47,11 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     email ? people.named(email) : 'Oore'
 
   const crumbs = (): Array<Crumb> => [
+    { title: 'Releases', href: links.releases() },
     {
       title: release().project_name ?? 'App',
-      href: links.app(release().project_id),
-      app: {
-        id: release().project_id,
-        name: release().project_name ?? 'App',
-      },
-    },
-    {
-      title: placeOf(release()),
       href: links.appReleases(release().project_id),
     },
-    { title: versionLabel(release()) },
   ]
   const console = () =>
     release().store === 'app_store' ? 'App Store Connect' : 'Play Console'

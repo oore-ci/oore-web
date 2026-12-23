@@ -1,17 +1,14 @@
-// A list of builds on one sheet, a day at a time and a page at a time.
+// A list of builds as a table: looked through by words, and a page at a time.
 import type { Build } from '@oore/client/models'
 import { listBuildsOptions } from '@oore/client/solid-query'
-import { useQueries } from '@tanstack/solid-query'
-import { createMemo, For, Show } from 'solid-js'
-import { byDay, isGoing } from '../data/builds'
+import type { JSX } from '@solidjs/web'
+import { keepPreviousData, useQueries } from '@tanstack/solid-query'
+import { createMemo, Show } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
-import { ranLine } from '../data/strips'
-import { dayTitle, nowSeconds } from '../data/time'
-import { Empty, Group, Section } from '../kit'
-import { BuildRow } from './build-row'
-import { usePagedList } from './screen-helpers'
-import { ShowMoreRow } from './show-more'
+import { Button } from '../kit'
+import { BuildTable } from './build-table'
+import { usePagedList, useWords } from './screen-helpers'
 
 const PAGE = 50
 
@@ -36,65 +33,67 @@ export function BuildList(props: {
   app?: boolean
   /** False where every build is the same pipeline's. */
   pipeline?: boolean
-  /** The board above already shows what is moving. */
-  ended?: boolean
+  /** The words looked for already, where the address carries them. */
+  words?: string
+  onWords?: (words: string) => void
+  /** What else narrows the list, beside the words. */
+  tools?: JSX.Element
 }) {
+  const looked = useWords(
+    () => props.words ?? '',
+    (words) => props.onWords?.(words),
+  )
+  const filter = createMemo((): BuildFilter => ({
+    ...props.filter,
+    q: looked.words() || undefined,
+  }))
   // Another filter is another list: it starts at its first page again.
-  const { pages, more } = usePagedList(() => JSON.stringify(props.filter))
+  const { pages, more } = usePagedList(() => JSON.stringify(filter()))
   const asked = useQueries(() => ({
-    queries: Array.from({ length: pages() }, (_, page) =>
-      scoped(
+    queries: Array.from({ length: pages() }, (_, page) => ({
+      ...scoped(
         listBuildsOptions({
           client: client(),
-          query: { ...props.filter, limit: PAGE, offset: page * PAGE },
+          query: { ...filter(), limit: PAGE, offset: page * PAGE },
         }),
       ),
-    ),
+      // The rows stay while others are looked for, so nothing blinks and the
+      // line being typed in keeps the cursor.
+      placeholderData: keepPreviousData,
+    })),
   }))
   // The first page is waited for; later ones join the list as they land.
   const builds = createMemo(() =>
     asked.flatMap((page, index): Array<Build> => {
       if (index === 0) return page.data?.builds ?? []
-      return page.isSuccess ? page.data.builds : []
+      return page.isSuccess && !page.isPlaceholderData ? page.data.builds : []
     }),
   )
   const total = () => asked[0]?.data?.total ?? 0
   const loadingMore = () =>
-    asked.some((page, index) => index > 0 && page.isPending)
-  // The day a build came in, not the one it ended: the list is in that order.
-  const days = createMemo(() =>
-    byDay(props.ended ? builds().filter((build) => !isGoing(build)) : builds()),
-  )
+    asked.some(
+      (page, index) => index > 0 && (page.isPending || page.isPlaceholderData),
+    )
 
   return (
-    <Show when={builds().length > 0} fallback={<Empty title={props.nothing} />}>
-      <Section>
-        <For each={days()} keyed={(day) => day.start}>
-          {(day) => (
-            <Group
-              title={dayTitle(day().start, nowSeconds())}
-              meta={ranLine(day().builds)}
-            >
-              <For each={day().builds} keyed={(build) => build.id}>
-                {(build) => (
-                  <BuildRow
-                    build={build()}
-                    app={props.app}
-                    pipeline={props.pipeline}
-                    known={builds()}
-                  />
-                )}
-              </For>
-            </Group>
-          )}
-        </For>
-      </Section>
-      <ShowMoreRow
-        shown={builds().length}
-        total={total()}
-        pending={loadingMore()}
-        onMore={more}
-      />
-    </Show>
+    <BuildTable
+      builds={builds()}
+      app={props.app}
+      pipeline={props.pipeline}
+      search={{
+        label: 'Search builds',
+        value: looked.typed(),
+        onChange: looked.type,
+      }}
+      tools={props.tools}
+      total={total()}
+      nothing={looked.words() ? 'Nothing matches' : props.nothing}
+    >
+      <Show when={builds().length < total()}>
+        <Button pending={loadingMore()} onClick={more}>
+          Show more
+        </Button>
+      </Show>
+    </BuildTable>
   )
 }

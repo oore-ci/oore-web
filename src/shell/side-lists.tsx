@@ -1,6 +1,6 @@
 // The sidebar's own lists: what a person pinned, their apps with how each is
 // doing, and the machines that build. It follows the first paint, and asks
-// the questions the inbox asks, so the two never disagree.
+// the questions Home asks, so the two never disagree.
 import type { Runner } from '@oore/client/models'
 import { listRunnersOptions } from '@oore/client/solid-query'
 import { useLocation } from '@solidjs/router'
@@ -18,7 +18,9 @@ import { ALL_RUNNERS, standsAt } from '../data/runners'
 import { session } from '../data/session'
 import { homeQueries, useNeeds } from '../data/use-needs'
 import { Cover } from '../kit/cover'
+import { Drawing } from '../kit/drawing'
 import { Icon } from '../kit/icon'
+import { MACHINE_ICON, PIN_ICON } from './settings-icons'
 
 const MOST_APPS = 8
 const MOST_MACHINES = 5
@@ -53,19 +55,9 @@ function Apps() {
   }
   const rest = () => (home.projects.data?.total ?? 0) - apps().length
   return (
-    <Show
-      when={apps().length > 0}
-      fallback={
-        <nav aria-label="Apps">
-          <a class="nav" href={links.apps()} title="Apps">
-            <Icon name="apps" />
-            <span class="nm">Apps</span>
-          </a>
-        </nav>
-      }
-    >
+    <Show when={apps().length > 0}>
       <nav aria-label="Apps">
-        <a class="side-title" href={links.apps()}>
+        <a class="nav-title" href={links.apps()}>
           Apps
         </a>
         <For each={apps()} keyed={(app) => app.id}>
@@ -113,11 +105,11 @@ function Pinned() {
   return (
     <Show when={places().length > 0}>
       <nav class="pinned" aria-label="Pinned">
-        <span class="side-title">Pinned</span>
+        <span class="nav-title">Pinned</span>
         <For each={places()} keyed={(place) => place.href}>
           {(place) => (
             <a class="nav" href={place().href} title={place().of}>
-              <Icon name="pin" />
+              <Drawing d={PIN_ICON} />
               <span class="nm">{place().title}</span>
             </a>
           )}
@@ -154,7 +146,7 @@ function Machines() {
   return (
     <Show when={runners().length > 0}>
       <nav class="machines" aria-label="Machines">
-        <a class="side-title" href={links.runners()}>
+        <a class="nav-title" href={links.runners()}>
           Machines
         </a>
         <For
@@ -167,7 +159,7 @@ function Machines() {
               href={links.runner(runner().id)}
               title={runner().name}
             >
-              <Icon name="machine" />
+              <Drawing d={MACHINE_ICON} />
               <span class="nm">{runner().name}</span>
               <Machine runner={runner()} />
             </a>

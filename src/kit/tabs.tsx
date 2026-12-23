@@ -1,4 +1,4 @@
-// Kit: Tabs. At most five, one level deep. The tab line carries only words
+// Kit: Tabs. At most seven, one level deep. The tab line carries only words
 // and a count.
 import { Tabs as Root, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
 import type { JSX } from '@solidjs/web'
@@ -7,11 +7,12 @@ import { createSignal, For, Loading, onSettled, Show, untrack } from 'solid-js'
 export interface Tab {
   id: string
   title: string
-  count?: number
+  /** How many it holds, or how it went: "2 failed". */
+  count?: number | string
   body: () => JSX.Element
 }
 
-const MOST = 5
+const MOST = 7
 
 export function Tabs(props: {
   label: string
@@ -50,7 +51,7 @@ export function Tabs(props: {
           {(tab) => (
             <TabsTab value={tab().id}>
               {tab().title}
-              <Show when={tab().count !== undefined}> {tab().count}</Show>
+              <Show when={tab().count !== undefined}> ({tab().count})</Show>
             </TabsTab>
           )}
         </For>

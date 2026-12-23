@@ -1,5 +1,5 @@
 // What a new Oore still needs before its first build, in the order it needs
-// it. The inbox shows this until there is an app.
+// it. Home shows this until there is an app.
 import {
   listIntegrationsOptions,
   listRunnersOptions,

@@ -1,5 +1,5 @@
-// Kit: Steps. A build's steps on one time axis, each bar where it ran and as
-// long as it took. Picking one shows its log below; the screen draws that.
+// Kit: Steps. A build's steps, each with a bar where it ran and as long as it
+// took. Picking one shows its log beside them; the screen draws that.
 import { Toggle, ToggleGroup } from '@ui-sdk/solid/toggle'
 import type { JSX } from '@solidjs/web'
 import { createMemo, For, Show } from 'solid-js'
@@ -48,47 +48,49 @@ export function Steps(props: {
   )
   return (
     <Show when={props.steps.length > 0}>
-      <ToggleGroup
-        class="steps"
-        orientation="vertical"
-        aria-label="Steps"
-        value={props.open === undefined ? [] : [props.open]}
-        onValueChange={(next) => {
-          const id = next.find((each) => each !== props.open)
-          if (id !== undefined) props.onOpen(String(id))
-        }}
-      >
-        <For each={props.steps} keyed={(step) => step.id}>
-          {(step) => (
-            <Toggle
-              class={['step', step().state]}
-              value={step().id}
-              disabled={step().state === 'wait' || step().state === 'skip'}
-            >
-              <State is={step().state} />
-              <span class="t">{step().title}</span>
-              <span class="lane">
-                <i
-                  style={{
-                    left: at(step().start),
-                    width: `${Math.max(LEAST, (step().duration / total()) * 100).toFixed(2)}%`,
-                  }}
-                />
-                <Show when={step().state !== 'wait' && step().usual}>
-                  {(usual) => (
-                    <u
-                      style={{ left: at(step().start + usual()) }}
-                      title={`Usually ${took(usual())}`}
-                    />
-                  )}
-                </Show>
-              </span>
-              <span class="m">{lasted(step())}</span>
-            </Toggle>
-          )}
-        </For>
-      </ToggleGroup>
-      <Show when={shown()}>{(step) => props.children(step)}</Show>
+      <div class="bench">
+        <ToggleGroup
+          class="steps"
+          orientation="vertical"
+          aria-label="Steps"
+          value={props.open === undefined ? [] : [props.open]}
+          onValueChange={(next) => {
+            const id = next.find((each) => each !== props.open)
+            if (id !== undefined) props.onOpen(String(id))
+          }}
+        >
+          <For each={props.steps} keyed={(step) => step.id}>
+            {(step) => (
+              <Toggle
+                class={['step', step().state]}
+                value={step().id}
+                disabled={step().state === 'wait' || step().state === 'skip'}
+              >
+                <State is={step().state} />
+                <span class="t">{step().title}</span>
+                <span class="m">{lasted(step())}</span>
+                <span class="lane">
+                  <i
+                    style={{
+                      left: at(step().start),
+                      width: `${Math.max(LEAST, (step().duration / total()) * 100).toFixed(2)}%`,
+                    }}
+                  />
+                  <Show when={step().state !== 'wait' && step().usual}>
+                    {(usual) => (
+                      <u
+                        style={{ left: at(step().start + usual()) }}
+                        title={`Usually ${took(usual())}`}
+                      />
+                    )}
+                  </Show>
+                </span>
+              </Toggle>
+            )}
+          </For>
+        </ToggleGroup>
+        <Show when={shown()}>{(step) => props.children(step)}</Show>
+      </div>
     </Show>
   )
 }

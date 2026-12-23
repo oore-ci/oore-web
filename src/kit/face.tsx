@@ -1,21 +1,15 @@
-// Kit: Face. A person by their initials, in a colour their name gives. An
-// account a tool uses is square; Oore itself wears the double O.
+// Kit: Face. A person by their initials. An account a tool uses is square;
+// Oore itself wears the double O.
 import { Avatar, AvatarFallback } from '@ui-sdk/solid/avatar'
-import { createMemo, For, Show } from 'solid-js'
-import { initials, isTool, toneOf } from './initials'
+import { For, Show } from 'solid-js'
+import { initials, isTool } from './initials'
 
 export const OORE = 'Oore'
 
 export function Face(props: { name: string; size?: 'l' }) {
-  const tone = createMemo(() => String(toneOf(props.name)))
   return (
     <Avatar
-      class={[
-        'face',
-        props.size,
-        { tool: isTool(props.name), oore: props.name === OORE },
-      ]}
-      style={{ '--hue': tone() }}
+      class={['face', props.size, { tool: isTool(props.name) }]}
       role="img"
       aria-label={props.name}
       title={props.name}

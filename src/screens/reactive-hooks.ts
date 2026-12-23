@@ -1,7 +1,7 @@
 // Pure Solid 2.0 screen hooks with no UI kit (.tsx) dependencies so unit
 // tests can import and verify them directly under Bun's browser condition.
 import { useSearchParams } from '@solidjs/router'
-import { createSignal, onFlush } from 'solid-js'
+import { createSignal, onCleanup, onFlush } from 'solid-js'
 import { refusal } from '../data/refusal'
 
 export interface SheetResettable {
@@ -152,4 +152,27 @@ export function usePagedList(resetKey?: () => string) {
   })
   const more = () => setPages((count) => count + 1)
   return { pages, more }
+}
+
+/** Long enough that a word is asked for once, not a letter at a time. */
+const SETTLES_MS = 250
+
+/** Words typed to look for, and the same once the typing rests. */
+export function useWords(
+  before: () => string,
+  settled?: (words: string) => void,
+) {
+  const [typed, setTyped] = createSignal(() => before())
+  const [words, setWords] = createSignal(() => before())
+  let timer: ReturnType<typeof setTimeout> | undefined
+  onCleanup(() => clearTimeout(timer))
+  const type = (next: string) => {
+    setTyped(next)
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      setWords(next.trim())
+      settled?.(next.trim())
+    }, SETTLES_MS)
+  }
+  return { typed, words, type }
 }

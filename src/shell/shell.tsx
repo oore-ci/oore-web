@@ -1,5 +1,6 @@
-// The frame every screen sits in: the sidebar on the left, tabs at the foot of
-// a phone, and over the page the one Notice for a state that blocks the app.
+// The frame every screen sits in: the sidebar on the left, the panel with its
+// bar beside it, tabs at the foot of a phone, and over the page the one Notice
+// for a state that blocks the app.
 import { isOoreApiError } from '@oore/client/client'
 import type { User, UserRole } from '@oore/client/models'
 import { getMeOptions } from '@oore/client/solid-query'
@@ -17,8 +18,8 @@ import {
 } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
+import { look, setLook } from '../data/look'
 import { isTester } from '../data/permissions'
-import { look } from '../data/look'
 import { useNarrow } from '../data/narrow'
 import { session } from '../data/session'
 import { signInHref, standsAlone } from '../data/opening'
@@ -26,25 +27,29 @@ import type { Blocker } from '../kit/notice'
 import { Failing } from '../kit/failing'
 import { onScreen, tabTitle } from '../kit/on-screen'
 import { Pending } from '../kit/pending'
-import { Icon, type IconName } from '../kit/icon'
-import { placesFor, settingsFor, WALL, type Place } from './places'
-import { Wordmark } from './wordmark'
+import { Drawing } from '../kit/drawing'
+import { isHere, placesFor, settingsFor, WALL, type Place } from './places'
+import { PLACE_ICONS } from './place-icons'
+import { Instance, Mark, Wordmark } from './wordmark'
 
 const demo = import.meta.env.VITE_DEMO_MODE === 'true'
 
 const Search = lazy(() =>
   import('./search').then((module) => ({ default: module.Search })),
 )
-const NeedsCount = lazy(() => import('./needs-count'))
+const BuildsCount = lazy(() => import('./builds-count'))
+const Bell = lazy(() => import('./bell'))
 const ApprovalsCount = lazy(() => import('./approvals-count'))
 const SideLists = lazy(() => import('./side-lists'))
 const PlacesMenu = lazy(() => import('./places-menu'))
-const Me = lazy(() => import('./me'))
+const Oores = lazy(() => import('./oores'))
+const Person = lazy(() => import('./person'))
+const SideToggle = lazy(() => import('./side-toggle'))
 const RoutingProgress = lazy(() => import('./routing-progress'))
 const Failed = lazy(() =>
   import('./failed').then((module) => ({ default: module.Failed })),
 )
-const SettingsList = lazy(() => import('./settings-list'))
+const SettingsGroup = lazy(() => import('./settings-group'))
 const Barred = lazy(() => import('./failed'))
 const Notice = lazy(() =>
   import('../kit/notice').then((module) => ({ default: module.Notice })),
@@ -70,8 +75,6 @@ export function Shell(props: { children: JSX.Element }) {
   const wall = () => location.pathname === WALL.href
 
   const narrow = useNarrow()
-  const inSettings = () => location.pathname.startsWith('/settings/')
-
   /** A settings page this role has no use for says so, whatever it asks. */
   const opens = (role: UserRole) =>
     settingsFor(role).some((place) => location.pathname.startsWith(place.href))
@@ -132,10 +135,16 @@ export function Shell(props: { children: JSX.Element }) {
     return undefined
   }
 
+  const framed = () => !alone() && !wall()
   return (
-    <div class={['app', { alone: alone(), wall: wall() }]}>
+    <div
+      class={[
+        'app',
+        { alone: alone(), wall: wall(), shut: framed() && look().shut },
+      ]}
+    >
       <Show
-        when={!alone() && !wall()}
+        when={framed()}
         fallback={
           <header class="top">
             <Show when={wall()} fallback={<Wordmark />}>
@@ -146,7 +155,7 @@ export function Shell(props: { children: JSX.Element }) {
           </header>
         }
       >
-        <Show when={!narrow()} fallback={<PhoneBar />}>
+        <Show when={!narrow()}>
           <Side user={me.data?.user} />
         </Show>
       </Show>
@@ -156,6 +165,9 @@ export function Shell(props: { children: JSX.Element }) {
             <RoutingProgress />
           </Show>
         </Loading>
+        <Show when={framed()}>
+          <TopBar narrow={narrow()} />
+        </Show>
         <Show when={!alone() && blocker()}>
           {(now) => (
             <Loading>
@@ -170,12 +182,7 @@ export function Shell(props: { children: JSX.Element }) {
             </Loading>
           )}
         >
-          <div class={['stage', { settling: inSettings() && !barred() }]}>
-            <Show when={inSettings() && !barred()}>
-              <Loading fallback={<nav class="settings" />}>
-                <SettingsList />
-              </Loading>
-            </Show>
+          <div class="stage">
             <Failing value={Failed}>
               <Loading fallback={<Pending />}>
                 <Show when={!barred()} fallback={<Barred />}>
@@ -186,20 +193,20 @@ export function Shell(props: { children: JSX.Element }) {
           </div>
         </Errored>
       </main>
-      <Show when={narrow() && !alone() && !wall()}>
+      <Show when={narrow() && framed()}>
         <TabBar />
       </Show>
     </div>
   )
 }
 
-/** What stands beside a place's name: how much of it waits for someone. */
+/** What stands beside a place's name: how much of it goes on, or waits. */
 function Waiting(props: { place: Place }) {
   return (
     <Errored fallback={() => undefined}>
       <Loading>
-        <Show when={props.place.href === '/' && !isTester(session().role)}>
-          <NeedsCount />
+        <Show when={props.place.href === '/builds'}>
+          <BuildsCount />
         </Show>
         <Show when={props.place.href === '/approvals'}>
           <ApprovalsCount />
@@ -210,20 +217,14 @@ function Waiting(props: { place: Place }) {
 }
 
 /** The drawing each place has in the sidebar and in a phone's tabs. */
-const ICONS = new Map<string, IconName>([
-  ['/', 'inbox'],
-  ['/apps', 'apps'],
-  ['/builds', 'builds'],
-  ['/releases', 'releases'],
-  ['/approvals', 'approvals'],
-  ['/insights', 'insights'],
+const ICONS = new Map<string, string>([
+  ['/', PLACE_ICONS.home],
+  ['/apps', PLACE_ICONS.apps],
+  ['/builds', PLACE_ICONS.builds],
+  ['/releases', PLACE_ICONS.releases],
+  ['/approvals', PLACE_ICONS.approvals],
+  ['/insights', PLACE_ICONS.insights],
 ])
-
-/** The inbox opens things beside itself, under an address of its own. */
-const isHere = (path: string, href: string) =>
-  href === '/'
-    ? path === '/' || path.startsWith('/inbox/')
-    : path === href || path.startsWith(`${href}/`)
 
 function PlaceLink(props: { place: Place }) {
   const location = useLocation()
@@ -233,55 +234,108 @@ function PlaceLink(props: { place: Place }) {
       href={props.place.href}
       class={['nav', { on: on() }]}
       aria-current={on() ? 'page' : undefined}
-      title={props.place.title}
     >
-      <Icon name={ICONS.get(props.place.href) ?? 'more'} />
+      <Drawing d={ICONS.get(props.place.href) ?? ''} />
       <span class="nm">{props.place.title}</span>
       <Waiting place={props.place} />
     </a>
   )
 }
 
-function Find() {
-  return (
-    <Loading fallback={<span class="find" aria-hidden="true" />}>
-      <Search />
-    </Loading>
-  )
+interface Step {
+  title: string
+  href?: string
 }
 
-function PhoneBar() {
+/** The way from a place to the page, as the bar shows it. */
+function useTrail() {
+  const location = useLocation()
+  return createMemo((): Array<Step> => {
+    const path = location.pathname
+    const page = onScreen()
+    const { role } = session()
+    const settings = path.startsWith('/settings/')
+    const root = (settings ? settingsFor(role) : placesFor(role)).find(
+      (place) => isHere(path, place.href),
+    )
+    const own = (page?.crumbs ?? []).filter(
+      (crumb) => crumb.href && crumb.href !== root?.href,
+    )
+    const trail: Array<Step> = [
+      ...(settings ? [{ title: 'Settings' }] : []),
+      ...(root && root.href !== path ? [root, ...own] : own),
+      ...(page ? [{ title: page.title }] : []),
+    ]
+    return trail.length > 1 ? trail : []
+  })
+}
+
+function TopBar(props: { narrow: boolean }) {
+  const trail = useTrail()
   return (
-    <header class="top">
-      <a href="/" aria-label="Oore home">
-        <Wordmark />
-      </a>
-      <Find />
+    <header class="topbar">
+      <Show
+        when={props.narrow}
+        fallback={
+          <Loading fallback={<span class="btn q icon" />}>
+            <SideToggle
+              open={!look().shut}
+              onToggle={() => setLook({ shut: !look().shut })}
+            />
+          </Loading>
+        }
+      >
+        <a href="/" class="home" aria-label="Oore home">
+          <Show when={trail().length > 0} fallback={<Wordmark />}>
+            <Mark />
+          </Show>
+        </a>
+      </Show>
+      <Show when={trail().length > 0}>
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <For each={trail()} keyed={false}>
+            {(step, index) => (
+              <>
+                <Show when={index > 0}>
+                  <Drawing d={PLACE_ICONS.right} />
+                </Show>
+                <Show when={step().href} fallback={<span>{step().title}</span>}>
+                  <a href={step().href}>{step().title}</a>
+                </Show>
+              </>
+            )}
+          </For>
+        </nav>
+      </Show>
+      <div class="end">
+        <Errored fallback={() => undefined}>
+          <Loading fallback={<span class="btn q icon" />}>
+            <Show when={!isTester(session().role)}>
+              <Bell />
+            </Show>
+          </Loading>
+        </Errored>
+        <Loading fallback={<span class="btn find" aria-hidden="true" />}>
+          <Search />
+        </Loading>
+      </div>
     </header>
   )
 }
 
 function Side(props: { user?: User }) {
-  const location = useLocation()
   const role = createMemo(() => session().role)
-  const settings = createMemo(() => settingsFor(role())[0])
-  const places = createMemo(() =>
-    // The apps have a list of their own below, which leads there.
-    placesFor(role()).filter(
-      (place) => place.href !== '/apps' || !look().apps || isTester(role()),
-    ),
-  )
-  const name = () => props.user?.display_name?.trim() || props.user?.email
+  const places = createMemo(() => placesFor(role()))
   return (
     <aside class="side">
-      <div class="strip">
-        <a href="/" class="home" aria-label="Oore home">
-          <Wordmark />
-        </a>
-        <Find />
+      <div class="side-head">
+        <Loading fallback={<Instance />}>
+          <Oores />
+        </Loading>
       </div>
       <div class="side-body">
         <nav aria-label="Main">
+          <span class="nav-title">Workspace</span>
           <For each={places()} keyed={(place) => place.href}>
             {(place) => <PlaceLink place={place()} />}
           </For>
@@ -291,37 +345,16 @@ function Side(props: { user?: User }) {
             <SideLists />
           </Loading>
         </Errored>
+        <Show when={settingsFor(role()).length > 0}>
+          <Loading>
+            <SettingsGroup />
+          </Loading>
+        </Show>
       </div>
       <div class="side-foot">
-        <Show when={settings()}>
-          {(first) => (
-            <a
-              href={first().href}
-              class={[
-                'nav',
-                { on: location.pathname.startsWith('/settings/') },
-              ]}
-              title="Settings"
-            >
-              <Icon name="settings" />
-              <span class="nm">Settings</span>
-            </a>
-          )}
-        </Show>
-        <a
-          class={['nav', { on: location.pathname === '/account' }]}
-          href="/account"
-          title="Account"
-        >
-          <Errored fallback={() => undefined}>
-            <Loading fallback={<span class="face" />}>
-              <Show when={props.user} fallback={<span class="face" />}>
-                {(user) => <Me user={user()} />}
-              </Show>
-            </Loading>
-          </Errored>
-          <span class="nm">{name() ?? 'Account'}</span>
-        </a>
+        <Loading fallback={<span class="who-btn" />}>
+          <Show when={props.user}>{(user) => <Person user={user()} />}</Show>
+        </Loading>
       </div>
     </aside>
   )

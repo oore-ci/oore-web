@@ -1,4 +1,4 @@
-// The office wall: what the inbox says, large enough to read across a room,
+// The office wall: what Home says, large enough to read across a room,
 // with nothing to press. It follows the live stream like every page does.
 import { For, onSettled, Show } from 'solid-js'
 import { stayAwake } from '../data/awake'
@@ -25,7 +25,7 @@ function Rest(props: { count: number }) {
 }
 
 export default function Wall() {
-  const glance = useGlance(() => false)
+  const glance = useGlance()
   const day = useDay()
   onSettled(stayAwake)
   const title = () => {
@@ -85,9 +85,7 @@ function Under(props: { glance: ReturnType<typeof useGlance> }) {
             each={props.glance.moving().slice(0, BUILDS)}
             keyed={(build) => build.id}
           >
-            {(build) => (
-              <BuildRow build={build()} known={props.glance.known()} />
-            )}
+            {(build) => <BuildRow build={build()} />}
           </For>
           <Rest count={props.glance.moving().length - BUILDS} />
         </Section>

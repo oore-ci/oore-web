@@ -1,7 +1,9 @@
-// Kit: Track and Ticks. Track is a release's way to everyone: a piece for
+// Kit: Track and Stage. Track is a release's way to everyone: a piece for
 // each step, filled as far as it has come and hatched where it is held.
-// Ticks are a build's steps at list size.
-import { createMemo, For, Show } from 'solid-js'
+// Stage is the same in a list: the thing, its state, a bar and what comes next.
+import type { JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
+import { Badge, type StateName } from './state'
 
 export interface Stop {
   /** "20%", "Production". */
@@ -27,53 +29,53 @@ export function Track(props: { label: string; stops: ReadonlyArray<Stop> }) {
   )
 }
 
-export interface Ran {
-  state: 'ok' | 'run' | 'bad' | 'wait' | 'skip'
-  /** Seconds. */
-  length: number
-}
-
-const WIDTH = 120
-const GAP = 2
-const THIN = 2
-
-/** The steps of a build in one drawing, no words but its label. */
-export function Ticks(props: { label: string; steps: ReadonlyArray<Ran> }) {
-  const drawn = createMemo(() => {
-    const total = props.steps.reduce((sum, step) => sum + step.length, 0) || 1
-    const room = WIDTH - GAP * (props.steps.length - 1)
-    const free = Math.max(0, room - THIN * props.steps.length)
-    let x = 0
-    return props.steps.map((step) => {
-      const width = THIN + (free * step.length) / total
-      const at = x
-      x += width + GAP
-      return { state: step.state, x: at.toFixed(1), width: width.toFixed(1) }
-    })
-  })
+export function Stage(props: {
+  title: string
+  href?: string
+  /** Where it goes and which version: "App Store · 2.5.1 (146)". */
+  meta?: string
+  badge: { is: StateName; text?: string }
+  /** The number at the end of the state's line: "20%". */
+  end?: string
+  /** 0 to 1, for what reaches people a share at a time. */
+  share?: number
+  /** A piece for each step, for what does not. */
+  stops?: ReadonlyArray<Stop>
+  /** What happens next. */
+  note?: string
+  children?: JSX.Element
+}) {
+  const pieces = (): ReadonlyArray<Stop> => props.stops ?? []
   return (
-    <Show when={props.steps.length > 0}>
-      <svg
-        class="ticks"
-        viewBox={`0 0 ${WIDTH} 8`}
-        width={WIDTH}
-        height="8"
-        role="img"
-        aria-label={props.label}
-      >
-        <For each={drawn()} keyed={false}>
-          {(step) => (
-            <rect
-              class={step().state}
-              x={step().x}
-              y="0"
-              width={step().width}
-              height="8"
-              rx="2"
-            />
-          )}
-        </For>
-      </svg>
-    </Show>
+    <div class="stage-row">
+      <Show when={props.href} fallback={<b>{props.title}</b>}>
+        <a class="t" href={props.href}>
+          {props.title}
+        </a>
+      </Show>
+      <span class="m">{props.meta}</span>
+      <div>
+        <Badge is={props.badge.is} text={props.badge.text} />
+        <span class="m">{props.end}</span>
+      </div>
+      <div class={['way', props.badge.is]} aria-hidden="true">
+        <Show
+          when={props.share === undefined}
+          fallback={
+            <i>
+              <u style={{ width: `${(props.share ?? 0) * 100}%` }} />
+            </i>
+          }
+        >
+          <For each={pieces()} keyed={(stop) => stop.title}>
+            {(stop) => <i class={stop().is} />}
+          </For>
+        </Show>
+      </div>
+      <div>
+        <span class="m">{props.note}</span>
+        <span class="acts">{props.children}</span>
+      </div>
+    </div>
   )
 }

@@ -4,6 +4,7 @@
 import { Button as Root } from '@ui-sdk/solid/button'
 import type { JSX } from '@solidjs/web'
 import { Show } from 'solid-js'
+import { Icon, type IconName } from './icon'
 
 /** One action as data: a verb, and either a place to go or a thing to do. */
 export interface Act {
@@ -11,6 +12,8 @@ export interface Act {
   href?: string
   onAct?: () => void
   pending?: boolean
+  /** A small drawing before the verb. */
+  icon?: IconName
   /** It stops or undoes something, so it is not drawn as the way forward. */
   plain?: boolean
   /** The single key that does the same. */
@@ -31,6 +34,8 @@ export function Key(props: { of: string | undefined }) {
 export function Button(props: {
   primary?: boolean
   quiet?: boolean
+  /** It deletes something for good. */
+  danger?: boolean
   href?: string
   pending?: boolean
   submit?: boolean
@@ -45,7 +50,12 @@ export function Button(props: {
 }) {
   const look = () => [
     'btn',
-    { pri: props.primary, q: props.quiet, icon: props.label !== undefined },
+    {
+      pri: props.primary,
+      q: props.quiet,
+      danger: props.danger,
+      icon: props.label !== undefined,
+    },
   ]
   return (
     <Show
@@ -100,6 +110,7 @@ export function ActButton(props: {
       pending={props.act.pending}
       onClick={() => props.act.onAct?.()}
     >
+      <Show when={props.act.icon}>{(icon) => <Icon name={icon()} />}</Show>
       {props.act.verb}
     </Button>
   )

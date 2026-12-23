@@ -13,13 +13,13 @@
     <link rel="manifest" href="/manifest.json" />
     <meta
       name="theme-color"
-      content="#f1f1f3"
+      content="#fafafa"
       media="(prefers-color-scheme: light)"
       data-theme="light"
     />
     <meta
       name="theme-color"
-      content="#17181a"
+      content="#171717"
       media="(prefers-color-scheme: dark)"
       data-theme="dark"
     />
@@ -61,7 +61,7 @@
             meta.media = meta.dataset.theme === saved ? 'all' : 'not all'
           }
         }
-        const look = JSON.parse(localStorage.getItem('oore_look') || '{}')
+        const look = JSON.parse(localStorage.getItem('oore_appearance') || '{}')
         const root = document.documentElement
         root.dataset.density = look.density || ''
         root.dataset.accent = look.accent || ''

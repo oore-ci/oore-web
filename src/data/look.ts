@@ -6,7 +6,7 @@ import * as v from 'valibot'
 
 const THEMES = ['system', 'light', 'dark'] as const
 const DENSITIES = ['comfortable', 'compact'] as const
-const ACCENTS = ['blue', 'purple', 'pink', 'graphite'] as const
+const ACCENTS = ['orange', 'blue', 'purple', 'pink', 'graphite'] as const
 const TIMES = ['relative', 'clock'] as const
 
 export type Theme = (typeof THEMES)[number]
@@ -16,11 +16,15 @@ const lookSchema = v.object({
   times: v.fallback(v.picklist(TIMES), 'relative'),
   /** Single-key shortcuts, such as `j` and `g` then `b`. */
   keys: v.fallback(v.boolean(), true),
-  /** The colour of what is selected and of the way forward. */
-  accent: v.fallback(v.picklist(ACCENTS), 'blue'),
-  /** What the sidebar lists under its places. */
-  apps: v.fallback(v.boolean(), true),
-  machines: v.fallback(v.boolean(), true),
+  /** The colour of the way forward. */
+  accent: v.fallback(v.picklist(ACCENTS), 'orange'),
+  /** What the sidebar also lists, for people who want it there. */
+  apps: v.fallback(v.boolean(), false),
+  machines: v.fallback(v.boolean(), false),
+  /** The sidebar is folded away. */
+  shut: v.fallback(v.boolean(), false),
+  /** Its settings are folded under their name. */
+  folded: v.fallback(v.boolean(), false),
   /** This browser says when a build you started ends. */
   tells: v.fallback(v.boolean(), false),
 })
@@ -29,7 +33,7 @@ export type Look = v.InferOutput<typeof lookSchema>
 
 /** `index.html` reads both keys before the first paint. */
 const THEME_KEY = 'theme'
-const LOOK_KEY = 'oore_look'
+const LOOK_KEY = 'oore_appearance'
 
 /** What was kept under `key`, or nothing where storage is blocked. */
 function kept(key: string): string | null {

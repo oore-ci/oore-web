@@ -1,5 +1,5 @@
-// Asks the daemon everything "Needs you" is made of. The inbox lists the answer
-// and the shell puts a dot on the Inbox link when it is not empty.
+// Asks the daemon everything "Needs attention" is made of. Home lists the
+// answer, and the bell wears a dot when it is not empty.
 import type { OoreClient } from '@oore/client/client'
 import { listSigningIdentities } from '@oore/client/operations'
 import {
@@ -80,7 +80,7 @@ export function useEveryRelease() {
   )
 }
 
-/** What the inbox itself lists. "Needs you" reads the same answers. */
+/** What Home itself lists. "Needs attention" reads the same answers. */
 export function homeQueries(includeRunners = true) {
   const role = () => session().role
   const seesRunners = () => includeRunners && can(role(), 'runners:read')

@@ -38,6 +38,13 @@ function countsLine(counts: AnalyzerCounts): string {
     .join(', ')
 }
 
+/** The worst of what was found, for a tab: "1 error". */
+export function worstOf(
+  counts: AnalyzerCounts | null | undefined,
+): string | undefined {
+  return counts ? countsLine(counts).split(', ')[0] || undefined : undefined
+}
+
 /** "3 warnings, 9 hints, 2 more than #140". */
 export function analysisLine(
   found: BuildAnalysisResponse | null | undefined,

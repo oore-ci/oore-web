@@ -1,12 +1,11 @@
-// How a build goes, in words: the time a running one has left, a line for
-// the lists, and the sentences at the top of its page.
+// How a build goes, in words: the time a running one has left, and the
+// sentences at the top of its page.
 import type { Build } from '@oore/client/models'
-import type { Ran, StateName } from '../kit'
+import type { StateName } from '../kit'
 // The file itself, not the kit's index: this module also runs in tests.
 import { took } from '../kit/took'
-import { buildName, isGoing, outcome, type Verdict } from './builds'
-import { ranFor, typicalRun } from './pace'
-import { stepState } from './steps'
+import { isGoing, type Verdict } from './builds'
+import { ranFor } from './pace'
 import { clockTime, span } from './time'
 
 const SECOND = 1000
@@ -49,78 +48,7 @@ export function timeLeft(
 export const hasBegun = (build: Build): boolean =>
   build.started_at != null && isGoing(build)
 
-function waits(build: Build, now: number): string {
-  if (build.status === 'assigned' || build.status === 'running') {
-    return 'starting'
-  }
-  if (build.runner_policy_block_reason) {
-    return `blocked for ${span(now - build.queued_at)}`
-  }
-  if (build.approval?.state === 'pending') return 'waits for approval'
-  const waited = span(now - build.queued_at)
-  return waited === 'now' ? 'just queued' : `queued for ${waited}`
-}
-
 const lower = (text: string) => `${text[0].toLowerCase()}${text.slice(1)}`
-
-export interface BuildLine {
-  /** "#147 Android, 4m left". */
-  text: string
-  /** Only how it goes: "4m left". */
-  how: string
-  /** How far a running one is, 0 to 1. */
-  share: number | undefined
-}
-
-/** The second line of a build in a list. */
-export function buildLine(
-  build: Build,
-  known: ReadonlyArray<Build>,
-  now: number,
-): BuildLine {
-  const pipeline = build.context?.pipeline_name
-  // A build without a message is named by its pipeline already.
-  const name = [
-    `#${build.build_number}`,
-    pipeline === buildName(build) ? undefined : pipeline,
-  ]
-    .filter(Boolean)
-    .join(' ')
-  if (hasBegun(build)) {
-    const left = timeLeft(
-      build.started_at ?? now,
-      typicalRun(build, known),
-      now,
-    )
-    const how =
-      left.share === undefined ? `${left.big} so far` : lower(left.big)
-    return { text: `${name}, ${how}`, how, share: left.share }
-  }
-  if (isGoing(build)) {
-    const how = waits(build, now)
-    return { text: `${name}, ${how}`, how, share: undefined }
-  }
-  const lasted = ranFor(build)
-  const how =
-    build.status === 'succeeded'
-      ? lasted === undefined
-        ? 'passed'
-        : `passed in ${span(lasted)}`
-      : lower(
-          outcome(build, now).bad ?? outcome(build, now).rest.split(' · ')[0],
-        )
-  return { text: `${name}, ${how}`, how, share: undefined }
-}
-
-/** A build's steps with the share of its time each one took. */
-export function ran(build: Build): Array<Ran> {
-  return (build.step_results ?? []).flatMap((step): Array<Ran> => {
-    const state = stepState(step.status)
-    return state === 'ok' || state === 'bad' || state === 'run'
-      ? [{ state, length: step.duration_ms / SECOND }]
-      : []
-  })
-}
 
 export interface Told {
   state: StateName

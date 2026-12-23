@@ -3,26 +3,38 @@
 // means changing `kit.test.js`, which is the review gate for a new part.
 //
 // Notice belongs to the shell, so it is not exported here.
-export { Browse, Item, Views } from './browse'
+export { Callout, Columns, Stats, type Stat } from './layout'
 export { ActButton, Button, type Act } from './button'
 export type { App } from './cover'
 export { coverLook } from './cover-look'
-export type { StateName } from './state'
+export { Badge, type StateName } from './state'
 export { Faces } from './face'
 export { Field, type FieldProps, type Option } from './field'
 export { Log, type LogLine } from './log'
 export { Menu, type MenuItem } from './menu'
 export { Meter } from './meter'
 export { useOverlays, type Ask } from './overlays'
-export { Page, type Crumb, type Fact, type Picked } from './page'
+export { Page, Values, type Crumb, type Fact, type Picked } from './page'
 export { Pending } from './pending'
 export { Empty, Group, Row, Runs, Section } from './section'
 export { Prose, Shot } from './prose'
 export { Sheet } from './sheet'
 export { Steps, type Step } from './steps'
 export { Strip, type Mark } from './strip'
-export { Table, type Column } from './table'
+export { Table, type Column, type Finder } from './table'
 export { Tabs, type Tab } from './tabs'
 export { took } from './took'
-export { Ticks, Track, type Ran, type Stop } from './track'
-export { Bad, Chip, Copy, Mono, Qr, Sentence, Turn, type Said } from './values'
+export { Stage, Track, type Stop } from './track'
+export {
+  Bad,
+  Chip,
+  Copy,
+  Lines,
+  Mono,
+  Qr,
+  Sentence,
+  Turn,
+  type Said,
+} from './values'
+export { Icon } from './icon'
+export { Views } from './views'

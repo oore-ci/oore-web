@@ -118,10 +118,7 @@ export function ago(seconds: number): string {
 
 /** How long ago `epochSeconds` was, or when. Tracks the clock. */
 export function since(epochSeconds: number): string {
-  const at = nowSeconds()
-  return look().times === 'clock'
-    ? moment(epochSeconds, at)
-    : span(at - epochSeconds)
+  return ago(nowSeconds() - epochSeconds)
 }
 
 const second = clock(1000)

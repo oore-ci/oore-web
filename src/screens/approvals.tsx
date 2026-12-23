@@ -1,35 +1,27 @@
-// Calls from agents that wait for a person, then the ones already decided,
-// with the one you are on open beside them.
+// Calls from agents that wait for a person, answered right here, then the
+// ones already decided.
 import type { ApprovalRequest } from '@oore/client/models'
 import { listApprovalRequestsOptions } from '@oore/client/solid-query'
-import { useLocation } from '@solidjs/router'
-import type { JSX } from '@solidjs/web'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { isWaiting } from '../data/approvals'
+import {
+  approvalState,
+  asker,
+  isWaiting,
+  settled,
+  statusLabel,
+} from '../data/approvals'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
-import { Browse, Empty, Group } from '../kit'
-import { ApprovalItem } from './items'
-import { useOpenFirst } from './open-first'
+import { usePeople } from '../data/people'
+import { nowSeconds, since } from '../data/time'
+import { Button, Empty, Page, Row, Section } from '../kit'
+import { useDecision } from './approval-decision'
 
 const MOST = 100
 
-function Requests(props: { title: string; requests: Array<ApprovalRequest> }) {
-  return (
-    <Show when={props.requests.length > 0}>
-      <Group title={props.title}>
-        <For each={props.requests} keyed={(request) => request.id}>
-          {(request) => <ApprovalItem request={request()} />}
-        </For>
-      </Group>
-    </Show>
-  )
-}
-
-export default function Approvals(props: { children?: JSX.Element }) {
-  const location = useLocation()
+export default function Approvals() {
   const listed = useQuery(() =>
     scoped(
       listApprovalRequestsOptions({ client: client(), query: { limit: MOST } }),
@@ -38,27 +30,65 @@ export default function Approvals(props: { children?: JSX.Element }) {
   const all = (): Array<ApprovalRequest> => listed.data?.approval_requests ?? []
   const waiting = createMemo(() => all().filter(isWaiting))
   const past = createMemo(() => all().filter((each) => !isWaiting(each)))
-  const open = () => location.pathname !== links.approvals()
-  useOpenFirst(open, () => {
-    const first = waiting()[0] ?? past()[0]
-    return first && links.approval(first.id)
-  })
+  const decision = useDecision()
+  const people = usePeople()
   return (
-    <Browse
-      title="Approvals"
-      href={links.approvals()}
-      open={open()}
-      list={
-        <Show
-          when={all().length > 0}
-          fallback={<Empty title="No agent has asked for approval" />}
-        >
-          <Requests title="Waiting" requests={waiting()} />
-          <Requests title="Decided" requests={past()} />
+    <Page title="Approvals">
+      <Show
+        when={all().length > 0}
+        fallback={<Empty title="No agent has asked for approval" />}
+      >
+        <Section title="Waiting" count={waiting().length}>
+          <For
+            each={waiting()}
+            keyed={(request) => request.id}
+            fallback={<Empty title="Nothing is waiting for you" />}
+          >
+            {(request) => {
+              const pending = () => decision.deciding() === request().id
+              return (
+                <Row
+                  title={request().summary}
+                  meta={`${asker(request())} · asked ${since(request().created_at)}`}
+                  href={links.approval(request().id)}
+                >
+                  <Button
+                    pending={pending()}
+                    onClick={() => void decision.settle(request(), false)}
+                  >
+                    Deny
+                  </Button>
+                  <Button
+                    primary
+                    pending={pending()}
+                    onClick={() => void decision.settle(request(), true)}
+                  >
+                    Approve
+                  </Button>
+                </Row>
+              )
+            }}
+          </For>
+        </Section>
+        <Show when={past().length > 0}>
+          <Section title="Recent">
+            <For each={past()} keyed={(request) => request.id}>
+              {(request) => (
+                <Row
+                  title={request().summary}
+                  meta={asker(request())}
+                  href={links.approval(request().id)}
+                  badge={{
+                    is: approvalState(request()),
+                    text: statusLabel(request()),
+                  }}
+                  when={settled(request(), nowSeconds(), people.named)}
+                />
+              )}
+            </For>
+          </Section>
         </Show>
-      }
-    >
-      {props.children}
-    </Browse>
+      </Show>
+    </Page>
   )
 }
