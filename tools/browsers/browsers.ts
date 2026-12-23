@@ -90,9 +90,7 @@ async function heard(page: Page, what: string, go: () => Promise<void>) {
     if (stands && message.type() === 'error') says(message.text())
   }
   const onLost = (request: Request) => {
-    if (stands && request.resourceType() === 'script') {
-      says(`${request.url()} did not arrive, ${request.failure()?.errorText}`)
-    }
+    if (stands) says(`${request.url()} ${request.failure()?.errorText}`)
   }
   page.once('domcontentloaded', onStands)
   page.on('requestfailed', onLost)
