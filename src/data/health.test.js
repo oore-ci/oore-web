@@ -51,7 +51,7 @@ const app = {
 
 describe('what the stores measure', () => {
   test('is said with its limit, and what passed it', () => {
-    expect(overLine(app)).toBe('Crashes over the limit')
+    expect(overLine(app)).toBe('over the crash limit')
     expect(overNumbers(app)).toBe('Crashes 1.42%, limit 1.09%')
   })
 

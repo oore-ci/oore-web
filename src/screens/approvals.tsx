@@ -4,6 +4,8 @@ import type { ApprovalRequest } from '@oore/client/models'
 import { listApprovalRequestsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
+import { answer } from '../data/answer'
+import { askedOf } from '../data/approval-subject'
 import {
   approvalState,
   asker,
@@ -16,6 +18,7 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { nowSeconds, since } from '../data/time'
+import { useEveryRelease } from '../data/use-needs'
 import { Button, Empty, Page, Row, Section, stayNear } from '../kit'
 import { useDecision } from './approval-decision'
 
@@ -30,6 +33,12 @@ export default function Approvals() {
   const all = (): Array<ApprovalRequest> => listed.data?.approval_requests ?? []
   const waiting = createMemo(() => all().filter(isWaiting))
   const past = createMemo(() => all().filter((each) => !isWaiting(each)))
+  const sent = useEveryRelease()
+  const says = (request: ApprovalRequest) =>
+    askedOf(request, answer(sent)?.releases ?? [])
+  /** The app is named once, in what is asked where that is known. */
+  const from = (request: ApprovalRequest) =>
+    says(request) === request.summary ? asker(request) : request.token_name
   const decision = useDecision()
   const people = usePeople()
   const settle = async (request: ApprovalRequest, approve: boolean) => {
@@ -41,7 +50,7 @@ export default function Approvals() {
     <Page title="Approvals">
       <Show
         when={all().length > 0}
-        fallback={<Empty title="No agent has asked for approval" />}
+        fallback={<Empty title="Nothing waits for approval" />}
       >
         <Section title="Waiting" count={waiting().length}>
           <For
@@ -53,8 +62,8 @@ export default function Approvals() {
               const pending = () => decision.deciding() === request().id
               return (
                 <Row
-                  title={request().summary}
-                  meta={`${asker(request())} · asked ${since(request().created_at)}`}
+                  title={says(request())}
+                  meta={`${from(request())} · asked ${since(request().created_at)}`}
                   href={links.approval(request().id)}
                 >
                   <Show when={request().can_decide}>
@@ -81,8 +90,8 @@ export default function Approvals() {
             <For each={past()} keyed={(request) => request.id}>
               {(request) => (
                 <Row
-                  title={request().summary}
-                  meta={asker(request())}
+                  title={says(request())}
+                  meta={from(request())}
                   href={links.approval(request().id)}
                   badge={{
                     is: approvalState(request()),

@@ -172,11 +172,12 @@ export function oldNumbers(
     : undefined
 }
 
-/** The numbers over their limit, named: "Crashes over the limit". */
+/** Which limit it is over: "over the crash limit". */
 export function overLine(app: StoreAppVitals): string | undefined {
   const over = readings(app).filter((reading) => reading.over)
-  return over.length > 0
-    ? `${over.map((reading) => reading.title).join(' and ')} over the limit`
+  const named = over.map(({ kind }) => (kind === 'anr_rate' ? 'ANR' : 'crash'))
+  return named.length > 0
+    ? `over the ${named.join(' and ')} ${named.length > 1 ? 'limits' : 'limit'}`
     : undefined
 }
 

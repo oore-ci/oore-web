@@ -13,6 +13,7 @@ import type {
   StoreAppVitals,
 } from '@oore/client/models'
 import type { App } from '../kit'
+import { askedOf } from './approval-subject'
 import { overLine, overNumbers, storeName } from './health'
 import { links } from './links'
 import {
@@ -123,6 +124,7 @@ const appOf = (id: string, name?: string | null): App => ({
   id,
   name: name ?? 'App',
 })
+const sentence = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}`
 const joinMeta = (...parts: Array<string | undefined | null | false>) =>
   parts.filter(Boolean).join(' · ')
 const waiting = (n: number) =>
@@ -340,8 +342,8 @@ export function signingNeeds(
           `certificate ${Math.floor(certificate.expiresAt / DAY)}`,
         key: `signing-${alone ? first.key : key}`,
         is: first.band === 'month' ? 'need' : 'bad',
-        title: `${app}: ${phrase}`,
-        here: `${phrase[0].toUpperCase()}${phrase.slice(1)}`,
+        title: `${app} ${phrase}`,
+        here: sentence(phrase),
         meta: alone
           ? first.identityName
           : joinMeta(
@@ -374,7 +376,7 @@ export function testflightNeeds(
       expires: week,
       until: expiresAt,
       is: week ? 'bad' : 'need',
-      title: `${r.project_name ?? 'An app'}: TestFlight ${version} ${when}`,
+      title: `${r.project_name ?? 'An app'} TestFlight ${version} ${when}`,
       here: `TestFlight ${version} ${when}`,
       meta: joinMeta(r.track, 'send testers a new build'),
       verb: 'Open',
@@ -394,7 +396,7 @@ export function feedbackNeeds(
         b.feedback.created_at > a.feedback.created_at ? b : a,
       )
       const count =
-        notes.length === 1 ? 'a tester wrote' : `${notes.length} tester notes`
+        notes.length === 1 ? 'a tester note' : `${notes.length} tester notes`
       const msg = newest.feedback.message.trim()
       const excerpt =
         msg.length > EXCERPT ? `${msg.slice(0, EXCERPT - 1)}…` : msg
@@ -402,8 +404,8 @@ export function feedbackNeeds(
         key: `feedback-${buildId}`,
         harm: HARM.later,
         is: 'need',
-        title: `${newest.project_name} #${newest.build_number}: ${count}`,
-        here: `#${newest.build_number}: ${count}`,
+        title: `${newest.project_name} #${newest.build_number} has ${count}`,
+        here: `#${newest.build_number} has ${count}`,
         meta: excerpt,
         at: newest.feedback.created_at,
         verb: 'Read',
@@ -422,12 +424,11 @@ function saysTrouble(r: Release, now: number) {
   const crashes = crashLine(r)
   return {
     title: `${r.version_name ?? 'A build'} is over its crash limit`,
-    meta: [
-      `${placeOf(r)} at ${percent(r.rollout_fraction)}`,
+    meta: joinMeta(
+      placeOf(r),
+      percent(r.rollout_fraction),
       crashes && `crash rate ${crashes}`,
-    ]
-      .filter(Boolean)
-      .join(', '),
+    ),
   }
 }
 
@@ -466,8 +467,8 @@ export const healthNeeds = (apps: ReadonlyArray<StoreAppVitals>): Array<Need> =>
         key: `health-${app.store}-${app.project_id}-${app.app_identifier}`,
         harm: HARM.limit,
         is: 'bad' as const,
-        title: `${app.project_name}: ${over}`,
-        here: over,
+        title: `${app.project_name} is ${over}`,
+        here: sentence(over),
         meta: joinMeta(storeName(app), overNumbers(app)),
         verb: 'Open',
         href: links.appHealth(app.project_id),
@@ -476,6 +477,14 @@ export const healthNeeds = (apps: ReadonlyArray<StoreAppVitals>): Array<Need> =>
       },
     ]
   })
+
+/** The store's own words, without what the title over them already says. */
+function refusalWords(error: string, store: string): string {
+  const said = error.startsWith(`${store} refused: `)
+    ? sentence(error.slice(store.length + ' refused: '.length))
+    : error
+  return said.replace(/\.$/, '')
+}
 
 /**
  * A store that has kept its numbers from Oore for a day. Once is a hiccup;
@@ -488,15 +497,16 @@ export const refusalNeeds = (
   apps.flatMap((app) => {
     const read = app.refreshed_at ?? undefined
     if (!app.error || (read && now - read < DAY)) return []
-    const title = `${storeName(app)} refuses its numbers`
+    const store = storeName(app)
+    const title = `cannot be read on ${store}`
     return [
       {
         key: `refused-${app.store}-${app.project_id}-${app.app_identifier}`,
         harm: HARM.later,
         is: 'need' as const,
-        title: `${app.project_name}: ${title}`,
-        here: title,
-        meta: app.error,
+        title: `${app.project_name} ${title}`,
+        here: sentence(title),
+        meta: refusalWords(app.error, store),
         at: read,
         verb: 'Open',
         href: links.appHealth(app.project_id),
@@ -514,7 +524,7 @@ export const approvalNeeds = (inbox: ReadonlyArray<InboxItem>): Array<Need> =>
       key: `approval-${i.id}`,
       harm: HARM.waiting,
       is: 'need',
-      title: `${i.project_name}: ${i.title}`,
+      title: `${i.project_name} ${i.title.replace(/^Build /, 'build ')}`,
       here: i.title,
       meta: i.detail ?? '',
       at: i.at,
@@ -532,20 +542,20 @@ export const approvalNeeds = (inbox: ReadonlyArray<InboxItem>): Array<Need> =>
 export const agentNeeds = (
   requests: ReadonlyArray<ApprovalRequest>,
   now: number,
+  releases: ReadonlyArray<Release> = [],
 ): Array<Need> =>
   requests
     .filter((r) => r.status === 'pending' && r.can_decide)
-    .map((r) => ({
+    .map((r) => ({ r, asked: askedOf(r, releases) }))
+    .map(({ r, asked }) => ({
       key: `agent-${r.id}`,
       harm: HARM.waiting,
       is: 'need',
-      title: `${r.token_name} asks: ${r.summary}`,
-      here: r.summary,
+      title: `${r.token_name} asks to ${asked[0]?.toLowerCase()}${asked.slice(1)}`,
+      here: asked,
       // The title already says who asks. An answer that comes too late is none.
-      meta: joinMeta(
-        r.project_name,
-        r.expires_at > now && `${span(r.expires_at - now)} left to answer`,
-      ),
+      meta:
+        r.expires_at > now ? `${span(r.expires_at - now)} left to answer` : '',
       at: r.created_at,
       verb: 'Review',
       href: links.approval(r.id),
@@ -615,15 +625,17 @@ export function folded(found: ReadonlyArray<Need>, now: number): Array<Need> {
     if (!first || apps.size < SHARED) continue
     for (const need of all) gone.add(need)
     const { title, href } = shared(cause, apps.size, first, now)
+    const some = all.some((need) => need.key === MORE_FAILING)
     const times = all.flatMap((need) => need.at ?? [])
     rows.push({
       key: `shared-${cause}`,
       harm: first.harm,
       is: first.is,
-      title: all.some((need) => need.key === MORE_FAILING)
-        ? `At least ${title}`
-        : title,
-      meta: names([...apps.values()], 2),
+      // The daemon names only some of them, so no number is claimed.
+      title: some ? 'Several apps have failing builds' : title,
+      meta: some
+        ? `${[...apps.values()].slice(0, 2).join(', ')} and others`
+        : names([...apps.values()], 2),
       at: times.length > 0 ? Math.max(...times) : undefined,
       until: first.until,
       expires: first.expires,

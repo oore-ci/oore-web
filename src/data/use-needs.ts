@@ -167,8 +167,13 @@ export function useNeeds(
   return askNeeds(sharedHome).needs
 }
 
-/** A list that is drawn does not wait longer than this for every app's signing. */
-const PATIENCE_MS = 700
+/**
+ * Signing is a question per app. A few apps answer soon, and the list waits
+ * for them; hundreds take their time, and it is drawn without.
+ */
+const FEW_APPS = 12
+const PATIENCE_MS = 3000
+const SHORT_PATIENCE_MS = 700
 
 /**
  * The list as Home, the bell and the wall show it: one trouble in many apps
@@ -178,7 +183,8 @@ const PATIENCE_MS = 700
 export function useNeedList(
   sharedHome?: ReturnType<typeof homeQueries>,
 ): () => Array<Need> {
-  const { needs, signing, vitals, seesSigning, unknown } = askNeeds(sharedHome)
+  const { needs, projects, signing, vitals, seesSigning, unknown } =
+    askNeeds(sharedHome)
   // What never answered is asked again on its own: a wall has nobody to press.
   createEffect(
     () => unknown().length > 0,
@@ -189,12 +195,13 @@ export function useNeedList(
     },
   )
 
-  const patience = createMemo(
-    () =>
-      new Promise<true>((done) => {
-        setTimeout(() => done(true), PATIENCE_MS)
-      }),
-  )
+  const few = createMemo(() => (asOne(projects)?.total ?? 0) <= FEW_APPS)
+  const patience = createMemo(() => {
+    const most = few() ? PATIENCE_MS : SHORT_PATIENCE_MS
+    return new Promise<true>((done) => {
+      setTimeout(() => done(true), most)
+    })
+  })
   const slow = () => seesSigning() && signing.isPending
   /** The list was drawn before signing answered. */
   const late = createMemo((was?: boolean) => was || (slow() && patience()))
@@ -324,11 +331,11 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
         ...signingNeeds(signingExpiries(identities, hour), names, hour),
         ...testflightNeeds(testflightExpiries(released, hour), hour),
         ...approvalNeeds(waiting),
-        ...agentNeeds(asking, now),
+        ...agentNeeds(asking, now, released),
         ...feedbackNeeds(notes),
       ])
     })
     return unread(found, dismissed())
   })
-  return { needs, signing, vitals, seesSigning, unknown }
+  return { needs, projects, signing, vitals, seesSigning, unknown }
 }

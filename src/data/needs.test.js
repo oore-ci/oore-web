@@ -129,9 +129,9 @@ test('signing reminders turn red in the last week', () => {
   assert.deepEqual(
     found.map((item) => [item.is, item.title]),
     [
-      ['bad', 'FlutterShop: distribution certificate expired'],
-      ['bad', 'FlutterShop: distribution certificate expires tomorrow'],
-      ['need', 'FlutterShop: distribution certificate expires in 20 days'],
+      ['bad', 'FlutterShop distribution certificate expired'],
+      ['bad', 'FlutterShop distribution certificate expires tomorrow'],
+      ['need', 'FlutterShop distribution certificate expires in 20 days'],
     ],
   )
 
@@ -148,7 +148,7 @@ test('signing reminders turn red in the last week', () => {
     folded.map((item) => [item.title, item.meta]),
     [
       [
-        'FlutterShop: Release key signing expires in 20 days',
+        'FlutterShop Release key signing expires in 20 days',
         'certificate · 2 profiles',
       ],
     ],
@@ -174,8 +174,8 @@ test('a TestFlight build two weeks out waits; in its last days it is red', () =>
   assert.deepEqual(
     found.map((item) => [item.is, item.title]),
     [
-      ['need', 'FlutterShop: TestFlight 2.4.0 (12) expires in 10 days'],
-      ['bad', 'FlutterShop: TestFlight 2.4.0 (12) expires in 2 days'],
+      ['need', 'FlutterShop TestFlight 2.4.0 (12) expires in 10 days'],
+      ['bad', 'FlutterShop TestFlight 2.4.0 (12) expires in 2 days'],
     ],
   )
 })
@@ -196,7 +196,7 @@ test('tester notes group by build and quote the newest', () => {
   )
   assert.deepEqual(
     found.map((item) => [item.title, item.meta]),
-    [['FlutterShop #146: 2 tester notes', 'Crash on checkout']],
+    [['FlutterShop #146 has 2 tester notes', 'Crash on checkout']],
   )
 })
 
@@ -228,7 +228,7 @@ test('only approvals from the inbox need you, and broken things rank first', () 
   )
   assert.deepEqual(
     approvals.map((item) => [item.title, item.meta]),
-    [['FlutterShop: Build #144 waits for your approval', 'v2.4.0']],
+    [['FlutterShop build #144 waits for your approval', 'v2.4.0']],
   )
   const order = ranked([
     ...approvals,
@@ -265,8 +265,8 @@ test('an agent call needs you only while it waits and you may decide', () => {
     needs.map((need) => [need.title, need.meta, need.href]),
     [
       [
-        'Release automation asks: Raise a store release to 50%',
-        'FlutterShop · 9m left to answer',
+        'Release automation asks to raise a store release to 50%',
+        '9m left to answer',
         '/approvals/a1',
       ],
     ],
@@ -322,8 +322,8 @@ test('five failing pipelines may not be all, and the list says so', () => {
     rows.map((row) => [row.title, row.meta, row.href]),
     [
       [
-        'At least 6 apps have failing builds',
-        'App 1, App 2 and 4 more',
+        'Several apps have failing builds',
+        'App 1, App 2 and others',
         '/builds?show=failed',
       ],
     ],
@@ -385,7 +385,7 @@ test('a store limit names only the number over it, and each store its own', () =
     store(1),
     store(1, { store: 'app_store' }),
   ])
-  assert.equal(play.title, 'App 1: Crashes over the limit')
+  assert.equal(play.title, 'App 1 is over the crash limit')
   assert.equal(play.meta, 'Google Play · Crashes 1.22%, limit 1.09%')
   assert.notEqual(play.key, apple.key)
 })

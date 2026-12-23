@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { askedFor, pointsAt } from './approval-subject'
+import { askedFor, askedOf, pointsAt } from './approval-subject'
 
 const raise = {
   path: '/v1/releases/rel-1/raise',
@@ -13,13 +13,13 @@ const release = {
 }
 
 test('a call says what it changes, from what to what', () => {
-  expect(askedFor(raise, { release })).toBe('Raise 2.4.0 (141) from 20% to 50%')
+  expect(askedFor(raise, { release })).toBe('Raise 2.4.0 to 50%')
   expect(
     askedFor(
       { path: '/v1/releases/rel-1/halt', summary: 'Halt a release' },
       { release },
     ),
-  ).toBe('Halt 2.4.0 (141)')
+  ).toBe('Halt 2.4.0')
   expect(
     askedFor(
       { path: '/v1/projects/p/promotions', summary: 'Promote a build' },
@@ -47,4 +47,30 @@ test('what is not known keeps the words of the daemon', () => {
     ),
   ).toBe('Do something')
   expect(pointsAt({ ...raise, request_body: 'text' }).reason).toBe('')
+})
+
+test('a list says it from the releases at hand', () => {
+  const releases = [
+    {
+      ...release,
+      id: 'rel-1',
+      project_name: 'FlutterShop',
+      build_id: 'b-1',
+      build_number: 141,
+      environment_id: 'e-1',
+      environment_name: 'QA',
+    },
+  ]
+  const promotes = (build_id) => ({
+    path: '/v1/projects/p/promotions',
+    project_name: 'FlutterShop',
+    request_body: { build_id, environment_id: 'e-1' },
+    summary: 'Promote a build',
+  })
+  expect(askedOf(raise, releases)).toBe('Raise FlutterShop 2.4.0 to 50%')
+  expect(askedOf(promotes('b-1'), releases)).toBe(
+    'Promote FlutterShop 2.4.0 to QA',
+  )
+  expect(askedOf(promotes('b-2'), releases)).toBe('Promote a build')
+  expect(askedOf(raise, [])).toBe('Raise a store release to 50%')
 })
