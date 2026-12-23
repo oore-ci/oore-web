@@ -143,7 +143,8 @@ export function verdict(
     const now = steps.find((step) => step.status === 'running')?.title
     return {
       is,
-      text: now ? `Running ${now}` : 'Starting',
+      // Where no steps are known, a build that has started is not starting.
+      text: now ? `Running ${now}` : build.started_at ? 'Running' : 'Starting',
       meta: build.started_at
         ? took(Math.max(0, nowSeconds - build.started_at) * SECOND)
         : undefined,
