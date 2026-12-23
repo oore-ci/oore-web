@@ -21,6 +21,7 @@ import {
   dailyRates,
   playVitals,
   versionPoints,
+  versionShares,
   type DemoStoreApp,
 } from './data/store-vitals'
 import { demoUsers } from './data/users'
@@ -365,6 +366,7 @@ function storeNumbers(app: DemoProject, index: number): Array<DemoStoreApp> {
   const launch = 480 + ((index * 41) % 500)
   const hangs = 1.4 + ((index * 7) % 30) / 10
   const major = 2 + (index % 5)
+  const people = big ? 84_000 - index * 9_000 : 900 + ((index * 613) % 7_000)
   // The newest version is still too new to have numbers.
   const versions = (now: number, step: number) =>
     versionPoints(
@@ -387,6 +389,29 @@ function storeNumbers(app: DemoProject, index: number): Array<DemoStoreApp> {
                 index + 3,
                 big ? 9 + index : undefined,
               ),
+              {
+                was: [0.86 + (index % 5) * 0.09, 0.9 + (index % 3) * 0.1],
+                people,
+                // One has been over it for longer than Oore looks back.
+                overFor: index === 12 ? 90 : 9 + (index % 12),
+              },
+            ),
+      versions:
+        silent || refused
+          ? undefined
+          : versionShares(
+              [0.2, 0.71, 0.07, 0.012]
+                .map((share, back) =>
+                  [
+                    400 - index - back * 6,
+                    `${major}.${20 - back}.0`,
+                    share,
+                    (crashes * (1.08 - back * 0.05)).toFixed(4),
+                    (freezes * (0.96 + back * 0.03)).toFixed(4),
+                  ].join(' '),
+                )
+                .join('\n'),
+              people,
             ),
       issues:
         silent || refused
@@ -399,6 +424,14 @@ function storeNumbers(app: DemoProject, index: number): Array<DemoStoreApp> {
                 reports: 40 + ((index * 37) % 400),
                 users: 20 + ((index * 23) % 190),
                 last_reported_at: ago(((index * 11) % 70) * H),
+                first_version: {
+                  version_code: 388 - index,
+                  version_name: `${major}.18.0`,
+                },
+                last_version: {
+                  version_code: 400 - index,
+                  version_name: `${major}.20.0`,
+                },
               },
             ],
       error: refused
