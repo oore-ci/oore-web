@@ -7,11 +7,7 @@ import type {
   Release,
   ReleaseAction,
 } from '@oore/client/models'
-import {
-  listBuildsOptions,
-  listRunnersOptions,
-  listUsersOptions,
-} from '@oore/client/solid-query'
+import { listBuildsOptions, listRunnersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createMemo, createSignal } from 'solid-js'
 import { answer } from './answer'
@@ -31,13 +27,12 @@ import {
 import { ALL_RUNNERS, standsAt } from './runners'
 import { session } from './session'
 import { useEveryApp } from './use-every-app'
+import { useEveryUser } from './use-every-user'
 import { useEveryRelease } from './use-needs'
 import { userName, userRole } from './users'
 
 const KNOWN_BUILDS = 200
 const ASKED_BUILDS = 20
-/** The most the daemon gives at once. */
-const PEOPLE = 100
 /** Long enough that a word typed in one go is asked for once. */
 const PAUSE_MS = 180
 
@@ -106,14 +101,7 @@ export function useFind(typed: () => string) {
   const looking = createMemo<boolean>(
     (prev) => prev === true || typed().trim() !== '',
   )
-  const people = useQuery(() =>
-    when(
-      optional(
-        listUsersOptions({ client: client(), query: { limit: PEOPLE } }),
-      ),
-      looking() && seesEveryApp(session().role),
-    ),
-  )
+  const people = useEveryUser(() => looking() && seesEveryApp(session().role))
 
   const [paused, setPaused] = createSignal('')
   createEffect(
