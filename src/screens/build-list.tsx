@@ -63,16 +63,29 @@ export function BuildList(props: {
     })),
   }))
   // The first page is waited for; later ones join the list as they land.
-  const builds = createMemo(() =>
-    asked.flatMap((page, index): Array<Build> => {
+  const builds = createMemo(() => {
+    const read = asked.flatMap((page, index): Array<Build> => {
       if (index === 0) return page.data?.builds ?? []
       return page.isSuccess && !page.isPlaceholderData ? page.data.builds : []
-    }),
-  )
+    })
+    // A build that began between two pages moves the rest down one, so the
+    // last of a page comes again as the first of the next.
+    return [...new Map(read.map((build) => [build.id, build])).values()]
+  })
+  /** The next page, or first the ones that did not come. */
+  const showMore = () => {
+    const missing = asked.filter((page) => page.isError)
+    if (missing.length === 0) more()
+    for (const page of missing) void page.refetch()
+  }
   const total = () => asked[0]?.data?.total ?? 0
   const loadingMore = () =>
     asked.some(
-      (page, index) => index > 0 && (page.isPending || page.isPlaceholderData),
+      (page, index) =>
+        index > 0 &&
+        (page.isPending ||
+          page.isPlaceholderData ||
+          (page.isError && page.isFetching)),
     )
 
   return (
@@ -90,8 +103,8 @@ export function BuildList(props: {
       nothing={looked.words() ? 'Nothing matches' : props.nothing}
     >
       <Show when={builds().length < total()}>
-        <Button pending={loadingMore()} onClick={more}>
-          Show more
+        <Button pending={loadingMore()} onClick={showMore}>
+          {asked.some((page) => page.isError) ? 'Try again' : 'Show more'}
         </Button>
       </Show>
     </BuildTable>

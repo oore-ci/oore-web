@@ -2,6 +2,7 @@
 // how they were started, when, and any words. What was asked lives in the
 // address, so a filtered list can be shared and pinned.
 import { clockTime, moment } from './time'
+import { byEmail, type Named } from './users'
 
 type Word = string | Array<string> | undefined
 
@@ -87,7 +88,7 @@ export function askedWords(asked: BuildsAsked) {
   }
 }
 
-interface Named {
+interface Thing {
   id: string
   name: string
 }
@@ -110,9 +111,10 @@ export function periodLine(
 /** "FlutterShop · main · Mona Lisa": what the list is narrowed to. */
 export function askedLine(
   asked: BuildsAsked,
-  apps: ReadonlyArray<Named>,
-  pipelines: ReadonlyArray<Named>,
+  apps: ReadonlyArray<Thing>,
+  pipelines: ReadonlyArray<Thing>,
   now: number,
+  named: Named = byEmail,
 ): string | undefined {
   const app = asked.app
     ? (apps.find((each) => each.id === asked.app)?.name ?? 'One app')
@@ -130,7 +132,7 @@ export function askedLine(
       app,
       pipeline,
       asked.branch,
-      asked.by,
+      asked.by && named(asked.by),
       how,
       periodLine(asked.from, asked.to, now),
     ]
@@ -139,7 +141,7 @@ export function askedLine(
   )
 }
 
-const byName = (named: ReadonlyArray<Named>) =>
+const byName = (named: ReadonlyArray<Thing>) =>
   [...named]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((each) => ({ id: each.id, title: each.name }))
@@ -147,14 +149,14 @@ const byName = (named: ReadonlyArray<Named>) =>
 /** Every app first, then the apps by name. */
 export const EVERY_APP = 'every'
 
-export function appChoices(apps: ReadonlyArray<Named>) {
+export function appChoices(apps: ReadonlyArray<Thing>) {
   return [
     { id: EVERY_APP, title: 'Every app' },
     ...byName(apps).map((app) => ({ ...app, app: true })),
   ]
 }
 
-export function pipelineChoices(pipelines: ReadonlyArray<Named>) {
+export function pipelineChoices(pipelines: ReadonlyArray<Thing>) {
   return [{ id: EVERY_APP, title: 'Every pipeline' }, ...byName(pipelines)]
 }
 
@@ -206,10 +208,16 @@ export const ANYONE = 'anyone'
  * Anyone first, then the people who started builds. The person already
  * asked for stays in the list even when the daemon no longer names them.
  */
-export function personChoices(people: ReadonlyArray<string>, asked: string) {
+export function personChoices(
+  people: ReadonlyArray<string>,
+  asked: string,
+  named: Named = byEmail,
+) {
   const names = asked && !people.includes(asked) ? [asked, ...people] : people
   return [
     { id: ANYONE, title: 'Anyone' },
-    ...names.map((name) => ({ id: name, title: name })),
+    ...names
+      .map((name) => ({ id: name, title: named(name) }))
+      .toSorted((one, other) => one.title.localeCompare(other.title)),
   ]
 }

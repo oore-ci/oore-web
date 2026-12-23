@@ -8,7 +8,8 @@ import {
   platformsText,
   ranText,
   shortSha,
-  startedBy,
+  laneOf,
+  startedLine,
   statusNote,
   statusWord,
   versionText,
@@ -23,7 +24,10 @@ function Status(props: { build: Build }) {
   const held = () => listState(props.build)
   const note = () => statusNote(props.build)
   return (
-    <Lines sub={note()}>
+    <Lines
+      sub={note()}
+      phone={{ under: [note(), since(props.build.created_at)] }}
+    >
       <Badge
         is={note() && held() !== 'skip' ? 'wait' : held()}
         text={statusWord(props.build)}
@@ -45,8 +49,6 @@ export function BuildTable(props: {
   children?: JSX.Element
 }) {
   const people = usePeople()
-  const lane = (build: Build) =>
-    [build.context?.pipeline_name, build.workflow].filter(Boolean).join(' · ')
   const from = (build: Build) => {
     const by = build.commit_author
     return (
@@ -72,22 +74,18 @@ export function BuildTable(props: {
       </Lines>
     )
   }
-  const started = (build: Build) =>
-    [startedBy(build), build.trigger_actor && people.named(build.trigger_actor)]
-      .filter(Boolean)
-      .join(' · ')
   const columns = (): [Column<Build>, ...Array<Column<Build>>] => {
     const where: Array<Column<Build>> =
       props.app === false
         ? props.pipeline === false
           ? []
-          : [{ title: 'Pipeline', cell: lane }]
+          : [{ title: 'Pipeline', cell: laneOf }]
         : [
             {
               title: 'App',
-              keep: true,
+              grow: 1.25,
               cell: (build) => (
-                <Lines sub={lane(build)}>
+                <Lines sub={laneOf(build)}>
                   {build.context?.project_name ?? 'App'}
                 </Lines>
               ),
@@ -98,7 +96,24 @@ export function BuildTable(props: {
         title: 'Build',
         fit: true,
         cell: (build) => (
-          <Lines sub={versionText(build)}>
+          <Lines
+            sub={versionText(build)}
+            phone={{
+              beside:
+                props.app === false
+                  ? undefined
+                  : (build.context?.project_name ?? undefined),
+              under: [
+                build.commit_title ?? undefined,
+                [
+                  props.pipeline === false ? undefined : laneOf(build),
+                  branchOf(build),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              ],
+            }}
+          >
             <Mono>#{build.build_number}</Mono>
           </Lines>
         ),
@@ -109,18 +124,22 @@ export function BuildTable(props: {
         keep: true,
         cell: (build) => <Status build={build} />,
       },
-      { title: 'Source', cell: from },
+      { title: 'Source', grow: 2, cell: from },
       {
         title: 'Run',
         spare: true,
+        grow: 0.75,
         cell: (build) => (
           <Lines sub={platformsText(build)}>{ranText(build) ?? '–'}</Lines>
         ),
       },
       {
         title: 'Created',
+        grow: 1.25,
         cell: (build) => (
-          <Lines sub={started(build)}>{since(build.created_at)}</Lines>
+          <Lines sub={startedLine(build, people.named)}>
+            {since(build.created_at)}
+          </Lines>
         ),
       },
     ]

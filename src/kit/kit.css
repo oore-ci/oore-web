@@ -1704,6 +1704,12 @@
       display: none;
     }
   }
+  /* What a cell says only where columns have gone. */
+  @container list (width >= 640px) {
+    .ns {
+      display: none;
+    }
+  }
   .box > .tbl {
     border: 0;
     border-radius: 0;
@@ -1760,7 +1766,7 @@
   .tbl :is(.th .cell, .cell:has(.badge)) {
     overflow: visible;
   }
-  .lines2:has(.badge) > .m {
+  .lines2:has(.badge) > .m:not(.ns) {
     width: 0;
     min-width: 100%;
   }
@@ -1807,9 +1813,6 @@
       width: 100%;
     }
   }
-  .lines2 > .ph {
-    display: none;
-  }
   .tbl .cell:has(> .across) {
     grid-column: span 2;
     & + .cell {
@@ -1828,11 +1831,6 @@
       & > .marks {
         display: none;
       }
-    }
-  }
-  @container list (width < 640px) {
-    .lines2 > .ph {
-      display: block;
     }
   }
 

@@ -130,15 +130,20 @@ people to learn the product again has to be worth more than that.
 - Light, dark and system appearance all work; every colour is a token.
 - Phones: a row is its mark, its words, a short end and one button. Words
   wrap instead of being cut; a drawing, a second button or a long end drops
-  under them. A table keeps its name, its state and little else.
+  under them. A table keeps its name and its state, and `Lines` says under
+  them what the lost columns said (`phone`): a build its commit and its time.
 - A code is drawn only where a phone can open it: `PhoneCode`. After Install
   the row says what the phone does next (`data/phone-code.ts`).
 - A number that is not there says why: too few users, not read yet, or the
   store's own refusal. One kept from before a failed read says how old it is.
   Two periods are compared only with ten builds in each, and a list that stops
   short says so.
-- People are named, never shown by email, wherever the names may be read
-  (`src/data/people.ts`). Who may not do a thing does not see its button, and
+- People are named, never shown by email (`src/data/people.ts`). Who may not
+  look a name up reads one made of the address, not the address.
+- A list is every item or says how many it leaves out. All apps come from
+  `useEveryApp`, all accounts from `useEveryUser`. What has not loaded is said
+  so, and never drawn as "No apps".
+- Who may not do a thing does not see its button, and
   a page that is not for a role says so in one line (`shell/failed.tsx`).
 - A form refuses beside the field that is wrong and puts the cursor there: a
   rule in `src/data` returns the field and the words, and `sheet.stopped` shows

@@ -104,6 +104,19 @@ test('apps are picked by name, after every app', () => {
   )
 })
 
+test('people are picked by name, and never by the address behind it', () => {
+  const named = (email) => (email === 'zoe@acme.dev' ? 'Ana Zoe' : email)
+  assert.deepEqual(personChoices(['kim', 'zoe@acme.dev'], '', named), [
+    { id: 'anyone', title: 'Anyone' },
+    { id: 'zoe@acme.dev', title: 'Ana Zoe' },
+    { id: 'kim', title: 'kim' },
+  ])
+  assert.equal(
+    askedLine({ ...NOTHING_ASKED, by: 'zoe@acme.dev' }, [], [], 0, named),
+    'Ana Zoe',
+  )
+})
+
 test('people are picked after anyone, and the one asked for stays', () => {
   assert.deepEqual(
     personChoices(['ana', 'sam'], '').map((choice) => choice.title),
@@ -111,6 +124,6 @@ test('people are picked after anyone, and the one asked for stays', () => {
   )
   assert.deepEqual(
     personChoices(['ana'], 'kim').map((choice) => choice.id),
-    ['anyone', 'kim', 'ana'],
+    ['anyone', 'ana', 'kim'],
   )
 })

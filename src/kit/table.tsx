@@ -210,9 +210,13 @@ export function Table<Item>(props: {
       .filter((column, index) =>
         most ? (lasts()[index] ?? 0) < most : index === 0 || column.keep,
       )
-      .map((column) =>
-        column.fit ? 'auto' : `minmax(auto, ${column.grow ?? 1}fr)`,
-      )
+      .map((column, index) => {
+        // On a phone the name takes the room its columns leave.
+        if (!most && props.columns[0].fit) {
+          return index === 0 ? 'minmax(0, 1fr)' : 'auto'
+        }
+        return column.fit ? 'auto' : `minmax(auto, ${column.grow ?? 1}fr)`
+      })
     return [props.state ? '16px' : '', ...columns, props.menu ? '28px' : '']
       .filter(Boolean)
       .join(' ')

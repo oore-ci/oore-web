@@ -146,7 +146,10 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
         grow: 1.2,
         sort: (a, b) => a.name.localeCompare(b.name),
         cell: (row) => (
-          <Lines sub={row.packages} phone={phoneLines(row)}>
+          <Lines
+            sub={row.packages}
+            phone={{ under: [row.packages, ...phoneLines(row)] }}
+          >
             {row.name}
           </Lines>
         ),

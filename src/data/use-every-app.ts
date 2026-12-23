@@ -1,7 +1,8 @@
 // Every app a person can see, in one answer that every screen shares.
 import { listProjectsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { scoped, when } from './cache'
+import { createMemo } from 'solid-js'
+import { cache, scoped, when } from './cache'
 import { client } from './client'
 import { PAGE, readEveryApp } from './every-app'
 
@@ -30,4 +31,19 @@ export function everyApp() {
  */
 export function useEveryApp(wanted: () => boolean = () => true) {
   return useQuery(() => when(everyApp(), wanted()))
+}
+
+/**
+ * Whether the person sees one app only. It is settled as the page opens and
+ * does not change while it is open, so no column comes or goes. A list that
+ * did not load says nothing about how many there are.
+ */
+export function useOneApp() {
+  return createMemo(async () => {
+    try {
+      return (await cache.ensureQueryData(everyApp())).total === 1
+    } catch {
+      return false
+    }
+  })
 }

@@ -425,4 +425,17 @@ export const TASKS: Array<Task> = [
       await button(page, 'Latest').waitFor({ state: 'hidden' })
     },
   },
+  {
+    name: 'Find one of 300 apps in the list',
+    path: '/apps?demoScenario=portfolio',
+    act: async (page) => {
+      await page.getByText('1–50 of 300').waitFor()
+      await button(page, 'Show more').click()
+      await page.getByText('1–100 of 300').waitFor()
+      await page.getByLabel('Search apps').fill('cedar returns')
+      await page.getByText('1 of 1').waitFor()
+      await page.getByRole('link', { name: 'Cedar Returns' }).click()
+      await page.waitForURL('**/apps/*')
+    },
+  },
 ]

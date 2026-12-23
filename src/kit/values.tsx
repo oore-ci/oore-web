@@ -31,13 +31,20 @@ export function Chip(props: { bad?: boolean; children: JSX.Element }) {
   return <span class={['chip', { bad: props.bad }]}>{props.children}</span>
 }
 
+/** A line of a cell on a phone, whole or in parts. */
+type PhoneLine = string | ReadonlyArray<{ text: string; bad: boolean }>
+
 /** Two lines in one cell: what it is, and what else is known. */
 export function Lines(props: {
   sub?: JSX.Element
   /** A Strip beside both lines. */
   drawing?: JSX.Element
-  /** What the other columns say, a line each, where a phone has no room for them. */
-  phone?: ReadonlyArray<ReadonlyArray<{ text: string; bad: boolean }>>
+  /**
+   * What the cell says in place of `sub` where the table keeps few columns:
+   * a word beside the first line, and the lines under it. A line in parts has
+   * a red one where something is wrong.
+   */
+  phone?: { beside?: string; under: ReadonlyArray<PhoneLine | undefined> }
   /** It speaks for the next column too, which stays empty. */
   across?: boolean
   /** There is no value; it says why. */
@@ -47,6 +54,12 @@ export function Lines(props: {
   const sub = children(() => props.sub)
   const drawing = children(() => props.drawing)
   const drawn = () => drawing.toArray().some(Boolean)
+  const under = () =>
+    (props.phone?.under ?? [])
+      .filter((line) => line !== undefined && line !== '')
+      .map((line) =>
+        typeof line === 'string' ? [{ text: line, bad: false }] : line,
+      )
   return (
     <span
       class={[
@@ -54,13 +67,18 @@ export function Lines(props: {
         { across: props.across, m: props.quiet, drawn: drawn() },
       ]}
     >
-      <span>{props.children}</span>
+      <span>
+        {props.children}
+        <Show when={props.phone?.beside}>
+          {(beside) => <span class="ns"> {beside()}</span>}
+        </Show>
+      </span>
       <Show when={sub.toArray().some(Boolean)}>
-        <span class="m">{sub()}</span>
+        <span class={['m', { hs: props.phone !== undefined }]}>{sub()}</span>
       </Show>
-      <For each={props.phone} keyed={false}>
+      <For each={under()} keyed={false}>
         {(line) => (
-          <span class="m ph">
+          <span class="m ns">
             <For each={line()} keyed={false}>
               {(part, index) => (
                 <>

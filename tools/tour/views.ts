@@ -352,4 +352,9 @@ export const VIEWS: Array<View> = [
     note: 'The totals are true, and the app is found by name',
     path: '/apps?demoScenario=portfolio',
   },
+  {
+    name: 'Builds, one app',
+    note: 'No column that says the same on every row',
+    path: '/builds?demoScenario=solo',
+  },
 ]
