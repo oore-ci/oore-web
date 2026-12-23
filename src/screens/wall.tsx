@@ -2,7 +2,7 @@
 // with nothing to press. It follows the live stream like every page does.
 import { createMemo, For, onSettled, Show } from 'solid-js'
 import { stayAwake } from '../data/awake'
-import { releaseState } from '../data/releases'
+import { isStopped } from '../data/releases'
 import { useDay } from '../data/use-day'
 import { Columns, Empty, Page, Row, Runs, Section, Strip } from '../kit'
 import { BuildRow } from './build-row'
@@ -66,11 +66,9 @@ export default function Wall() {
 }
 
 function Under(props: { glance: ReturnType<typeof useGlance> }) {
-  // One that stopped already stands under what needs someone.
+  // The same ones as the Releases page has on the way.
   const going = createMemo(() =>
-    props.glance
-      .releases()
-      .filter((release) => releaseState(release) !== 'bad'),
+    props.glance.releases().filter((release) => !isStopped(release)),
   )
   return (
     <>
@@ -86,7 +84,7 @@ function Under(props: { glance: ReturnType<typeof useGlance> }) {
         </Section>
       </Show>
       <Show when={going().length > 0}>
-        <Section title="Releases" count={going().length}>
+        <Section title="On the way" count={going().length}>
           <For
             each={going().slice(0, RELEASES)}
             keyed={(release) => release.id}
