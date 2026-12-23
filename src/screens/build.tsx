@@ -22,14 +22,14 @@ import { sizeChange, worstOf } from '../data/build-quality'
 import { usePeople } from '../data/people'
 import { useBuildQuality } from '../data/use-build-quality'
 import { useBuildLog } from '../data/build-log'
-import { stands } from '../data/board'
+import { atStep, stands } from '../data/board'
+import { calledOff } from '../data/called-off'
 import {
   appOf,
   buildState,
   filesStay,
   isGoing,
   listState,
-  ranOver,
   verdict,
 } from '../data/builds'
 import { installFor, installs, thisDevice } from '../data/installs'
@@ -46,19 +46,21 @@ import { session } from '../data/session'
 import { useBuildTests, useExplanation } from '../data/use-explanation'
 import { useNeighbours } from '../data/use-neighbours'
 import {
-  failureLine,
-  leadCause,
   leadStep,
   logLines,
   logText,
   looseLog,
+  quotedLine,
   readLog,
   retryLabel,
   stepState,
   timeline,
+  type LogSpot,
 } from '../data/steps'
 import { nowSeconds, thisSecond } from '../data/time'
 import { answer } from '../data/answer'
+import { useNoRunner } from '../data/use-no-runner'
+import { forColleague, whyFailed } from '../data/why-failed'
 import {
   Callout,
   Columns,
@@ -74,6 +76,7 @@ import {
   useOverlays,
   Values,
   type Act,
+  type LogMark,
   type MenuItem,
   type Tab,
 } from '../kit'
@@ -81,7 +84,7 @@ import { Analysis } from './build-analysis'
 import { TesterNotes, useNoteSheet } from './build-notes'
 import { Apps, facts, Files, SentTo, Tests } from './build-parts'
 import { ShareLink, useTesters } from './build-share'
-import { FailedTests, Why } from './build-why'
+import { FailedTests, Said, Why } from './build-why'
 import { DetailRoute } from './detail-route'
 import { InStores } from './in-stores'
 import { Findings } from './readiness'
@@ -157,11 +160,17 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     readLog(log.lines(), build().step_results ?? []),
   )
   const steps = () => read().steps
+  /** The parts of the log somebody can open. */
+  const logs = () => {
+    const all = whole()
+    return all ? [all] : steps()
+  }
   // A log that names no steps is shown whole.
-  const whole = () =>
+  const whole = createMemo(() =>
     steps().every((step) => step.lines.length === 0) && read().loose.length > 0
       ? looseLog(read().loose, build().status)
-      : undefined
+      : undefined,
+  )
   const writes = () => can(session().role, 'builds:write')
   const waitsForApproval = () => build().approval?.state === 'pending'
 
@@ -210,6 +219,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
 
   const explanation = () => answer(told.found, stopped())
   const mayExplain = () => writes() && told.offered()
+  const asking = () => told.explain.isPending
   const explain = () =>
     runner.run(() => told.explain.mutate(true), {
       failed: 'Could not explain the build',
@@ -273,7 +283,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       ...(waitsForApproval() && writes()
         ? [{ title: 'Cancel build', onAct: () => void cancel() }]
         : []),
-      ...(stopped() && mayExplain() && !explanation()
+      ...(stopped() && mayExplain() && !explanation() && !asking()
         ? [{ title: 'Explain with AI', onAct: () => void explain() }]
         : []),
       ...retryable.map((step) => ({
@@ -320,12 +330,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       {
         title: 'Copy link',
         onAct: () =>
-          void copyText(
-            new URL(links.build(buildId()), window.location.href).href,
-          ).then((copied) =>
+          void copyText(absolute(here())).then((copied) =>
             overlays.notify(copied ? 'Link copied' : 'Could not copy the link'),
           ),
       },
+      ...(stopped()
+        ? [{ title: 'Copy for a colleague', onAct: () => void tell() }]
+        : []),
       ...(hasLog()
         ? [
             {
@@ -379,37 +390,50 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       going(),
     ),
   )
-  // A line of the log can be linked to: the address names step and line.
+  // The address names the step of the log that is read, and lines in it.
   const [search] = useSearchParams()
   const one = (value: string | Array<string> | undefined) =>
     Array.isArray(value) ? value[0] : value
-  const linked = () => {
-    const line = Number(one(search.line))
-    return line > 0 ? { step: one(search.step) ?? '', line } : undefined
-  }
-  const lineOf = (step: string) => {
-    const to = linked()
-    return to?.step === step ? to.line : undefined
-  }
-  const lineHref = (step: string) => (n: number) => {
-    const words = new URLSearchParams(location.search)
-    words.set('tab', 'logs')
-    words.set('step', step)
-    words.set('line', String(n))
-    return `${location.pathname}?${words}`
-  }
-
-  /** The log a failed build leads with, and why it stopped. */
-  const lead = createMemo(() => {
-    if (!stopped()) return undefined
-    const step = whole() ?? leadStep(steps())
-    if (!step) return undefined
-    const said = answer(hint, true)?.hint
-    return {
-      step,
-      cause: leadCause(steps(), said?.cause) ?? failureLine(step),
-    }
+  const [nudged, setNudged] = createSignal(0)
+  const mark = createMemo((): (LogMark & LogSpot) | undefined => {
+    nudged()
+    const [line, to] = (one(search.line) ?? '').split('-').map(Number)
+    return line > 0
+      ? {
+          step: one(search.step) ?? '',
+          line,
+          to: to > line ? to : undefined,
+        }
+      : undefined
   })
+  const markIn = (step: string) => {
+    const to = mark()
+    return to?.step === step ? to : undefined
+  }
+  const logHref = (step: string | undefined, at?: LogMark) => {
+    const words = new URLSearchParams({ tab: 'logs' })
+    if (step) words.set('step', step)
+    if (at) words.set('line', at.to ? `${at.line}-${at.to}` : `${at.line}`)
+    return `${links.build(buildId())}?${words}`
+  }
+  const lineHref = (step: string) => (line: number) => logHref(step, { line })
+  const stay = { replace: true, scroll: false }
+  const markLines = (step: string) => (at: LogMark) =>
+    navigate(logHref(step, at), stay)
+
+  /** Why it stopped, whose fault that looks like, and where the log says so. */
+  const cause = createMemo(() =>
+    stopped()
+      ? whyFailed({
+          build: build(),
+          steps: logs(),
+          read: !log.loading(),
+          hint: answer(hint, true)?.hint,
+          tests: tests.data,
+          earlier: neighbours.known(),
+        })
+      : undefined,
+  )
   const quality = useBuildQuality(buildId, () => build().status === 'succeeded')
   const rehearsed = useRehearsal(
     buildId,
@@ -428,59 +452,56 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       failed: 'Could not change that',
     })
 
-  /** Who said no to it, and why. */
-  const rejected = () => {
-    const said = build().approval
-    if (said?.state !== 'rejected') return undefined
-    const by = said.decided_by && people.named(said.decided_by)
-    return [by, said.reason].filter(Boolean).join(': ') || undefined
-  }
-  const why = () => {
-    const over = ranOver(build()) ?? rejected()
-    if (over) return over
-    if (stopped()) {
-      const { failures = [], summary } = answer(tests, !going()) ?? {}
-      const more = (summary?.failed ?? failures.length) - 1
-      const first = failures[0]?.name
-      if (!first) return lead()?.cause
-      return more > 0
-        ? `${first}, and ${more} more ${more === 1 ? 'test' : 'tests'}`
-        : first
-    }
-    return build().status === 'succeeded'
-      ? (build().commit_title ?? undefined)
-      : undefined
-  }
+  const off = () => calledOff(build(), props.detail.events, people.named)
+  const noRunner = useNoRunner(() => going() && build().status === 'queued')
+  const verdictNow = () =>
+    verdict(build(), steps(), props.detail.queue, clock())
   const says = createMemo(() =>
     stands(
       build(),
-      verdict(build(), steps(), props.detail.queue, clock()),
+      verdictNow(),
       typical(),
-      why(),
+      off(),
       clock(),
+      atStep(drawn(), usual()),
     ),
   )
+  /** It was still going while this page was open, and has ended since. */
+  const watched = createMemo((prev?: { going: boolean; ended: boolean }) => ({
+    going: going(),
+    ended: prev !== undefined && (prev.ended || (prev.going && !going())),
+  }))
+  const ended = () => watched().ended && !going()
   const summary = () => {
     const found = answer(tests, !going())?.summary
     return found?.total ? found : undefined
   }
 
   // The step that matters is open until someone opens another: the one the
-  // address names, the one it failed at, the one that runs now, or the last one.
-  const [picked, setPicked] = createSignal<string | null>()
+  // address names, the one it failed at, the one that runs now, or the last
+  // one. Who reads back in a step that runs keeps it when the next one starts.
+  const [held, setHeld] = createSignal<string>()
+  const runs = () => steps().findLast((step) => step.status === 'running')?.name
   const openStep = () => {
-    const chosen = picked()
-    if (chosen !== undefined) return chosen ?? undefined
+    const named = held() ?? one(search.step)
+    if (named && steps().some((step) => step.name === named)) return named
     return (
-      linked()?.step ??
-      lead()?.step.name ??
-      (
-        steps().findLast((step) => step.status === 'running') ??
-        steps().findLast((step) => step.lines.length > 0)
-      )?.name
+      (stopped()
+        ? (cause()?.at?.step ?? leadStep(steps())?.name)
+        : undefined) ??
+      runs() ??
+      steps().findLast((step) => step.lines.length > 0)?.name ??
+      steps().at(-1)?.name
     )
   }
-  const pick = (id: string | undefined) => setPicked(id ?? null)
+  const pick = (id: string) => {
+    setHeld(undefined)
+    navigate(logHref(id === runs() ? undefined : id), stay)
+  }
+  const onLatest = () => {
+    const now = runs()
+    return now && now !== openStep() ? () => pick(now) : undefined
+  }
   const stepLog = (id: string) => steps().find((step) => step.name === id)
 
   const artifacts = () => answer(files)?.artifacts ?? []
@@ -488,8 +509,10 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const sent = () =>
     releases().filter((release) => release.build_id === buildId())
   const results = () => answer(tests, !going()) ?? undefined
+  /** Asked for and not answered, which is not the same as none. */
+  const unread = () => !going() && tests.isSuccess && tests.data === null
   const found = () => quality.analysis()?.analysis?.counts
-  const [tab, setTab] = useTabParam(TABS, linked() ? 'logs' : 'summary')
+  const [tab, setTab] = useTabParam(TABS, mark() ? 'logs' : 'summary')
 
   const Summary = () => (
     <Columns
@@ -499,6 +522,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
             title="Details"
             facts={facts(
               build(),
+              people.named,
               build().status === 'succeeded'
                 ? filesStay(props.detail.retention, nowSeconds())
                 : undefined,
@@ -506,23 +530,9 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
             )}
           />
           <testers.Beside />
-          <RunsSection
-            runs={[build(), ...neighbours.earlier()]}
-            most={AROUND}
-          />
         </>
       }
     >
-      <Show when={explanation()}>
-        {(written) => (
-          <Why
-            explanation={written()}
-            mayAsk={mayExplain()}
-            asking={told.explain.isPending}
-            onAsk={() => void explain()}
-          />
-        )}
-      </Show>
       <TesterNotes buildId={buildId()} action={notes.act()} />
       <Apps files={artifacts()} changed={changed} />
       <SentTo releases={sent()} />
@@ -536,6 +546,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           />
         )}
       </Show>
+      <RunsSection runs={[build(), ...neighbours.earlier()]} most={AROUND} />
     </Columns>
   )
 
@@ -553,9 +564,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
                     title={shown().title}
                     state={stepState(shown().status)}
                     lines={logLines(shown())}
-                    live={shown().status === 'running'}
-                    at={lineOf(step().id)}
+                    loading={log.loading()}
+                    live={going() && shown().status === 'running'}
+                    at={markIn(step().id)}
                     lineHref={lineHref(step().id)}
+                    onMark={markLines(step().id)}
+                    onHold={(on) => setHeld(on ? step().id : undefined)}
+                    onLatest={onLatest()}
                   />
                 )}
               </Show>
@@ -570,8 +585,9 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
             state={stepState(all().status)}
             lines={logLines(all())}
             live={going()}
-            at={lineOf('')}
+            at={markIn('')}
             lineHref={lineHref('')}
+            onMark={markLines('')}
           />
         )}
       </Show>
@@ -582,7 +598,14 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         />
       </Show>
       <Show when={!hasLog() && steps().length === 0 && !log.failed()}>
-        <Empty title={going() ? 'No log yet' : 'No log was kept'} />
+        <Show
+          when={log.loading()}
+          fallback={
+            <Empty title={going() ? 'No log yet' : 'No log was kept'} />
+          }
+        >
+          <Log of={buildId()} title="Log" state="none" lines={[]} loading />
+        </Show>
       </Show>
     </>
   )
@@ -604,13 +627,36 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
                   {(counted) => <Tests summary={counted()} />}
                 </Show>
                 <Show when={results()}>
-                  {(all) => <FailedTests results={all()} />}
+                  {(all) => (
+                    <FailedTests
+                      results={all()}
+                      steps={logs()}
+                      lineHref={(at) => logHref(at.step, at)}
+                    />
+                  )}
                 </Show>
               </>
             ),
           },
         ]
-      : []),
+      : unread()
+        ? [
+            {
+              id: 'tests',
+              title: 'Tests',
+              body: () => (
+                <Empty
+                  title="Tests did not load"
+                  action={{
+                    verb: 'Try again',
+                    pending: tests.isFetching,
+                    onAct: () => void tests.refetch(),
+                  }}
+                />
+              ),
+            },
+          ]
+        : []),
     ...(found()
       ? [
           {
@@ -653,9 +699,57 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         ]
       : []),
   ]
-  const openLog = (step?: string) => {
-    if (step) setPicked(step)
-    setTab('logs')
+  /** The page as it is open now: its tab, and in the log its step and lines. */
+  const here = () => {
+    if (tab() === 'logs') return logHref(openStep(), markIn(openStep() ?? ''))
+    const path = links.build(buildId())
+    return tab() === 'summary' ? path : `${path}?tab=${tab()}`
+  }
+  const absolute = (path: string) => new URL(path, window.location.href).href
+  const whyHref = () => {
+    const at = cause()?.at
+    return logHref(at?.step ?? openStep(), at)
+  }
+  const openLog = () => {
+    const to = whyHref()
+    // Already there: the log goes back to the line that was left.
+    if (location.pathname + location.search === to) {
+      setNudged((count) => count + 1)
+      return
+    }
+    setHeld(undefined)
+    navigate(to, { scroll: false })
+  }
+  const tell = async () => {
+    const text = forColleague(
+      appOf(build()).name,
+      build(),
+      verdictNow().text,
+      cause()?.brief,
+      absolute(whyHref()),
+    )
+    overlays.notify((await copyText(text)) ? 'Copied' : 'Could not copy it')
+  }
+  const boxActs = (): Array<Act> | undefined => {
+    if (stopped()) {
+      return [
+        { verb: 'Open the log', onAct: openLog },
+        ...(mayExplain() && !explanation() && !asking()
+          ? [{ verb: 'Explain with AI', onAct: () => void explain() }]
+          : []),
+      ]
+    }
+    const next = build().superseded_by
+    if (next && !going()) {
+      return [
+        { verb: `Open #${next.build_number}`, href: links.build(next.id) },
+      ]
+    }
+    return noRunner() ? [{ verb: 'Runners', href: links.runners() }] : undefined
+  }
+  const boxSays = () => {
+    if (noRunner()) return 'No runner is online'
+    return going() || !stopped() ? says().why : cause()?.means
   }
   const meta = () =>
     [
@@ -667,12 +761,19 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       .filter(Boolean)
       .join(' · ')
   const note = () => statusNote(build())
+  const title = () => `Build #${build().build_number}`
+  const endedAs = () => {
+    const how = says().title
+    return `${how[0].toLowerCase()}${how.slice(1)}`
+  }
 
   return (
     <Page
       crumbs={[{ title: 'Builds', href: links.builds() }]}
-      title={`Build #${build().build_number}`}
-      progress={going() ? left()?.short : undefined}
+      title={title()}
+      progress={
+        going() ? left()?.short : ended() ? statusWord(build()) : undefined
+      }
       beside={beside()}
       why={[
         appOf(build()).name,
@@ -690,30 +791,31 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       other={first() && again()}
       menu={menu()}
     >
-      <Show when={stopped() || waitsForApproval() || going()}>
+      <Show when={build().status !== 'succeeded' || ended()}>
         <Callout
           is={says().state}
           title={says().title}
-          code={stopped() ? why() : undefined}
-          acts={
-            stopped()
-              ? [
-                  { verb: 'Open the log', onAct: () => openLog() },
-                  ...(mayExplain() && !explanation()
-                    ? [
-                        {
-                          verb: 'Explain with AI',
-                          pending: told.explain.isPending,
-                          onAct: () => void explain(),
-                        },
-                      ]
-                    : []),
-                ]
-              : undefined
-          }
+          code={cause()?.code}
+          share={going() ? says().share : undefined}
+          ending={ended() ? `${title()} ${endedAs()}` : undefined}
+          acts={boxActs()}
         >
-          {stopped() ? undefined : says().why}
+          <Said
+            text={[boxSays(), cause()?.verdict].filter(Boolean).join('\n')}
+          />
         </Callout>
+      </Show>
+      <Show when={asking() || explanation()}>
+        <Why
+          explanation={explanation()}
+          mayAsk={mayExplain()}
+          asking={asking()}
+          onAsk={() => void explain()}
+          lineHref={(quote) => {
+            const at = quotedLine(logs(), quote)
+            return at && logHref(at.step, at)
+          }}
+        />
       </Show>
       <Tabs label="Build" value={tab()} onChange={setTab} tabs={tabs()} />
       <testers.Sheet />

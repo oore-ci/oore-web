@@ -9,6 +9,7 @@ import type {
 import { For, Show } from 'solid-js'
 import { branchOf, shortSha, startedBy, versionText } from '../data/build-cells'
 import { appOf } from '../data/builds'
+import { fileLabel } from '../data/file-labels'
 import { fileSize } from '../data/files'
 import { installs } from '../data/installs'
 import { links } from '../data/links'
@@ -31,14 +32,15 @@ import { useArtifactOpen } from './screen-helpers'
 
 export function facts(
   build: Build,
+  /** A person's name, where only their email is known. */
+  named: (email: string) => string,
   stay: string | undefined,
   /** The build it takes its files from, when it repeats part of one. */
   source: { number: number | undefined; href: string } | undefined,
 ): Array<Fact> {
   const ref = branchOf(build)
-  const started = [startedBy(build), build.trigger_actor]
-    .filter(Boolean)
-    .join(' · ')
+  const by = build.trigger_actor && named(build.trigger_actor)
+  const started = [startedBy(build), by].filter(Boolean).join(' · ')
   const at = nowSeconds()
   const app = links.app(build.project_id)
   const lane = [build.context?.pipeline_name, build.workflow]
@@ -74,6 +76,13 @@ export function facts(
     { label: 'Branch', value: ref && <Mono>{ref}</Mono> },
     { label: 'Started by', value: started },
     {
+      label: 'Approved by',
+      value:
+        build.approval?.state === 'approved' && build.approval.decided_by
+          ? named(build.approval.decided_by)
+          : undefined,
+    },
+    {
       label: 'Retry of',
       value: source && (
         <a href={source.href}>
@@ -94,11 +103,6 @@ export function facts(
   )
 }
 
-const PHONES = new Map([
-  ['apk', 'Android app'],
-  ['ipa', 'iOS app'],
-])
-
 /** The files phones can install, for the build's first tab. */
 export function Apps(props: {
   files: Array<Artifact>
@@ -111,7 +115,7 @@ export function Apps(props: {
         <For each={ready()} keyed={(file) => file.id}>
           {(file) => (
             <Row
-              title={PHONES.get(file().artifact_type) ?? file().name}
+              title={fileLabel(file(), ready())}
               meta={[
                 file().name,
                 file().file_size && fileSize(file().file_size ?? 0),

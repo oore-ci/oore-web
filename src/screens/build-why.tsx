@@ -4,7 +4,7 @@ import type {
   BuildExplanation,
   BuildTestResultsResponse,
 } from '@oore/client/models'
-import { For, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import {
   codeParts,
   fixSteps,
@@ -13,12 +13,13 @@ import {
   worthAsking,
   writtenBy,
 } from '../data/explanation'
-import { failedTests, unlisted } from '../data/tests'
+import { testLine, type LogSpot, type StepLog } from '../data/steps'
+import { failedTests, unlisted, type FailedTest } from '../data/tests'
 import { nowSeconds } from '../data/time'
-import { Button, Mono, Row, Section } from '../kit'
+import { Button, Log, Mono, Row, Section } from '../kit'
 
 /** A sentence with what sat between backticks set as code. */
-function Said(props: { text: string }) {
+export function Said(props: { text: string }) {
   return (
     <For each={codeParts(props.text)} keyed={false}>
       {(part) => (
@@ -31,67 +32,70 @@ function Said(props: { text: string }) {
 }
 
 export function Why(props: {
-  explanation: BuildExplanation
+  /** Nothing yet while the first one is asked for. */
+  explanation: BuildExplanation | undefined
   /** Whether this person may have a model explain the build. */
   mayAsk: boolean
   asking: boolean
   onAsk: () => void
+  /** Where the log holds a line the explanation quotes. */
+  lineHref: (quote: string) => string | undefined
 }) {
+  /** What was written, and is not being written again. */
+  const written = () => (props.asking ? undefined : props.explanation)
+  const reader = () => {
+    const model = props.explanation?.model
+    return model ? `${modelName(model)} is reading the log` : 'Reading the log'
+  }
+  const refused = () => {
+    const told = written()
+    return told?.status === 'failed' && props.mayAsk && worthAsking(told)
+      ? told
+      : undefined
+  }
+  const ready = () => {
+    const told = written()
+    return told?.status === 'ready' && told.summary ? told : undefined
+  }
   const steps = () =>
-    fixSteps(props.explanation)
+    fixSteps(ready() ?? {})
       .map((step) => step.text)
       .join('\n')
   return (
     <>
-      <Show when={props.explanation.status === 'pending'}>
+      <Show when={props.asking || props.explanation?.status === 'pending'}>
         <Section title="Why it failed">
-          <Row
-            state="run"
-            title={`${modelName(props.explanation.model)} is reading the log`}
-          />
+          <Row state="run" title={reader()} />
         </Section>
       </Show>
-      <Show
-        when={
-          props.explanation.status === 'failed' &&
-          props.mayAsk &&
-          worthAsking(props.explanation)
-        }
-      >
-        <Section title="Why it failed">
-          <Row
-            title="Could not explain this failure"
-            meta={props.explanation.error?.message}
-          >
-            <Button pending={props.asking} onClick={props.onAsk}>
-              Try again
-            </Button>
-          </Row>
-        </Section>
+      <Show when={refused()}>
+        {(told) => (
+          <Section title="Why it failed">
+            <Row
+              title="Could not explain this failure"
+              meta={told().error?.message}
+            >
+              <Button onClick={props.onAsk}>Try again</Button>
+            </Row>
+          </Section>
+        )}
       </Show>
-      <Show
-        when={props.explanation.status === 'ready' && props.explanation.summary}
-      >
-        {(summary) => (
+      <Show when={ready()}>
+        {(told) => (
           <Section
             title="Why it failed"
-            aside={writtenBy(props.explanation)}
+            aside={writtenBy(told())}
             action={
-              props.mayAsk && mayAskAgain(props.explanation, nowSeconds())
-                ? {
-                    verb: 'Explain again',
-                    plain: true,
-                    pending: props.asking,
-                    onAct: props.onAsk,
-                  }
+              props.mayAsk && mayAskAgain(told(), nowSeconds())
+                ? { verb: 'Explain again', plain: true, onAct: props.onAsk }
                 : undefined
             }
           >
             <Row
               wrap
-              title={<Said text={summary()} />}
+              title={<Said text={told().summary ?? ''} />}
               meta={
-                <Show when={props.explanation.cause}>
+                <Show when={told().cause}>
                   {(cause) => <Said text={cause()} />}
                 </Show>
               }
@@ -101,6 +105,31 @@ export function Why(props: {
                 <Row wrap title="To fix it" meta={<Said text={all()} />} />
               )}
             </Show>
+            <Show when={told().relevant_lines?.length}>
+              <Row
+                wrap
+                title="In the log"
+                meta={
+                  <For each={told().relevant_lines} keyed={false}>
+                    {(quote, index) => (
+                      <>
+                        {index > 0 ? '\n' : ''}
+                        <Show
+                          when={props.lineHref(quote())}
+                          fallback={<Mono>{quote().trim()}</Mono>}
+                        >
+                          {(href) => (
+                            <a href={href()}>
+                              <Mono>{quote().trim()}</Mono>
+                            </a>
+                          )}
+                        </Show>
+                      </>
+                    )}
+                  </For>
+                }
+              />
+            </Show>
           </Section>
         )}
       </Show>
@@ -108,8 +137,57 @@ export function Why(props: {
   )
 }
 
-export function FailedTests(props: { results: BuildTestResultsResponse }) {
+function FailedTestRow(props: { test: FailedTest; href: string | undefined }) {
+  const [open, setOpen] = createSignal(false)
+  return (
+    <>
+      <Row
+        wrap
+        state="bad"
+        title={props.test.name}
+        meta={
+          <>
+            <Mono>{props.test.file}</Mono>
+            {props.test.said ? `\n${props.test.said}` : ''}
+            {props.test.aside ? `\n${props.test.aside}` : ''}
+          </>
+        }
+      >
+        <Show when={props.href}>
+          {(href) => <Button href={href()}>In the log</Button>}
+        </Show>
+        <Show when={props.test.trace}>
+          <Button quiet expanded={open()} onClick={() => setOpen((is) => !is)}>
+            Stack trace
+          </Button>
+        </Show>
+      </Row>
+      <Show when={open() && props.test.trace}>
+        {(trace) => (
+          <Log
+            of={props.test.id}
+            title="Stack trace"
+            state="none"
+            lines={trace()
+              .split('\n')
+              .map((text, index) => ({ n: index + 1, text }))}
+          />
+        )}
+      </Show>
+    </>
+  )
+}
+
+export function FailedTests(props: {
+  results: BuildTestResultsResponse
+  steps: ReadonlyArray<StepLog>
+  lineHref: (at: LogSpot) => string
+}) {
   const failed = () => failedTests(props.results)
+  const href = (test: FailedTest) => {
+    const at = testLine(props.steps, test)
+    return at && props.lineHref(at)
+  }
   return (
     <Show when={failed().length > 0}>
       <Section
@@ -118,20 +196,7 @@ export function FailedTests(props: { results: BuildTestResultsResponse }) {
         aside={unlisted(props.results)}
       >
         <For each={failed()} keyed={(test) => test.id}>
-          {(test) => (
-            <Row
-              wrap
-              state="bad"
-              title={test().name}
-              meta={
-                <>
-                  <Mono>{test().file}</Mono>
-                  {test().said ? `\n${test().said}` : ''}
-                  {test().aside ? `\n${test().aside}` : ''}
-                </>
-              }
-            />
-          )}
+          {(test) => <FailedTestRow test={test()} href={href(test())} />}
         </For>
       </Section>
     </Show>
