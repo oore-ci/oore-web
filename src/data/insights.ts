@@ -55,6 +55,17 @@ const share = (totals: BuildOutcomeTotals) =>
     ? undefined
     : Math.round(totals.success_rate * 100)
 
+/** Under this many builds, one of them moves a share too far to compare. */
+const ENOUGH = 10
+
+/** Builds that ran to a verdict: a canceled one says nothing of success. */
+const judged = (totals: BuildOutcomeTotals) =>
+  totals.succeeded + failures(totals)
+
+/** A build that ran out of time did not succeed either. */
+const failures = (totals: BuildOutcomeTotals) =>
+  totals.failed + totals.timed_out
+
 /** The period in four numbers. A number nothing was measured for is left out. */
 export function healthFigures(insights: BuildInsightsResponse): Array<Stat> {
   const { totals, previous_totals: before, duration } = insights
@@ -62,35 +73,48 @@ export function healthFigures(insights: BuildInsightsResponse): Array<Stat> {
   const median = seconds(duration.p50_seconds)
   const slowest = seconds(duration.p90_seconds)
   const rate = passed(totals)
+  const compared = judged(totals) >= ENOUGH && judged(before) >= ENOUGH
+  const timed =
+    duration.samples >= ENOUGH && insights.previous_duration.samples >= ENOUGH
   const figures: Array<Stat | undefined> = [
     rate
       ? {
           title: 'Success rate',
           value: rate,
-          note: `${totals.succeeded} of ${totals.finished} succeeded`,
-          turn: turn(
-            apart(share(totals), share(before)),
-            (size) => `${size} pts`,
-            'up',
-          ),
+          note: `${totals.succeeded} of ${judged(totals)} succeeded`,
+          turn: compared
+            ? turn(
+                apart(share(totals), share(before)),
+                (size) => (size === 1 ? '1 pt' : `${size} pts`),
+                'up',
+              )
+            : undefined,
         }
       : undefined,
     {
       title: 'Finished',
       value: String(totals.finished),
-      note: `${totals.failed} failed · ${totals.canceled} canceled`,
-      turn: turn(apart(totals.finished, before.finished), String),
+      note: `${failures(totals)} failed · ${totals.canceled + totals.expired} canceled`,
+      turn:
+        totals.finished >= ENOUGH && before.finished >= ENOUGH
+          ? turn(apart(totals.finished, before.finished), String)
+          : undefined,
     },
     median
       ? {
           title: 'Median build time',
           value: median,
           note: slowest && `9 of 10 under ${slowest}`,
-          turn: turn(
-            apart(duration.p50_seconds, insights.previous_duration.p50_seconds),
-            (size) => took(size * 1000),
-            'down',
-          ),
+          turn: timed
+            ? turn(
+                apart(
+                  duration.p50_seconds,
+                  insights.previous_duration.p50_seconds,
+                ),
+                (size) => took(size * 1000),
+                'down',
+              )
+            : undefined,
         }
       : undefined,
     wait
@@ -106,7 +130,8 @@ export function healthFigures(insights: BuildInsightsResponse): Array<Stat> {
 
 /** "143 builds · 12 failed": the period's strip in a sentence. */
 export function failedLine(insights: BuildInsightsResponse): string {
-  const { finished, failed } = insights.totals
+  const { finished } = insights.totals
+  const failed = failures(insights.totals)
   const line = `${finished} ${finished === 1 ? 'build' : 'builds'}`
   return failed ? `${line} · ${failed} failed` : line
 }
@@ -120,14 +145,26 @@ export function busiest(
   )
 }
 
+/** The daemon names no more apps than this, and no more pipelines. */
+const MOST_APPS = 50
+const MOST_FAILING = 5
+
+export const isCut = (projects: ReadonlyArray<ProjectBuildInsights>) =>
+  projects.length >= MOST_APPS
+
+/** Pipelines come longest failing first, and the list may stop short. */
+export const worstLine = (failing: ReadonlyArray<FailingPipelineInsights>) =>
+  failing.length >= MOST_FAILING ? `${failing.length} worst` : undefined
+
 export function typical(project: ProjectBuildInsights): string {
   return seconds(project.duration.p50_seconds) ?? ''
 }
 
 /** "74 · 9 failed". */
 export function buildsLine(totals: BuildOutcomeTotals): string {
-  return totals.failed
-    ? `${totals.finished} · ${totals.failed} failed`
+  const failed = failures(totals)
+  return failed
+    ? `${totals.finished} · ${failed} failed`
     : String(totals.finished)
 }
 

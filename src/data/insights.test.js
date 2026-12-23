@@ -1,12 +1,21 @@
 import { describe, expect, test } from 'bun:test'
-import { busiest, failingLine, healthFigures, slowerLine } from './insights'
+import {
+  busiest,
+  failingLine,
+  healthFigures,
+  isCut,
+  slowerLine,
+  worstLine,
+} from './insights'
 
 const totals = (finished, rate) => ({
   finished,
   success_rate: rate,
   succeeded: finished - 10,
   failed: 10,
+  timed_out: 0,
   canceled: 2,
+  expired: 0,
 })
 const insights = (over) => ({
   totals: totals(124, 0.914),
@@ -41,6 +50,43 @@ describe('insights in words', () => {
       },
       { title: 'Median wait', value: '35s', note: '3 running · 1 waiting' },
     ])
+  })
+
+  test('too few builds in either period are not compared', () => {
+    const few = { ...totals(9, 0.5), succeeded: 5, failed: 4 }
+    const samples = { p50_seconds: 480, p90_seconds: 900, samples: 9 }
+    const turns = (over) =>
+      healthFigures(insights(over)).map((figure) => figure.turn)
+    const none = [undefined, undefined, undefined, undefined]
+    expect(turns({ previous_totals: few, previous_duration: samples })).toEqual(
+      none,
+    )
+    expect(turns({ totals: few, duration: samples })).toEqual(none)
+  })
+
+  test('a build that ran out of time counts as failed', () => {
+    const [rate, finished] = healthFigures(
+      insights({
+        totals: {
+          finished: 20,
+          success_rate: 0.8,
+          succeeded: 12,
+          failed: 1,
+          timed_out: 2,
+          canceled: 4,
+          expired: 1,
+        },
+      }),
+    )
+    expect(rate.note).toBe('12 of 15 succeeded')
+    expect(finished.note).toBe('3 failed · 5 canceled')
+  })
+
+  test('a list the daemon cut says so', () => {
+    expect(isCut(Array.from({ length: 50 }))).toBe(true)
+    expect(isCut(Array.from({ length: 49 }))).toBe(false)
+    expect(worstLine(Array.from({ length: 5 }))).toBe('5 worst')
+    expect(worstLine(Array.from({ length: 4 }))).toBeUndefined()
   })
 
   test('a number nothing was measured for is left out', () => {
