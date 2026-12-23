@@ -55,19 +55,16 @@ const names = (rows) => rows.map((row) => row.name)
 
 describe('every app in the stores', () => {
   test('is one row an app, what needs someone first', () => {
-    const rows = storeRows(
-      [
-        play('few'),
-        play('calm', 0.001, 0.001),
-        play('busier', 0.005, 0.001),
-        play('near', 0.001, 0.0037),
-        play('shut', undefined, undefined, REFUSED),
-        play('at', 0.0109, 0.001),
-        iphone('at', 500),
-        play('worst', 0.001, 0.009),
-      ],
-      NOW,
-    )
+    const rows = storeRows([
+      play('few'),
+      play('calm', 0.001, 0.001),
+      play('busier', 0.005, 0.001),
+      play('near', 0.001, 0.0037),
+      play('shut', undefined, undefined, REFUSED),
+      play('at', 0.0109, 0.001),
+      iphone('at', 500),
+      play('worst', 0.001, 0.009),
+    ])
     expect(names(rows)).toEqual([
       'worst',
       'at',
@@ -82,33 +79,27 @@ describe('every app in the stores', () => {
   })
 
   test('two packages of one app are two rows, each with its own twin', () => {
-    const rows = storeRows(
-      [
-        play('shop', 0.002, 0.001, { app_identifier: 'com.shop' }),
-        play('shop', 0.001, 0.001, { app_identifier: 'com.shop.lite' }),
-        iphone('shop', 700, { app_identifier: 'com.shop.Lite' }),
-      ],
-      NOW,
-    )
+    const rows = storeRows([
+      play('shop', 0.002, 0.001, { app_identifier: 'com.shop' }),
+      play('shop', 0.001, 0.001, { app_identifier: 'com.shop.lite' }),
+      iphone('shop', 700, { app_identifier: 'com.shop.Lite' }),
+    ])
     expect(rows.map((row) => row.packages)).toEqual([
       'com.shop',
       'com.shop.lite',
     ])
     expect(rows.map((row) => row.apple !== undefined)).toEqual([false, true])
     // One in each store is one app, whatever the stores call it.
-    const [one, ...others] = storeRows(
-      [
-        play('shop', 0.002, 0.001),
-        iphone('shop', 700, { app_identifier: 'dev.shop.ios' }),
-      ],
-      NOW,
-    )
+    const [one, ...others] = storeRows([
+      play('shop', 0.002, 0.001),
+      iphone('shop', 700, { app_identifier: 'dev.shop.ios' }),
+    ])
     expect(others).toHaveLength(0)
     expect(one.packages).toBeUndefined()
   })
 
   test('a measure without a number in any row has no column', () => {
-    const only = (...apps) => measuresIn(storeRows(apps, NOW))
+    const only = (...apps) => measuresIn(storeRows(apps))
     expect(only(play('a', 0.001, 0.001))).toEqual([CRASHES, ANRS])
     expect(only(play('a', 0.001, 0.001), iphone('a', 700))).toEqual([
       CRASHES,
@@ -123,7 +114,7 @@ describe('every app in the stores', () => {
   test('a cell tells a refusal, too few users and never read apart', () => {
     const shown = [CRASHES, ANRS, LAUNCH]
     const cells = (...apps) => {
-      const [row] = storeRows(apps, NOW)
+      const [row] = storeRows(apps)
       return shown.map((measure) => cellOf(row, measure, shown))
     }
     expect(cells(play('a'))).toEqual([
@@ -150,17 +141,18 @@ describe('every app in the stores', () => {
   })
 
   test('sorts by a measure with the highest first', () => {
-    const rows = storeRows(
-      [play('a', 0.001, 0.004), play('b', 0.003, 0.001), play('c')],
-      NOW,
-    )
+    const rows = storeRows([
+      play('a', 0.001, 0.004),
+      play('b', 0.003, 0.001),
+      play('c'),
+    ])
     expect(names(rows.toSorted(byMeasure(ANRS)))).toEqual(['a', 'b', 'c'])
     expect(names(rows.toSorted(byMeasure(CRASHES)))).toEqual(['b', 'a', 'c'])
   })
 
   test('on a phone is a line for each store', () => {
     const lines = (...apps) =>
-      phoneLines(storeRows(apps, NOW)[0]).map((line) =>
+      phoneLines(storeRows(apps)[0]).map((line) =>
         line.map((part) => (part.bad ? `!${part.text}` : part.text)),
       )
     expect(lines(play('a', 0.02, 0.001), iphone('a', 640))).toEqual([
@@ -174,7 +166,7 @@ describe('every app in the stores', () => {
   })
 
   test('adds up to a line, with the oldest read', () => {
-    const line = (...apps) => storesLine(apps, storeRows(apps, NOW), NOW)
+    const line = (...apps) => storesLine(apps, storeRows(apps), NOW)
     expect(
       line(
         play('a', 0.02, 0.001),

@@ -25,6 +25,7 @@ import {
   healthFigures,
   isCut,
   passed,
+  periodLine,
   PERIODS,
   periodTitle,
   slowerLine,
@@ -36,7 +37,7 @@ import {
 import { links } from '../data/links'
 import { storeRows, storesLine } from '../data/store-table'
 import { busiestDay, periodMarks } from '../data/strips'
-import { dayName, nowSeconds, since } from '../data/time'
+import { dateName, nowSeconds, since } from '../data/time'
 import { asOne } from '../data/as-one'
 import { useVitals } from '../data/use-vitals'
 import {
@@ -139,7 +140,7 @@ function Builds(props: { insights: BuildInsightsResponse }) {
             label={failedLine(props.insights)}
             marks={marks()}
             top={top()}
-            ends={[dayName(days()[0]?.day_start ?? 0), 'Today']}
+            ends={[dateName(days()[0]?.day_start ?? 0), 'Today']}
           />
         </Section>
       </Columns>
@@ -267,8 +268,14 @@ export default function Insights() {
   const storesMeta = createMemo(() => {
     const told = vitals.isSuccess ? asOne(vitals)?.apps : undefined
     const now = nowSeconds()
-    return told && untrack(() => storesLine(told, storeRows(told, now), now))
+    return told && untrack(() => storesLine(told, storeRows(told), now))
   })
+  const builds = () =>
+    periodLine(
+      insights.isSuccess ? (insights.data ?? undefined) : undefined,
+      days(),
+      nowSeconds(),
+    )
   const picks = (): Array<Picked> => [
     {
       label: 'Period',
@@ -288,7 +295,7 @@ export default function Insights() {
     <Page
       title="Insights"
       picks={stores() ? [] : picks()}
-      meta={stores() ? storesMeta() : undefined}
+      meta={stores() ? (storesMeta() ?? periodTitle(28)) : builds()}
     >
       <Tabs
         label="Insights"

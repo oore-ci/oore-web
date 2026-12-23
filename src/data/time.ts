@@ -55,8 +55,11 @@ export function span(seconds: number): string {
   return `${Math.floor(total / DAY)}d`
 }
 
+/** Oore speaks English, day before month, wherever its reader is. */
+export const LANGUAGE = 'en-GB'
+
 const format = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(undefined, options)
+  new Intl.DateTimeFormat(LANGUAGE, options)
 const hours = format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const weekday = format({ weekday: 'short' })
 const DATE = { day: 'numeric', month: 'short' } as const

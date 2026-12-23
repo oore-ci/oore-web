@@ -11,11 +11,14 @@ import type {
 } from '@oore/client/models'
 import type { Stat } from '../kit'
 import { took } from '../kit/took'
+import { dateName } from './time'
+
+const DAY = 86_400
 
 export const PERIODS = [7, 30, 90] as const
 export type Period = (typeof PERIODS)[number]
 
-export function periodTitle(days: Period): string {
+export function periodTitle(days: number): string {
   return `Last ${days} days`
 }
 
@@ -71,6 +74,7 @@ const failures = (totals: BuildOutcomeTotals) =>
 export function healthFigures(insights: BuildInsightsResponse): Array<Stat> {
   const { totals, previous_totals: before, duration } = insights
   const wait = seconds(insights.queue_wait.p50_seconds)
+  const longest = seconds(insights.queue_wait.p90_seconds)
   const median = seconds(duration.p50_seconds)
   const slowest = seconds(duration.p90_seconds)
   const rate = passed(totals)
@@ -122,7 +126,7 @@ export function healthFigures(insights: BuildInsightsResponse): Array<Stat> {
       ? {
           title: 'Median wait',
           value: wait,
-          note: `${insights.queue.running} running · ${insights.queue.waiting} waiting`,
+          note: longest && `9 of 10 under ${longest}`,
         }
       : undefined,
   ]
@@ -135,6 +139,27 @@ export function failedLine(insights: BuildInsightsResponse): string {
   const failed = failures(insights.totals)
   const line = `${finished} ${finished === 1 ? 'build' : 'builds'}`
   return failed ? `${line} · ${failed} failed` : line
+}
+
+/**
+ * "159 builds · 84% succeeded · 17 Dec to 23 Dec". The days are known before
+ * the builds are, so the line holds its place while they are counted.
+ */
+export function periodLine(
+  insights: BuildInsightsResponse | undefined,
+  days: Period,
+  now: number,
+): string {
+  const { finished } = insights?.totals ?? {}
+  const rate = insights && passed(insights.totals)
+  return [
+    finished !== undefined &&
+      `${finished} ${finished === 1 ? 'build' : 'builds'}`,
+    rate && `${rate} succeeded`,
+    `${dateName(now - (days - 1) * DAY)} to ${dateName(now)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** Apps with the most builds first. */

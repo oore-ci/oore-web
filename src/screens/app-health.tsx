@@ -22,6 +22,7 @@ import {
   Empty,
   Meter,
   Mono,
+  Place,
   Row,
   Section,
   Sheet,
@@ -96,7 +97,7 @@ function Store(props: {
           <Row
             wrap
             title={why()}
-            meta={oldNumbers(props.app, nowSeconds())}
+            meta={oldNumbers(props.app)}
             badge={{ is: 'bad', text: 'Not readable' }}
           />
         )}
@@ -209,10 +210,10 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
               }
               title={issue().anr ? `ANR: ${issue().cause}` : issue().cause}
               meta={
-                <>
-                  <Show when={props.apps}>{issue().app.project_name} · </Show>
-                  <Mono>{issue().location}</Mono>
-                </>
+                <Place
+                  of={props.apps ? issue().app.project_name : undefined}
+                  at={issue().location}
+                />
               }
               press={{
                 verb: 'Details',
@@ -310,7 +311,7 @@ export function HealthBeside(props: {
               <Show when={app().error}>
                 <Row
                   title={storeName(app())}
-                  meta={oldNumbers(app(), nowSeconds())}
+                  meta={oldNumbers(app())}
                   badge={{ is: 'bad', text: 'Not readable' }}
                 />
               </Show>

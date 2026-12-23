@@ -77,12 +77,7 @@ describe('what the stores measure', () => {
   test('a single day is never good or bad, and a missing one is a gap', () => {
     const [{ marks }] = readings(app)
     expect(marks.map((mark) => mark.is)).toEqual(['plain', 'none', 'plain'])
-    const day = new Intl.DateTimeFormat(undefined, {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    }).format(Date.UTC(2026, 11, 2))
-    expect(marks[1].title).toBe(`${day}: no data`)
+    expect(marks[1].title).toBe('2 Dec: no data')
   })
 
   test('at the limit is over it, and close to it is said', () => {
@@ -119,11 +114,10 @@ describe('what the stores measure', () => {
   test('says why there is no number, and how old one is', () => {
     expect(unmeasured({ refreshed_at: 5 })).toBe('Too few users')
     expect(unmeasured({ refreshed_at: null })).toBe('Not read yet')
-    const day = 24 * 60 * 60
     const old = { ...app, refreshed_at: 1000, error: 'refused' }
-    expect(oldNumbers(old, 1000 + 9 * day)).toStartWith('Numbers from ')
-    expect(oldNumbers({ ...old, error: null }, 1000)).toBeUndefined()
-    expect(oldNumbers({ ...old, vitals: [] }, 1000)).toBeUndefined()
+    expect(oldNumbers(old)).toMatch(/^Numbers from \d+ [A-Z]/)
+    expect(oldNumbers({ ...old, error: null })).toBeUndefined()
+    expect(oldNumbers({ ...old, vitals: [] })).toBeUndefined()
   })
 
   test('Check now claims no more than was read', () => {

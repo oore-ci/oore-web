@@ -7,7 +7,7 @@ import type {
   StoreVitalKind,
 } from '@oore/client/models'
 import type { Mark } from '../kit'
-import { ago, moment } from './time'
+import { ago, dateName, LANGUAGE } from './time'
 
 const VITAL = {
   crash_rate: 'Crashes',
@@ -62,7 +62,7 @@ export interface Reading {
 }
 
 // The stores name a day of their own calendar, whatever the reader's is.
-const storeDay = new Intl.DateTimeFormat(undefined, {
+const storeDay = new Intl.DateTimeFormat(LANGUAGE, {
   day: 'numeric',
   month: 'short',
   timeZone: 'UTC',
@@ -163,12 +163,9 @@ export function unmeasured(app: Pick<StoreAppVitals, 'refreshed_at'>): string {
 }
 
 /** Numbers that stayed when the store stopped answering say how old they are. */
-export function oldNumbers(
-  app: StoreAppVitals,
-  now: number,
-): string | undefined {
+export function oldNumbers(app: StoreAppVitals): string | undefined {
   return app.error && app.refreshed_at && readings(app).length > 0
-    ? `Numbers from ${moment(app.refreshed_at, now)}`
+    ? `Numbers from ${dateName(app.refreshed_at)}`
     : undefined
 }
 

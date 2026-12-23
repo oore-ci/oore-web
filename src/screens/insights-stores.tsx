@@ -145,8 +145,8 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
   const check = useStoreCheck(() => undefined)
   const [show, setShow] = useTabParam(SHOWS, 'all', 'show')
   const rows = createMemo(() => {
-    const [apps, now] = [props.apps, nowSeconds()]
-    return untrack(() => storeRows(apps, now))
+    const { apps } = props
+    return untrack(() => storeRows(apps))
   })
   const shown = createMemo(() => rowsShown(rows(), show()))
   /** What crashes in the apps that are shown. */
@@ -187,13 +187,14 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
     <>
       <Section
         title="Stores"
-        aside={rows().some((row) => row.play) ? 'Android, 28 days' : undefined}
+        aside={rows().some((row) => row.play) ? '28 days' : undefined}
         action={check()}
         bare
       >
         <Table
           label="Stores"
           columns={columns()}
+          whole
           items={shown()}
           id={(row) => row.id}
           app={(row) => ({ id: row.projectId, name: row.name })}

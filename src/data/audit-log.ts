@@ -4,7 +4,7 @@ import type { AuditLogEntry } from '@oore/client/models'
 import * as v from 'valibot'
 import type { Mark } from '../kit'
 import { fileSize as formatFileSize } from './files'
-import { dateName } from './time'
+import { dateName, LANGUAGE } from './time'
 
 /** How far back the log is read. The first is how it opens. */
 export const AUDIT_PERIODS = [
@@ -646,7 +646,7 @@ export function auditDayLabel(
   today = localDay(Date.now() / 1000),
 ) {
   const day = new Date(`${date}T00:00:00`)
-  const full = day.toLocaleDateString(undefined, {
+  const full = day.toLocaleDateString(LANGUAGE, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

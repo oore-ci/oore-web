@@ -53,12 +53,12 @@ export interface StoreRow {
   worst: number | undefined
 }
 
-function told(app: StoreAppVitals | undefined, now: number): Told | undefined {
+function told(app: StoreAppVitals | undefined): Told | undefined {
   return (
     app && {
       readings: new Map(readings(app).map((each) => [each.kind, each])),
       refusal: app.error ?? undefined,
-      old: oldNumbers(app, now),
+      old: oldNumbers(app),
       empty: unmeasured(app),
     }
   )
@@ -108,7 +108,6 @@ function byWorth(one: StoreRow, other: StoreRow): number {
 /** One row an app, and one more for a second package of it, worst first. */
 export function storeRows(
   apps: ReadonlyArray<StoreAppVitals>,
-  now: number,
 ): Array<StoreRow> {
   const byApp = new Map<string, Array<StoreAppVitals>>()
   for (const app of apps) {
@@ -125,8 +124,8 @@ export function storeRows(
       return pairs.flatMap(([android, iphone]): Array<StoreRow> => {
         const app = android ?? iphone
         if (!app) return []
-        const play = told(android, now)
-        const apple = told(iphone, now)
+        const play = told(android)
+        const apple = told(iphone)
         const all = [play, apple].flatMap((each) =>
           each ? [...each.readings.values()] : [],
         )

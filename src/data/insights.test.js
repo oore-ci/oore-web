@@ -5,6 +5,7 @@ import {
   flakyLine,
   healthFigures,
   isCut,
+  periodLine,
   slowerLine,
   slowerSteps,
   worstLine,
@@ -24,7 +25,7 @@ const insights = (over) => ({
   previous_totals: totals(98, 0.88),
   duration: { p50_seconds: 420, p90_seconds: 900, samples: 124 },
   previous_duration: { p50_seconds: 480, p90_seconds: 900, samples: 98 },
-  queue_wait: { p50_seconds: 35, samples: 124 },
+  queue_wait: { p50_seconds: 35, p90_seconds: 180, samples: 124 },
   queue: { running: 3, waiting: 1 },
   ...over,
 })
@@ -50,8 +51,15 @@ describe('insights in words', () => {
         note: '9 of 10 under 15m 00s',
         turn: { is: 'ok', text: '−1m 00s' },
       },
-      { title: 'Median wait', value: '35s', note: '3 running · 1 waiting' },
+      { title: 'Median wait', value: '35s', note: '9 of 10 under 3m 00s' },
     ])
+  })
+
+  test('the line under the title is there before the builds are', () => {
+    const now = new Date(2026, 11, 23, 12).getTime() / 1000
+    const line = periodLine(insights({}), 7, now)
+    expect(line).toStartWith('124 builds · 91% succeeded · 17 Dec')
+    expect(line).toEndWith(periodLine(undefined, 7, now))
   })
 
   test('too few builds in either period are not compared', () => {
