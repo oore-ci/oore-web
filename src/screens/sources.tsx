@@ -13,7 +13,6 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { session } from '../data/session'
-import { since } from '../data/time'
 import { useSourceActions } from '../data/source-actions'
 import {
   endpoints,
@@ -47,6 +46,7 @@ import {
   Table,
   useOverlays,
   type Column,
+  When,
 } from '../kit'
 import { useSheetDraft } from './screen-helpers'
 
@@ -73,7 +73,7 @@ const COLUMNS: [Column<Integration>, ...Array<Column<Integration>>] = [
   { title: 'Host', cell: (source) => <Mono>{sourceHost(source)}</Mono> },
   {
     title: 'Updated',
-    cell: (source) => since(source.updated_at),
+    cell: (source) => <When at={source.updated_at} />,
     sort: (a, b) => a.updated_at - b.updated_at,
   },
 ]

@@ -15,7 +15,7 @@ import { client } from '../data/client'
 import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
-import { nowSeconds, since } from '../data/time'
+import { nowSeconds } from '../data/time'
 import { useTokenActions } from '../data/token-actions'
 import {
   ABILITIES,
@@ -48,6 +48,7 @@ import {
   Sheet,
   Table,
   type Column,
+  When,
 } from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
@@ -159,7 +160,7 @@ export default function ApiTokens() {
       {
         title: 'Last used',
         cell: (token) =>
-          token.last_used_at ? since(token.last_used_at) : 'Never',
+          token.last_used_at ? <When at={token.last_used_at} /> : 'Never',
         sort: (a, b) => (a.last_used_at ?? 0) - (b.last_used_at ?? 0),
       },
       {

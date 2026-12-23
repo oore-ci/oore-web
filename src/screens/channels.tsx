@@ -11,8 +11,16 @@ import { optional, scoped } from '../data/cache'
 import { eventTitle, kindTitle, newChannel } from '../data/channels'
 import { client } from '../data/client'
 import { links } from '../data/links'
-import { since } from '../data/time'
-import { Badge, Chip, Empty, Lines, Page, Table, type Column } from '../kit'
+import {
+  Badge,
+  Chip,
+  Empty,
+  Lines,
+  Page,
+  Table,
+  type Column,
+  When,
+} from '../kit'
 import { ChannelSheet, useChannelSheet } from './channel-sheet'
 
 export default function Channels() {
@@ -64,7 +72,7 @@ export default function Channels() {
     },
     {
       title: 'Updated',
-      cell: (channel) => since(channel.updated_at),
+      cell: (channel) => <When at={channel.updated_at} />,
       sort: (a, b) => a.updated_at - b.updated_at,
     },
   ]

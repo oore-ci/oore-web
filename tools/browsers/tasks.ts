@@ -51,6 +51,46 @@ const lineInSight = (page: Page, line: number) =>
 
 export const TASKS: Array<Task> = [
   {
+    name: 'Find an event in the audit log and keep it in the address',
+    path: '/settings/audit-log',
+    act: async (page) => {
+      await page.getByPlaceholder('Search the audit log').fill('release')
+      await page.waitForURL('**q=release')
+      await page.reload()
+      await page.getByText('Payment gateway migration').first().waitFor()
+      await page.getByPlaceholder('Search the audit log').fill('zzzz')
+      await page.getByText('Nothing matches').waitFor()
+    },
+  },
+  {
+    name: 'Add an app from a folder and run its first build',
+    path: '/apps?demoScenario=empty',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add app' }).click()
+      const sheet = page.getByRole('dialog')
+      const add = sheet.getByRole('button', { name: 'Add app' })
+      await add.click()
+      await sheet.getByText('Type the folder').waitFor()
+      await sheet.getByLabel('Folder on this Mac').fill('/Users/you/my_app')
+      await add.click()
+      await page.waitForURL('**add=pipeline**')
+      await sheet.getByRole('button', { name: 'Add and run build' }).click()
+      await page.waitForURL('**/builds/build-**')
+    },
+  },
+  {
+    name: 'Ask before app settings are left with something typed',
+    path: '/apps/proj-demo-001?tab=settings',
+    act: async (page) => {
+      const branch = page.getByLabel('Default branch')
+      await branch.fill('develop')
+      await page.getByRole('tab', { name: 'Overview' }).click()
+      await page.getByRole('button', { name: 'Stay' }).click()
+      await branch.press('Enter')
+      await page.getByText('settings saved').first().waitFor()
+    },
+  },
+  {
     name: 'Find an app in the command bar',
     path: '/',
     act: async (page) => {

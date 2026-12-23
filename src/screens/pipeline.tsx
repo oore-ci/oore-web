@@ -223,6 +223,15 @@ function PipelinePage(props: {
       ? { verb: 'Run build', icon: 'play', onAct: () => setRunning(true) }
       : undefined
 
+  /** What leads to the first build: signing, where it cannot do without. */
+  const first = (): Act | undefined =>
+    needsSigning() && edits()
+      ? {
+          verb: 'Set up signing',
+          href: links.pipelineSetup(props.project.id, pipeline().id),
+        }
+      : action()
+
   const turn = (on: boolean) =>
     runner.run(() => actions.update.mutate({ enabled: on }), {
       done: `${pipeline().name} is ${on ? 'on' : 'off'}`,
@@ -331,7 +340,7 @@ function PipelinePage(props: {
           nothing={
             props.detail.build_count ? 'Builds did not load' : 'No builds yet'
           }
-          run={props.detail.build_count ? undefined : action()}
+          run={props.detail.build_count ? undefined : first()}
         />
       ),
     },
