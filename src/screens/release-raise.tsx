@@ -13,7 +13,7 @@ import {
   sharesAhead,
 } from '../data/release-decisions'
 import { refusal } from '../data/refusal'
-import { nameOf, percent, standsSince } from '../data/releases'
+import { destination, nameOf, percent, standsSince } from '../data/releases'
 import { nowSeconds } from '../data/time'
 import { Field, Row, Sheet, useOverlays, Views } from '../kit'
 import { VersionCrashes } from './release-crashes'
@@ -90,6 +90,7 @@ export default function RaiseSheet(props: {
         >
           <Row
             title="Now"
+            meta={destination(now())}
             end={{ text: standsSince(now(), nowSeconds()) ?? '' }}
           />
           <VersionCrashes release={now()} />

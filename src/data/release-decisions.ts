@@ -383,8 +383,24 @@ export interface Question {
   danger?: boolean
 }
 
-/** What is asked first. A raise asks for a number, and a check asks nothing. */
+/**
+ * What is asked first. A raise asks for a number, and a check asks nothing.
+ * One version often stands on two tracks, so it says which of them this is.
+ */
 export function questionOf(
+  r: Release,
+  action: ReleaseAction,
+): Question | undefined {
+  const asked = questionAbout(r, action)
+  return (
+    asked && {
+      ...asked,
+      consequence: `${destination(r)}. ${asked.consequence}`,
+    }
+  )
+}
+
+function questionAbout(
   r: Release,
   action: ReleaseAction,
 ): Question | undefined {

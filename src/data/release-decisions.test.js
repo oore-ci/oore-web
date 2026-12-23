@@ -180,7 +180,11 @@ describe('how far a rollout goes', () => {
 })
 
 describe('what is asked before it is done', () => {
-  const asks = (over, action) => questionOf(release(over), action).consequence
+  const asks = (over, action) => {
+    const { consequence } = questionOf(release(over), action)
+    expect(consequence).toStartWith('Google Play · Production. ')
+    return consequence.slice('Google Play · Production. '.length)
+  }
 
   test('halt says who keeps it and how it is doing', () => {
     expect(
@@ -226,6 +230,8 @@ describe('what is asked before it is done', () => {
     expect(doneSays(release({}), 'raise', 0.5)).toBe(
       'FlutterShop 2.4.0 is going to 50%',
     )
+    const draft = release({ state: 'paused', rollout_fraction: 0 })
+    expect(doneSays(draft, 'resume')).toBe('FlutterShop 2.4.0 started')
   })
 
   test('the command bar and a refusal name the act with its release', () => {
