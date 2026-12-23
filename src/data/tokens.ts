@@ -13,11 +13,17 @@ const DAY = 86_400
 
 export const ABILITIES: Array<{ id: TokenAbility; title: string }> = [
   { id: 'read', title: 'Read' },
+  { id: 'read_admin', title: 'Read admin data' },
   { id: 'build', title: 'Build' },
   { id: 'release_operate', title: 'Pause and halt releases' },
   { id: 'release_manage', title: 'Manage releases' },
   { id: 'manage', title: 'Manage settings' },
 ]
+
+/** Whether calls that need the ability can wait for a person. Reads never do. */
+export function canAskFirst(ability: string): boolean {
+  return ability !== 'read' && ability !== 'read_admin'
+}
 
 export function abilityTitle(ability: TokenAbility): string {
   return ABILITIES.find((each) => each.id === ability)?.title ?? ability
