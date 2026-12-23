@@ -22,6 +22,9 @@ const releaseActionBodySchema = z.looseObject({
   fraction: z.number().nullish(),
 })
 
+/** Store entries one press of Check now reads. */
+const MOST_READ = 20
+
 const ALL_RELEASE_ACTIONS: Array<ReleaseAction> = [
   'approve',
   'raise',
@@ -233,15 +236,19 @@ export const releaseHandlers = [
   demoApi.refreshStoreVitals(async ({ request }) => {
     await demoDelay(900)
     const persona = getDemoPersonaFromRequest(request)
-    const { apps } = demoStoreVitals(
-      demoState.projects.filter((p) => getDemoProjectRole(persona, p.id)),
-      demoState.storeVitals,
+    const seen = demoState.projects.filter((p) =>
+      getDemoProjectRole(persona, p.id),
     )
-    return json({
-      apps: apps.map((app) =>
-        app.refreshed_at ? { ...app, refreshed_at: ago(0) } : app,
-      ),
-    })
+    // Like the daemon: the ones read longest ago, so many at a time. What a
+    // store refuses keeps the time of its last numbers.
+    const due = demoState.storeVitals
+      .filter((app) => seen.some((project) => project.id === app.project_id))
+      .toSorted((a, b) => (a.refreshed_at ?? 0) - (b.refreshed_at ?? 0))
+      .slice(0, MOST_READ)
+    for (const app of due) {
+      if (!app.error) app.refreshed_at = Math.floor(Date.now() / 1000)
+    }
+    return json(demoStoreVitals(seen, demoState.storeVitals))
   }),
 
   demoApi.syncStoreReleases(async () => {

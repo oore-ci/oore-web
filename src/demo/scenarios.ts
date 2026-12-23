@@ -17,7 +17,12 @@ import { makePipeline } from './data/pipelines'
 import { GITHUB_DEMO_AVATAR_URL } from './data/projects'
 import type { DemoRelease } from './data/releases'
 import { demoRunners } from './data/runners'
-import { dailyRates, playVitals, type DemoStoreApp } from './data/store-vitals'
+import {
+  dailyRates,
+  playVitals,
+  versionPoints,
+  type DemoStoreApp,
+} from './data/store-vitals'
 import { demoUsers } from './data/users'
 import { INTEGRATION_IDS, USER_IDS, ago } from './seed'
 import type { DemoProject } from './state'
@@ -226,7 +231,9 @@ export function solo() {
 }
 
 const words = (list: string) => list.split(',')
-const FLAGSHIPS = words('Tideway,Tideway Pay,Tideway Driver,Tideway Business')
+export const FLAGSHIPS = words(
+  'Tideway,Tideway Pay,Tideway Driver,Tideway Business',
+)
 const BRANDS = words(
   'Harbor,Juniper,Lumen,Cedar,Atlas,Ember,Orchard,Pioneer,Saffron,Willow,Meridian,Copper,Nimbus,Quarry,Rowan,Sierra,Velvet,Zephyr,Marlow,Fennel',
 )
@@ -313,54 +320,117 @@ function storeReleases(app: DemoProject, index: number): Array<DemoRelease> {
   })
 }
 
-/** Two apps crash too much, one freezes, and one store does not answer. */
+interface Told {
+  crashes?: number
+  freezes?: number
+  /** Google Play does not answer; it may have done so before. */
+  refused?: 'always' | 'lately'
+  /** It is in the stores, and too few people have it to say anything. */
+  few?: boolean
+  unread?: boolean
+}
+
+/** What the stores say of the four big apps, and of the odd ones after them. */
+const TOLD = new Map<number, Told>([
+  [0, { crashes: 0.0038, freezes: 0.0014 }],
+  [1, { crashes: 0.0052, freezes: 0.0041 }],
+  [2, { crashes: 0.0127, freezes: 0.0026 }],
+  [3, { refused: 'always' }],
+  [12, { crashes: 0.0132 }],
+  [21, { freezes: 0.0061 }],
+  [27, { crashes: 0.0118 }],
+  [33, { crashes: 0.0089 }],
+  [38, { refused: 'lately' }],
+  [52, { few: true }],
+  [55, { few: true }],
+  [59, { unread: true }],
+])
+
 function storeNumbers(app: DemoProject, index: number): Array<DemoStoreApp> {
+  const told = TOLD.get(index) ?? {}
+  const { refused } = told
+  const silent = told.few || told.unread
   const shared = {
     project_id: app.id,
     app_identifier: `com.acme.${slug(app.name).replaceAll('-', '')}`,
     issues: [],
-    refreshed_at: ago(((index * 17) % 300) * 60),
+    refreshed_at: told.unread ? null : ago(((index * 17) % 300) * 60),
   }
-  const refused = index === 38
-  const crashes = index === 12 || index === 27 ? 0.0132 : 0.002
-  const freezes = index === 21 ? 0.0061 : 0.0016
+  const crashes = told.crashes ?? 0.002 + (index % 9) * 0.0002
+  const freezes = told.freezes ?? 0.0016 + (index % 5) * 0.0002
+  const big = index < FLAGSHIPS.length
+  const launch = 480 + ((index * 41) % 500)
+  const hangs = 1.4 + ((index * 7) % 30) / 10
+  const major = 2 + (index % 5)
+  // The newest version is still too new to have numbers.
+  const versions = (now: number, step: number) =>
+    versionPoints(
+      [3, 2, 1, 0]
+        .map((back) => `${major}.${19 - back}.0:${now + back * step}`)
+        .join(','),
+    )
   return [
     {
       ...shared,
       store: 'google_play',
-      vitals: refused
-        ? []
-        : playVitals(
-            dailyRates(crashes + (index % 9) * 0.0002, 0.0004, index),
-            dailyRates(freezes + (index % 5) * 0.0002, 0.0002, index + 3),
-          ),
-      issues: refused
-        ? []
-        : [
-            {
-              kind: 'crash',
-              cause: 'java.lang.IllegalStateException',
-              location: 'io.flutter.embedding.engine.FlutterJNI',
-              reports: 40 + ((index * 37) % 400),
-              users: 20 + ((index * 23) % 190),
-              last_reported_at: ago(((index * 11) % 70) * H),
-            },
-          ],
+      vitals:
+        silent || refused === 'always'
+          ? []
+          : playVitals(
+              dailyRates(crashes, 0.0004, index, big ? 9 + index : undefined),
+              dailyRates(
+                freezes,
+                0.0002,
+                index + 3,
+                big ? 9 + index : undefined,
+              ),
+            ),
+      issues:
+        silent || refused
+          ? []
+          : [
+              {
+                kind: 'crash',
+                cause: 'java.lang.IllegalStateException',
+                location: 'io.flutter.embedding.engine.FlutterJNI',
+                reports: 40 + ((index * 37) % 400),
+                users: 20 + ((index * 23) % 190),
+                last_reported_at: ago(((index * 11) % 70) * H),
+              },
+            ],
       error: refused
         ? 'Google Play refused: the service account may not view this app.'
         : null,
+      refreshed_at:
+        refused === 'always'
+          ? null
+          : refused
+            ? ago(9 * D)
+            : shared.refreshed_at,
     },
     {
       ...shared,
       store: 'app_store',
-      vitals: [
-        {
-          kind: 'launch_time',
-          value: 480 + ((index * 41) % 500),
-          unit: 'ms',
-          points: [],
-        },
-      ],
+      vitals: silent
+        ? []
+        : [
+            ...(big || index % 3 === 0
+              ? [
+                  {
+                    kind: 'hang_rate' as const,
+                    value: hangs,
+                    unit: 's/hr',
+                    points: versions(hangs, 0.4),
+                  },
+                ]
+              : []),
+            {
+              kind: 'launch_time',
+              value: launch,
+              unit: 'ms',
+              points: versions(launch, 30),
+            },
+          ],
     },
   ]
 }
@@ -409,15 +479,16 @@ function cadence(index: number) {
   return { count: 2, days: 300 }
 }
 
-/** A company with 300 apps: four big ones, a middle, and a long tail. */
-export function portfolio() {
+/** A company with 300 apps: four big ones, a middle, and a long tail. With
+ * fewer asked for it is a team that has only the big ones. */
+export function portfolio(count = APPS) {
   const next = random(300)
   const users = company(next)
-  const runners = machines()
+  const runners = machines().slice(0, count < APPS ? 3 : undefined)
   const developers = users.filter((user) => user.role === 'developer')
   const teamOf = (index: number) =>
     [0, 1, 2, 3].map((nth) => developers[(index * 5 + nth) % developers.length])
-  const projects = Array.from({ length: APPS }, (_, index) => {
+  const projects = Array.from({ length: count }, (_, index) => {
     const name = appName(index)
     return makeProject(
       `proj-acme-${pad(index)}`,
@@ -447,10 +518,10 @@ export function portfolio() {
       ),
     )
     pipelines.push(...own)
-    const { count, days } = cadence(index)
+    const { count: most, days } = cadence(index)
     const team = teamOf(index)
     const broken = index % 23 === 11
-    for (let nth = 0; nth < count; nth += 1) {
+    for (let nth = 0; nth < most; nth += 1) {
       const person = team[nth % team.length]
       const going = nth === 0 && index % 31 < 1
       const status: BuildStatus = going
@@ -465,17 +536,17 @@ export function portfolio() {
       builds.push(
         makeBuild({
           pipeline: own[nth % own.length],
-          number: count - nth,
+          number: most - nth,
           status,
           at: going
             ? 60 + index
-            : Math.round(((nth + next()) / count) * days * D) + 2 * H,
+            : Math.round(((nth + next()) / most) * days * D) + 2 * H,
           ran: 260 + Math.round(next() * 900),
           title: COMMITS[Math.floor(next() * COMMITS.length)],
           by: person.email,
           author: person.display_name ?? person.email,
           branch: next() < 0.3 ? 'develop' : 'main',
-          runner: runners[Math.floor(next() * 7)].id,
+          runner: runners[Math.floor(next() * Math.min(7, runners.length))].id,
         }),
       )
     }

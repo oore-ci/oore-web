@@ -8,14 +8,20 @@ import { PROJECT_IDS, ago } from '../seed'
 const DAY = 86_400
 const PLAY_URL = 'https://play.google.com/console'
 
-export const dailyRates = (base: number, wobble: number, seed: number) =>
+/** `gap` is a day the store had too few people to say anything about. */
+export const dailyRates = (
+  base: number,
+  wobble: number,
+  seed: number,
+  gap?: number,
+) =>
   Array.from({ length: 28 }, (_, i): StoreVitalPoint => {
     const wave = Math.sin((i + seed) * 0.9) + Math.sin((i + seed) * 0.37)
     return {
       label: new Date((ago(0) - (28 - i) * DAY) * 1000)
         .toISOString()
         .slice(0, 10),
-      value: Math.max(0, base + wave * wobble),
+      value: i === gap ? null : Math.max(0, base + wave * wobble),
     }
   })
 
@@ -61,7 +67,7 @@ const issues = (spec: string): StoreAppVitals['issues'] =>
       }
     })
 
-const pts = (spec: string): Array<StoreVitalPoint> =>
+export const versionPoints = (spec: string): Array<StoreVitalPoint> =>
   spec.split(',').map((pair) => {
     const [label, value] = pair.split(':')
     return { label, value: Number(value) }
@@ -76,8 +82,8 @@ export const demoStoreApps: Array<DemoStoreApp> = [
     store: 'google_play',
     app_identifier: 'build.oore.demo.shop',
     vitals: playVitals(
-      dailyRates(0.0042, 0.0008, 1),
-      dailyRates(0.0037, 0.0005, 4),
+      dailyRates(0.0042, 0.0008, 1, 11),
+      dailyRates(0.0037, 0.0005, 4, 11),
     ),
     issues: issues(`
 crash|java.lang.IllegalStateException|io.flutter.embedding.engine.FlutterJNI.ensureAttachedToNative|1284|412|3600
@@ -94,13 +100,13 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
         kind: 'hang_rate',
         value: 3.1,
         unit: 's/hr',
-        points: pts('2.1.0:5.6,2.2.0:4.9,2.3.0:4.2,2.4.0:3.1'),
+        points: versionPoints('2.1.0:5.6,2.2.0:4.9,2.3.0:4.2,2.4.0:3.1'),
       },
       {
         kind: 'launch_time',
         value: 640,
         unit: 'ms',
-        points: pts('2.1.0:910,2.2.0:820,2.3.0:700,2.4.0:640'),
+        points: versionPoints('2.1.0:910,2.2.0:820,2.3.0:700,2.4.0:640'),
       },
     ],
     issues: [],
@@ -123,10 +129,14 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
     project_id: PROJECT_IDS.nativePayments,
     store: 'google_play',
     app_identifier: 'build.oore.demo.payments',
-    vitals: [],
+    // It was read until its access was taken away.
+    vitals: playVitals(
+      dailyRates(0.0058, 0.0007, 5),
+      dailyRates(0.0019, 0.0003, 2),
+    ),
     issues: [],
     error: 'Google Play refused: the service account may not view this app.',
-    refreshed_at: null,
+    refreshed_at: ago(9 * DAY),
   },
   {
     project_id: PROJECT_IDS.nativePayments,
@@ -135,7 +145,7 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
     vitals: [],
     issues: [],
     error: null,
-    refreshed_at: null,
+    refreshed_at: ago(14400),
   },
 ]
 

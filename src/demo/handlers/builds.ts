@@ -365,7 +365,7 @@ export const buildHandlers = [
         builds,
         days: Number(sp.get('days') ?? 7),
         // These two hold their whole history.
-        history: ['portfolio', 'solo'].includes(demoState.scenario)
+        history: ['portfolio', 'solo', 'team'].includes(demoState.scenario)
           ? []
           : demoState.pipelines,
         now: ago(0),

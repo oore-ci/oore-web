@@ -269,3 +269,16 @@ test('the portfolio demo is 300 apps, listed the way the daemon lists', async ()
   // The stores' numbers come whole.
   assert.equal((await listed('vitals')).apps.length, 120)
 })
+
+test('the team demo is the four big apps, each doing differently', async () => {
+  assert.equal(readDemoScenario('?demoScenario=team'), 'team')
+  resetDemoState('team')
+  assert.equal((await listed('projects')).total, 4)
+  const { apps } = await listed('vitals')
+  assert.equal(apps.length, 8)
+  assert.equal(apps.filter((app) => app.error).length, 1)
+  const over = apps.flatMap((app) =>
+    app.vitals.filter((vital) => vital.value >= vital.threshold),
+  )
+  assert.equal(over.length, 1)
+})

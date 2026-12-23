@@ -69,7 +69,7 @@ import {
 } from './data/settings'
 import { demoStoreApps } from './data/store-vitals'
 import { demoUsers } from './data/users'
-import { portfolio, solo } from './scenarios'
+import { FLAGSHIPS, portfolio, solo } from './scenarios'
 import {
   BUILD_IDS,
   DEMO_AUTH_EXPIRES_AT,
@@ -126,6 +126,7 @@ export type DemoScenario =
   | 'quiet'
   | 'setup'
   | 'solo'
+  | 'team'
 export interface DemoPersona {
   userId: string
   email: string
@@ -518,7 +519,9 @@ const makeProjectRoles = (personas: Array<DemoPersona>) => {
 
 export function createDemoState(scenario: DemoScenario = 'operating') {
   // `solo` and `portfolio` bring every record of their own.
-  const empty = ['empty', 'portfolio', 'setup', 'solo'].includes(scenario)
+  const empty = ['empty', 'portfolio', 'setup', 'solo', 'team'].includes(
+    scenario,
+  )
   const isSetup = scenario === 'setup'
   const personas = clone(BASE_PERSONAS)
   const users: Array<User> = [
@@ -1009,7 +1012,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     deviceLogins: makeDeviceLogins(),
     approvalRequests: empty ? [] : clone(demoApprovalRequests),
     mcpOAuthRequests: makeMcpOAuthRequests(),
-    storeVitals: empty ? [] : demoStoreApps,
+    storeVitals: empty ? [] : clone(demoStoreApps),
     artifactStorage: clone(demoArtifactStorageSettings),
     preferences: clone(demoInstancePreferences),
     aiSettings: clone(demoAiSettings),
@@ -1116,8 +1119,9 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
       secrets: [],
     }
     Object.assign(state, own)
-  } else if (scenario === 'portfolio') {
-    const own: Partial<typeof state> = portfolio()
+  } else if (scenario === 'portfolio' || scenario === 'team') {
+    const own: Partial<typeof state> =
+      scenario === 'team' ? portfolio(FLAGSHIPS.length) : portfolio()
     Object.assign(state, own)
     state.preferences.runtime_mode = 'remote'
     state.setupStatus.runtime_mode = 'remote'
@@ -1142,7 +1146,8 @@ export function readDemoScenario(search: string): DemoScenario {
     c === 'portfolio' ||
     c === 'quiet' ||
     c === 'setup' ||
-    c === 'solo'
+    c === 'solo' ||
+    c === 'team'
     ? c
     : 'operating'
 }
