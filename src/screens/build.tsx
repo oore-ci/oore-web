@@ -770,7 +770,9 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   return (
     <Page
       crumbs={[{ title: 'Builds', href: links.builds() }]}
+      app={appOf(build())}
       title={title()}
+      name={`#${build().build_number}`}
       progress={
         going() ? left()?.short : ended() ? statusWord(build()) : undefined
       }

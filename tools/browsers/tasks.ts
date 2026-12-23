@@ -128,8 +128,7 @@ export const TASKS: Array<Task> = [
       await scrollTo(page, 240)
       // A click would first scroll its link into view.
       await page
-        .locator('.tbl a.t')
-        .nth(2)
+        .locator('.tbl a.t[href$="/build-demo-008"]')
         .evaluate((link: HTMLElement) => link.click())
       await page.waitForURL('**/builds/build-**')
       await page.getByRole('tab').first().waitFor()
