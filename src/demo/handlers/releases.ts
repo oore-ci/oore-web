@@ -223,6 +223,7 @@ export const releaseHandlers = [
     return json(
       demoStoreVitals(
         demoState.projects.filter((p) => getDemoProjectRole(persona, p.id)),
+        demoState.storeVitals,
       ),
     )
   }),
@@ -232,6 +233,7 @@ export const releaseHandlers = [
     const persona = getDemoPersonaFromRequest(request)
     const { apps } = demoStoreVitals(
       demoState.projects.filter((p) => getDemoProjectRole(persona, p.id)),
+      demoState.storeVitals,
     )
     return json({
       apps: apps.map((app) =>
@@ -262,7 +264,7 @@ export const releaseHandlers = [
           (!origin || r.origin === origin) &&
           (!states?.length || states.includes(r.state)),
       )
-      .sort((a, b) => b.updated_at - a.updated_at)
+      .sort((a, b) => b.created_at - a.created_at)
     const page = paginate(releases, sp)
     return json({
       releases: page.items.map((r) => withReleaseContext(r, persona)),

@@ -8,7 +8,7 @@ import { PROJECT_IDS, ago } from '../seed'
 const DAY = 86_400
 const PLAY_URL = 'https://play.google.com/console'
 
-const dailyRates = (base: number, wobble: number, seed: number) =>
+export const dailyRates = (base: number, wobble: number, seed: number) =>
   Array.from({ length: 28 }, (_, i): StoreVitalPoint => {
     const wave = Math.sin((i + seed) * 0.9) + Math.sin((i + seed) * 0.37)
     return {
@@ -24,7 +24,10 @@ const avg = (pts: Array<StoreVitalPoint>) => {
   return vals.reduce((s, v) => s + v, 0) / vals.length
 }
 
-const playVitals = (c: Array<StoreVitalPoint>, a: Array<StoreVitalPoint>) => [
+export const playVitals = (
+  c: Array<StoreVitalPoint>,
+  a: Array<StoreVitalPoint>,
+) => [
   {
     kind: 'crash_rate' as const,
     value: avg(c),
@@ -64,7 +67,10 @@ const pts = (spec: string): Array<StoreVitalPoint> =>
     return { label, value: Number(value) }
   })
 
-const demoStoreApps: Array<Omit<StoreAppVitals, 'project_name'>> = [
+/** Stored numbers; the handler adds the app's name. */
+export type DemoStoreApp = Omit<StoreAppVitals, 'project_name'>
+
+export const demoStoreApps: Array<DemoStoreApp> = [
   {
     project_id: PROJECT_IDS.flutterShop,
     store: 'google_play',
@@ -135,9 +141,10 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
 
 export function demoStoreVitals(
   projects: Array<{ id: string; name: string }>,
+  stored: Array<DemoStoreApp>,
 ): StoreVitalsResponse {
   return {
-    apps: demoStoreApps.flatMap((app) => {
+    apps: stored.flatMap((app) => {
       const project = projects.find((p) => p.id === app.project_id)
       return project ? [{ ...app, project_name: project.name }] : []
     }),

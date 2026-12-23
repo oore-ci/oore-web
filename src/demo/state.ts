@@ -49,7 +49,7 @@ import {
   demoNotificationDeliveries,
 } from './data/notification-channels'
 import { demoEnvironments, demoPromotions } from './data/environments'
-import { demoPipelines } from './data/pipelines'
+import { demoPipelines, makePipeline } from './data/pipelines'
 import {
   demoAndroidSigning,
   demoSigningIdentities,
@@ -67,7 +67,9 @@ import {
   demoArtifactStorageSettings,
   demoInstancePreferences,
 } from './data/settings'
+import { demoStoreApps } from './data/store-vitals'
 import { demoUsers } from './data/users'
+import { portfolio, solo } from './scenarios'
 import {
   BUILD_IDS,
   DEMO_AUTH_EXPIRES_AT,
@@ -120,8 +122,10 @@ export type DemoScenario =
   | 'blocked'
   | 'degraded'
   | 'empty'
+  | 'portfolio'
   | 'quiet'
   | 'setup'
+  | 'solo'
 export interface DemoPersona {
   userId: string
   email: string
@@ -301,40 +305,6 @@ const wf = (
     artifact_patterns: ['build/app/outputs/flutter-apk/*.apk'],
     ...execution,
   },
-})
-
-const makePipeline = (
-  id: string,
-  project_id: string,
-  name: string,
-  config_path: string,
-  platform: 'android' | 'ios',
-  createdAgo: number,
-  updatedAgo: number,
-): Pipeline => ({
-  id,
-  project_id,
-  name,
-  config_path,
-  config_path_explicit: true,
-  execution_config: {
-    platforms: [platform],
-    flutter_version: '3.24.3',
-    commands: {
-      pre_build: ['flutter pub get'],
-      build: ['flutter test'],
-      post_build: [],
-    },
-    artifact_patterns: ['build/reports/**'],
-  },
-  trigger_config: { events: ['push'], branches: ['main'] },
-  concurrency: { cancel_previous: true, max_concurrent: 1 },
-  timeout_minutes: 60,
-  approval: { required: false, events: [] },
-  size_budget: { mode: 'warn', rules: [] },
-  enabled: true,
-  created_at: ago(createdAgo),
-  updated_at: ago(updatedAgo),
 })
 
 const makePaginatedPipelines = (): Array<Pipeline> =>
@@ -547,7 +517,8 @@ const makeProjectRoles = (personas: Array<DemoPersona>) => {
 }
 
 export function createDemoState(scenario: DemoScenario = 'operating') {
-  const empty = scenario === 'empty' || scenario === 'setup'
+  // `solo` and `portfolio` bring every record of their own.
+  const empty = ['empty', 'portfolio', 'setup', 'solo'].includes(scenario)
   const isSetup = scenario === 'setup'
   const personas = clone(BASE_PERSONAS)
   const users: Array<User> = [
@@ -1038,6 +1009,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     deviceLogins: makeDeviceLogins(),
     approvalRequests: empty ? [] : clone(demoApprovalRequests),
     mcpOAuthRequests: makeMcpOAuthRequests(),
+    storeVitals: empty ? [] : demoStoreApps,
     artifactStorage: clone(demoArtifactStorageSettings),
     preferences: clone(demoInstancePreferences),
     aiSettings: clone(demoAiSettings),
@@ -1133,6 +1105,23 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     for (const r of state.runners) r.status = 'online'
   }
   if (empty) state.preferences.runtime_mode = 'local'
+  if (scenario === 'solo') {
+    // Nobody else is here, and nothing asks to be let in.
+    const own: Partial<typeof state> = {
+      ...solo(),
+      apiTokens: [],
+      appStoreConnectKeys: [],
+      deviceLogins: [],
+      mcpOAuthRequests: [],
+      secrets: [],
+    }
+    Object.assign(state, own)
+  } else if (scenario === 'portfolio') {
+    const own: Partial<typeof state> = portfolio()
+    Object.assign(state, own)
+    state.preferences.runtime_mode = 'remote'
+    state.setupStatus.runtime_mode = 'remote'
+  }
   return state
 }
 
@@ -1150,8 +1139,10 @@ export function readDemoScenario(search: string): DemoScenario {
   return c === 'blocked' ||
     c === 'degraded' ||
     c === 'empty' ||
+    c === 'portfolio' ||
     c === 'quiet' ||
-    c === 'setup'
+    c === 'setup' ||
+    c === 'solo'
     ? c
     : 'operating'
 }

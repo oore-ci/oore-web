@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'bun:test'
 
-import { createDemoState, demoState, resetDemoState } from './state'
+import {
+  createDemoState,
+  demoState,
+  readDemoScenario,
+  resetDemoState,
+} from './state'
+import { buildHandlers } from './handlers/builds'
+import { projectHandlers } from './handlers/projects'
+import { releaseHandlers } from './handlers/releases'
 import { auditLogHandlers } from './handlers/audit-logs'
 import { notificationHandlers } from './handlers/notifications'
 import { settingsHandlers } from './handlers/settings'
@@ -98,7 +106,7 @@ test('resetDemoState isolates mutations across state stores', () => {
 })
 
 test('fixed settings, notifications, audit-logs, and setup handlers return valid contracts', async () => {
-  // 1. Settings OIDC 404 shape + clientId update persistence
+  // 1. Settings OIDC 404 ending + clientId update persistence
   demoState.oidc.configured = false
   const oidcMissing = await runJsonHandler(
     settingsHandlers,
@@ -136,7 +144,7 @@ test('fixed settings, notifications, audit-logs, and setup handlers return valid
   assert.equal(oidcRead.status, 200)
   assert.equal(oidcRead.body.client_id, 'updated-client-id')
 
-  // 2. Notifications 404 { error, code } shape
+  // 2. Notifications 404 { error, code } ending
   const channelMissing = await runJsonHandler(
     notificationHandlers,
     'GET */v1/settings/notification-channels/:id',
@@ -183,4 +191,81 @@ test('fixed settings, notifications, audit-logs, and setup handlers return valid
   assert.equal(ready.body.encryption, true)
   assert.equal(ready.body.migrations, true)
   assert.equal(ready.body.version, ready.body.package_version)
+})
+
+const asOwner = {
+  headers: { Authorization: `Bearer ${demoState.personas[0].token}` },
+}
+
+const LISTS = {
+  builds: [buildHandlers, 'GET */v1/builds'],
+  insights: [buildHandlers, 'GET */v1/builds/insights'],
+  projects: [projectHandlers, 'GET */v1/projects'],
+  releases: [releaseHandlers, 'GET */v1/releases'],
+  vitals: [releaseHandlers, 'GET */v1/store-vitals'],
+}
+
+async function listed(name, query = '') {
+  const [handlers, header] = LISTS[name]
+  const url = `http://localhost${header.slice('GET *'.length)}${query}`
+  const { status, body } = await runJsonHandler(handlers, header, url, asOwner)
+  assert.equal(status, 200)
+  return body
+}
+
+test('the solo demo is one app with nothing else to look after', async () => {
+  assert.equal(readDemoScenario('?demoScenario=solo'), 'solo')
+  const state = resetDemoState('solo')
+  assert.equal(state.users.length, 1)
+  assert.equal(state.runners.length, 1)
+  assert.equal(state.pipelines.length, 1)
+  assert.equal(state.preferences.runtime_mode, 'local')
+  assert.deepEqual(state.approvalRequests, [])
+
+  assert.equal((await listed('projects')).total, 1)
+  assert.equal((await listed('builds')).total, 12)
+  assert.equal((await listed('releases')).total, 0)
+  assert.deepEqual((await listed('vitals')).apps, [])
+  // No older builds are made up beside the twelve.
+  const { totals } = await listed('insights', '?days=90')
+  assert.equal(totals.finished, 12)
+  // The newest build installs on both kinds of phone.
+  const files = state.artifacts[state.builds[0].id]
+  assert.deepEqual(
+    files.map((file) => file.artifact_type),
+    ['apk', 'ipa'],
+  )
+})
+
+test('the portfolio demo is 300 apps, listed the way the daemon lists', async () => {
+  assert.equal(readDemoScenario('?demoScenario=portfolio'), 'portfolio')
+  const again = createDemoState('portfolio')
+  const state = resetDemoState('portfolio')
+  assert.equal(new Set(state.projects.map((app) => app.name)).size, 300)
+  assert.equal(state.users.length, 40)
+  assert.equal(state.runners.length, 12)
+  const ending = ({ id, status }) => `${id} ${status}`
+  assert.deepEqual(state.builds.map(ending), again.builds.map(ending))
+  for (const app of state.projects) {
+    assert.ok(state.builds.some((build) => build.project_id === app.id))
+  }
+
+  // One page never holds every app, however much is asked for.
+  const apps = await listed('projects', '?limit=1000')
+  assert.equal(apps.projects.length, 200)
+  assert.equal(apps.total, 300)
+  const rest = await listed('projects', '?limit=200&offset=200')
+  assert.equal(rest.projects.length, 100)
+  const releases = await listed('releases', '?limit=200')
+  assert.equal(releases.releases.length, 200)
+  assert.equal(releases.total, 480)
+  const builds = await listed('builds', '?limit=50')
+  assert.equal(builds.builds.length, 50)
+  assert.ok(builds.total > 2000)
+  // The daemon names the 50 busiest apps and the 5 worst pipelines.
+  const insights = await listed('insights', '?days=90')
+  assert.equal(insights.projects.length, 50)
+  assert.equal(insights.failing_pipelines.length, 5)
+  // The stores' numbers come whole.
+  assert.equal((await listed('vitals')).apps.length, 120)
 })

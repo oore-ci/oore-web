@@ -361,6 +361,10 @@ export const buildHandlers = [
       demoBuildInsights({
         builds,
         days: Number(sp.get('days') ?? 7),
+        // These two hold their whole history.
+        history: ['portfolio', 'solo'].includes(demoState.scenario)
+          ? []
+          : demoState.pipelines,
         now: ago(0),
         offsetMinutes: Number(sp.get('utc_offset_minutes') ?? 0),
         pipelines: demoState.pipelines,

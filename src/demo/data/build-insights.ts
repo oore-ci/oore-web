@@ -12,6 +12,8 @@ import type {
 
 const DAY = 86_400
 const HISTORY_DAYS = 180
+/** The daemon names the busiest apps only. */
+const MOST_PROJECTS = 50
 
 type DemoProjectName = { id: string; name: string }
 
@@ -37,7 +39,7 @@ type FinishedBuild = {
 }
 
 /** Small deterministic PRNG so the demo history is the same on every load. */
-function random(seed: number) {
+export function random(seed: number) {
   let state = seed
   return () => {
     state = (state + 0x6d2b79f5) | 0
@@ -162,6 +164,7 @@ function groupBy(
 export function demoBuildInsights({
   builds,
   days,
+  history,
   now,
   offsetMinutes,
   pipelines,
@@ -169,6 +172,8 @@ export function demoBuildInsights({
 }: {
   builds: Array<Build>
   days: number
+  /** The pipelines that get older builds made up for them. */
+  history: Array<Pipeline>
   now: number
   offsetMinutes: number
   pipelines: Array<Pipeline>
@@ -182,7 +187,7 @@ export function demoBuildInsights({
 
   const visibleProjects = new Set(builds.map((build) => build.project_id))
   const finished: Array<FinishedBuild> = [
-    ...syntheticHistory(pipelines, projects, now).filter((build) =>
+    ...syntheticHistory(history, projects, now).filter((build) =>
       visibleProjects.has(build.projectId),
     ),
     ...builds.flatMap((build) => {
@@ -257,6 +262,7 @@ export function demoBuildInsights({
         b.totals.finished - a.totals.finished ||
         a.project_name.localeCompare(b.project_name),
     )
+    .slice(0, MOST_PROJECTS)
 
   const failingPipelines: Array<FailingPipelineInsights> = groupBy(
     current,
