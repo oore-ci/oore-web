@@ -939,6 +939,42 @@
   .chip.bad {
     color: var(--on-bad);
   }
+  .place {
+    display: flex;
+    min-width: 0;
+    & > :not(.mono) {
+      flex: none;
+      &::after {
+        content: ' · ';
+        white-space: pre;
+      }
+    }
+    & > .mono {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      direction: rtl;
+    }
+  }
+  .coming {
+    display: block;
+    width: 48px;
+    &.many {
+      display: grid;
+      gap: 12px;
+      width: auto;
+      padding: var(--pad);
+      border-top: 1px solid var(--line);
+    }
+    & > .skeleton {
+      display: block;
+      height: 12px;
+      max-width: none;
+      &:first-child:not(:only-child) {
+        width: 40%;
+      }
+    }
+  }
   .turn {
     display: inline-flex;
     align-items: center;
@@ -1495,14 +1531,19 @@
   .marks path.run {
     stroke: var(--run);
   }
-  .marks path:is(.skip, .plain) {
+  .marks path.skip {
     stroke: var(--off);
   }
   .marks.measured path {
+    stroke: var(--mute);
     stroke-width: 3px;
   }
-  .marks path.limit {
-    stroke: var(--ink);
+  /* Room for what is over the limit; what is not leaves it empty. */
+  .marks.measured:has(.limit) svg {
+    margin-block: -6px;
+  }
+  .marks.measured path.limit {
+    stroke: var(--line);
     stroke-width: 1px;
   }
   .marks path.at {
@@ -1725,6 +1766,17 @@
       display: none;
     }
   }
+  @container list (640px <= width < 960px) {
+    .tbl.whole {
+      column-gap: 16px;
+      & :is(.x4, .x5) {
+        display: block;
+      }
+      & .th .icon {
+        display: none;
+      }
+    }
+  }
   @container list (width < 640px) {
     .tbl {
       grid-template-columns: var(--cols-phone);
@@ -1793,7 +1845,7 @@
   }
   /* A heading and a state are never cut: their column is as wide as they are,
      and the line under a state gives way. */
-  .tbl :is(.th .cell, .cell:has(.badge)) {
+  .tbl :is(.th .cell, .cell:has(.badge, .measured)) {
     overflow: visible;
   }
   .lines2:has(.badge) > .m:not(.ns) {
@@ -1852,7 +1904,7 @@
   }
   /* The iPhone's second column is not there to be spoken for. */
   @container list (width < 800px) {
-    .tbl .cell:has(> .across):has(+ .x4) {
+    .tbl:not(.whole) .cell:has(> .across):has(+ .x4) {
       grid-column: auto;
     }
   }
@@ -1879,6 +1931,21 @@
     margin-inline: 1px;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  [data-slot='tabs-list']:is([data-before], [data-after]) {
+    mask: linear-gradient(
+      to right,
+      transparent,
+      black var(--before, 0px),
+      black calc(100% - var(--after, 0px)),
+      transparent
+    );
+  }
+  [data-slot='tabs-list'][data-before] {
+    --before: 40px;
+  }
+  [data-slot='tabs-list'][data-after] {
+    --after: 40px;
   }
   [data-slot='tabs-tab'] {
     height: 34px;
@@ -2959,12 +3026,30 @@
       grid-area: auto;
       justify-content: flex-start;
       margin-top: 10px;
+      /* The way forward is first where the line starts. */
+      & > .pri {
+        order: -2;
+      }
+      & > :not(.q) {
+        order: -1;
+      }
+    }
+    /* A lone pick stays beside the title, so tabs without one do not move. */
+    .lede:has(.pick):not(:has(> .acts > .btn:not(.pick))) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      & > .acts {
+        grid-area: 1 / 2;
+        margin: -2px 0;
+      }
     }
     .lede:not(:has(> p, > .meta)):has(.acts) {
       grid-template-columns: minmax(0, 1fr) auto;
     }
     .lede:not(:has(> p, > .meta)) > .acts {
       margin: 0;
+      & > .btn {
+        order: 0;
+      }
     }
     [data-slot='toast-region'] {
       bottom: calc(68px + env(safe-area-inset-bottom, 0px));
@@ -3078,6 +3163,43 @@
         .x:has(.btn ~ .btn, .copy)
       ) {
       padding-left: 38px;
+    }
+    /* A measured number ends the title's line, over its drawing. */
+    .row:has(.measured) {
+      position: relative;
+      & > .r {
+        padding: 0;
+      }
+      & .num {
+        position: absolute;
+        inset: var(--row) var(--pad) auto auto;
+        font-size: 14px;
+      }
+    }
+    .row .measured:has(.limit) {
+      & path:not(.limit) {
+        stroke-width: 6px;
+      }
+      & svg {
+        width: 100%;
+        margin-bottom: 0;
+      }
+    }
+    .row .drawing:has(.limit) {
+      width: 100%;
+    }
+    .place {
+      flex-wrap: wrap;
+      & > :not(.mono) {
+        width: 100%;
+        &::after {
+          content: none;
+        }
+      }
+    }
+    .coming.many {
+      gap: 44px;
+      padding-bottom: 44px;
     }
     .row:has(> .lead .st):not(.set, .lined) > :is(.r, .x):not(:empty) {
       padding-left: 0;

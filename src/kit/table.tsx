@@ -126,6 +126,8 @@ export function Table<Item>(props: {
   face?: (item: Item) => string | undefined
   href?: (item: Item) => string | undefined
   menu?: (item: Item) => Array<MenuItem>
+  /** Every column stays until a phone, closer together. */
+  whole?: boolean
   /** The row by name, for its menu, where it has no app and no face. */
   called?: (item: Item) => string
   /** A box over the rows. */
@@ -205,6 +207,9 @@ export function Table<Item>(props: {
   }
   const lasts = createMemo(() => ranks(props.columns))
   const tracks = (most: number) => {
+    if (props.whole && most > 0 && most < 99) {
+      return `minmax(150px, 1fr) repeat(${props.columns.length - 1}, auto)`
+    }
     const columns = props.columns
       .filter((column, index) =>
         most ? (lasts()[index] ?? 0) < most : index === 0 || column.keep,
@@ -272,7 +277,12 @@ export function Table<Item>(props: {
           </div>
         }
       >
-        <div class="tbl" role="table" aria-label={props.label} style={style()}>
+        <div
+          class={['tbl', { whole: props.whole }]}
+          role="table"
+          aria-label={props.label}
+          style={style()}
+        >
           <div role="rowgroup">
             <div class="th" role="row">
               <Show when={props.state}>

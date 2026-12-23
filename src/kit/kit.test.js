@@ -45,13 +45,17 @@ const PARTS = [
 // Lines: two lines in one cell of a table.
 // Values: the details beside a build's summary.
 // When: how long ago, with the exact time and zone on hover.
+// Coming: a word or lines whose answer is on its way.
+// Place: where a crash is, cut at its front.
 // Shot: the screenshot a tester sent with a note.
 const VALUES = [
   'Bad',
   'Chip',
+  'Coming',
   'Copy',
   'Lines',
   'Mono',
+  'Place',
   'Prose',
   'Qr',
   'Sentence',

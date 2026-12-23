@@ -12,6 +12,7 @@ import {
   createSignal,
   For,
   Loading,
+  onCleanup,
   onSettled,
   Show,
   untrack,
@@ -28,6 +29,8 @@ export interface Tab {
 }
 
 const MOST = 7
+/** How wide the fade of the line is, in pixels, as in kit.css. */
+const FADE = 40
 
 export function Tabs(props: {
   label: string
@@ -40,6 +43,21 @@ export function Tabs(props: {
   const [active, setActive] = createSignal(() => props.value)
   const keeper = useContext(Unsaving)
   let list: HTMLDivElement | undefined
+  // The line fades on the side where more tabs are out of sight. One is told
+  // of whenever a tab gets cut or stops being so, whatever the reason.
+  const edges = new IntersectionObserver(
+    () => {
+      if (!list) return
+      const { scrollLeft, clientWidth, scrollWidth } = list
+      list.toggleAttribute('data-before', scrollLeft > 1)
+      list.toggleAttribute(
+        'data-after',
+        scrollLeft + clientWidth < scrollWidth - 1,
+      )
+    },
+    { threshold: [0, 0.5, 0.95, 1] },
+  )
+  onCleanup(() => edges.disconnect())
   // On a narrow phone the open tab may be past the edge. The page itself does
   // not move.
   onSettled(() => {
@@ -47,7 +65,8 @@ export function Tabs(props: {
     if (!list || !on) return
     const past =
       on.getBoundingClientRect().right - list.getBoundingClientRect().right
-    if (past > 0) list.scrollLeft += past
+    // It stands clear of the fade there.
+    if (past > -FADE) list.scrollLeft += past + FADE
   })
   const open = (id: string) => {
     // Over a shorter tab the line of tabs stays where it was pressed.
@@ -81,7 +100,7 @@ export function Tabs(props: {
       >
         <For each={shown()} keyed={(tab) => tab.id}>
           {(tab) => (
-            <TabsTab value={tab().id}>
+            <TabsTab value={tab().id} ref={(on) => edges.observe(on)}>
               {tab().title}
               <Show when={tab().count !== undefined}> ({tab().count})</Show>
             </TabsTab>

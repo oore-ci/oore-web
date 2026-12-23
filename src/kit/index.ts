@@ -32,9 +32,11 @@ export { Stage, Track, type Stop } from './track'
 export {
   Bad,
   Chip,
+  Coming,
   Copy,
   Lines,
   Mono,
+  Place,
   Qr,
   Sentence,
   Turn,

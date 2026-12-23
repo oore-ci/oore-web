@@ -33,6 +33,8 @@ const STEP = 6
 const BAR = 4
 const TALL = 28
 const LEAST = 4
+/** How high a measured value stands that is at its limit, in pixels. */
+const VALUE = 20
 /** Measured values stand closer: a month of them beside a number. */
 const CLOSE = 5
 
@@ -115,6 +117,8 @@ export function Strip(props: {
     }),
   )
   const values = () => props.marks.some((each) => each.is === 'plain')
+  /** Values that are fine stand under their limit, in half of the height. */
+  const high = () => (values() ? (props.limit ? 2 : 1) * VALUE : TALL)
   /** Where the link leads before a mark is picked: the newest one. */
   const newest = () => props.marks.findLast((each) => each.href)
 
@@ -204,7 +208,7 @@ export function Strip(props: {
                   ? props.marks.length * CLOSE
                   : width()
             }
-            height={TALL}
+            height={high()}
             viewBox={span()}
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -223,7 +227,7 @@ export function Strip(props: {
                 <path
                   class="limit"
                   // On a pixel of its own, so it stays a hairline.
-                  d={`M0 ${Math.round(TALL * (1 - limit())) - 0.5}H${width()}`}
+                  d={`M0 ${((Math.round(high() * (1 - limit())) - 0.5) * TALL) / high()}H${width()}`}
                 />
               )}
             </Show>

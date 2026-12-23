@@ -26,6 +26,38 @@ export function Mono(props: { children: JSX.Element }) {
   return <span class="mono">{props.children}</span>
 }
 
+/**
+ * Where something is, with the app it is in. The end of a long place says
+ * the most, so it is cut at its front; on a phone the app has its own line.
+ */
+export function Place(props: { of?: string; at: string }) {
+  return (
+    <span class="place">
+      <Show when={props.of}>
+        <span>{props.of}</span>
+      </Show>
+      <span class="mono">
+        <bdi>{props.at}</bdi>
+      </span>
+    </span>
+  )
+}
+
+/** What is on its way: a word of a cell, or a card's lines of text. */
+export function Coming(props: { lines?: number }) {
+  return (
+    <span
+      class={['coming', { many: props.lines !== undefined }]}
+      role="img"
+      aria-label="Loading"
+    >
+      <For each={Array.from({ length: props.lines ?? 1 })} keyed={false}>
+        {() => <span class="skeleton" />}
+      </For>
+    </span>
+  )
+}
+
 /** One word about a row that is not its state: a role, a store, "Private". */
 export function Chip(props: { bad?: boolean; children: JSX.Element }) {
   return <span class={['chip', { bad: props.bad }]}>{props.children}</span>

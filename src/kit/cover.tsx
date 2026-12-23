@@ -2,6 +2,7 @@
 // chose for it, on a colour of its own.
 import { createMemo, Show } from 'solid-js'
 import { coverLook, type Art } from './cover-look'
+import { letters } from './initials'
 
 export interface App {
   id: string
@@ -52,9 +53,6 @@ const ART: Drawings = {
   },
   bolt: { d: 'M35 14 19 36h11l-2 14 17-23H33z' },
 }
-
-/** The first two letters of a name: "FL" for FlutterShop. */
-const letters = (name: string) => name.trim().slice(0, 2).toUpperCase()
 
 export function Cover(props: { app: App; size?: 's' | 'l' }) {
   const look = createMemo(() => coverLook(props.app))
