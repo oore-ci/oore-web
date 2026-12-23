@@ -95,7 +95,14 @@ people to learn the product again has to be worth more than that.
   panel narrows, columns go: a `spare` one first, those with `keep` last. A
   state is never cut. A few things to act on are `Row`s.
 - A thing on its own is a `Page` with a badge beside its facts.
-- A failed thing leads with why, in a `Callout`. A moving thing leads with how long is left.
+- A failed thing leads with why, in a `Callout`: its own words from the log,
+  whether it is new, and the line to open. What an AI makes of it comes under
+  that and never in its place (`src/data/why-failed.ts`).
+- A moving thing leads with how long is left. Its bar is never full before it
+  is over, and its end stays on the page of who watched it, said once.
+- A `Log` is in the address: its step and its lines can be sent to somebody.
+  It follows what is written until its reader scrolls up, and nothing moves
+  under them after that.
 - A second line is a phrase with commas: "#147 Android Release, 5m left".
 - Forms are a `Sheet` of `Field`s. The cursor starts in the first one. A
   destructive action asks through `Confirm`, which says what will be lost; its

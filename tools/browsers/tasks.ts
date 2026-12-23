@@ -32,6 +32,23 @@ const scrollTo = async (page: Page, top: number) => {
   await page.waitForTimeout(100)
 }
 
+/** Waits until the line the address names can be seen in its log. */
+const lineInSight = (page: Page, line: number) =>
+  page.waitForFunction((n) => {
+    const at = document
+      .querySelector(`.ln.at[data-n="${n}"]`)
+      ?.getBoundingClientRect()
+    const view = document
+      .querySelector('.lines [data-slot="scroll-area-viewport"]')
+      ?.getBoundingClientRect()
+    return (
+      at !== undefined &&
+      view !== undefined &&
+      at.top >= view.top &&
+      at.bottom <= Math.min(view.bottom, window.innerHeight)
+    )
+  }, line)
+
 export const TASKS: Array<Task> = [
   {
     name: 'Find an app in the command bar',
@@ -245,6 +262,63 @@ export const TASKS: Array<Task> = [
       await page.keyboard.press('Escape')
       await ask.getByRole('button', { name: 'Discard' }).click()
       await sheet.waitFor({ state: 'detached' })
+    },
+  },
+  {
+    name: 'Find the line where a build failed, and what else is in the log',
+    path: '/builds/build-demo-history-4-03',
+    act: async (page) => {
+      await button(page, 'Open the log').click()
+      await page.waitForURL('**line=9086')
+      await lineInSight(page, 9086)
+      const find = page.getByRole('searchbox', { name: 'Find in log' })
+      await page.keyboard.press('ControlOrMeta+f')
+      await page.keyboard.type('variable')
+      await page.getByText('1 of 1', { exact: true }).waitFor()
+      await lineInSight(page, 3108)
+      await find.press('Escape')
+      await button(page, 'Next').click()
+      await page.getByText('Error 1 of 3', { exact: true }).waitFor()
+      // Pressed again, it goes back to the line it names.
+      await button(page, 'Open the log').click()
+      await lineInSight(page, 9086)
+      await page.reload()
+      await lineInSight(page, 9086)
+    },
+  },
+  {
+    name: 'Read back in a log while it is written',
+    path: '/builds/build-demo-031?tab=logs',
+    act: async (page) => {
+      const view = page.locator('.lines [data-slot="scroll-area-viewport"]')
+      const lines = () =>
+        view.evaluate((element) => element.scrollHeight - element.clientHeight)
+      await page.waitForFunction(() => {
+        const at = document.querySelector(
+          '.lines [data-slot="scroll-area-viewport"]',
+        )
+        return (
+          at !== null &&
+          at.scrollTop > 0 &&
+          at.scrollHeight - at.clientHeight - at.scrollTop < 4
+        )
+      })
+      await view.hover()
+      await page.mouse.wheel(0, -900)
+      await button(page, 'Latest').waitFor()
+      const before = await lines()
+      const top = await view.evaluate((element) => element.scrollTop)
+      await page.waitForFunction((was) => {
+        const at = document.querySelector(
+          '.lines [data-slot="scroll-area-viewport"]',
+        )
+        return at !== null && at.scrollHeight - at.clientHeight > was
+      }, before)
+      if ((await view.evaluate((element) => element.scrollTop)) !== top) {
+        throw new Error('A new line moved what was being read')
+      }
+      await button(page, 'Latest').click()
+      await button(page, 'Latest').waitFor({ state: 'hidden' })
     },
   },
 ]

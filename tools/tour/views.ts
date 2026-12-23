@@ -51,9 +51,24 @@ export const VIEWS: Array<View> = [
     path: '/builds/build-demo-007',
   },
   {
+    name: 'Where a build failed, in its log',
+    note: 'The red line is on screen, among 9,000 others',
+    path: '/builds/build-demo-history-4-03',
+    act: async (page) => {
+      await click('Open the log')(page)
+      await page.locator('.ln.at').waitFor()
+    },
+    shows: '.ln.at',
+  },
+  {
     name: 'Build that is running',
-    note: 'Time left, and each step against what it usually takes',
+    note: 'The step it is at, how far it is and when it is ready',
     path: '/builds/build-demo-001',
+  },
+  {
+    name: 'Log that is being written',
+    note: 'The newest line stays in sight, and each step has its usual time',
+    path: '/builds/build-demo-031?tab=logs',
   },
   {
     name: 'Build that passed',
@@ -233,6 +248,13 @@ export const VIEWS: Array<View> = [
     name: 'A build that is not there',
     note: 'Its name, and the way back',
     path: '/builds/nowhere',
+  },
+  {
+    name: 'Log on a phone',
+    note: 'Long lines wrap, and the line that failed is on screen',
+    path: '/builds/build-demo-history-4-03?tab=logs&step=build-1&line=9086',
+    size: 'phone',
+    shows: '.ln.at',
   },
   {
     name: 'App on a phone',
