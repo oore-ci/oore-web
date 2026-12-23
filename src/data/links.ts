@@ -34,6 +34,7 @@ export const links = {
   pipeline: (projectId: string, pipelineId: string): string =>
     `/apps/${projectId}/pipelines/${pipelineId}`,
   appSigning: (projectId: string): string => `/apps/${projectId}?tab=settings`,
+  newRunnerToken: (): string => '/settings/api-tokens?for=runner',
   appStores: (projectId: string): string => `/apps/${projectId}?tab=stores`,
   appHealth: (projectId: string): string => `/apps/${projectId}?tab=health`,
   appReleases: (projectId: string): string => `/apps/${projectId}?tab=releases`,

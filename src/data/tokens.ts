@@ -83,6 +83,16 @@ export function newToken(role: UserRole): TokenEdit {
   }
 }
 
+/** What a new runner signs in with, once: adding one is a setting. */
+export function runnerToken(): TokenEdit {
+  return {
+    ...newToken('admin'),
+    name: 'New runner',
+    expiry: '30',
+    abilities: ['read', 'manage'],
+  }
+}
+
 function abilities(ids: ReadonlyArray<string>): Array<TokenAbility> {
   return ABILITIES.filter((each) => ids.includes(each.id)).map(
     (each) => each.id,

@@ -6,8 +6,9 @@ import {
   listProjectsOptions,
   listUsersOptions,
 } from '@oore/client/solid-query'
+import { useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, Show } from 'solid-js'
+import { createMemo, createSignal, onSettled, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
@@ -23,6 +24,7 @@ import {
   canAskFirst,
   EXPIRIES,
   newToken,
+  runnerToken,
   sortedTokens,
   tokenBody,
   tokenLife,
@@ -92,6 +94,13 @@ export default function ApiTokens() {
 
   const open = () =>
     sheet.open(newToken(own() === 'qa_viewer' ? 'qa_viewer' : 'developer'))
+  // Runners sends people here for the token its setup asks for.
+  const [search, setSearch] = useSearchParams<{ for?: string }>()
+  onSettled(() => {
+    if (search.for !== 'runner' || !admin()) return
+    sheet.open(runnerToken())
+    setSearch({ for: undefined }, { replace: true })
+  })
   const create = async () => {
     const now = edit()
     if (!now) return

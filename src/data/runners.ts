@@ -94,6 +94,17 @@ function online(runner: Pick<Runner, 'status'>): boolean {
   return runner.status !== 'offline'
 }
 
+/** Machines that came up and were not here before: "mac-mini-2 is online". */
+export function cameUp(
+  before: ReadonlyArray<Pick<Runner, 'id'>>,
+  now: ReadonlyArray<Pick<Runner, 'id' | 'name' | 'status'>>,
+): Array<string> {
+  const known = new Set(before.map(({ id }) => id))
+  return now
+    .filter((runner) => online(runner) && !known.has(runner.id))
+    .map(({ name }) => `${name} is online`)
+}
+
 function freeDisk(runner: Pick<Runner, 'metrics'>): string | undefined {
   return runner.metrics
     ? `${fileSize(runner.metrics.disk_free_bytes)} free`
@@ -159,8 +170,9 @@ export function runnerWord(runner: Pick<Runner, 'status'>): string {
 
 /** The platforms no missing tool stands in the way of. */
 export function canBuild(
-  runner: Pick<Runner, 'capabilities' | 'toolchain'>,
+  runner: Pick<Runner, 'capabilities' | 'status' | 'toolchain'>,
 ): string {
+  if (!online(runner)) return 'Nothing while offline'
   const checks = runner.toolchain ?? []
   if (checks.length === 0) return 'Not reported'
   const stopped = (platform: BuildPlatform) =>

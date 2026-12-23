@@ -7,6 +7,7 @@ import {
   stepLine,
   upToDate,
   versionLine,
+  waitsFor,
 } from './updates'
 
 const release = {
@@ -109,4 +110,10 @@ test('a version is shown with its channel', () => {
   expect(versionLine({ version: '0.1.54' })).toBe('0.1.54')
   expect(versionLine({})).toBeUndefined()
   expect(versionLine(undefined)).toBeUndefined()
+})
+
+test('an update says which builds it waits for', () => {
+  expect(waitsFor(0)).toBeUndefined()
+  expect(waitsFor(1)).toBe('Oore waits for a running build')
+  expect(waitsFor(2)).toBe('Oore waits for 2 running builds')
 })

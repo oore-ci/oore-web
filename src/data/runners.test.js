@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  cameUp,
+  canBuild,
   cacheSize,
   fleet,
   isCommand,
@@ -74,6 +76,7 @@ describe('a runner in words', () => {
     const away = runner({ status: 'offline', toolchain: [xcode] })
     expect(runnerTrouble(away)).toBeUndefined()
     expect(runnerState(away)).toBe('skip')
+    expect(canBuild(away)).toBe('Nothing while offline')
     expect(runnerState(runner({ status: 'busy' }))).toBe('run')
     expect(runnerState(runner({}))).toBe('ok')
   })
@@ -116,4 +119,11 @@ describe('a runner in words', () => {
     expect(isCommand('brew install cocoapods')).toBe(true)
     expect(isCommand('Add a macOS runner for iOS builds.')).toBe(false)
   })
+})
+
+test('a machine is greeted once, when it first comes up', () => {
+  const mini = { id: '2', name: 'mac-mini-2', status: 'online' }
+  expect(cameUp([{ id: '1' }], [mini])).toEqual(['mac-mini-2 is online'])
+  expect(cameUp([mini], [mini])).toEqual([])
+  expect(cameUp([], [{ ...mini, status: 'offline' }])).toEqual([])
 })
