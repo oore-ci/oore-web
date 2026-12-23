@@ -282,6 +282,7 @@ function GeneralPage(props: {
               value={now().model}
               error={wrong('model')}
               onChange={set('model')}
+              onEnter={() => void send()}
             />
             <Field
               kind="secret"

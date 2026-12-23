@@ -664,9 +664,10 @@
   .group-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 2px 8px;
     min-height: 36px;
-    padding: 0 var(--pad);
+    padding: 6px var(--pad);
     border-bottom: 1px solid var(--line);
     background: var(--side);
     color: var(--mute);
@@ -746,7 +747,6 @@
     color: var(--mute);
   }
   .row .t > .mono {
-    margin-left: 4px;
     font-size: 12px;
     font-weight: 400;
   }
@@ -2241,9 +2241,7 @@
   }
   .copy .mono {
     max-width: min(56ch, 52vw);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .qr {
     width: 128px;

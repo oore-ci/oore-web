@@ -16,6 +16,7 @@ import {
   listPipelineSecretsOptions,
   listSigningIdentitiesOptions,
 } from '@oore/client/solid-query'
+import { useNavigate } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, Match, Show, Switch } from 'solid-js'
 import { answer } from '../data/answer'
@@ -36,6 +37,7 @@ import {
   playLine,
   type SetupLine,
 } from '../data/pipeline-setup'
+import { links } from '../data/links'
 import { ownBuild } from '../data/pipelines'
 import { nowSeconds } from '../data/time'
 import { Button, Field, Mono, Row, Section, Sheet, useOverlays } from '../kit'
@@ -223,6 +225,7 @@ export function PipelineSetup(props: {
     actions.setAppStore,
     actions.setPlay,
   )
+  const navigate = useNavigate()
   const edit = sheet.draft
   const appStoreOfApp = () => answer(stores, props.edits)?.app_store
   /** The Apple key signing would use, when there is one. */
@@ -243,7 +246,7 @@ export function PipelineSetup(props: {
   const open = (which: Part) => {
     const [i, a, s, p] = [iosNow(), androidNow(), appStoreNow(), playNow()]
     if (which === 'play' && !playSecret()) {
-      overlays.notify(`Connect Google Play in ${props.project.name}'s settings`)
+      navigate(links.appStores(props.project.id))
       return
     }
     const next: SetupEdit = { ...DEFAULT_EDIT, part: which }
@@ -317,7 +320,7 @@ export function PipelineSetup(props: {
     if (now.part === 'ios' && now.identity === FROM_APPLE && !appleRequest()) {
       sheet.refuse(
         'apple',
-        now.apple.teamId.trim() ? 'Add a bundle ID' : 'Add the team ID',
+        now.apple.teamId.trim() ? 'Type a bundle ID' : 'Type the team ID',
       )
       return
     }

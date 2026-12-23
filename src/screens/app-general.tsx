@@ -30,7 +30,10 @@ export function AppGeneral(props: { project: Project; actions: Actions }) {
           default_branch: edit.branch.trim() || null,
           auto_add_pipelines: edit.adds,
         }),
-      { done: 'Saved', failed: 'Could not save the app' },
+      {
+        done: `${edit.name.trim()} settings saved`,
+        failed: 'Could not save the app',
+      },
     )
     if (saved) discard()
   }

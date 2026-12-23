@@ -171,7 +171,10 @@ function Waiting(props: { place: Place }) {
   return (
     <Errored fallback={() => undefined}>
       <Loading>
-        <Show when={props.place.href === '/builds'}>
+        {/* A tester's list holds finished builds only. */}
+        <Show
+          when={props.place.href === '/builds' && !isTester(session().role)}
+        >
           <BuildsCount />
         </Show>
         <Show when={props.place.href === '/approvals'}>
