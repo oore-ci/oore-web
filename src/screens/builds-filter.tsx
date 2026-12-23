@@ -3,7 +3,6 @@
 import {
   listBuildActorsOptions,
   listPipelinesOptions,
-  listProjectsOptions,
 } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
@@ -32,10 +31,10 @@ import { optional, when } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { nowSeconds } from '../data/time'
+import { useEveryApp } from '../data/use-every-app'
 import { Field, Sheet, type Act, type MenuItem } from '../kit'
 import { pinItem, useSheetDraft } from './screen-helpers'
 
-const MOST_APPS = 100
 const MOST_PEOPLE = 100
 
 interface Draft extends BuildsAsked {
@@ -50,11 +49,7 @@ export function useBuildsFilter() {
   }
   const sheet = useSheetDraft<Draft>()
   const edit = sheet.draft
-  const listed = useQuery(() =>
-    optional(
-      listProjectsOptions({ client: client(), query: { limit: MOST_APPS } }),
-    ),
-  )
+  const listed = useEveryApp()
   const apps = () =>
     (listed.isSuccess ? listed.data : undefined)?.projects ?? []
   const started = useQuery(() =>

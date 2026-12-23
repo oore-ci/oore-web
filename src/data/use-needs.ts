@@ -8,7 +8,6 @@ import {
   listApprovalRequestsOptions,
   listBuildsOptions,
   listOperatorIncidentsOptions,
-  listProjectsOptions,
   listRecentFeedbackOptions,
   listReleasesOptions,
   listRunnersOptions,
@@ -43,6 +42,7 @@ import { session } from './session'
 import { signingExpiries } from './signing-expiry'
 import { testflightExpiries } from './testflight-expiry'
 import { nowSeconds } from './time'
+import { everyApp } from './use-every-app'
 import { useVitals } from './use-vitals'
 
 /** A streak can be older than any shorter window would show. */
@@ -100,10 +100,7 @@ export function homeQueries(includeRunners = true, meta?: Beside) {
       }),
     ),
   )
-  const projects = useQuery(() => ({
-    ...scoped(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-    meta,
-  }))
+  const projects = useQuery(() => ({ ...everyApp(), meta }))
   const runners = useQuery(() =>
     when(
       optional(listRunnersOptions({ client: client(), query: { limit: 1 } })),
@@ -163,18 +160,13 @@ export function useNeeds(
   const signing = useQuery(() => {
     const api = client()
     const { instance, token } = session()
-    const apps = scoped(
-      listProjectsOptions({ client: api, query: { limit: 100 } }),
-    )
+    const apps = everyApp()
     return {
       // Shaped like a generated key, so a signing change asks it again.
       queryKey: [instance.id, { _id: SIGNING_EVERYWHERE, tags: ['Projects'] }],
       enabled: !!token && seesSigning(),
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const { projects: every } = await cache.ensureQueryData({
-          queryKey: apps.queryKey,
-          queryFn: apps.queryFn,
-        })
+        const { projects: every } = await cache.ensureQueryData(apps)
         const found = await inLanes(every, (project) =>
           signingOf(api, project.id, signal),
         )

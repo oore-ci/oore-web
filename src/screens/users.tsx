@@ -1,11 +1,11 @@
 // Who is on this instance: people, then the service accounts tools use.
 import type { User, UserRole } from '@oore/client/models'
-import { listProjectsOptions, listUsersOptions } from '@oore/client/solid-query'
+import { listUsersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
-import { scoped, when } from '../data/cache'
+import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import {
@@ -29,6 +29,7 @@ import {
   userName,
   userStanding,
 } from '../data/users'
+import { useEveryApp } from '../data/use-every-app'
 import { signInAddress } from '../data/sign-in-address'
 import {
   Badge,
@@ -48,7 +49,6 @@ import { useSheetDraft } from './screen-helpers'
 import { useUserMenu } from './user-acts'
 
 const MOST = 200
-const MOST_APPS = 100
 
 interface Adding {
   /** A person is invited by email; a service account is named. */
@@ -79,14 +79,7 @@ export default function Users() {
 
   const menu = useUserMenu(actions)
   const memberships = useMemberships(() => true)
-  const everyApp = useQuery(() =>
-    when(
-      scoped(
-        listProjectsOptions({ client: client(), query: { limit: MOST_APPS } }),
-      ),
-      sheet.isOpen(),
-    ),
-  )
+  const everyApp = useEveryApp(sheet.isOpen)
   const columns: [Column<User>, ...Array<Column<User>>] = [
     {
       title: 'User',
@@ -251,7 +244,8 @@ export default function Users() {
             label="Apps"
             value={adding()?.apps ?? []}
             options={appChoices(
-              answer(everyApp, sheet.isOpen())?.projects ?? [],
+              (everyApp.isSuccess ? answer(everyApp) : undefined)?.projects ??
+                [],
             )}
             onChange={sheet.field('apps')}
           />

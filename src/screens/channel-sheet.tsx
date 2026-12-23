@@ -1,11 +1,8 @@
 // The form for a notification channel: new, or one being changed. Only the
 // fields its kind uses are asked for.
 import type { NotificationChannel } from '@oore/client/models'
-import { listProjectsOptions } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { optional } from '../data/cache'
 import { useChannelActions } from '../data/channel-actions'
 import {
   channelError,
@@ -16,8 +13,8 @@ import {
   TLS,
   type ChannelEdit,
 } from '../data/channels'
-import { client } from '../data/client'
 import { refusal } from '../data/refusal'
+import { useEveryApp } from '../data/use-every-app'
 import { Field, Sheet, useOverlays } from '../kit'
 
 export function useChannelSheet() {
@@ -40,9 +37,7 @@ export function ChannelSheet(props: {
 }) {
   const overlays = useOverlays()
   const actions = useChannelActions()
-  const apps = useQuery(() =>
-    optional(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-  )
+  const apps = useEveryApp()
   const edit = () => props.sheet.edit()
   const [stops, setStops] = createSignal<ReturnType<typeof channelError>>()
   const wrong = (key: keyof ChannelEdit) =>
@@ -210,11 +205,13 @@ export function ChannelSheet(props: {
         value={edit()?.app ?? ''}
         options={[
           { id: '', title: 'Every app' },
-          ...(answer(apps)?.projects ?? []).map((app) => ({
-            id: app.id,
-            title: app.name,
-            app: true,
-          })),
+          ...((apps.isSuccess ? answer(apps) : undefined)?.projects ?? []).map(
+            (app) => ({
+              id: app.id,
+              title: app.name,
+              app: true,
+            }),
+          ),
         ]}
         onChange={(app) => change({ app })}
       />

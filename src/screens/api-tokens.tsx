@@ -3,7 +3,6 @@
 import type { ApiTokenSummary } from '@oore/client/models'
 import {
   listApiTokensOptions,
-  listProjectsOptions,
   listUsersOptions,
 } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
@@ -34,6 +33,7 @@ import {
   works,
   type TokenEdit,
 } from '../data/tokens'
+import { useEveryApp } from '../data/use-every-app'
 import { isService, userName } from '../data/users'
 import {
   Badge,
@@ -65,9 +65,9 @@ export default function ApiTokens() {
   const listed = useQuery(() =>
     scoped(listApiTokensOptions({ client: client(), query: { limit: MOST } })),
   )
-  const apps = useQuery(() =>
-    optional(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-  )
+  const apps = useEveryApp()
+  const everyApp = () =>
+    (apps.isSuccess ? answer(apps) : undefined)?.projects ?? []
   // Only admins may list accounts, so only they offer a service account.
   const accounts = useQuery(() =>
     when(
@@ -128,7 +128,7 @@ export default function ApiTokens() {
 
   const appsOf = (token: ApiTokenSummary) =>
     (token.project_ids ?? [])
-      .map((id) => answer(apps)?.projects.find((app) => app.id === id)?.name)
+      .map((id) => everyApp().find((app) => app.id === id)?.name)
       .filter(Boolean)
       .join(', ') || 'All apps'
   const columns: [Column<ApiTokenSummary>, ...Array<Column<ApiTokenSummary>>] =
@@ -291,12 +291,12 @@ export default function ApiTokens() {
             onChange={sheet.field('asks')}
           />
         </Show>
-        <Show when={(answer(apps)?.projects ?? []).length > 1}>
+        <Show when={everyApp().length > 1}>
           <Field
             kind="checks"
             label="Only these apps"
             value={edit()?.apps ?? []}
-            options={(answer(apps)?.projects ?? []).map((app) => ({
+            options={everyApp().map((app) => ({
               id: app.id,
               title: app.name,
               app: true,

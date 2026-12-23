@@ -8,15 +8,13 @@ import {
   removeProjectMember,
   updateProjectMember,
 } from '@oore/client/operations'
-import { listProjectsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { cache, scoped } from './cache'
+import { cache } from './cache'
 import { client } from './client'
 import { inLanes } from './lanes'
 import { mutateActionSettled } from './refresh'
 import { session } from './session'
-
-const MOST_APPS = 100
+import { everyApp } from './use-every-app'
 
 export interface Membership {
   app: Pick<Project, 'id' | 'name'>
@@ -29,9 +27,7 @@ export function useMemberships(wanted: () => boolean) {
   return useQuery(() => {
     const api = client()
     const { instance, token } = session()
-    const apps = scoped(
-      listProjectsOptions({ client: api, query: { limit: MOST_APPS } }),
-    )
+    const apps = everyApp()
     return {
       // Shaped like a generated key, so a change of members asks it again.
       queryKey: [
@@ -40,10 +36,7 @@ export function useMemberships(wanted: () => boolean) {
       ],
       enabled: !!token && wanted(),
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const { projects } = await cache.ensureQueryData({
-          queryKey: apps.queryKey,
-          queryFn: apps.queryFn,
-        })
+        const { projects } = await cache.ensureQueryData(apps)
         const found = await inLanes(projects, async ({ id, name }) => {
           const { members } = await listProjectMembers({
             client: api,

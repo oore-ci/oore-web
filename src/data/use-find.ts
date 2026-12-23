@@ -2,11 +2,7 @@
 // releases. It reads the answers other pages already hold, and asks the
 // daemon only for builds that are not among them.
 import type { Build } from '@oore/client/models'
-import {
-  listBuildsOptions,
-  listProjectsOptions,
-  listRunnersOptions,
-} from '@oore/client/solid-query'
+import { listBuildsOptions, listRunnersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createMemo, createSignal } from 'solid-js'
 import { answer } from './answer'
@@ -19,9 +15,9 @@ import { can } from './permissions'
 import { destination, releaseDial, stateLabel, versionLabel } from './releases'
 import { ALL_RUNNERS, standsAt } from './runners'
 import { session } from './session'
+import { useEveryApp } from './use-every-app'
 import { useEveryRelease } from './use-needs'
 
-const APPS = 200
 const KNOWN_BUILDS = 200
 const ASKED_BUILDS = 20
 /** Long enough that a word typed in one go is asked for once. */
@@ -48,9 +44,7 @@ function buildFound(build: Build): Found {
 }
 
 export function useFind(typed: () => string) {
-  const apps = useQuery(() =>
-    optional(listProjectsOptions({ client: client(), query: { limit: APPS } })),
-  )
+  const apps = useEveryApp()
   const recent = useQuery(() =>
     optional(
       listBuildsOptions({ client: client(), query: { limit: KNOWN_BUILDS } }),

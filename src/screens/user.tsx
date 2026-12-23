@@ -2,7 +2,6 @@
 import type { ProjectRole, User } from '@oore/client/models'
 import {
   listAuditLogsOptions,
-  listProjectsOptions,
   listUsersOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
@@ -21,6 +20,7 @@ import {
   type Membership,
 } from '../data/memberships'
 import { ago, nowSeconds, since } from '../data/time'
+import { useEveryApp } from '../data/use-every-app'
 import { useUserActions } from '../data/user-actions'
 import {
   isService,
@@ -47,7 +47,6 @@ import { useActionRunner, useSheetDraft } from './screen-helpers'
 import { useUserMenu } from './user-acts'
 
 const MOST = 200
-const MOST_APPS = 100
 const DEEDS = 8
 
 function useUser(id: string) {
@@ -98,18 +97,16 @@ function UserPage(props: { user: User }) {
   const actions = useMembershipActions()
   const member = () => needsApps(user().role)
   const asked = useMemberships(member)
-  const everyApp = useQuery(() =>
-    scoped(
-      listProjectsOptions({ client: client(), query: { limit: MOST_APPS } }),
-    ),
-  )
+  const everyApp = useEveryApp()
   const mine = createMemo(() =>
     appsOf(answer(asked, member()) ?? [], user().id),
   )
   const others = createMemo(() => {
     const has = new Set(mine().map((membership) => membership.app.id))
     return appChoices(
-      (answer(everyApp)?.projects ?? []).filter((app) => !has.has(app.id)),
+      (
+        (everyApp.isSuccess ? answer(everyApp) : undefined)?.projects ?? []
+      ).filter((app) => !has.has(app.id)),
     )
   })
   const sheet = useSheetDraft<{ apps: Array<string>; role: ProjectRole }>(
