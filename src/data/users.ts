@@ -53,6 +53,18 @@ export function userStanding(user: Pick<User, 'status'>): string | undefined {
   return user.status === 'disabled' ? 'Disabled' : undefined
 }
 
+/** When a person joined; nothing while they only have an invitation. */
+export function joinedAt(
+  user: Pick<User, 'status' | 'created_at'>,
+): number | undefined {
+  return user.status === 'invited' ? undefined : user.created_at
+}
+
+/** "Invited 2 people", "Invited sam@acme.dev". */
+export function invitedLine(emails: ReadonlyArray<string>): string {
+  return `Invited ${emails.length === 1 ? emails[0] : `${emails.length} people`}`
+}
+
 /** The roles an account could move to from the one it has. */
 export function otherRoles(user: Pick<User, 'role' | 'status'>) {
   return user.role === 'owner' || user.status === 'disabled'

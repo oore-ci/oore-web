@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
   givenRole,
+  invitedLine,
+  joinedAt,
   otherRoles,
   split,
   userEmail,
@@ -32,6 +34,13 @@ describe('accounts in words', () => {
     expect(userStanding(user({}))).toBeUndefined()
     expect(userStanding(user({ status: 'invited' }))).toBe('Invited')
     expect(userStanding(user({ status: 'disabled' }))).toBe('Disabled')
+  })
+
+  test('nobody joined by being invited', () => {
+    expect(joinedAt(user({ created_at: 5 }))).toBe(5)
+    expect(joinedAt(user({ created_at: 5, status: 'invited' }))).toBeUndefined()
+    expect(invitedLine(['sam@acme.dev'])).toBe('Invited sam@acme.dev')
+    expect(invitedLine(['a@b.co', 'c@b.co'])).toBe('Invited 2 people')
   })
 
   test('where an account can move', () => {

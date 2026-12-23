@@ -2,7 +2,7 @@
 import type { User, UserRole } from '@oore/client/models'
 import { listProjectsOptions, listUsersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
 import { scoped, when } from '../data/cache'
@@ -19,7 +19,9 @@ import {
   emailsIn,
   GIVEN_ROLES,
   givenRole,
+  invitedLine,
   isService,
+  joinedAt,
   notEmail,
   split,
   userRole,
@@ -27,16 +29,19 @@ import {
   userName,
   userStanding,
 } from '../data/users'
-import { since } from '../data/time'
+import { signInAddress } from '../data/sign-in-address'
 import {
   Badge,
   Chip,
+  Copy,
   Field,
   Lines,
   Page,
+  Row,
   Sheet,
   Table,
   useOverlays,
+  When,
   type Column,
 } from '../kit'
 import { useSheetDraft } from './screen-helpers'
@@ -96,7 +101,9 @@ export default function Users() {
     {
       title: 'Role',
       keep: true,
-      cell: (user) => <Chip>{userRole(user)}</Chip>,
+      // Without an account that works there is no role to have.
+      cell: (user) =>
+        user.status === 'disabled' ? '–' : <Chip>{userRole(user)}</Chip>,
       sort: (a, b) => userRole(a).localeCompare(userRole(b)),
     },
     {
@@ -111,17 +118,30 @@ export default function Users() {
       title: 'Status',
       cell: (user) => (
         <Badge
-          is={user.status === 'disabled' ? 'bad' : 'none'}
+          is={
+            user.status === 'disabled'
+              ? 'skip'
+              : user.status === 'invited'
+                ? 'need'
+                : 'none'
+          }
           text={userStanding(user) ?? 'Active'}
         />
       ),
     },
     {
       title: 'Joined',
-      cell: (user) => since(user.created_at),
+      cell: (user) => {
+        const at = joinedAt(user)
+        return at ? <When at={at} /> : 'Not yet'
+      },
       sort: (a, b) => a.created_at - b.created_at,
     },
   ]
+
+  // Oore sends no email, so the address is what the invited people need.
+  const [invited, setInvited] = createSignal<Array<string>>([])
+  const [telling, setTelling] = createSignal(false)
 
   const add = async () => {
     const now = adding()
@@ -155,12 +175,12 @@ export default function Users() {
           })
         }
       },
-      () =>
-        overlays.notify(
-          `${now.what === 'person' ? 'Invited' : 'Added'} ${
-            names.length === 1 ? names[0] : `${names.length} people`
-          }`,
-        ),
+      () => {
+        if (now.what === 'person') {
+          setInvited(names)
+          setTelling(true)
+        } else overlays.notify(`${names[0]} added`)
+      },
     )
   }
   const sending = () =>
@@ -236,6 +256,26 @@ export default function Users() {
             onChange={sheet.field('apps')}
           />
         </Show>
+      </Sheet>
+      <Sheet
+        open={telling()}
+        title={invitedLine(invited())}
+        verb="Done"
+        reads
+        onClose={() => setTelling(false)}
+        onDone={() => setTelling(false)}
+      >
+        <Show
+          when={signInAddress()}
+          fallback={<Row state="need" title="Others cannot open localhost" />}
+        >
+          {(address) => (
+            <Row title="Send them this link">
+              <Copy value={address()} label="Sign-in link" />
+            </Row>
+          )}
+        </Show>
+        <Row title="Oore does not email invitations" />
       </Sheet>
     </Page>
   )
