@@ -106,7 +106,7 @@ test('resetDemoState isolates mutations across state stores', () => {
 })
 
 test('fixed settings, notifications, audit-logs, and setup handlers return valid contracts', async () => {
-  // 1. Settings OIDC 404 ending + clientId update persistence
+  // 1. Settings OIDC 404 shape + clientId update persistence
   demoState.oidc.configured = false
   const oidcMissing = await runJsonHandler(
     settingsHandlers,
@@ -144,7 +144,7 @@ test('fixed settings, notifications, audit-logs, and setup handlers return valid
   assert.equal(oidcRead.status, 200)
   assert.equal(oidcRead.body.client_id, 'updated-client-id')
 
-  // 2. Notifications 404 { error, code } ending
+  // 2. Notifications 404 { error, code } shape
   const channelMissing = await runJsonHandler(
     notificationHandlers,
     'GET */v1/settings/notification-channels/:id',

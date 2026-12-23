@@ -86,7 +86,7 @@ function Under(props: { glance: ReturnType<typeof useGlance> }) {
         </Section>
       </Show>
       <Show when={going().length > 0}>
-        <Section title="On the way to the stores" count={going().length}>
+        <Section title="Releases" count={going().length}>
           <For
             each={going().slice(0, RELEASES)}
             keyed={(release) => release.id}

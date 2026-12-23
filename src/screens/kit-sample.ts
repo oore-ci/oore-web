@@ -68,7 +68,7 @@ export const sampleLines: Array<LogLine> = text.map((line, index) => ({
 }))
 
 export const sampleMarks: Array<Mark> = [
-  { is: 'ok', size: 0.6, title: '#45 passed in 3m 10s', href: '/builds' },
+  { is: 'ok', size: 0.6, title: '#45 succeeded in 3m 10s', href: '/builds' },
   { is: 'bad', size: 1, title: '#46 failed after 5m 02s', href: '/builds' },
   { is: 'skip', size: 0.3, title: '#47 canceled', href: '/builds' },
   { is: 'run', size: 0.4, title: '#48 running for 2m', href: '/builds' },

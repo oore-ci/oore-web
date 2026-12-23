@@ -22,7 +22,7 @@ export interface Mark {
   bad?: number
   /** The part that was canceled, drawn at its top in a tall one. */
   off?: number
-  /** The fact the mark stands for: "#142 passed in 4m 10s, 2h ago". */
+  /** The fact the mark stands for: "#142 succeeded in 4m 10s, 2h ago". */
   title: string
   /** Absent for a slot with nothing behind it. */
   href?: string

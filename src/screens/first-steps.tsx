@@ -1,4 +1,4 @@
-// What an Oore still needs before a first build passes, in the order it
+// What an Oore still needs before a first build succeeds, in the order it
 // needs it. Home shows this until there is one. The first step that is open
 // has the page's orange button.
 import type { Build, Project } from '@oore/client/models'
@@ -77,7 +77,7 @@ export function FirstSteps(props: {
       <Show when={may('runners:read')}>
         <Row
           state={runner() ? 'ok' : 'need'}
-          title="A machine that builds"
+          title="A runner"
           meta={runnerLine()}
         >
           <Show when={noRunner() && may('runners:write')}>
@@ -114,7 +114,7 @@ export function FirstSteps(props: {
       </Row>
       <Row
         state={props.build ? listState(props.build) : 'wait'}
-        title="A build that passes"
+        title="A build that succeeds"
         meta={buildLine()}
         href={props.build && links.build(props.build.id)}
       >
