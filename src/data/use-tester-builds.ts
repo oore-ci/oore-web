@@ -33,6 +33,7 @@ export function useBuildFiles(builds: () => ReadonlyArray<Build>) {
   )
   const files = useQuery(() => {
     const ids = asked()
+    const api = client()
     const { instance, token } = session()
     return {
       queryKey: [instance.id, 'build-files', ids],
@@ -40,7 +41,7 @@ export function useBuildFiles(builds: () => ReadonlyArray<Build>) {
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
         try {
           const answer = await listBuildArtifacts({
-            client: client(),
+            client: api,
             body: { build_ids: ids.split(' ').filter(Boolean) },
             signal,
           })

@@ -70,24 +70,23 @@ function Named(props: { app?: App; face?: string; children: JSX.Element }) {
 const SETTLES_MS = 250
 
 /** What the address says a table shows, and a way to say something else. */
-function useKept(name: string) {
+function useKept(place: () => string) {
   const [search, setSearch] = useSearchParams()
-  const [q, sort, rows] = [`${name}q`, `${name}sort`, `${name}rows`]
-  const one = (key: string) => {
-    const said = search[key]
+  const one = (key: 'q' | 'sort' | 'rows') => {
+    const said = search[place() + key]
     return Array.isArray(said) ? said[0] : said
   }
   // Its own words come back from the address after more of them are typed.
   let wrote: string | undefined
   const [words, setWords] = createSignal((before?: string) => {
-    const there = one(q) ?? ''
+    const there = one('q') ?? ''
     if (before !== undefined && there === wrote) return before
     wrote = undefined
     return there
   })
   const keep = (next: { q?: string; sort?: string; rows?: number }) => {
     const said = Object.entries(next).map(([key, value]) => [
-      `${name}${key}`,
+      place() + key,
       value || undefined,
     ])
     onFlush(() => setSearch(Object.fromEntries(said), { replace: true }))
@@ -96,7 +95,7 @@ function useKept(name: string) {
   onCleanup(() => clearTimeout(timer))
   const settle = (next: string) => {
     clearTimeout(timer)
-    if (next === (one(q) ?? '')) return
+    if (next === (one('q') ?? '')) return
     wrote = next
     // Other words are another list, from its first page.
     keep({ q: next, rows: undefined })
@@ -109,8 +108,8 @@ function useKept(name: string) {
       timer = setTimeout(settle, SETTLES_MS, next)
     },
     settle,
-    sort: () => one(sort),
-    pages: () => pagesFrom(one(rows)),
+    sort: () => one('sort'),
+    pages: () => pagesFrom(one('rows')),
     keep,
   }
 }
@@ -145,7 +144,7 @@ export function Table<Item>(props: {
   children?: JSX.Element
 }) {
   const place = createMemo(() => (props.place ? `${props.place}-` : ''))
-  const kept = useKept(place())
+  const kept = useKept(place)
   /** A few rows need no search. A box that is there stays. */
   const many = createMemo(
     (before?: boolean) =>

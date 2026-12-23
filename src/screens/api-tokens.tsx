@@ -127,7 +127,17 @@ export default function ApiTokens() {
         title: 'Name',
         grow: 2,
         cell: (token) => (
-          <Lines sub={<Mono>{token.prefix}</Mono>}>{token.name}</Lines>
+          <Lines
+            sub={<Mono>{token.prefix}</Mono>}
+            phone={{
+              under: [
+                people.named(token.created_by_email),
+                abilitiesLine(token),
+              ],
+            }}
+          >
+            {token.name}
+          </Lines>
         ),
         sort: (a, b) => a.name.localeCompare(b.name),
       },

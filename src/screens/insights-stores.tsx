@@ -3,7 +3,7 @@
 import type { StoreAppVitals } from '@oore/client/models'
 import { listProjectsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, For, Show, untrack } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
@@ -27,6 +27,7 @@ import {
   type StoreRow,
 } from '../data/store-table'
 import { nowSeconds } from '../data/time'
+import { asOne } from '../data/as-one'
 import { useVitals } from '../data/use-vitals'
 import {
   Bad,
@@ -143,7 +144,10 @@ function NoStore() {
 function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
   const check = useStoreCheck(() => undefined)
   const [show, setShow] = useTabParam(SHOWS, 'all', 'show')
-  const rows = createMemo(() => storeRows(props.apps, nowSeconds()))
+  const rows = createMemo(() => {
+    const [apps, now] = [props.apps, nowSeconds()]
+    return untrack(() => storeRows(apps, now))
+  })
   const shown = createMemo(() => rowsShown(rows(), show()))
   /** What crashes in the apps that are shown. */
   const issues = createMemo(() => {
@@ -222,7 +226,10 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
 
 export function InsightsStores() {
   const vitals = useVitals()
-  const apps = createMemo(() => answer(vitals)?.apps ?? [])
+  const apps = createMemo(() => asOne(vitals)?.apps ?? [], {
+    // The same list may come back with other numbers in it.
+    equals: false,
+  })
   return (
     <Show
       when={vitals.data !== null}

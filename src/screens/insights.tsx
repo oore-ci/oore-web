@@ -12,7 +12,7 @@ import {
 import { useSearchParams } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, For, Show, untrack } from 'solid-js'
 import { buildState } from '../data/builds'
 import { optional, when } from '../data/cache'
 import { client } from '../data/client'
@@ -37,6 +37,7 @@ import { links } from '../data/links'
 import { storeRows, storesLine } from '../data/store-table'
 import { busiestDay, periodMarks } from '../data/strips'
 import { dayName, nowSeconds, since } from '../data/time'
+import { asOne } from '../data/as-one'
 import { useVitals } from '../data/use-vitals'
 import {
   Badge,
@@ -263,10 +264,11 @@ export default function Insights() {
     ),
   )
   const vitals = useVitals()
-  const storesMeta = () => {
-    const told = vitals.isSuccess ? vitals.data?.apps : undefined
-    return told && storesLine(told, storeRows(told, nowSeconds()), nowSeconds())
-  }
+  const storesMeta = createMemo(() => {
+    const told = vitals.isSuccess ? asOne(vitals)?.apps : undefined
+    const now = nowSeconds()
+    return told && untrack(() => storesLine(told, storeRows(told, now), now))
+  })
   const picks = (): Array<Picked> => [
     {
       label: 'Period',

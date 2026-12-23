@@ -81,6 +81,7 @@ export function AppRows(props: {
         },
         {
           title: 'Last build',
+          grow: 1.25,
           keep: true,
           sort: (a, b) => builtAt(b) - builtAt(a),
           cell: (app) => <LastBuild app={app} />,

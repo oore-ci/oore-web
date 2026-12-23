@@ -24,10 +24,19 @@ export function ReadyToInstall(props: { builds: ReadonlyArray<Build> }) {
       .filter((build) => build.status === 'succeeded')
       .slice(0, LOOKED),
   )
-  const filesOf = useBuildFiles(good)
+  // Their files are asked for once the builds are here.
+  return (
+    <Show when={good().length > 0}>
+      <Newest good={good()} />
+    </Show>
+  )
+}
+
+function Newest(props: { good: ReadonlyArray<Build> }) {
+  const filesOf = useBuildFiles(() => props.good)
   const ready = createMemo(() =>
     PHONES.flatMap(({ kind, title }) => {
-      for (const build of good()) {
+      for (const build of props.good) {
         const file = filesOf(build.id).find(
           (each: Artifact) =>
             each.artifact_type === kind && installs(each, nowSeconds()),

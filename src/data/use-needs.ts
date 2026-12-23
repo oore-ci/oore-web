@@ -13,7 +13,7 @@ import {
   listRunnersOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createEffect, createMemo } from 'solid-js'
+import { createEffect, createMemo, untrack } from 'solid-js'
 import { answer, unanswered } from './answer'
 import type { Beside } from './as-of'
 import { cache, isRefused, optional, scoped, when } from './cache'
@@ -47,6 +47,7 @@ import { signingExpiries } from './signing-expiry'
 import { testflightExpiries } from './testflight-expiry'
 import { nowSeconds } from './time'
 import { everyApp } from './use-every-app'
+import { asOne } from './as-one'
 import { useVitals } from './use-vitals'
 
 /** A streak can be older than any shorter window would show. */
@@ -279,36 +280,40 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
 
   const needs = createMemo(() => {
     // Expiry moves by the day; the hour keeps the list still between ticks.
-    const hour = Math.floor(nowSeconds() / HOUR) * HOUR
-    const everyApp = answer(projects)?.projects ?? []
-    const names = new Map(everyApp.map((project) => [project.id, project.name]))
+    const now = nowSeconds()
+    const hour = Math.floor(now / HOUR) * HOUR
+    const every = asOne(projects)?.projects ?? []
     // A question per app is the slowest answer here, so the rest does not
     // wait for it: what is about to expire joins the list as it lands.
-    const identities =
-      seesSigning() && signing.isSuccess
-        ? (answer(signing) ?? []).filter((identity) => identity !== null)
-        : []
-    const results = answer(insights)
-    const measured = vitals.isSuccess ? (answer(vitals)?.apps ?? []) : []
-    const found = ranked([
-      ...(answer(runners, seesRunners())?.online_total === 0
-        ? [noRunnerNeed()]
-        : []),
-      ...blockedNeeds(blockedBuilds(answer(builds)?.builds ?? [])),
-      ...(answer(incidents, repairs())?.incidents ?? []).map(incidentNeed),
-      ...(results ? failingNeeds(results) : []),
-      ...releaseNeeds(answer(releases)?.releases ?? [], nowSeconds()),
-      ...healthNeeds(measured),
-      ...refusalNeeds(measured, hour),
-      ...signingNeeds(signingExpiries(identities, hour), names, hour),
-      ...testflightNeeds(
-        testflightExpiries(answer(releases)?.releases ?? [], hour),
-        hour,
-      ),
-      ...approvalNeeds(answer(inbox)?.items ?? []),
-      ...agentNeeds(answer(agents)?.approval_requests ?? [], nowSeconds()),
-      ...feedbackNeeds(answer(feedback)?.feedback ?? []),
-    ])
+    const signed =
+      seesSigning() && signing.isSuccess ? (asOne(signing) ?? []) : []
+    const results = asOne(insights)
+    const measured = vitals.isSuccess ? (asOne(vitals)?.apps ?? []) : []
+    const machines = asOne(runners, seesRunners())
+    const listed = asOne(builds)?.builds ?? []
+    const broken = asOne(incidents, repairs())?.incidents ?? []
+    const released = asOne(releases)?.releases ?? []
+    const waiting = asOne(inbox)?.items ?? []
+    const asking = asOne(agents)?.approval_requests ?? []
+    const notes = asOne(feedback)?.feedback ?? []
+    const found = untrack(() => {
+      const names = new Map(every.map((project) => [project.id, project.name]))
+      const identities = signed.filter((identity) => identity !== null)
+      return ranked([
+        ...(machines?.online_total === 0 ? [noRunnerNeed()] : []),
+        ...blockedNeeds(blockedBuilds(listed)),
+        ...broken.map(incidentNeed),
+        ...(results ? failingNeeds(results) : []),
+        ...releaseNeeds(released, now),
+        ...healthNeeds(measured),
+        ...refusalNeeds(measured, hour),
+        ...signingNeeds(signingExpiries(identities, hour), names, hour),
+        ...testflightNeeds(testflightExpiries(released, hour), hour),
+        ...approvalNeeds(waiting),
+        ...agentNeeds(asking, now),
+        ...feedbackNeeds(notes),
+      ])
+    })
     return unread(found, dismissed())
   })
   return { needs, signing, vitals, seesSigning, unknown }

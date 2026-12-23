@@ -1,7 +1,7 @@
 // Builds as a table: which one, how it went, what it was built from, how long
 // it ran and who started it.
 import type { Build } from '@oore/client/models'
-import { Show } from 'solid-js'
+import { createMemo, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
   branchOf,
@@ -74,7 +74,7 @@ export function BuildTable(props: {
       </Lines>
     )
   }
-  const columns = (): [Column<Build>, ...Array<Column<Build>>] => {
+  const columns = createMemo((): [Column<Build>, ...Array<Column<Build>>] => {
     const where: Array<Column<Build>> =
       props.app === false
         ? props.pipeline === false
@@ -143,13 +143,11 @@ export function BuildTable(props: {
         ),
       },
     ]
-  }
-  // Which columns there are is settled by the page the table is on.
-  const drawn = columns()
+  })
   return (
     <Table
       label="Builds"
-      columns={drawn}
+      columns={columns()}
       items={props.builds}
       id={(build) => build.id}
       href={(build) => links.build(build.id)}

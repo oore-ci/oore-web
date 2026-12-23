@@ -2,8 +2,7 @@
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { listBuildsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, onFlush, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { createMemo, createSignal, onFlush, Show, untrack } from 'solid-js'
 import { appLines } from '../data/apps'
 import { askedToAdd } from '../data/add-app'
 import { optional } from '../data/cache'
@@ -11,6 +10,7 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { can } from '../data/permissions'
 import { session } from '../data/session'
+import { asOne } from '../data/as-one'
 import { useAddSampleApp, useAddsFromFolder } from '../data/use-add-app'
 import { homeQueries } from '../data/use-needs'
 import { Empty, Page, type Act, type MenuItem } from '../kit'
@@ -28,15 +28,14 @@ export default function Apps() {
   )
   // The strips join the table when they land; it does not wait for them.
   const runs = createMemo(() =>
-    known.isSuccess ? (answer(known)?.builds ?? []) : [],
+    known.isSuccess ? [...(asOne(known)?.builds ?? [])] : [],
   )
-  const apps = createMemo(() =>
-    appLines(
-      projects.data?.projects ?? [],
-      answer(insights)?.projects ?? [],
-      runs(),
-    ),
-  )
+  const apps = createMemo(() => {
+    const every = asOne(projects)?.projects ?? []
+    const ended = asOne(insights)?.projects ?? []
+    const built = runs()
+    return untrack(() => appLines(every, ended, built))
+  })
   // `oore setup` ends on this page with the app's folder ready to add.
   const [search, setSearch] = useSearchParams()
   const asked = createMemo(() => askedToAdd(search))

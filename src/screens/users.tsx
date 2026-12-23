@@ -88,8 +88,11 @@ export default function Users() {
       title: 'Role',
       keep: true,
       // Without an account that works there is no role to have.
-      cell: (user) =>
-        user.status === 'disabled' ? '–' : <Chip>{userRole(user)}</Chip>,
+      cell: (user) => (
+        <Lines phone={{ under: [userStanding(user)] }}>
+          {user.status === 'disabled' ? '–' : <Chip>{userRole(user)}</Chip>}
+        </Lines>
+      ),
       sort: (a, b) => userRole(a).localeCompare(userRole(b)),
     },
     {
@@ -98,10 +101,10 @@ export default function Users() {
       cell: (user) =>
         needsApps(user.role) && memberships.isError
           ? 'Did not load'
-          : reach(
+          : (reach(
               user,
               memberships.isSuccess ? answer(memberships) : undefined,
-            ),
+            ) ?? <Lines quiet>Loading</Lines>),
     },
     {
       title: 'Status',
