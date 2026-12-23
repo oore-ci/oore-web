@@ -17,9 +17,8 @@ function LoadedDetail<Result>(props: {
     <Show
       when={asked.data}
       fallback={
-        <Page title="Not found">
+        <Page title="Page not found">
           <Empty
-            title="Nothing lives at this address"
             action={{
               verb: 'Go back',
               href: links.listOf(location.pathname),

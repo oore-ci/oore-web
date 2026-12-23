@@ -3,8 +3,8 @@ import { failure } from './failure'
 
 test('a thing that is not there is named, in the daemon’s words', () => {
   expect(failure('Project not found', 404, '/apps/zzz', 'owner')).toEqual({
-    title: 'Not found',
-    says: 'App not found',
+    title: 'App not found',
+    says: undefined,
     refused: true,
     code: false,
   })

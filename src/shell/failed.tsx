@@ -11,14 +11,24 @@ import type { Act } from '../kit/button'
 import { putOnScreen } from '../kit/on-screen'
 import { Empty } from '../kit/section'
 import { failure, NOT_YOURS } from './failure'
+import { placesFor } from './places'
+
+/** One thing says which list it is missing from: "Apps". */
+function wayTo(path: string) {
+  const href = links.listOf(path)
+  const place = placesFor('owner').find((each) => each.href === href)
+  return href === '/' || !place ? undefined : [place]
+}
 
 /** It has a name like any page: in the tab, in the way here and over it. */
-function Told(props: { title: string; says: string; action: Act }) {
+function Told(props: { title: string; says?: string; action: Act }) {
+  const location = useLocation()
   onSettled(() =>
     putOnScreen(() => ({
       name: props.title,
       title: props.title,
       thing: false,
+      crumbs: wayTo(location.pathname),
       acts: () => [],
     })),
   )

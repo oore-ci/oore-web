@@ -15,7 +15,8 @@ const NO_CODE = /dynamically imported|importing a module|preload css/i
 
 export interface Failure {
   title: string
-  says: string
+  /** Absent where the title says it all. */
+  says: string | undefined
   /** The daemon answered and said no; asking again changes nothing. */
   refused: boolean
   /** The page's own code is what is missing. */
@@ -41,17 +42,18 @@ export function failure(
   role: UserRole | undefined,
 ): Failure {
   const refused = status !== undefined && status >= 400 && status < 500
-  const title = status === NOT_FOUND ? 'Not found' : nameOf(path, role)
-  const says =
+  const said =
     status === FORBIDDEN
       ? NOT_YOURS
       : refused && message
         ? // The daemon calls an app a project.
           message.replace(/^Project\b/, 'App')
         : NOT_LOADED
+  // What is not there is the title: there is nothing more to say.
+  const gone = status === NOT_FOUND
   return {
-    title,
-    says,
+    title: gone ? (message ? said : 'Page not found') : nameOf(path, role),
+    says: gone ? undefined : said,
     refused,
     code: status === undefined && NO_CODE.test(message),
   }
