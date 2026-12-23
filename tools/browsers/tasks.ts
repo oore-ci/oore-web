@@ -208,6 +208,20 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Read what else needs attention, with the keyboard',
+    path: '/',
+    act: async (page) => {
+      const more = page.getByRole('button', { name: /^\d+ more$/ })
+      await more.focus()
+      await page.keyboard.press('Enter')
+      await more.waitFor({ state: 'detached' })
+      // The first row that came has the focus, not the top of the page.
+      await page.waitForFunction(
+        () => document.activeElement?.closest('.box') !== null,
+      )
+    },
+  },
+  {
     name: 'Shut the sidebar to its icons and open it',
     path: '/apps',
     act: async (page) => {

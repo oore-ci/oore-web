@@ -41,9 +41,9 @@ const IOS = `${FLUTTER_SHOP}/pipelines/pipe-demo-002`
 export const VIEWS: Array<View> = [
   {
     name: 'Home',
-    note: 'What needs attention, what is building and what is on its way to people',
+    note: 'What needs someone, most harm first, then builds and releases',
     path: '/',
-    waits: 'signing expires',
+    waits: 'Needs attention',
   },
   {
     name: 'Build that failed',
@@ -300,6 +300,18 @@ export const VIEWS: Array<View> = [
     name: 'Home, 300 apps',
     note: 'A company: what is wrong anywhere, worst first',
     path: '/?demoScenario=portfolio',
+  },
+  {
+    name: 'Home, a source is down',
+    note: 'What did not load is said first; nothing is called fine',
+    path: '/?demoScenario=degraded',
+    shows: 'text=did not load',
+  },
+  {
+    name: 'Home, before the first build',
+    note: 'What is still missing, one orange step at a time',
+    path: '/?demoScenario=setup',
+    shows: 'text=Before the first build',
   },
   {
     name: 'Apps, 300 of them',

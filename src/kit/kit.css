@@ -512,6 +512,12 @@
     max-width: none;
     zoom: 1.1;
   }
+  @media (width >= 1600px) {
+    /* Letters a person reads from two metres. */
+    .wall .page {
+      zoom: 1.35;
+    }
+  }
 
   /* ---- Page */
   .page {
@@ -2331,6 +2337,9 @@
     padding: 9px 10px;
     border-radius: 10px;
   }
+  .todo:has(.btn) .nm {
+    white-space: normal;
+  }
   .todo .m {
     flex: none;
     margin-left: auto;
@@ -2765,7 +2774,7 @@
       gap: var(--gap);
       align-items: start;
     }
-    .cols {
+    .cols:not(:has(> :last-child:empty)) {
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     }
     /* It waits in its own column while the first is still on its way. */
@@ -2774,6 +2783,9 @@
     }
   }
   @media (width < 1180px) {
+    .cols.lead > :last-child {
+      order: -1;
+    }
     .bench {
       grid-template-columns: 200px minmax(0, 1fr);
     }

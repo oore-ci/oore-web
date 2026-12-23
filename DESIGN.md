@@ -104,6 +104,15 @@ people to learn the product again has to be worth more than that.
   It follows what is written until its reader scrolls up, and nothing moves
   under them after that.
 - A second line is a phrase with commas: "#147 Android Release, 5m left".
+- What did not load is said in words, with `Try again`: an unknown is never
+  drawn as none, and never as fine (`data/answer.ts`).
+- Home, the bell and the wall show one list (`data/needs.ts`), most harm
+  first: a stopped release, a store limit, what expires this week, builds,
+  what waits for a person, the rest. One trouble in four apps is one row.
+- Rows do not move under a hand. A list that changes while a pointer moves
+  waits for it to rest (`data/hand.ts`), and a row keeps its place after its
+  own button was pressed. A button that goes leaves the focus to the row that
+  took its place (`stayNear`).
 - Forms are a `Sheet` of `Field`s. The cursor starts in the first one. A
   destructive action asks through `Confirm`, which says what will be lost; its
   button is red (`danger`) where that cannot be taken back.
