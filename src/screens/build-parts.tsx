@@ -9,7 +9,7 @@ import type {
 import { For, Show } from 'solid-js'
 import { branchOf, shortSha, startedBy, versionText } from '../data/build-cells'
 import { appOf } from '../data/builds'
-import { fileLabel } from '../data/file-labels'
+import { byPhones, fileLabel } from '../data/file-labels'
 import { fileSize } from '../data/files'
 import { installs } from '../data/installs'
 import { links } from '../data/links'
@@ -108,10 +108,11 @@ export function Apps(props: {
   files: Array<Artifact>
   changed: (fileId: string) => string | undefined
 }) {
-  const ready = () => props.files.filter((file) => installs(file, nowSeconds()))
+  const ready = () =>
+    byPhones(props.files.filter((file) => installs(file, nowSeconds())))
   return (
     <Show when={ready().length > 0}>
-      <Section title="Apps">
+      <Section title="Ready to install">
         <For each={ready()} keyed={(file) => file.id}>
           {(file) => (
             <Row

@@ -16,6 +16,17 @@ function processorOf(file: Named): string | undefined {
   return PROCESSORS.find(([name]) => file.name.includes(name))?.[1]
 }
 
+/** Android first, what fits most phones on top; the rest as they came. */
+export function byPhones<File extends Named>(
+  files: ReadonlyArray<File>,
+): Array<File> {
+  const turn = (file: Named) =>
+    file.artifact_type === 'apk'
+      ? PROCESSORS.findIndex(([name]) => file.name.includes(name))
+      : PROCESSORS.length
+  return files.toSorted((one, other) => turn(one) - turn(other))
+}
+
 /**
  * "Android", or "Android, most phones" beside files for other phones. `all`
  * are the files it is listed with.
