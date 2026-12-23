@@ -71,7 +71,10 @@ function stateActions(r: DemoRelease): Array<ReleaseAction> {
             r.auto_rollout ? 'detach_schedule' : 'attach_schedule',
           ]
     case 'paused':
-      return apple ? ['resume', 'complete'] : ['resume', 'halt', 'complete']
+      // Google Play has no way to halt a draft.
+      return apple || r.rollout_fraction === 0
+        ? ['resume', 'complete']
+        : ['resume', 'halt', 'complete']
     case 'halted':
       return ['resume']
     case 'blocked':
@@ -81,7 +84,7 @@ function stateActions(r: DemoRelease): Array<ReleaseAction> {
     case 'approved':
       return ['release_now', 'retry', 'pull_from_review']
     case 'rejected':
-      return ['resubmit']
+      return apple ? ['resubmit'] : []
     case 'uploading':
     case 'processing':
       return apple ? ['retry'] : []
@@ -124,7 +127,11 @@ function applyAction(
     case 'pause':
       return { state: 'paused', fraction: f }
     case 'resume':
-      return { state: 'rolling', fraction: f }
+      // A draft starts with the first step.
+      return {
+        state: 'rolling',
+        fraction: f === 0 ? (r.policy.steps?.[0] ?? 1) : f,
+      }
     case 'halt':
       return { state: 'halted', fraction: f }
     case 'complete':
@@ -132,8 +139,9 @@ function applyAction(
       return { state: 'complete', fraction: 1 }
     case 'resubmit':
       return { state: 'in_review', fraction: 0 }
+    // The daemon files what a person took back under rejected, as Apple does.
     case 'pull_from_review':
-      return { state: 'blocked', fraction: 0 }
+      return { state: 'rejected', fraction: 0 }
     case 'mark_sent_for_review':
       return f >= 1
         ? { state: 'complete', fraction: 1 }

@@ -300,6 +300,9 @@ function storeReleases(app: DemoProject, index: number): Array<DemoRelease> {
           : state === 'blocked'
             ? 'The age rating needs an update.'
             : null,
+      console_url: play
+        ? `https://play.google.com/apps/publish/?package=com.acme.${slug(app.name).replaceAll('-', '')}`
+        : `https://appstoreconnect.apple.com/apps/${6_460_000_000 + index}/distribution/ios/version/inflight`,
       auto_rollout: play,
       rollout_fraction: state === 'complete' ? 1 : play ? 0.2 : 0,
       next_fraction: state === 'rolling' ? 0.5 : null,
