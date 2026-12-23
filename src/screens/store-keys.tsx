@@ -22,7 +22,7 @@ import {
 } from '../data/store-keys'
 import { ago, nowSeconds } from '../data/time'
 import { Field, Menu, Page, Row, Section, Sheet, useOverlays } from '../kit'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 import { Secrets } from './secrets'
 
 export default function StoreKeys() {
@@ -39,6 +39,7 @@ export default function StoreKeys() {
     answer(secrets)?.secrets.find((secret) => secret.name === PLAY_SECRET)
   const sheet = useSheetDraft<KeyEdit>(actions.save)
   const edit = sheet.draft
+  useAskedToAdd(() => sheet.open(newKey('app_store')), 'key')
   /** Google Play holds one key, so a second one is not offered. */
   const stores = () =>
     play() ? STORES.filter((store) => store.id !== 'google_play') : STORES

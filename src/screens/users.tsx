@@ -45,7 +45,7 @@ import {
   When,
   type Column,
 } from '../kit'
-import { useSheetDraft } from './screen-helpers'
+import { useAskedToAdd, useSheetDraft } from './screen-helpers'
 import { useUserMenu } from './user-acts'
 
 const MOST = 200
@@ -184,6 +184,7 @@ export default function Users() {
         : actions.invite
   const open = (what: Adding['what']) =>
     sheet.open({ what, name: '', role: 'developer', apps: [] })
+  useAskedToAdd(() => open('person'))
 
   return (
     <Page

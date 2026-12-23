@@ -16,7 +16,7 @@ import { homeQueries } from '../data/use-needs'
 import { Empty, Page, type Act, type MenuItem } from '../kit'
 import { AddApp } from './add-app'
 import { AppRows } from './app-rows'
-import { useActionRunner } from './screen-helpers'
+import { useActionRunner, useAskedToAdd } from './screen-helpers'
 
 /** Enough for a strip of every app that builds now and then. */
 const KNOWN = 200
@@ -46,6 +46,7 @@ export default function Apps() {
   const folder = useAddsFromFolder()
   const sample = useAddSampleApp()
   const writes = () => can(session().role, 'projects:write')
+  useAskedToAdd(() => setAdding(writes()))
   const add = (): Act | undefined =>
     writes()
       ? { verb: 'Add app', icon: 'plus', onAct: () => setAdding(true) }

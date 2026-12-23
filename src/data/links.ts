@@ -17,6 +17,8 @@ export const links = {
   build: (buildId: string): string => `/builds/${buildId}`,
   builds: (): string => '/builds',
   failedBuilds: (): string => '/builds?show=failed',
+  buildsLike: (words: string): string =>
+    `/builds?q=${encodeURIComponent(words)}`,
   buildsBetween: (from: number, to: number): string =>
     `/builds?from=${from}&to=${to}`,
   releases: (): string => '/releases',

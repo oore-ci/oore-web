@@ -20,9 +20,11 @@ import {
   When,
 } from '../kit'
 import { ChannelSheet, useChannelSheet } from './channel-sheet'
+import { useAskedToAdd } from './screen-helpers'
 
 export default function Channels() {
   const sheet = useChannelSheet()
+  useAskedToAdd(() => sheet.open(newChannel('slack')))
   const listed = useQuery(() =>
     scoped(
       listNotificationChannelsOptions({

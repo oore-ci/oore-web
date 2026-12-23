@@ -50,7 +50,7 @@ import {
   type Column,
   When,
 } from '../kit'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 
 const MOST = 100
 /** Reading is what every token can do, so it never asks first. */
@@ -102,6 +102,7 @@ export default function ApiTokens() {
     sheet.open(runnerToken())
     setSearch({ for: undefined }, { replace: true })
   })
+  useAskedToAdd(open)
   const create = async () => {
     const now = edit()
     if (!now) return

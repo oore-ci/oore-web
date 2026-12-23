@@ -49,6 +49,25 @@ export function useTabParam<TabId extends string>(
 }
 
 /**
+ * Opens a sheet for an address that asks for it, as the command bar does
+ * with "?add=1". It is asked once: a reload does not open the sheet again.
+ */
+export function useAskedToAdd(open: () => void, what = '1') {
+  const [search, setSearch] = useSearchParams()
+  let asked = false
+  createEffect(
+    () => search.add === what,
+    (asks) => {
+      // The address is put right first. A sheet that opens while the router
+      // still moves is opened twice, and leaves the page shut behind it.
+      if (asks) setSearch({ add: undefined }, { replace: true })
+      else if (asked) open()
+      asked = asks
+    },
+  )
+}
+
+/**
  * Manages a Sheet's local draft, client validation error and mutation error
  * resets across opens, and releases closing writes on flush before navigating.
  */

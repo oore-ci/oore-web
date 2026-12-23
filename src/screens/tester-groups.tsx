@@ -30,7 +30,7 @@ import {
   Sheet,
   useOverlays,
 } from '../kit'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 
 export default function TesterGroups() {
   const overlays = useOverlays()
@@ -45,6 +45,7 @@ export default function TesterGroups() {
   const groups = () => listed.data?.groups ?? []
   const sheet = useSheetDraft<GroupEdit>(actions.save)
   const edit = sheet.draft
+  useAskedToAdd(() => sheet.open(newGroup()))
 
   const save = async () => {
     const now = edit()
