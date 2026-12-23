@@ -968,6 +968,12 @@
   .row.said .t {
     font-weight: 400;
   }
+  /* When it was comes last, also after what stands beside it. */
+  @media (width >= 800px) {
+    .row.said > .r {
+      order: 1;
+    }
+  }
   .row.dense .m,
   .row.said .m {
     flex: 0 1 auto;
@@ -2641,9 +2647,7 @@
     }
     /* The app and the thing; what is between them is on the page. */
     nav.where > a ~ a:not(:last-child),
-    .strip:has(.btn:not(.icon) ~ .btn:not(.icon))
-      nav.where
-      > a:not(:last-child) {
+    .strip:has(.btn ~ .btn) nav.where > .cover ~ a:not(:last-child) {
       display: none;
     }
     .browse {
@@ -2943,10 +2947,13 @@
   }
   /* The narrowest phones have no room for an end beside the words. */
   @media (width < 360px) {
-    .strip:has(.btn:not(.icon) ~ .btn:not(.icon))
-      nav.where
-      > .cover
-      ~ :last-child {
+    .strip:has(.btn ~ .btn) nav.where > a:first-child {
+      display: none;
+    }
+    .strip:has(.btn ~ .btn) nav.where > a:first-child + ::before {
+      content: none;
+    }
+    .strip:has(.btn:not(.q) ~ .btn:not(.q)) nav.where > .cover ~ :last-child {
       display: none;
     }
     .row:not(.set, .dense) > .r:has(.end) {

@@ -15,27 +15,13 @@ import {
   auditDayLine,
   auditMarks,
   auditTime,
-  describeAuditEntry,
   groupAuditEntries,
-  type AuditRow,
 } from '../data/audit-log'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
-import { links } from '../data/links'
 import { userName } from '../data/users'
-import {
-  Chip,
-  Empty,
-  Group,
-  Page,
-  Row,
-  Section,
-  Sentence,
-  Strip,
-  Tabs,
-  Turn,
-  type Mark,
-} from '../kit'
+import { Empty, Group, Page, Section, Strip, Tabs, type Mark } from '../kit'
+import { AuditEntry } from './audit-entry'
 import { usePagedList, useTabParam } from './screen-helpers'
 import { ShowMoreRow } from './show-more'
 
@@ -44,38 +30,6 @@ const DAYS = 30
 const MOST_PEOPLE = 100
 const ANYONE = 'anyone'
 const OORE = 'system'
-
-function Entry(props: { row: AuditRow }) {
-  const entry = () => props.row.entry
-  const said = createMemo(() => describeAuditEntry(entry()))
-  const href = createMemo(() => {
-    const id = entry().build_id
-    return id ? links.build(id) : undefined
-  })
-  const chip = () =>
-    props.row.repeats.length > 0
-      ? `${props.row.repeats.length + 1} times`
-      : said().problem
-        ? undefined
-        : (entry().token_name ?? undefined)
-  return (
-    <Row
-      tag={auditTime(entry().created_at)}
-      by={said().actor}
-      title={<Sentence parts={said().say} />}
-      meta={said().meta ?? undefined}
-      href={href()}
-    >
-      <Show when={said().turn}>
-        {(turn) => <Turn from={turn().from} to={turn().to} />}
-      </Show>
-      <Show when={chip()}>{(text) => <Chip>{text()}</Chip>}</Show>
-      <Show when={said().problem}>
-        {(problem) => <Chip bad>{problem()}</Chip>}
-      </Show>
-    </Row>
-  )
-}
 
 function AuditList(props: {
   category?: AuditLogCategory
@@ -136,7 +90,12 @@ function AuditList(props: {
               }
             >
               <For each={day().rows} keyed={(row) => String(row.entry.id)}>
-                {(row) => <Entry row={row()} />}
+                {(row) => (
+                  <AuditEntry
+                    row={row()}
+                    tag={auditTime(row().entry.created_at)}
+                  />
+                )}
               </For>
             </Group>
           )}

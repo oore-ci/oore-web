@@ -65,6 +65,9 @@ export const links = {
   runners: (): string => '/settings/runners',
   runner: (runnerId: string): string => `/settings/runners/${runnerId}`,
   users: (): string => '/settings/users',
+  /** What one person did, or everybody. */
+  auditLog: (by?: string): string =>
+    `/settings/audit-log${by ? `?by=${by}` : ''}`,
   user: (userId: string): string => `/settings/users/${userId}`,
   testers: (): string => '/settings/testers',
   channels: (): string => '/settings/notifications',

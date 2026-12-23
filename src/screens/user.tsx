@@ -1,12 +1,16 @@
 // One account: what it may do here, and the apps it is in.
 import type { ProjectRole, User } from '@oore/client/models'
-import { listProjectsOptions, listUsersOptions } from '@oore/client/solid-query'
+import {
+  listAuditLogsOptions,
+  listProjectsOptions,
+  listUsersOptions,
+} from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
 import { APP_ROLES, roleTitle, rolesFor } from '../data/app-actions'
-import { scoped } from '../data/cache'
+import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import {
@@ -16,7 +20,7 @@ import {
   useMemberships,
   type Membership,
 } from '../data/memberships'
-import { ago, nowSeconds } from '../data/time'
+import { ago, nowSeconds, since } from '../data/time'
 import { useUserActions } from '../data/user-actions'
 import {
   isService,
@@ -37,12 +41,14 @@ import {
   type Fact,
   type MenuItem,
 } from '../kit'
+import { AuditEntry } from './audit-entry'
 import { DetailRoute } from './detail-route'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 import { useUserMenu } from './user-acts'
 
 const MOST = 200
 const MOST_APPS = 100
+const DEEDS = 8
 
 function useUser(id: string) {
   const listed = useQuery(() =>
@@ -53,6 +59,36 @@ function useUser(id: string) {
       return listed.data?.users.find((user) => user.id === id)
     },
   }
+}
+
+/** The last things they did. It waits for nothing and holds up nothing. */
+function Deeds(props: { userId: string }) {
+  const asked = useQuery(() =>
+    optional(
+      listAuditLogsOptions({
+        client: client(),
+        query: { actor_id: props.userId, limit: DEEDS },
+      }),
+    ),
+  )
+  const deeds = () => answer(asked)?.entries ?? []
+  return (
+    <Show when={deeds().length > 0}>
+      <Section
+        title="Lately"
+        all={{ title: 'Audit log', href: links.auditLog(props.userId) }}
+      >
+        <For each={deeds()} keyed={(entry) => String(entry.id)}>
+          {(entry) => (
+            <AuditEntry
+              row={{ entry: entry(), repeats: [] }}
+              when={since(entry().created_at)}
+            />
+          )}
+        </For>
+      </Section>
+    </Show>
+  )
 }
 
 function UserPage(props: { user: User }) {
@@ -181,6 +217,7 @@ function UserPage(props: { user: User }) {
           </For>
         </Show>
       </Section>
+      <Deeds userId={user().id} />
       <Sheet
         open={sheet.isOpen()}
         title={`Add ${userName(user())} to apps`}
