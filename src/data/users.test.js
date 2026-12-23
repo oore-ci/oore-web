@@ -3,6 +3,7 @@ import {
   givenRole,
   invitedLine,
   joinedAt,
+  nameFrom,
   otherRoles,
   split,
   userEmail,
@@ -62,4 +63,13 @@ describe('accounts in words', () => {
     expect(sorted.people.map((one) => one.id)).toEqual(['a'])
     expect(sorted.services.map((one) => one.id)).toEqual(['b'])
   })
+})
+
+test('an address a reader may not look up is said as a name', () => {
+  expect(nameFrom('jane.doe@acme.dev')).toBe('Jane Doe')
+  expect(nameFrom('service-account+8f2c-11@oore.invalid')).toBe(
+    'Service Account',
+  )
+  expect(nameFrom('mina-patel')).toBe('mina-patel')
+  expect(nameFrom('+@acme.dev')).toBe('Somebody')
 })

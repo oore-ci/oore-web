@@ -32,6 +32,25 @@ export function userName(user: Pick<User, 'display_name' | 'email'>): string {
   return user.display_name?.trim() || user.email
 }
 
+/**
+ * What to call somebody whose name the reader may not look up: "Jane Doe" for
+ * jane.doe@acme.dev. An address is never shown to a colleague; what is no
+ * address, such as a login, is said as it is.
+ */
+export function nameFrom(email: string): string {
+  if (!email.includes('@')) return email
+  const words = email
+    .slice(0, email.indexOf('@'))
+    // What the daemon writes for a service account, before its id.
+    .replace(/^(service-account)\+.*/, '$1')
+    .split(/[._+-]+/)
+    .filter(Boolean)
+  return (
+    words.map((word) => word[0].toUpperCase() + word.slice(1)).join(' ') ||
+    'Somebody'
+  )
+}
+
 /** What to call the person behind an email. */
 export type Named = (email: string) => string
 

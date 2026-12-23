@@ -1,12 +1,8 @@
 // Who is on this instance: people, then the service accounts tools use.
 import type { User, UserRole } from '@oore/client/models'
-import { listUsersOptions } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
-import { scoped } from '../data/cache'
-import { client } from '../data/client'
 import { links } from '../data/links'
 import {
   needsApps,
@@ -31,6 +27,7 @@ import {
 } from '../data/users'
 import { useEveryApp } from '../data/use-every-app'
 import { signInAddress } from '../data/sign-in-address'
+import { useEveryUser } from '../data/use-every-user'
 import {
   Badge,
   Chip,
@@ -48,8 +45,6 @@ import {
 import { useAskedToAdd, useSheetDraft } from './screen-helpers'
 import { useUserMenu } from './user-acts'
 
-const MOST = 200
-
 interface Adding {
   /** A person is invited by email; a service account is named. */
   what: 'person' | 'service'
@@ -62,9 +57,7 @@ interface Adding {
 export default function Users() {
   const overlays = useOverlays()
   const actions = useUserActions()
-  const listed = useQuery(() =>
-    scoped(listUsersOptions({ client: client(), query: { limit: MOST } })),
-  )
+  const listed = useEveryUser()
   const everyone = createMemo(() => {
     const { people, services } = split(listed.data?.users ?? [])
     return [...people, ...services]
@@ -103,9 +96,12 @@ export default function Users() {
       title: 'Apps',
       // Owners and admins are in all of them.
       cell: (user) =>
-        needsApps(user.role)
-          ? reach(user, memberships.isSuccess ? answer(memberships) : undefined)
-          : 'Every app',
+        needsApps(user.role) && memberships.isError
+          ? 'Did not load'
+          : reach(
+              user,
+              memberships.isSuccess ? answer(memberships) : undefined,
+            ),
     },
     {
       title: 'Status',
