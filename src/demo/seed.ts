@@ -50,6 +50,10 @@ export const BUILD_IDS = {
   rehearsalFailed: 'build-demo-018',
   rehearsalPassed: 'build-demo-019',
   deviceTestsFailed: 'build-demo-030',
+  /** Ends some 40 seconds after its page is first opened. */
+  finishing: 'build-demo-031',
+  /** Its log is as long as the daemon keeps one. */
+  longLog: 'build-demo-history-4-03',
 } as const
 
 // ── Runner IDs ────────────────────────────────────────────────────

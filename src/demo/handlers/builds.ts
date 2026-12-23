@@ -11,6 +11,7 @@ import { demoBuildWorkflow, demoSigningError } from '../pipeline-workflows'
 import { demoBuildInsights } from '../data/build-insights'
 import { demoLogOf } from '../data/build-logs'
 import { failureLine, leadStep, readLog } from '../../data/steps'
+import { moveFinishing } from '../finishing'
 import {
   buildOnly,
   demoDelay,
@@ -19,6 +20,7 @@ import {
   findVisibleBuild,
   json,
   nextBuildNumber,
+  nowEpoch,
   paginate,
   parseBody,
   projectOnly,
@@ -218,6 +220,7 @@ const nameOf = (list: Array<{ id: string; name: string }>, id: string) =>
 export const buildHandlers = [
   demoApi.listBuilds(async ({ request }) => {
     await demoDelay(150)
+    moveFinishing(nowEpoch())
     const sp = new URL(request.url).searchParams
     const persona = getDemoPersonaFromRequest(request)
     let builds = demoState.builds.filter((b) =>
@@ -375,6 +378,7 @@ export const buildHandlers = [
 
   demoApi.getBuild(async ({ params, request }) => {
     await demoDelay(150)
+    moveFinishing(nowEpoch(), String(params.build_id))
     const build = findVisibleBuild(request, String(params.build_id))
     if (!build) return demoNotFound('Build')
     return json({
@@ -576,6 +580,7 @@ export const buildHandlers = [
 
   demoApi.getBuildLogs(async ({ params, request }) => {
     await demoDelay(200)
+    moveFinishing(nowEpoch())
     const buildId = String(params.build_id)
     const build = findVisibleBuild(request, buildId)
     if (!build) return demoNotFound('Build')
@@ -601,14 +606,14 @@ export const buildHandlers = [
       build.step_results ?? [],
     )
     const at = leadStep(steps)
-    const cause = at && failureLine(at)
-    if (!cause) return json({ hint: null })
-    const said = at.lines.findLast((line) => line.content.includes(cause))
+    const line = at && failureLine(at)
+    if (!line) return json({ hint: null })
+    const said = at.lines.findLast((each) => each.content.includes(line))
     return json({
       hint: {
         category: 'other',
-        cause,
-        line: cause,
+        cause: 'The step stopped at this error.',
+        line,
         sequence: said?.sequence ?? 0,
         step: at.name,
       },

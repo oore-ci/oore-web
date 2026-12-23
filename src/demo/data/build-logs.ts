@@ -286,8 +286,7 @@ No issues found!
 Running Gradle task 'assembleRelease'...
 > Task :app:compileReleaseKotlin
 > Task :app:minifyReleaseWithR8
-Waiting for another Gradle daemon to release the build cache lock
-![oore] The step ran out of time after 30 minutes and was stopped`),
+Waiting for another Gradle daemon to release the build cache lock`),
   [BUILD_IDS.failed2]: stepped(`
 === flutter pub get ===
 $ flutter pub get
@@ -321,6 +320,41 @@ BUILD FAILED in 3m 52s
 319 actionable tasks: 247 executed, 72 up-to-date
 Build failed: flutter build apk exited with code 2`),
 } satisfies Record<string, Array<BuildLogChunk>>
+
+/** An Xcode step that wrote as much as the daemon keeps of a build. */
+function xcodeLog(): string {
+  const pods =
+    'Alamofire AppAuth FirebaseAnalytics FirebaseCore FirebaseCrashlytics GTMSessionFetcher GoogleDataTransport GoogleMaps GoogleUtilities PromisesObjC SDWebImage Stripe StripeCore StripePayments StripeUICore nanopb'.split(
+      ' ',
+    )
+  const kinds = ['CompileSwift', 'CompileC', 'ProcessPCH', 'CpResource', 'Ld']
+  const compiled = Array.from({ length: 9200 }, (_, index) => {
+    const pod = pods[Math.floor(index / 24) % pods.length]
+    const kind = kinds[index % 24 === 23 ? 4 : index % 4]
+    if (index === 3104) {
+      return `/Users/oore/work/flutter_shop/ios/Pods/${pod}/Sources/${pod}.swift:88:9: warning: variable 'token' was never mutated; consider changing to 'let' constant`
+    }
+    return `${kind} normal arm64 /Users/oore/work/flutter_shop/ios/Pods/${pod}/Sources/${pod}${index}.swift (in target '${pod}' from project 'Pods')`
+  })
+  const own = '/Users/oore/work/flutter_shop/ios/Runner'
+  const errors = [
+    `${own}/AppDelegate.swift:41:27: error: cannot find 'PushRegistrar' in scope`,
+    `${own}/LiveActivity.swift:17:12: error: 'ActivityConfiguration' is only available in iOS 16.1 or newer`,
+    `${own}/LiveActivity.swift:63:20: error: value of type 'OrderState' has no member 'eta'`,
+  ]
+  return [
+    '$ flutter build ipa --release',
+    'Archiving build.oore.fluttershop...',
+    'Running Xcode build...',
+    ...compiled.slice(0, 8900),
+    ...errors.flatMap((error, index) => [
+      `!${error}`,
+      ...compiled.slice(8900 + index * 90, 8990 + index * 90),
+    ]),
+    '!** ARCHIVE FAILED **',
+    '!Encountered error while archiving for device.',
+  ].join('\n')
+}
 
 /** What a step of a build that has no log of its own would have written. */
 const STEP_LINES = new Map<string, string>([
@@ -375,9 +409,13 @@ const PLAIN_FAILURE = `
 export function demoLogOf(build: Build): Array<BuildLogChunk> {
   const steps = build.step_results ?? []
   if (steps.length === 0) return []
+  const long = build.id === BUILD_IDS.longLog
   return stepped(
     steps
       .map((step) => {
+        if (long && step.status === 'failed') {
+          return `=== ${step.name} | ${step.name} | failed ===\n${xcodeLog()}`
+        }
         const lines = (STEP_LINES.get(step.name) ?? `$ ${step.name}`).replace(
           '{sha}',
           build.commit_sha?.slice(0, 7) ?? 'HEAD',

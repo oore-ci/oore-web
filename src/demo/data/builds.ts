@@ -76,6 +76,7 @@ const EXTRA = new Map<string, Partial<Build>>([
       step_results: parseSteps('flutter analyze:90-31'),
     },
   ],
+  [B.finishing, { step_results: parseSteps('flutter pub get:215-181') }],
   [
     B.queued1,
     { changelog: 'Adds wishlist sharing and smoother cart updates.' },
@@ -248,6 +249,7 @@ const BUILD_STATUSES = new Map<string, Build['status']>([
 const BUILD_ROWS = `
 ${B.running1}|${P.shopAndroid}|147|running|a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0|300,180,,30|${R.macStudio}|main|mina-patel|push|refs/heads/main
 ${B.running2}|${P.paymentsAll}|49|running|f0e1d2c3b4a5f6e7d8c9b0a1f2e3d4c5b6a7f8e9|120,90,,15|${R.macMini}|main|demo+developer@oore.build||
+${B.finishing}|${P.adminAndroid}|90|running|b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3|230,215,,5|${R.linuxBuilder}|develop|priya-shah|push|refs/heads/develop
 ${B.queued1}|${P.shopIos}|149|queued|a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0|60||main|Jordan Kim|push|refs/heads/main
 ${B.awaitingApproval1}|${P.shopIos}|148|queued|c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3|240|||Mona Lisa|tag_push|v2.5.2
 ${B.rehearsalFailed}|${P.paymentsAll}|48|failed|a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0|1560,1500,300|${R.macMini}|release/3.3.0|demo+developer@oore.build||

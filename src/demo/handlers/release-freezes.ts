@@ -35,9 +35,9 @@ export const FAILURE_HINTS = new Map<string, BuildFailureHint>([
   [
     BUILD_IDS.failed2,
     {
-      step: null,
+      step: 'flutter build apk --debug',
       line: "Execution failed for task ':app:compileDebugKotlin'.",
-      sequence: 6,
+      sequence: 329,
       category: 'gradle',
       cause: 'Kotlin code in the Android app failed to compile.',
       fix: 'Run `flutter build apk` locally to see the compiler error; a plugin update often needs a newer Kotlin Gradle plugin.',
