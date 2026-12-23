@@ -42,7 +42,7 @@ import {
   unread,
   type Need,
 } from './needs'
-import { can, seesEveryApp } from './permissions'
+import { can, isTester, seesEveryApp } from './permissions'
 import { session } from './session'
 import { signingExpiries } from './signing-expiry'
 import { testflightExpiries } from './testflight-expiry'
@@ -215,6 +215,8 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
   const role = () => session().role
   const repairs = () => can(role(), 'integrations:write')
   const seesSigning = () => seesEveryApp(role())
+  /** What testers wrote is for the people who build. */
+  const readsNotes = () => !isTester(role())
 
   const { builds, insights, projects, runners, seesRunners, meta } =
     sharedHome ?? homeQueries()
@@ -237,11 +239,14 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
   const releases = useEveryRelease(meta)
   const agents = useWaiting(meta)
   const feedback = useQuery(() => ({
-    ...optional(
-      listRecentFeedbackOptions({
-        client: client(),
-        query: { days: FEEDBACK_DAYS },
-      }),
+    ...when(
+      optional(
+        listRecentFeedbackOptions({
+          client: client(),
+          query: { days: FEEDBACK_DAYS },
+        }),
+      ),
+      readsNotes(),
     ),
     meta,
   }))
@@ -283,7 +288,7 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
       (unanswered(inbox) || unanswered(agents)) && 'approvals',
       unanswered(runners, seesRunners()) && 'runners',
       unanswered(incidents, repairs()) && 'credential checks',
-      unanswered(feedback) && 'tester notes',
+      unanswered(feedback, readsNotes()) && 'tester notes',
     ].filter((name) => name !== false && name !== undefined),
   )
 
@@ -304,7 +309,7 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
     const released = asOne(releases)?.releases ?? []
     const waiting = asOne(inbox)?.items ?? []
     const asking = asOne(agents)?.approval_requests ?? []
-    const notes = asOne(feedback)?.feedback ?? []
+    const notes = asOne(feedback, readsNotes())?.feedback ?? []
     const found = untrack(() => {
       const names = new Map(every.map((project) => [project.id, project.name]))
       const identities = signed.filter((identity) => identity !== null)
