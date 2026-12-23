@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from 'vite'
  * Every page is set in one font file. Asking for it in the page itself
  * saves the wait for the stylesheet that names it.
  */
-const FONTS = /inter-latin-wght-normal-.*\.woff2$/
+const FONTS = /dm-sans-latin-wght-normal-.*\.woff2$/
 
 function preloadFonts(): Plugin {
   return {
@@ -79,10 +79,13 @@ export default defineConfig({
     target: 'es2022',
     manifest: true,
     cssCodeSplit: false,
+    // A font written into the stylesheet is downloaded by everyone, used or not.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     // Every browser the es2022 target reaches preloads modules itself.
     modulePreload: { polyfill: false },
     // The entry lists every chunk a page may need. Without names in them
     // that list is 1 kB smaller; the manifest still says which is which.
-    rolldownOptions: { output: { chunkFileNames: 'assets/[hash].js' } },
+    // Seven letters are the fewest this many chunks may have.
+    rolldownOptions: { output: { chunkFileNames: 'assets/[hash:7].js' } },
   },
 })
