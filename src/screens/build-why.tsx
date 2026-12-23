@@ -16,7 +16,7 @@ import {
 import { testLine, type LogSpot, type StepLog } from '../data/steps'
 import { failedTests, unlisted, type FailedTest } from '../data/tests'
 import { nowSeconds } from '../data/time'
-import { Button, Log, Mono, Row, Section } from '../kit'
+import { Button, Coming, Icon, Log, Mono, Row, Section } from '../kit'
 
 /** A sentence with what sat between backticks set as code. */
 export function Said(props: { text: string }) {
@@ -66,6 +66,9 @@ export function Why(props: {
       <Show when={props.asking || props.explanation?.status === 'pending'}>
         <Section title="Why it failed">
           <Row state="run" title={reader()} />
+          {/* The answer lands in the room these keep for it. */}
+          <Coming lines={5} />
+          <Coming lines={5} />
         </Section>
       </Show>
       <Show when={refused()}>
@@ -157,8 +160,9 @@ function FailedTestRow(props: { test: FailedTest; href: string | undefined }) {
           {(href) => <Button href={href()}>In the log</Button>}
         </Show>
         <Show when={props.test.trace}>
-          <Button quiet expanded={open()} onClick={() => setOpen((is) => !is)}>
+          <Button expanded={open()} onClick={() => setOpen((is) => !is)}>
             Stack trace
+            <Icon name={open() ? 'up' : 'down'} />
           </Button>
         </Show>
       </Row>

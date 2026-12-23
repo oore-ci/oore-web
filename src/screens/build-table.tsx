@@ -121,7 +121,7 @@ export function BuildTable(props: {
       },
       { title: 'Source', grow: 2, cell: from },
       {
-        title: 'Run',
+        title: 'Took',
         spare: true,
         grow: 0.75,
         cell: (build) => (

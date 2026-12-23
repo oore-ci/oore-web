@@ -196,6 +196,8 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     overlays.notify(said)
     navigate(links.build(next.id))
   }
+  const queued = (next: Build) =>
+    `${appOf(build()).name} #${next.build_number} queued`
   const cancel = () =>
     runner.confirmAndRun(
       {
@@ -211,13 +213,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     const made = await runner.run(() => actions.runAgain.mutate(), {
       failed: 'Could not run the build again',
     })
-    if (made) open(made.build, `Queued as #${made.build.build_number}`)
+    if (made) open(made.build, queued(made.build))
   }
   const retry = async (step: string) => {
     const made = await runner.run(() => actions.retryStep.mutate(step), {
       failed: `Could not retry the ${retryLabel(step)}`,
     })
-    if (made) open(made.build, `Queued as #${made.build.build_number}`)
+    if (made) open(made.build, queued(made.build))
   }
   const approve = () =>
     void runner.run(() => actions.approve.mutate(), {
