@@ -8,7 +8,7 @@ import type {
 } from '@oore/client/models'
 import type { App, StateName, Stop } from '../kit'
 import { testflightEnds } from './testflight-expiry'
-import { span } from './time'
+import { ago, span } from './time'
 
 const STATE = {
   uploading: 'Uploading',
@@ -150,9 +150,17 @@ export function releaseState(
   return r.state === 'paused' ? 'wait' : 'run'
 }
 
+/**
+ * It opens up, whatever its crash rate: over its limit the rate is red, and
+ * the state is not.
+ */
+const rolls = (r: Release): boolean =>
+  r.state === 'rolling' && !storeError(r) && !r.awaiting_approval
+
 /** The release as a Dial: the disc is as large as the share that has it. */
 export function releaseDial(r: Release, now = 0): StateName {
   if (r.state === 'halted' || r.state === 'paused') return r.state
+  if (rolls(r)) return 'rollout'
   const is = releaseState(r)
   if (is === 'bad' || is === 'need') return is
   if (isReplaced(r) || hasEnded(r, now)) return 'skip'
@@ -337,16 +345,48 @@ export function cardNote(r: Release, now: number, frozen = false): string {
   return crashes ? `Crash rate ${crashes}` : nextStep(r, now, frozen)
 }
 
-/** The line under a release's title: whose move it is, since when, and what. */
+/** The way to the store is the button beside it: what else there is to say. */
+const AT_THE_STORE = / in (?:App Store Connect|Play Console)/
+const BY_THE_BUTTON = /^(?:Fix it|Fix the issue|Answer)(?:, )?/
+
+/** The same beside a button that opens the store. */
+export function tileNote(
+  r: Release,
+  now: number,
+  frozen: boolean,
+  opens: boolean,
+): string {
+  const note = cardNote(r, now, frozen)
+  return opens
+    ? note
+        .replace(AT_THE_STORE, '')
+        .replace(BY_THE_BUTTON, '')
+        .replace(/^or send/, 'or')
+    : note
+}
+
+/**
+ * The line under a release's title: since when it stands there, and what is
+ * to be done: "Halted 6h ago. Nobody new gets it."
+ */
 export function moveLine(r: Release, now: number, frozen = false): string {
   const next = nextStep(r, now, frozen)
   if (whoseMove(r) !== 'person') return next
-  // Who may do nothing here is not told to.
-  const mine = r.allowed_actions.length > 0
-  const what = lower(mine && r.awaiting_approval ? 'Approve it' : next)
-  const since = span(now - r.updated_at)
-  const turn = mine ? 'Your move' : 'Waiting for someone'
-  return since === 'now' ? `${turn}: ${what}` : `${turn} for ${since}: ${what}`
+  const back = ago(now - r.updated_at)
+  if (r.awaiting_approval) {
+    // Who may do nothing here is not told to.
+    return r.allowed_actions.includes('approve')
+      ? `Asked ${back}. Approve it when ready.`
+      : `Asked ${back}. Someone has to approve it.`
+  }
+  const what =
+    r.state === 'halted' && r.store === 'google_play'
+      ? 'Nobody new gets it'
+      : next
+  // An issue the store has with a live release has no state of its own.
+  return storeError(r) && r.state !== 'blocked' && r.state !== 'rejected'
+    ? `${what}.`
+    : `${stateLabel(r, now)} ${back}. ${what}.`
 }
 
 /** The newest release on each track of each store, and the ones before. */
@@ -407,7 +447,7 @@ export function lanesOf(releases: ReadonlyArray<Release>, now: number) {
             release.state === 'rolling' ||
             release.state === 'blocked' ||
             release.state === 'rejected'
-              ? line.rest
+              ? (line.fact ?? '')
               : span(now - release.updated_at),
         }
       }),
@@ -552,6 +592,18 @@ export function historyTitle(e: ReleaseHistoryEntry): string {
   return e.from_state ? STATE[e.to_state] : 'Created'
 }
 
+const HALTED_BY = /^crash rate ([\d.]+)% reached the ([\d.]+)% threshold$/
+
+/** Why it changed. The daemon's own note on a halt reads like every rate. */
+export function historyReason(
+  e: Pick<ReleaseHistoryEntry, 'reason'>,
+): string | undefined {
+  const [, rate, limit] = HALTED_BY.exec(e.reason ?? '') ?? []
+  return rate && limit
+    ? `crash rate ${Number(rate)}%, limit ${Number(limit)}%`
+    : (e.reason ?? undefined)
+}
+
 const HELD = new Set<ReleaseState>(['rolling', 'paused', 'halted'])
 
 /** Whether some people already have it: only then is there a share to draw. */
@@ -559,16 +611,17 @@ export const isStaged = (r: Pick<Release, 'state'>): boolean =>
   HELD.has(r.state)
 
 /**
- * How far it is and since when, for the end of a card's line: "20%, for 15h".
- * One that is with the store says its time in the line below.
+ * How far it is and since when, for the end of a card's line: "20% · 15h",
+ * or "4m ago". One that is with the store says its time in the line below.
  */
 export function standsSince(r: Release, now: number): string | undefined {
-  const since = span(now - r.updated_at)
-  const time = since === 'now' ? undefined : `for ${since}`
-  const said = reaches(r)
-    ? [percent(r.rollout_fraction), time]
-    : [whoseMove(r) === 'person' ? time : undefined]
-  return said.filter(Boolean).join(', ') || undefined
+  const since = now - r.updated_at
+  if (reaches(r)) {
+    const time = span(since)
+    const share = percent(r.rollout_fraction)
+    return time === 'now' ? share : `${share} · ${time}`
+  }
+  return whoseMove(r) === 'person' ? ago(since) : undefined
 }
 
 const URGENCY = { bad: 0, need: 1, run: 2, wait: 2, ok: 3 }
@@ -663,8 +716,12 @@ export const reaches = (r: Release): boolean =>
 export interface ReleaseLine {
   said: string
   bad: boolean
-  /** Where it goes and the one fact that matters there. */
-  rest: string
+  /** Where it goes: "Beta". */
+  place: string | undefined
+  /** The one fact that matters there. */
+  fact: string | undefined
+  /** The fact is a crash rate at its limit or over it. */
+  over: boolean
   /** How many people have it, once some do. */
   share: number | undefined
 }
@@ -703,8 +760,10 @@ export function releaseLine(
     replaced || about.beside ? undefined : factOf(r, now, about.frozen)
   return {
     said: replaced ? 'Replaced' : stateLabel(r, now),
-    bad: releaseState(r) === 'bad',
-    rest: [about.place, fact].filter(Boolean).join(' · '),
+    bad: releaseState(r) === 'bad' && !rolls(r),
+    place: about.place,
+    fact,
+    over: !!fact?.startsWith('crash rate') && overLimit(r),
     share: reaches(r) ? r.rollout_fraction : undefined,
   }
 }
@@ -714,6 +773,17 @@ function lower(text: string): string {
   return /^(?:Apple|Google|Oore)/.test(text)
     ? text
     : `${text[0].toLowerCase()}${text.slice(1)}`
+}
+
+/** A table's two lines: the store, and the track in it where it has one. */
+export function storeLines(r: Pick<Release, 'store' | 'track'>) {
+  if (r.store === 'google_play') {
+    return { store: 'Google Play', track: trackTitle(r) }
+  }
+  return {
+    store: 'App Store',
+    track: r.track === 'app_store' ? undefined : placeOf(r),
+  }
 }
 
 /** Where a release is, as a list has room for it: "Google Play". */
@@ -748,7 +818,7 @@ function doing(r: Release, now: number): string {
   if (r.state === 'halted')
     return r.store === 'app_store'
       ? 'was removed from sale'
-      : `stopped at ${share}`
+      : `halted at ${share}`
   if (r.state === 'paused') return `paused at ${share}`
   if (r.state === 'complete') {
     if (isReplaced(r)) return 'was replaced'
@@ -773,7 +843,7 @@ function doing(r: Release, now: number): string {
 
 /** A release as a sentence, and what else matters about it. */
 export function releaseSays(r: Release, now: number) {
-  const crashes = crashLine(r)?.split(',')[0]
+  const crashes = crashLine(r)
   const next =
     r.state === 'halted' && r.store === 'google_play'
       ? overLimit(r)
@@ -784,7 +854,7 @@ export function releaseSays(r: Release, now: number) {
         : lower(nextStep(r, now))
   return {
     title: `${r.version_name ?? 'A build'} ${doing(r, now)}`,
-    meta: [placeOf(r), next].filter(Boolean).join(', '),
+    meta: [placeOf(r), next].filter(Boolean).join(' · '),
   }
 }
 
@@ -869,4 +939,5 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
 
 /** Stopped until a person does something about it. */
 export const isStopped = (r: Release): boolean =>
-  releaseState(r) === 'bad' || r.state === 'paused' || isPulled(r)
+  !rolls(r) &&
+  (releaseState(r) === 'bad' || r.state === 'paused' || isPulled(r))

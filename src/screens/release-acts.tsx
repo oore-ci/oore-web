@@ -89,6 +89,9 @@ export function useReleaseActs() {
     /** Whether a freeze holds its schedule. */
     frozen: (release: Release): boolean =>
       freeze(release.project_id) !== undefined,
+    /** Whether its button opens the store, which then need not be said. */
+    opens: (release: Release): boolean =>
+      offered(release).lead === 'open_store',
     /** The one that moves it on. */
     lead: (release: Release): Act | undefined => {
       const { lead } = offered(release)

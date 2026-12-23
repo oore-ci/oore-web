@@ -5,7 +5,11 @@ import {
   destination,
   historyTitle,
   liveReleases,
+  historyReason,
+  isStopped,
   moveLine,
+  releaseDial,
+  tileNote,
   movingReleases,
   nextStep,
   releaseLine,
@@ -212,8 +216,8 @@ describe('releases of every app', () => {
         NOW,
       ),
     ).toEqual({
-      title: '2.5.0 stopped at 50%',
-      meta: 'Open testing, crash rate 2.4%',
+      title: '2.5.0 halted at 50%',
+      meta: 'Open testing · crash rate 2.4%, limit 2%',
     })
     // Held by a person, not by its crashes.
     expect(
@@ -226,7 +230,7 @@ describe('releases of every app', () => {
         }),
         NOW,
       ).meta,
-    ).toBe('Open testing, until someone resumes it')
+    ).toBe('Open testing · until someone resumes it')
     expect(releaseSays(of({}), NOW).title).toBe('2.5.0 is live')
     const apple = (store_status) =>
       releaseSays(
@@ -333,17 +337,25 @@ describe('every state a release can be in', () => {
   test('whose move it is, and since when', () => {
     const rejected = apple({ state: 'rejected', store_status: 'REJECTED' })
     expect(moveLine({ ...rejected, allowed_actions: ['resubmit'] }, NOW)).toBe(
-      'Your move for 6h: answer in App Store Connect, or send a new build',
+      'Rejected 6h ago. Answer in App Store Connect, or send a new build.',
     )
-    // A viewer can do nothing about it, and is not told to.
-    expect(moveLine(rejected, NOW)).toStartWith('Waiting for someone for 6h')
-    expect(standsSince(rejected, NOW)).toBe('for 6h')
+    const halted = release({ state: 'halted', updated_at: NOW - 6 * 3600 })
+    expect(moveLine(halted, NOW)).toBe('Halted 6h ago. Nobody new gets it.')
+    // Who may not approve it is not told to.
+    const asked = { ...halted, state: 'rolling', awaiting_approval: true }
+    expect(moveLine(asked, NOW)).toBe(
+      'Asked 6h ago. Someone has to approve it.',
+    )
+    expect(standsSince(rejected, NOW)).toBe('6h ago')
+    // The button beside it says where to go.
+    expect(tileNote(rejected, NOW, false, true)).toBe('or a new build')
+    expect(tileNote(apple({ state: 'blocked' }), NOW, false, true)).toBe('')
     expect(
       standsSince(
         release({ rollout_fraction: 0.2, updated_at: NOW - 15 * 3600 }),
         NOW,
       ),
-    ).toBe('20%, for 15h')
+    ).toBe('20% · 15h')
   })
 
   test('a held schedule is not given a time', () => {
@@ -365,7 +377,21 @@ describe('every state a release can be in', () => {
       crash_rate: 0.02,
       crash_rate_threshold: 0.02,
     })
-    expect(releaseLine(halted, NOW).rest).toBe('crash rate 2%, limit 2%')
+    expect(releaseLine(halted, NOW)).toMatchObject({
+      fact: 'crash rate 2%, limit 2%',
+      bad: true,
+      over: true,
+    })
+    // Resumed, only its rate is red.
+    const resumed = { ...halted, state: 'rolling', health: 'breached' }
+    expect(releaseLine(resumed, NOW)).toMatchObject({ bad: false, over: true })
+    expect(releaseDial(resumed, NOW)).toBe('rollout')
+    expect(isStopped(resumed)).toBe(false)
+    expect(
+      historyReason({
+        reason: 'crash rate 2.40% reached the 2.00% threshold',
+      }),
+    ).toBe('crash rate 2.4%, limit 2%')
   })
 })
 

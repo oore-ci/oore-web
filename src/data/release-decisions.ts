@@ -180,7 +180,7 @@ const VERBS = {
   raise: 'Raise',
   resume: 'Resume',
   pause: 'Pause',
-  complete: 'Release to everyone',
+  complete: 'Raise to 100%',
   halt: 'Halt',
   retry: 'Check now',
   release_now: 'Release now',
@@ -200,11 +200,12 @@ export function verbOf(r: Release, offer: Offer): string {
   if (offer === 'raise') return raiseVerb(nextShare(r))
   if (offer === 'resume' && isDraft(r)) return 'Start rollout'
   if (offer === 'resubmit' && isPulled(r)) return 'Submit for review'
+  // It is there already, and only has to be closed.
+  if (offer === 'complete' && r.rollout_fraction >= 1) return 'Finish rollout'
   return VERBS[offer]
 }
 
-export const raiseVerb = (share: number): string =>
-  share >= 1 ? 'Release to everyone' : `Raise to ${percent(share)}`
+export const raiseVerb = (share: number): string => `Raise to ${percent(share)}`
 
 /** The act with its release in it: "Raise FlutterShop 2.4.0 to 50%". */
 export function nameAct(r: Release, offer: Offer): string {
@@ -214,11 +215,11 @@ export function nameAct(r: Release, offer: Offer): string {
     case 'open_store':
       return `${verbOf(r, offer)} for ${name}`
     case 'raise':
-      return share >= 1
-        ? `Release ${name} to everyone`
-        : `Raise ${name} to ${percent(share)}`
+      return `Raise ${name} to ${percent(share)}`
     case 'complete':
-      return `Release ${name} to everyone`
+      return r.rollout_fraction >= 1
+        ? `Finish ${name}`
+        : `Raise ${name} to 100%`
     case 'resume':
       return isDraft(r) ? `Start ${name}` : `Resume ${name}`
     case 'release_now':
@@ -432,7 +433,7 @@ function questionAbout(
       }
     case 'complete':
       return {
-        title: `Release ${name} to everyone?`,
+        title: `${nameAct(r, action)}?`,
         consequence: [
           `It is at ${percent(r.rollout_fraction)} now.`,
           crashSays(r),
@@ -502,7 +503,7 @@ const DONE = {
   raise: 'raised',
   resume: 'resumed',
   pause: 'paused',
-  complete: 'is going to everyone',
+  complete: 'is going to 100%',
   halt: 'halted',
   release_now: 'goes live once Apple processed it',
   resubmit: 'submitted for review',
@@ -521,9 +522,9 @@ export function doneSays(
 ): string {
   if (action === 'retry') return `Asking ${consoleOf(r)} about ${nameOf(r)}`
   if (action === 'raise' && share !== undefined)
-    return share >= 1
-      ? `${nameOf(r)} is going to everyone`
-      : `${nameOf(r)} is going to ${percent(share)}`
+    return `${nameOf(r)} is going to ${percent(share)}`
+  if (action === 'complete' && r.rollout_fraction >= 1)
+    return `${nameOf(r)} is live`
   if (action === 'resume' && isDraft(r)) return `${nameOf(r)} started`
   return `${nameOf(r)} ${DONE[action]}`
 }

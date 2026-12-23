@@ -238,7 +238,7 @@ describe('what is asked before it is done', () => {
     const rolling = release({ allowed_actions: ['raise', 'halt'] })
     expect(nameAct(rolling, 'raise')).toBe('Raise FlutterShop 2.4.0 to 50%')
     expect(nameAct(release({ rollout_fraction: 0.5 }), 'raise')).toBe(
-      'Release FlutterShop 2.4.0 to everyone',
+      'Raise FlutterShop 2.4.0 to 100%',
     )
     expect(nameAct(rolling, 'halt')).toBe('Halt FlutterShop 2.4.0')
     expect(failedSays(rolling, 'halt')).toBe('Could not halt FlutterShop 2.4.0')

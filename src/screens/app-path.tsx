@@ -32,6 +32,8 @@ import { useActionRunner, useSheetDraft } from './screen-helpers'
 export function AppPath(props: {
   projectId: string
   edits: boolean
+  /** A first step can be added: the app is in a store. */
+  starts: boolean
   /** The steps a release stands on. */
   taken: ReadonlySet<string>
 }) {
@@ -93,7 +95,7 @@ export function AppPath(props: {
     return now ? isStaged(now) : false
   }
   return (
-    <Show when={steps().length > 0 || props.edits}>
+    <Show when={steps().length > 0 || (props.edits && props.starts)}>
       <Section
         title="Path"
         count={steps().length || undefined}

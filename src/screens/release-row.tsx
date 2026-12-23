@@ -63,11 +63,21 @@ export function ReleaseRow(props: {
           <Show when={line().bad} fallback={line().said}>
             <Bad>{line().said}</Bad>
           </Show>
-          {' · '}
-          {line().rest}
+          <Show when={line().place}>{(place) => <> · {place()}</>}</Show>
+          <Show when={line().fact}>
+            {(fact) => (
+              <>
+                {' · '}
+                <Show when={line().over} fallback={fact()}>
+                  <Bad>{fact()}</Bad>
+                </Show>
+              </>
+            )}
+          </Show>
         </>
       }
       href={links.release(props.release.id)}
+      lined={props.dated}
       number={
         line().share === undefined ? undefined : percent(line().share ?? 0)
       }

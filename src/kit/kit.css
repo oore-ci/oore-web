@@ -652,11 +652,13 @@
     display: none;
   }
   .part.tiled > .box {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 1px;
   }
+  /* The last line is shared by the tiles that are left: no empty cells. */
   .part.tiled :is(.row, .stage-row) {
+    flex: 1 1 300px;
     border: 0;
     box-shadow: 0 0 0 1px var(--line);
   }
@@ -829,6 +831,14 @@
     min-width: 54px;
     text-align: right;
   }
+  .row.lined .when {
+    min-width: 52px;
+    text-align: right;
+  }
+  .box:has(.lined .btn) .lined > .x {
+    display: flex;
+    min-width: 228px;
+  }
   .row .tag {
     min-width: 34px;
     color: var(--mute);
@@ -895,11 +905,20 @@
     color: var(--mute);
     text-align: center;
   }
+  /* Nothing there is said in bare words: no card, and no line around it. */
   .work > .empty,
   .page > .empty {
     min-height: 220px;
-    border: 1px dashed var(--line);
-    border-radius: var(--round);
+  }
+  /* The title said it: its one button stands under it. */
+  .page > .empty:not(:has(> span)) {
+    align-items: flex-start;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .box:has(> .empty:only-child) {
+    border-color: transparent;
   }
   .page > .empty {
     margin: 12vh auto 0;
@@ -1380,15 +1399,11 @@
     background: var(--run);
   }
   /* Hollow where it was stopped, so that it is not told by its hue alone. */
-  .track :is(.held, .stop) i,
-  .way :is(.held, .stop),
-  .way:is(.halted, .bad, .paused) u {
+  .track :is(.held, .stop) i {
     border: 2px solid var(--bad);
     background: none;
   }
-  .track .held i,
-  .way .held,
-  .way.paused u {
+  .track .held i {
     border-color: var(--need);
   }
   .track b {
@@ -1438,25 +1453,22 @@
     min-height: 28px;
   }
   .stage-row > .way {
-    gap: 4px;
+    display: block;
     min-height: 8px;
-  }
-  .way i {
-    flex: 1;
-    display: flex;
-    height: 8px;
     border-radius: 4px;
     background: var(--raised);
-    overflow: hidden;
   }
   .way u {
+    display: block;
+    height: 8px;
     border-radius: 4px;
-  }
-  .way :is(u, .done) {
     background: var(--pri);
   }
-  .way .now {
-    background: var(--run);
+  .way.halted u {
+    background: var(--bad);
+  }
+  .way.paused u {
+    background: var(--mute);
   }
 
   /* ---- Strip: one mark a build, or one a slot of time. */
@@ -1695,6 +1707,14 @@
     }
     .x5 {
       display: none;
+    }
+  }
+  .tight {
+    display: none;
+  }
+  @container list (640px <= width < 800px) {
+    .lines2 > .tight {
+      display: block;
     }
   }
   @container list (width < 800px) {
@@ -2782,19 +2802,33 @@
   .waits.cards i:first-child {
     grid-column: 1 / -1;
   }
-  .waits.table {
+  .waits:is(.table, .home) {
     gap: 0;
     margin-top: 48px;
   }
-  .waits.table i {
+  .waits.home {
+    grid-template-columns: 3fr 2fr;
+  }
+  .waits:is(.table, .home) i {
+    grid-column: 1 / -1;
     height: 58px;
     margin-top: -1px;
     border-radius: 0;
   }
-  .waits.table i:first-child {
+  .waits.home i:nth-child(n + 7) {
+    grid-column: auto;
+    height: 260px;
+    margin: 64px 12px 0 0;
+    border-radius: var(--round);
+  }
+  .waits.home i:last-child {
+    margin: 64px 0 0 12px;
+  }
+  .waits:is(.table, .home) i:first-child {
     border-radius: var(--round) var(--round) 0 0;
   }
-  .waits.table i:last-child {
+  .waits.table i:last-child,
+  .waits.home i:nth-child(6) {
     border-radius: 0 0 var(--round) var(--round);
   }
   .skeleton {
@@ -3028,7 +3062,7 @@
       flex: 1 1 0;
       min-width: min(56%, 190px);
     }
-    .row:not(.set)
+    .row:not(.set, .lined)
       > :is(
         .r:has(.drawing > :not(.faces), .end + .when),
         .x:has(.btn ~ .btn, .copy)
@@ -3038,15 +3072,35 @@
       justify-content: flex-start;
       max-width: none;
     }
-    .row:has(> .lead):not(.set)
+    .row:has(> .lead):not(.set, .lined)
       > :is(
         .r:has(.drawing > :not(.faces), .end + .when),
         .x:has(.btn ~ .btn, .copy)
       ) {
       padding-left: 38px;
     }
-    .row:has(> .lead .st):not(.set) > :is(.r, .x):not(:empty) {
+    .row:has(> .lead .st):not(.set, .lined) > :is(.r, .x):not(:empty) {
       padding-left: 0;
+    }
+    /* Its numbers and its buttons share the line under its words. */
+    .row.lined > .cell {
+      flex-basis: calc(100% - 38px);
+    }
+    .row.lined > .r {
+      flex: 1;
+      gap: 4px;
+      justify-content: flex-start;
+      padding-left: 28px;
+    }
+    .row.lined > .x:empty {
+      display: none !important;
+    }
+    .row.lined :is(.num, .end) + .when::before {
+      content: '· ';
+    }
+    .row.lined .when,
+    .box:has(.lined .btn) .lined > .x {
+      min-width: 0;
     }
     .row:not(.set, .wrap) > .cell > :is(.t, .m) {
       display: -webkit-box;
@@ -3170,7 +3224,7 @@
     .badge,
     .cover > svg,
     .stat,
-    .way i,
+    .way,
     .btn.pri,
     [data-slot='tabs-indicator'],
     .step[data-pressed] {
@@ -3194,8 +3248,8 @@
       forced-color-adjust: none;
     }
     /* Data keeps the colours its words name. */
-    .way i,
-    .way i *,
+    .way,
+    .way u,
     .keys span::before {
       forced-color-adjust: none;
     }

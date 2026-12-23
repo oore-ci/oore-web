@@ -7,7 +7,7 @@ import {
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, Loading, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { optional, scoped } from '../data/cache'
+import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useTracks } from '../data/promotion-actions'
@@ -130,19 +130,24 @@ function Earlier(props: { rows: ReadonlyArray<Standing> }) {
   )
 }
 
-/** Nothing in any store: whether that is for want of a release or a store. */
-function Nothing(props: { projectId: string; edits: boolean }) {
+/**
+ * Whether the app is known to be in no store, asked while nothing stands in
+ * one. Somebody who may not see the connections is not told there are none.
+ */
+function useUnconnected(projectId: () => string, empty: () => boolean) {
   const asked = useQuery(() =>
-    optional(
-      getProjectStoresOptions({
-        client: client(),
-        path: { project_id: props.projectId },
-      }),
+    when(
+      optional(
+        getProjectStoresOptions({
+          client: client(),
+          path: { project_id: projectId() },
+        }),
+      ),
+      empty(),
     ),
   )
-  /** Somebody who may not see the connections is not told there are none. */
-  const unconnected = () => {
-    const stores = answer(asked)
+  return () => {
+    const stores = empty() ? answer(asked) : undefined
     return (
       stores !== undefined &&
       !stores.app_store &&
@@ -150,8 +155,16 @@ function Nothing(props: { projectId: string; edits: boolean }) {
       stores.overrides.length === 0
     )
   }
+}
+
+/** Nothing in any store: whether that is for want of a release or a store. */
+function Nothing(props: {
+  projectId: string
+  edits: boolean
+  unconnected: boolean
+}) {
   return (
-    <Show when={unconnected()} fallback={<Empty title="No releases yet" />}>
+    <Show when={props.unconnected} fallback={<Empty title="No releases yet" />}>
       <Empty
         title="No store is connected"
         action={
@@ -183,6 +196,11 @@ export function AppReleases(props: { projectId: string; edits: boolean }) {
   const sorted = createMemo(() =>
     standings(listed.data?.releases ?? [], tracks.environments()),
   )
+  const empty = createMemo(
+    () =>
+      listed.isSuccess && sorted().play.length + sorted().appStore.length === 0,
+  )
+  const unconnected = useUnconnected(() => props.projectId, empty)
   const taken = createMemo(
     () =>
       new Set(
@@ -207,7 +225,13 @@ export function AppReleases(props: { projectId: string; edits: boolean }) {
     >
       <Show
         when={sorted().play.length + sorted().appStore.length > 0}
-        fallback={<Nothing projectId={props.projectId} edits={props.edits} />}
+        fallback={
+          <Nothing
+            projectId={props.projectId}
+            edits={props.edits}
+            unconnected={unconnected()}
+          />
+        }
       >
         <Store
           title="Google Play"
@@ -225,6 +249,7 @@ export function AppReleases(props: { projectId: string; edits: boolean }) {
       <AppPath
         projectId={props.projectId}
         edits={props.edits}
+        starts={!unconnected()}
         taken={taken()}
       />
       <Earlier rows={sorted().earlier} />

@@ -13,6 +13,7 @@ import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import {
   appOf,
+  historyReason,
   historyTitle,
   moveLine,
   nameOf,
@@ -200,7 +201,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
               <Row
                 face={who(entry().actor_email)}
                 title={historyTitle(entry())}
-                meta={[who(entry().actor_email), entry().reason]
+                meta={[who(entry().actor_email), historyReason(entry())]
                   .filter(Boolean)
                   .join(' · ')}
                 at={entry().at}

@@ -15,10 +15,11 @@ import {
   reaches,
   releaseDial,
   stateLabel,
+  storeLines,
   versionLabel,
 } from '../data/releases'
 import { session } from '../data/session'
-import { nowSeconds, since } from '../data/time'
+import { nowSeconds } from '../data/time'
 import { useEveryApp } from '../data/use-every-app'
 import { useLiveReleases, useMovingReleases } from '../data/use-releases'
 import {
@@ -31,6 +32,7 @@ import {
   When,
   type Column,
 } from '../kit'
+import { useVitals } from '../data/use-vitals'
 import { useStoreCheck } from './app-health'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
@@ -61,27 +63,39 @@ const named = (more?: (release: Release) => string): Column<Release> => ({
   ),
   sort: byApp,
 })
-const VERSION: Column<Release> = { title: 'Version', cell: versionLabel }
+const version = (more: (release: Release) => string): Column<Release> => ({
+  title: 'Version',
+  cell: (release) => (
+    <Lines tight={more(release)}>{versionLabel(release)}</Lines>
+  ),
+})
 const STORE: Column<Release> = {
   title: 'Store',
-  cell: placeOf,
+  cell: (release) => (
+    <Lines sub={storeLines(release).track}>{storeLines(release).store}</Lines>
+  ),
   sort: (a, b) => placeOf(a).localeCompare(placeOf(b)),
 }
 const STATE: Column<Release> = {
   title: 'State',
   keep: true,
   cell: (release) => (
-    <Lines
-      phone={{
-        under: [reaches(release) && percent(release.rollout_fraction)],
-      }}
-    >
+    <>
       <Badge
         is={releaseDial(release, nowSeconds())}
         text={stateLabel(release, nowSeconds())}
       />
-    </Lines>
+      <Show when={reaches(release)}> {percent(release.rollout_fraction)}</Show>
+    </>
   ),
+  sort: (a, b) =>
+    stateLabel(a).localeCompare(stateLabel(b)) ||
+    a.rollout_fraction - b.rollout_fraction,
+}
+/** Under "Live" only another state is worth a word. */
+const unlessLive = (release: Release) => {
+  const said = stateLabel(release, nowSeconds())
+  return said === 'Live' ? '' : said
 }
 
 const found = (release: Release) =>
@@ -115,15 +129,9 @@ function OnTheWay(props: { releases: Array<Release>; acts: Acts }) {
           menu={(release) => props.acts.menu(release)}
           columns={[
             named(next),
-            VERSION,
+            version(next),
             STORE,
             STATE,
-            {
-              title: 'Progress',
-              cell: (release) =>
-                reaches(release) ? percent(release.rollout_fraction) : '–',
-              sort: (a, b) => a.rollout_fraction - b.rollout_fraction,
-            },
             {
               title: 'Next step',
               grow: 1.6,
@@ -158,12 +166,13 @@ function Live(props: { releases: Array<Release>; unread: number }) {
           app={appOf}
           find={{ label: 'Search live releases', text: found }}
           columns={[
-            named((release) => since(release.updated_at)),
-            VERSION,
+            named(unlessLive),
+            version(unlessLive),
             STORE,
-            STATE,
+            { ...STATE, keep: false, spare: true },
             {
               title: 'Released',
+              keep: true,
               cell: (release) => <When at={release.updated_at} />,
               sort: (a, b) => b.updated_at - a.updated_at,
             },
@@ -206,7 +215,14 @@ export default function ReleasesScreen() {
       apps.data.projects.some(
         ({ current_user_role: role }) => role && manages(role),
       ))
-  const action = () => (manager() ? { ...check(), plain: true } : undefined)
+  const vitals = useVitals()
+  /** Without a store there is nothing to read. */
+  const inStores = () =>
+    all().length + out().length > 0 ||
+    unanswered(vitals) ||
+    (answer(vitals)?.apps.length ?? 0) > 0
+  const action = () =>
+    manager() && inStores() ? { ...check(), plain: true } : undefined
   return (
     <Page title="Releases" action={action()}>
       <Show

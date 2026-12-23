@@ -41,6 +41,8 @@ export function Lines(props: {
    * a word beside the first line, and the lines under it.
    */
   phone?: { beside?: string; under: ReadonlyArray<JSX.Element> }
+  /** What a column said that goes before the table is as small as a phone's. */
+  tight?: JSX.Element
   /** It speaks for the next column too, which stays empty. */
   across?: boolean
   /** There is no value; it says why. */
@@ -66,6 +68,9 @@ export function Lines(props: {
       </span>
       <Show when={sub.toArray().some(Boolean)}>
         <span class={['m', { hs: props.phone !== undefined }]}>{sub()}</span>
+      </Show>
+      <Show when={props.tight}>
+        <span class="m tight">{props.tight}</span>
       </Show>
       <For each={under()} keyed={false}>
         {(line) => <span class="m ns">{line()}</span>}

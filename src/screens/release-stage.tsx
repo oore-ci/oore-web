@@ -1,16 +1,15 @@
 // A release on its way, as Home and an app list it: where it stands, how far
 // it has come, what happens next, and what can be done about it.
 import type { Release } from '@oore/client/models'
-import { createMemo, Loading, Show } from 'solid-js'
+import { Loading, Show } from 'solid-js'
 import { links } from '../data/links'
 import {
-  cardNote,
   destination,
   reaches,
   releaseDial,
   standsSince,
   stateLabel,
-  stopsOf,
+  tileNote,
   versionLabel,
 } from '../data/releases'
 import { nowSeconds } from '../data/time'
@@ -23,9 +22,6 @@ export function ReleaseStage(props: {
   app?: boolean
   acts?: ReturnType<typeof useReleaseActs>
 }) {
-  // A draft has no share yet, so its steps are drawn in place of one.
-  const staged = () => reaches(props.release)
-  const stops = createMemo(() => stopsOf(props.release, nowSeconds()))
   const where = () => destination(props.release)
   const version = () => versionLabel(props.release)
   // While it opens up by itself, stopping it is what a hand is for.
@@ -63,12 +59,14 @@ export function ReleaseStage(props: {
         text: stateLabel(props.release, nowSeconds()),
       }}
       end={standsSince(props.release, nowSeconds())}
-      share={staged() ? props.release.rollout_fraction : undefined}
-      stops={staged() ? undefined : stops()}
-      note={cardNote(
+      share={
+        reaches(props.release) ? props.release.rollout_fraction : undefined
+      }
+      note={tileNote(
         props.release,
         nowSeconds(),
-        props.acts?.frozen(props.release),
+        props.acts?.frozen(props.release) ?? false,
+        props.acts?.opens(props.release) ?? false,
       )}
     >
       <Show when={lead()}>{(act) => <ActButton act={act()} />}</Show>

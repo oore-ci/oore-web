@@ -22,6 +22,10 @@ describe('a step of the path', () => {
     expect(
       stepLine({ ...beta, track: 'internal', approval_required: false }),
     ).toBe('Internal testing · stops at 2% crashes')
+    // A step that is called what its track is does not say so twice.
+    expect(stepLine({ ...beta, name: 'Open testing' })).toStartWith(
+      'Needs approval',
+    )
   })
 
   test('is written down as people type it', () => {

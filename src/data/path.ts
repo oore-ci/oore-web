@@ -152,8 +152,13 @@ export function stepLine(step: ProjectEnvironment): string {
   const steps = step.rollout_policy.steps ?? [1]
   const crashes = step.rollout_policy.crash_rate_threshold
   const edit = stepEdit(step)
-  return [
-    trackTitle(step),
+  const track = trackTitle(step)
+  const line = [
+    // A step that is named after its track does not name it twice.
+    track
+      .split(' · ')
+      .filter((part) => part !== step.name)
+      .join(' · '),
     step.approval_required && 'needs approval',
     isStaged(edit) &&
       steps.length > 1 &&
@@ -162,4 +167,5 @@ export function stepLine(step: ProjectEnvironment): string {
   ]
     .filter(Boolean)
     .join(' · ')
+  return `${line.slice(0, 1).toUpperCase()}${line.slice(1)}`
 }

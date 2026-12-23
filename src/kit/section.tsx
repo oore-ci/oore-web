@@ -123,6 +123,11 @@ export function Row(props: {
   href?: string
   /** What pressing the title does, where it leads nowhere: "Download". */
   press?: Act
+  /**
+   * It stands in a list of the same: its numbers and its buttons line up with
+   * the rows around it, and on a phone they share the line under its words.
+   */
+  lined?: boolean
   /** For sentences to read: the text wraps, and the meta sits under it. */
   wrap?: boolean
   /** How it stands, in a word on its colour, at the end of the row. */
@@ -168,6 +173,7 @@ export function Row(props: {
         'row',
         {
           wrap: props.wrap,
+          lined: props.lined,
           said: props.by !== undefined,
         },
       ]}
@@ -274,10 +280,16 @@ export function Runs(props: { children: JSX.Element }) {
 }
 
 /** The one line a page or section shows when it has nothing to list. */
-export function Empty(props: { title: string; action?: Act }) {
+export function Empty(props: {
+  /** Absent where the page's own title already says it. */
+  title?: string
+  action?: Act
+}) {
   return (
     <div class="empty">
-      <span>{props.title}</span>
+      <Show when={props.title}>
+        <span>{props.title}</span>
+      </Show>
       <Show when={props.action}>
         {(action) => <ActButton act={action()} />}
       </Show>
