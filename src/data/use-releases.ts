@@ -6,7 +6,7 @@ import type { ReleaseState } from '@oore/client/models'
 import { listReleases } from '@oore/client/operations'
 import { listReleasesOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { scoped } from './cache'
+import { scoped, spared } from './cache'
 import { client } from './client'
 import { inLanes } from './lanes'
 import { liveReleases } from './releases'
@@ -65,26 +65,26 @@ function question(state: string) {
   return { api, enabled, queryKey: [...queryKey, 'every'] }
 }
 
+/** Either may fail and leave the other standing: see `data/answer.ts`. */
 export function useMovingReleases() {
   return useQuery(() => {
     const state = MOVING.join(',')
     const { api, enabled, queryKey } = question(state)
-    return {
+    return spared({
       enabled,
       queryKey,
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        readReleases(api, state, Infinity, signal),
-    }
+      queryFn: ({ signal }) => readReleases(api, state, Infinity, signal),
+    })
   })
 }
 
 export function useLiveReleases() {
   return useQuery(() => {
     const { api, enabled, queryKey } = question('complete')
-    return {
+    return spared({
       enabled,
       queryKey,
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      queryFn: async ({ signal }) => {
         const { releases, unread } = await readReleases(
           api,
           'complete',
@@ -94,6 +94,6 @@ export function useLiveReleases() {
         // Only what is live is kept: most of the list is history.
         return { releases: liveReleases(releases), unread }
       },
-    }
+    })
   })
 }

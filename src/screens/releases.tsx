@@ -2,23 +2,33 @@
 // everyone has.
 import type { Release } from '@oore/client/models'
 import { createMemo, For, Show } from 'solid-js'
+import { answer, unanswered } from '../data/answer'
 import { links } from '../data/links'
 import {
   appOf,
-  isStaged,
   isStopped,
   movingReleases,
   nextStep,
   percent,
   placeOf,
+  reaches,
   releaseDial,
   stateLabel,
   versionLabel,
 } from '../data/releases'
-import { nowSeconds } from '../data/time'
+import { nowSeconds, since } from '../data/time'
 import { useEveryApp } from '../data/use-every-app'
 import { useLiveReleases, useMovingReleases } from '../data/use-releases'
-import { Badge, Empty, Page, Section, Table, When, type Column } from '../kit'
+import {
+  Badge,
+  Empty,
+  Lines,
+  Page,
+  Section,
+  Table,
+  When,
+  type Column,
+} from '../kit'
 import { useStoreCheck } from './app-health'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
@@ -31,12 +41,25 @@ type Acts = ReturnType<typeof useReleaseActs>
 const app = (release: Release) => release.project_name ?? 'App'
 const byApp = (a: Release, b: Release) => app(a).localeCompare(app(b))
 
-const APP: Column<Release> = { title: 'App', grow: 1.3, cell: app, sort: byApp }
-const VERSION: Column<Release> = {
-  title: 'Version',
-  keep: true,
-  cell: versionLabel,
-}
+/** On a phone the name says what the columns that went would have. */
+const named = (more?: (release: Release) => string): Column<Release> => ({
+  title: 'App',
+  grow: 2,
+  cell: (release) => (
+    <Lines
+      phone={{
+        under: [
+          `${release.version_name ?? versionLabel(release)} · ${placeOf(release)}`,
+          more?.(release),
+        ],
+      }}
+    >
+      {app(release)}
+    </Lines>
+  ),
+  sort: byApp,
+})
+const VERSION: Column<Release> = { title: 'Version', cell: versionLabel }
 const STORE: Column<Release> = {
   title: 'Store',
   cell: placeOf,
@@ -46,10 +69,16 @@ const STATE: Column<Release> = {
   title: 'State',
   keep: true,
   cell: (release) => (
-    <Badge
-      is={releaseDial(release, nowSeconds())}
-      text={stateLabel(release, nowSeconds())}
-    />
+    <Lines
+      phone={{
+        under: [reaches(release) && percent(release.rollout_fraction)],
+      }}
+    >
+      <Badge
+        is={releaseDial(release, nowSeconds())}
+        text={stateLabel(release, nowSeconds())}
+      />
+    </Lines>
   ),
 }
 
@@ -69,6 +98,8 @@ function Tiles(props: { title: string; releases: Array<Release>; acts: Acts }) {
 }
 
 function OnTheWay(props: { releases: Array<Release>; acts: Acts }) {
+  const next = (release: Release) =>
+    nextStep(release, nowSeconds(), props.acts.frozen(release))
   return (
     <Show when={props.releases.length > 0}>
       <Section title="On the way" count={props.releases.length} bare>
@@ -81,21 +112,20 @@ function OnTheWay(props: { releases: Array<Release>; acts: Acts }) {
           find={{ label: 'Search releases', text: found }}
           menu={(release) => props.acts.menu(release)}
           columns={[
-            APP,
+            named(next),
             VERSION,
             STORE,
             STATE,
             {
               title: 'Progress',
               cell: (release) =>
-                isStaged(release) ? percent(release.rollout_fraction) : '–',
+                reaches(release) ? percent(release.rollout_fraction) : '–',
               sort: (a, b) => a.rollout_fraction - b.rollout_fraction,
             },
             {
               title: 'Next step',
               grow: 1.6,
-              cell: (release) =>
-                nextStep(release, nowSeconds(), props.acts.frozen(release)),
+              cell: next,
             },
           ]}
         />
@@ -126,7 +156,7 @@ function Live(props: { releases: Array<Release>; unread: number }) {
           app={appOf}
           find={{ label: 'Search live releases', text: found }}
           columns={[
-            APP,
+            named((release) => since(release.updated_at)),
             VERSION,
             STORE,
             STATE,
@@ -160,15 +190,11 @@ export default function ReleasesScreen() {
   const many = createMemo<boolean>(
     (was) => was ?? (!apps.isLoadingError && apps.data.total > FEW_APPS),
   )
-  const all = createMemo(() =>
-    moving.isLoadingError ? [] : movingReleases(moving.data?.releases ?? []),
-  )
+  const all = createMemo(() => movingReleases(answer(moving)?.releases ?? []))
   const stopped = createMemo(() => all().filter(isStopped))
   const going = createMemo(() => all().filter((each) => !isStopped(each)))
-  const out = createMemo(() =>
-    live.isLoadingError ? [] : (live.data?.releases ?? []),
-  )
-  const failed = () => moving.isLoadingError || live.isLoadingError
+  const out = createMemo(() => answer(live)?.releases ?? [])
+  const failed = () => unanswered(moving) || unanswered(live)
   const acts = useReleaseActs()
   const check = useStoreCheck(() => undefined)
   return (
@@ -177,7 +203,7 @@ export default function ReleasesScreen() {
         when={failed() || all().length + out().length > 0}
         fallback={<Empty title="No releases yet" />}
       >
-        <Show when={moving.isLoadingError}>
+        <Show when={unanswered(moving)}>
           <Unread
             title="Releases on the way did not load"
             onRetry={() => void moving.refetch()}
@@ -190,13 +216,13 @@ export default function ReleasesScreen() {
         >
           <OnTheWay releases={going()} acts={acts} />
         </Show>
-        <Show when={live.isLoadingError}>
+        <Show when={unanswered(live)}>
           <Unread
             title="Live releases did not load"
             onRetry={() => void live.refetch()}
           />
         </Show>
-        <Live releases={out()} unread={live.data?.unread ?? 0} />
+        <Live releases={out()} unread={answer(live)?.unread ?? 0} />
       </Show>
       <acts.Sheet />
     </Page>

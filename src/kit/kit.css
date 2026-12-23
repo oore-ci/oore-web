@@ -1361,6 +1361,7 @@
   }
   .track li {
     display: grid;
+    align-content: start;
     min-width: 0;
     color: var(--mute);
     font-size: 12px;
@@ -1791,6 +1792,7 @@
   .tbl .act {
     display: flex;
     justify-content: flex-end;
+    min-height: 32px;
   }
   .tbl .act .btn {
     flex: none;
@@ -3020,7 +3022,7 @@
     /* A drawing, or more than one button, goes under the title. */
     .row:not(.set) {
       flex-wrap: wrap;
-      gap: 4px 12px;
+      gap: 8px 12px;
     }
     .row:not(.set) > .cell {
       flex: 1 1 0;
@@ -3035,7 +3037,6 @@
       flex-wrap: wrap;
       justify-content: flex-start;
       max-width: none;
-      padding-top: 4px;
     }
     .row:has(> .lead):not(.set)
       > :is(
