@@ -21,16 +21,11 @@ import { since } from '../data/time'
 import { Badge, Lines, Mono, Table, type Column, type Finder } from '../kit'
 
 function Status(props: { build: Build }) {
-  const held = () => listState(props.build)
-  const note = () => statusNote(props.build)
   return (
-    <Lines
-      sub={note()}
-      phone={{ under: [note(), since(props.build.created_at)] }}
-    >
+    <Lines phone={{ under: [since(props.build.created_at)] }}>
       <Badge
-        is={note() && held() !== 'skip' ? 'wait' : held()}
-        text={statusWord(props.build)}
+        is={listState(props.build)}
+        text={statusNote(props.build) ?? statusWord(props.build)}
       />
     </Lines>
   )
