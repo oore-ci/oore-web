@@ -17,13 +17,15 @@ export function ranFor(build: Build): number | undefined {
     : undefined
 }
 
-/** Same pipeline, same workflow, and both real or both rehearsed. */
+/** Same pipeline and workflow, both real or both rehearsed, both whole. */
 function alike(build: Build, other: Build): boolean {
   return (
     other.status === 'succeeded' &&
     other.pipeline_id === build.pipeline_id &&
     (other.workflow ?? '') === (build.workflow ?? '') &&
-    (other.rehearsal ?? false) === (build.rehearsal ?? false)
+    (other.rehearsal ?? false) === (build.rehearsal ?? false) &&
+    // A build that only repeats an upload is done in a minute.
+    (other.retry_steps?.length ?? 0) === (build.retry_steps?.length ?? 0)
   )
 }
 
@@ -47,7 +49,7 @@ export function typicalRun(
 export interface Pace {
   /** "about 4m left", or "over its usual 8m". */
   text: string
-  /** The same for the browser's tab: "4m left". */
+  /** The same for the browser's tab: "4m left", "2m over". */
   short: string
 }
 
@@ -60,8 +62,10 @@ export function pace(
   if (!build.started_at || !isGoing(build) || !typical) return undefined
   const ran = Math.max(0, nowSeconds - build.started_at)
   if (ran >= typical) {
-    const over = `over its usual ${span(typical)}`
-    return { text: over, short: over }
+    return {
+      text: `over its usual ${span(typical)}`,
+      short: `${span(Math.max(5, ran - typical))} over`,
+    }
   }
   const short = `${span(Math.max(5, typical - ran))} left`
   return { text: `about ${short}`, short }

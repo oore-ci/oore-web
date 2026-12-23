@@ -60,6 +60,8 @@ export function useNeighbours(build: () => Build) {
   )
   return {
     earlier,
+    /** The same for what is only worth saying once they are known. */
+    known: () => answer(before)?.builds ?? [],
     next: () => (after.isSuccess ? answer(after)?.builds[0] : undefined),
   }
 }

@@ -3,12 +3,15 @@ import { test } from 'bun:test'
 
 import {
   failureLine,
-  leadCause,
+  leadLine,
   leadStep,
   logLines,
   logText,
+  quotedLine,
   readLog,
+  silentCause,
   stepTitle,
+  testLine,
   timeline,
 } from './steps'
 
@@ -174,14 +177,14 @@ test('a build leads with the log that says why, even of a silent step', () => {
   const { steps } = readLog(output, [])
   assert.equal(leadStep(steps)?.name, 'build-1')
   assert.equal(
-    leadCause(steps.slice(0, 1), undefined),
+    leadLine(steps, undefined)?.text,
     'lib/a.dart:4:2: Error: No such method',
   )
   assert.equal(
-    leadCause(steps, undefined),
+    silentCause(steps),
     'Upload to Google Play stopped and wrote nothing',
   )
-  assert.equal(leadCause(steps, 'The key expired'), 'The key expired')
+  assert.equal(silentCause(steps.slice(0, 1)), undefined)
   assert.equal(leadStep([]), undefined)
 })
 
@@ -200,4 +203,88 @@ test('steps that have not begun follow, for as long as they usually take', () =>
       ['artifacts', 'wait', 64_000, 5000],
     ],
   )
+})
+
+const flutterTest = readLog(
+  lines(
+    marker('start', 'test'),
+    '$ flutter test',
+    '00:05 +38 -1: test/a_test.dart: Card expires [E]',
+    '  Expected: declined',
+    '    Actual: pending',
+    '00:09 +41 -2: test/b_test.dart: Retries [E]',
+    '  TimeoutException after 0:00:05.000000: Future not completed',
+    '00:11 +44 -2: Some tests failed.',
+    'Build failed: flutter test exited with code 1',
+    marker('end', 'test', { status: 'failed' }),
+  ),
+  [],
+).steps
+
+test('a failed test is marked with what it said, and "failed" is not', () => {
+  assert.deepEqual(
+    logLines(flutterTest[0]).map((line) => line.kind),
+    ['cmd', 'err', 'err', 'err', 'err', 'err', undefined, undefined],
+  )
+  assert.deepEqual(testLine(flutterTest, { name: 'Retries', step: 'other' }), {
+    step: 'test',
+    line: 5,
+  })
+  assert.equal(
+    testLine(flutterTest, { name: 'Unknown', step: 'test' }),
+    undefined,
+  )
+})
+
+test('"Build failed" is marked when nothing says more', () => {
+  const [step] = readLog(
+    lines(
+      marker('start', 'b'),
+      'Building',
+      'Build failed: exited with code 1',
+      marker('end', 'b', { status: 'failed' }),
+    ),
+    [],
+  ).steps
+  assert.deepEqual(
+    logLines(step).map((line) => line.kind),
+    [undefined, 'err'],
+  )
+})
+
+test('the log opens on the line the daemon found, or on a better one', () => {
+  const { steps } = readLog(
+    lines(
+      marker('start', 'b'),
+      'e: Slots.kt:42 Unresolved reference',
+      'e: Slots.kt:57 Type mismatch',
+      'No space left on device',
+      "Execution failed for task ':app:compile'.",
+      marker('end', 'b', { status: 'failed' }),
+    ),
+    [],
+  )
+  // Its first of two, which follow each other.
+  assert.equal(leadLine(steps, undefined)?.line, 1)
+  assert.deepEqual(
+    leadLine(steps, { line: 'No space left on device', sequence: 3 }),
+    { step: 'b', line: 3, text: 'No space left on device' },
+  )
+  assert.equal(
+    leadLine(steps, {
+      line: "Execution failed for task ':app:compile'.",
+      sequence: 4,
+    })?.line,
+    1,
+  )
+  assert.equal(leadLine(steps, { line: 'Gone', sequence: 99 })?.line, 1)
+  assert.deepEqual(quotedLine(steps, '  e: Slots.kt:57 Type…'), {
+    step: 'b',
+    line: 2,
+  })
+  assert.equal(quotedLine(steps, ' '), undefined)
+})
+
+test('a progress bar leaves only what it wrote last', () => {
+  assert.equal(logText(lines('10%\r50%\r100%', 'done\r')), '100%\ndone')
 })

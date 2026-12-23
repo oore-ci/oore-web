@@ -11,10 +11,17 @@ import { clockTime, span } from './time'
 const SECOND = 1000
 /** Less than this left is said as "Almost done". */
 const SOON = 30
+/** A line that is full says that it is done, and this one is not. */
+const MOST = 0.95
+/** Seconds too few to be counted. */
+const FEW = 5
+const ALMOST = 'Almost done'
 
 export interface Left {
-  /** 0 to 1. Absent while nobody knows how long such a build takes. */
+  /** 0 to 1, never full. Absent while nobody knows how long it takes. */
   share: number | undefined
+  /** It runs longer than such a build usually does. */
+  over?: boolean
   /** "5m left", or how long it has run. */
   big: string
   /** "about 14:37". */
@@ -28,19 +35,24 @@ export function timeLeft(
   now: number,
 ): Left {
   const ran = Math.max(0, now - startedAt)
-  if (!typical) return { share: undefined, big: span(ran), small: 'so far' }
+  if (!typical) {
+    return ran < FEW
+      ? { share: undefined, big: 'Just started', small: undefined }
+      : { share: undefined, big: span(ran), small: 'so far' }
+  }
   const left = typical - ran
-  if (left <= 0) {
+  if (left <= -FEW) {
     return {
-      share: 1,
+      share: MOST,
+      over: true,
       big: `${span(-left)} over`,
       small: `usually ${span(typical)}`,
     }
   }
   return {
-    share: ran / typical,
-    big: left < SOON ? 'Almost done' : `${span(left)} left`,
-    small: `about ${clockTime(now + left)}`,
+    share: Math.min(MOST, ran / typical),
+    big: left < SOON ? ALMOST : `${span(left)} left`,
+    small: `about ${clockTime(now + Math.max(0, left))}`,
   }
 }
 
@@ -48,7 +60,46 @@ export function timeLeft(
 export const hasBegun = (build: Build): boolean =>
   build.started_at != null && isGoing(build)
 
-const lower = (text: string) => `${text[0].toLowerCase()}${text.slice(1)}`
+/** Where a running build is: its step, and which one of how many that is. */
+export interface AtStep {
+  title: string
+  number: number
+  /** Known once builds like it have shown how many there usually are. */
+  of: number | undefined
+}
+
+/** The step that runs, among the steps drawn for the build. */
+export function atStep(
+  drawn: ReadonlyArray<{ title: string; state: StateName }>,
+  usual: ReadonlyArray<unknown>,
+): AtStep | undefined {
+  const index = drawn.findIndex((step) => step.state === 'run')
+  const step = drawn[index]
+  return (
+    step && {
+      title: step.title,
+      number: index + 1,
+      of: usual.length > 0 ? drawn.length : undefined,
+    }
+  )
+}
+
+/** "Build, step 5 of 7". */
+function stepLine(at: AtStep | undefined): string {
+  if (!at) return 'Building'
+  return at.of === undefined
+    ? `${at.title}, step ${at.number}`
+    : `${at.title}, step ${at.number} of ${at.of}`
+}
+
+/** "About 5m left, ready at 16:45", or "2m over, usually 8m". */
+function leftLine(left: Left, typical: number | undefined, end: number) {
+  if (!typical) return [left.big, left.small].filter(Boolean).join(' ')
+  if (left.over) return `${left.big}, ${left.small}`
+  return left.big === ALMOST
+    ? left.big
+    : `About ${left.big}, ready at ${clockTime(end)}`
+}
 
 export interface Told {
   state: StateName
@@ -61,9 +112,12 @@ export interface Told {
   took: string | undefined
 }
 
+/** A flag such as "--release" is never split over two lines. */
+const flagged = (text: string) => text.replaceAll('-', '-\u2060')
+
 /**
  * How one build stands, for the top of its page. `said` is its verdict in
- * words, and `cause` what explains it.
+ * words, `cause` what explains it, and `at` the step a running one is in.
  */
 export function stands(
   build: Build,
@@ -71,16 +125,17 @@ export function stands(
   typical: number | undefined,
   cause: string | undefined,
   now: number,
+  at?: AtStep,
 ): Told {
   const usually = typical ? `usually ${span(typical)}` : undefined
   if (hasBegun(build)) {
-    const left = timeLeft(build.started_at ?? now, typical, now)
-    const known = left.share !== undefined && left.share < 1
+    const from = build.started_at ?? now
+    const left = timeLeft(from, typical, now)
     return {
       state: 'run',
       share: left.share,
-      title: known ? `Building, ${lower(left.big)}` : 'Building',
-      why: known ? `Ready ${left.small}` : undefined,
+      title: flagged(stepLine(at)),
+      why: leftLine(left, typical, from + (typical ?? 0)),
       took: [`${span(now - (build.started_at ?? now))} so far`, usually]
         .filter(Boolean)
         .join(', '),
@@ -111,8 +166,7 @@ export function stands(
     title:
       build.status === 'succeeded' && lasted !== undefined
         ? `Passed in ${span(lasted)}`
-        : // A flag such as "--release" is never split over two lines.
-          said.text.replaceAll('-', '-\u2060'),
+        : flagged(said.text),
     why: cause,
     took: ranTo || undefined,
   }

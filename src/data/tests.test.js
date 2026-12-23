@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { failedTests, testsLine, unlisted } from './tests.ts'
+import { failedTests, saidLines, testsLine, unlisted } from './tests.ts'
 
 const run = (number, status) => ({
   build_id: `b${number}`,
@@ -31,16 +31,16 @@ test('the page line counts what passed, or what failed of all', () => {
   })
 })
 
-test('a failure says its message on one line', () => {
+test('a failure keeps the lines of its message', () => {
   const [row] = failedTests({ failures: [failure()] })
-  assert.equal(row.said, 'Expected: <42> Actual: <41>')
+  assert.equal(row.said, 'Expected: <42>\n  Actual: <41>')
   assert.equal(row.file, 'test/cart_test.dart')
   assert.equal(row.aside, undefined)
 })
 
 test('a test that ran before says how often it fails', () => {
   const history = [run(1, 'failed'), run(2, 'passed'), run(3, 'failed')]
-  const [plain, flaky, once] = failedTests({
+  const [plain, once, flaky] = failedTests({
     failures: [
       failure({ history }),
       failure({ name: 'Other', history, flaky: true }),
@@ -83,4 +83,28 @@ test('failures the daemon did not keep are counted', () => {
     undefined,
   )
   assert.equal(unlisted(undefined), undefined)
+})
+
+test('the failure to read first is new, then rare, then as it came', () => {
+  const often = [run(1, 'failed'), run(2, 'failed'), run(3, 'failed')]
+  const rows = failedTests({
+    failures: [
+      failure({ name: 'flaky', flaky: true }),
+      failure({ name: 'often', history: often }),
+      failure({ name: 'new', history: often.slice(2) }),
+      failure({ name: 'new too', history: often.slice(2) }),
+    ],
+  })
+  assert.deepEqual(
+    rows.map((row) => row.name),
+    ['new', 'new too', 'often', 'flaky'],
+  )
+})
+
+test('an enum in a message is said once', () => {
+  assert.deepEqual(
+    saidLines('Expected: Status:<Status.done>\n\n  Actual: Other:<41>\n'),
+    ['Expected: Status.done', '  Actual: Other:<41>'],
+  )
+  assert.deepEqual(saidLines(null), [])
 })

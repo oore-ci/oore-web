@@ -27,8 +27,9 @@ export function buildState(status: BuildStatus): StateName {
       return 'wait'
     case 'failed':
     case 'timed_out':
-    case 'expired':
       return 'bad'
+    // Its files were cleaned up. How it had ended is not known any more.
+    case 'expired':
     case 'canceled':
       return 'skip'
   }
@@ -206,12 +207,12 @@ function canceledAs(build: Build): string {
     : 'Canceled'
 }
 
-/** "Ran longer than 30m 00s", for a build its pipeline's limit stopped. */
+/** "Ran longer than 30m", for a build its pipeline's limit stopped. */
 export function ranOver(build: Build): string | undefined {
   if (build.status !== 'timed_out') return undefined
   const limit = Number(build.config_snapshot.timeout_secs)
   return limit > 0
-    ? `Ran longer than ${took(limit * SECOND)}`
+    ? `Ran longer than ${took(limit * SECOND).replace(/ 00s$/, '')}`
     : 'Ran longer than its pipeline allows'
 }
 
@@ -277,7 +278,7 @@ export function outcome(build: Build, nowSeconds: number): Outcome {
         rest: `${canceledAs(build)} · ${when}`,
       }
     default:
-      return { bad: 'Expired', rest: when }
+      return { bad: undefined, rest: `Expired · ${when}` }
   }
 }
 

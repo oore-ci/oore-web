@@ -43,7 +43,7 @@ test('a build says how long it has left, never that it is done', () => {
   expect(pace(running, 100.1, NOW)?.short).toBe('5s left')
   expect(pace(running, 60, NOW)).toEqual({
     text: 'over its usual 1m',
-    short: 'over its usual 1m',
+    short: '40s over',
   })
   expect(pace(running, undefined, NOW)).toBeUndefined()
   expect(pace(build({}), 400, NOW)).toBeUndefined()

@@ -95,8 +95,10 @@ function follow(api: OoreClient, buildId: string, to: Following): () => void {
   }
   const batch = createLogFrameBatcher(add)
 
-  // What exists already is read while the stream connects.
+  // What exists already is read while the stream connects, and it is asked
+  // for again until the first line streams: giving up on one takes a while.
   void ask()
+  timer = setInterval(() => void ask(), POLL_MS)
   void (async () => {
     try {
       for await (const event of streamBuildLogEvents({
