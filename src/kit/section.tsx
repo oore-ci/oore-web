@@ -8,6 +8,7 @@ import { Cover, type App } from './cover'
 import { Icon } from './icon'
 import { Badge, State, type StateName } from './state'
 import { Face } from './face'
+import { When } from './when'
 
 export function Section(props: {
   /** Absent where the page's own title already says it. */
@@ -124,6 +125,8 @@ export function Row(props: {
   end?: { text: string; bad?: boolean }
   /** How long ago, always last before a button. */
   when?: string
+  /** The same, in seconds since the epoch: hovering gives the exact time. */
+  at?: number
   children?: JSX.Element
 }) {
   const led = () =>
@@ -237,6 +240,13 @@ export function Row(props: {
         </Show>
         <Show when={props.when}>
           <span class="when">{props.when}</span>
+        </Show>
+        <Show when={props.at}>
+          {(at) => (
+            <span class="when">
+              <When at={at()} />
+            </span>
+          )}
         </Show>
       </div>
       <div class="x">{props.children}</div>

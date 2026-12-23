@@ -4,6 +4,7 @@ import type { AuditLogEntry } from '@oore/client/models'
 import * as v from 'valibot'
 import type { Mark } from '../kit'
 import { fileSize as formatFileSize } from './files'
+import { dateName } from './time'
 
 /** One piece of an audit sentence. `strong` marks a name. */
 export interface AuditPart {
@@ -73,7 +74,7 @@ const ROLES = new Map([
   ['owner', 'Owner'],
   ['admin', 'Admin'],
   ['developer', 'Developer'],
-  ['qa_viewer', 'QA Viewer'],
+  ['qa_viewer', 'Tester'],
   ['maintainer', 'Maintainer'],
   ['viewer', 'Viewer'],
 ])
@@ -145,7 +146,7 @@ const amountWith = (d: Details, k: string, noun: string, verb: string) => {
 const expires = (d: Details) => {
   const at = count(d, 'expires_at')
   if (at == null) return false
-  return `Expires ${new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
+  return `Expires ${dateName(at)}`
 }
 const percent = (d: Details, k: string) => {
   const n = count(d, k)
@@ -666,12 +667,6 @@ export function auditMarks(
 export const auditSentence = (
   d: Pick<AuditDescription, 'actor' | 'say'>,
 ): string => `${d.actor} ${d.say.map((p) => p.text).join('')}`
-
-export const auditTime = (epochSecs: number): string =>
-  new Date(epochSecs * 1000).toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 
 export function activityLine(
   activity: { actors: number; problems: number; total: number } | undefined,

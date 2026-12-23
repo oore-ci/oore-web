@@ -69,7 +69,7 @@ describe('describeAuditEntry', () => {
       }),
     )
     expect(sentence(description)).toBe(
-      'Alex Chen changed Taylor Ruiz from QA Viewer to Developer',
+      'Alex Chen changed Taylor Ruiz from Tester to Developer',
     )
   })
 

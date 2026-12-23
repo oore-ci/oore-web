@@ -42,6 +42,7 @@ const PARTS = [
 // Qr: a tester on a computer gets the install page onto a phone.
 // Lines: two lines in one cell of a table.
 // Values: the details beside a build's summary.
+// When: how long ago, with the exact time and zone on hover.
 // Shot: the screenshot a tester sent with a note.
 const VALUES = [
   'Bad',
@@ -55,6 +56,7 @@ const VALUES = [
   'Shot',
   'Turn',
   'Values',
+  'When',
 ]
 const HELPERS = ['Pending', 'coverLook', 'scaleTop', 'took']
 

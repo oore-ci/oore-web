@@ -40,4 +40,5 @@ export {
 } from './values'
 export { Icon } from './icon'
 export { useUnsaved, type Unsaved } from './unsaved'
+export { When } from './when'
 export { Views } from './views'

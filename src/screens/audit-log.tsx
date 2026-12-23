@@ -14,11 +14,11 @@ import {
   auditDayLabel,
   auditDayLine,
   auditMarks,
-  auditTime,
   groupAuditEntries,
 } from '../data/audit-log'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
+import { clockTime } from '../data/time'
 import { userName } from '../data/users'
 import { Empty, Group, Page, Section, Strip, Tabs, type Mark } from '../kit'
 import { AuditEntry } from './audit-entry'
@@ -93,7 +93,7 @@ function AuditList(props: {
                 {(row) => (
                   <AuditEntry
                     row={row()}
-                    tag={auditTime(row().entry.created_at)}
+                    tag={clockTime(row().entry.created_at)}
                   />
                 )}
               </For>

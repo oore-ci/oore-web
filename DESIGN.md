@@ -125,6 +125,12 @@ people to learn the product again has to be worth more than that.
   by itself, a page that is `unsaved`, or `useUnsaved` in a tab; leaving the
   tab asks as well.
 - What an action did is one line at the foot of the window. It names the thing.
+- One word for one thing: a build has `Succeeded`, a test `passed`, a store is
+  asked by `Check now`, a form is kept by `Save`, what builds is a `Runner`,
+  the lowest role is `Tester`.
+- A time is written by `data/time.ts` and shown by `When` or a row's `at`: how
+  long ago for a month, then its date, with a year where it is not this one.
+  It is on the 24 hour clock, and hovering gives the exact time and its zone.
 - A store release is red when it is stopped or refused, amber when a person
   holds it, green when it is live (`kit/track.tsx`).
 

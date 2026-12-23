@@ -55,42 +55,65 @@ export function span(seconds: number): string {
   return `${Math.floor(total / DAY)}d`
 }
 
-const hours = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
-const date = new Intl.DateTimeFormat(undefined, {
-  day: 'numeric',
-  month: 'short',
-})
+const format = (options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(undefined, options)
+const hours = format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const weekday = format({ weekday: 'short' })
+const DATE = { day: 'numeric', month: 'short' } as const
 
-/** "14:05", in the reader's own time zone. */
+/** How a day is written, with its year where that is not the reader's own. */
+function dater(options: Intl.DateTimeFormatOptions) {
+  const near = format(options)
+  const far = format({ ...options, year: 'numeric' })
+  return (then: Date, at: Date) =>
+    (then.getFullYear() === at.getFullYear() ? near : far).format(then)
+}
+const date = dater(DATE)
+const longDate = dater({ ...DATE, weekday: 'short' })
+
+/** "14:05", in the reader's own time zone. The one way Oore writes a time. */
 export function clockTime(epochSeconds: number): string {
   return hours.format(epochSeconds * 1000)
 }
 
-/** "14:05" today, "Mon 14:05" this week, "12 Dec" before that. */
+/**
+ * "14:05" today, "Mon 14:05" this week, "12 Dec" before that and
+ * "12 Dec 2025" in another year.
+ */
 export function moment(epochSeconds: number, atSeconds: number): string {
   const then = new Date(epochSeconds * 1000)
-  if (then.toDateString() === new Date(atSeconds * 1000).toDateString()) {
-    return hours.format(then)
-  }
+  const at = new Date(atSeconds * 1000)
+  if (then.toDateString() === at.toDateString()) return hours.format(then)
   return Math.abs(atSeconds - epochSeconds) < 6 * DAY
     ? `${weekday.format(then)} ${hours.format(then)}`
-    : date.format(then)
+    : date(then, at)
 }
 
-const longDate = new Intl.DateTimeFormat(undefined, {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-})
+/** "12 Dec", or "12 Dec 2025" in another year. */
+export function dateName(epochSeconds: number): string {
+  return date(new Date(epochSeconds * 1000), new Date())
+}
 
 /** "Mon 21 Dec", in the reader's own time zone. */
 export function dayName(epochSeconds: number): string {
-  return longDate.format(epochSeconds * 1000)
+  return longDate(new Date(epochSeconds * 1000), new Date())
+}
+
+let whole: Intl.DateTimeFormat | undefined
+
+/** "Mon, 21 Dec 2026, 14:05:09 GMT+1": what a short time stands for. */
+export function exactly(epochSeconds: number): string {
+  whole ??= format({
+    ...DATE,
+    weekday: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+    timeZoneName: 'short',
+  })
+  return whole.format(epochSeconds * 1000)
 }
 
 /** "Today", "Yesterday", "Mon 21 Dec": the day a list is split by. */
@@ -104,11 +127,11 @@ export function dayTitle(epochSeconds: number, atSeconds: number): string {
 }
 
 /**
- * When something `seconds` back was: "just now", "5m ago", or "14:05" for
- * a reader who asked for clock times.
+ * When something `seconds` back was: "just now", "5m ago", its date once a
+ * month has passed, or "14:05" for a reader who asked for clock times.
  */
 export function ago(seconds: number): string {
-  if (look().times === 'clock') {
+  if (look().times === 'clock' || seconds >= 30 * DAY) {
     const at = nowSeconds()
     return moment(at - seconds, at)
   }
