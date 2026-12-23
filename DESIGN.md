@@ -97,8 +97,11 @@ people to learn the product again has to be worth more than that.
 - A thing on its own is a `Page` with a badge beside its facts.
 - A failed thing leads with why, in a `Callout`. A moving thing leads with how long is left.
 - A second line is a phrase with commas: "#147 Android Release, 5m left".
-- Forms are a `Sheet` of `Field`s. A destructive action asks through
-  `Confirm`, which says what will be lost.
+- Forms are a `Sheet` of `Field`s. The cursor starts in the first one. A
+  destructive action asks through `Confirm`, which says what will be lost; its
+  button is red (`danger`) where that cannot be taken back.
+- A `select` or `checks` field with more than 12 options is a box to type in,
+  by itself. An option that is an `app` wears its icon there.
 - A warning that must be read before acting is the page's amber state line.
 - Sentences live in `src/data`, next to the rule that decides when they show,
   so they can be tested. A screen holds labels.
@@ -109,9 +112,11 @@ people to learn the product again has to be worth more than that.
 - People are named, never shown by email, wherever the names may be read
   (`src/data/people.ts`). Who may not do a thing does not see its button, and
   a page that is not for a role says so in one line (`shell/failed.tsx`).
-- A form refuses beside the field that is wrong, and keeps what was typed. It
-  asks before it throws that away. On a page that is `unsaved`, or
-  `useUnsaved` in a tab; leaving the tab asks as well.
+- A form refuses beside the field that is wrong and puts the cursor there: a
+  rule in `src/data` returns the field and the words, and `sheet.stopped` shows
+  them. It keeps what was typed, and asks before it throws that away: a `Sheet`
+  by itself, a page that is `unsaved`, or `useUnsaved` in a tab; leaving the
+  tab asks as well.
 - What an action did is one line at the foot of the window. It names the thing.
 - A store release is red when it is stopped or refused, amber when a person
   holds it, green when it is live (`kit/track.tsx`).

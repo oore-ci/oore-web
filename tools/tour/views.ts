@@ -73,6 +73,16 @@ export const VIEWS: Array<View> = [
     shows: '[role=dialog]',
   },
   {
+    name: 'Builds, one of 300 apps',
+    note: 'Typing narrows the apps, each with its icon',
+    path: '/builds?demoScenario=portfolio',
+    act: async (page) => {
+      await click('Filters')(page)
+      await page.getByRole('combobox', { name: 'App', exact: true }).fill('ti')
+    },
+    shows: '[role=option]',
+  },
+  {
     name: 'Releases',
     note: 'Every rollout and review across apps, what is stopped first',
     path: '/releases',
