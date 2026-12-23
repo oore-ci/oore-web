@@ -1,6 +1,7 @@
 // A build as a tester opens it: what is new in it, and its apps, ready to
 // put on the phone in hand.
 import type {
+  Artifact,
   BuildDetailResponse,
   DeviceRegistration,
 } from '@oore/client/models'
@@ -14,6 +15,7 @@ import { client } from '../data/client'
 import { fileSize } from '../data/files'
 import { thisAppleDevice, thisDevice } from '../data/installs'
 import { links } from '../data/links'
+import { afterInstall } from '../data/phone-code'
 import {
   appRows,
   EMBEDDED_BROWSER,
@@ -35,12 +37,12 @@ import {
   Mono,
   Page,
   Prose,
-  Qr,
   Row,
   Section,
   type Fact,
 } from '../kit'
 import { TesterNotes, useNoteSheet } from './build-notes'
+import { PhoneCode } from './phone-code'
 import { useActionRunner, useArtifactOpen } from './screen-helpers'
 
 /** Follows a registration that was started, and says where it stands. */
@@ -102,6 +104,11 @@ function ThisDevice(props: { pipelineId: string }) {
 
 export function TesterBuild(props: { detail: BuildDetailResponse }) {
   const { openingId, open } = useArtifactOpen()
+  /** The file the phone was handed, whose row says what comes next. */
+  const [asked, setAsked] = createSignal<string>()
+  const press = async (file: Artifact, how: 'install' | 'download') => {
+    if ((await open(file, how)) && how === 'install') setAsked(file.id)
+  }
   const build = () => props.detail.build
   const device = thisDevice()
   const going = createMemo(() => isGoing(build()))
@@ -113,6 +120,8 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
       }),
     ),
   )
+  /** Spared, so a request that failed answers nothing at all. */
+  const missing = () => listed.isSuccess && listed.data === null
   const notes = useNoteSheet(build)
   const written = useReleaseNotes(
     () => build().project_id,
@@ -152,18 +161,25 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
       facts={facts()}
       action={{ ...notes.act(), plain: true }}
     >
-      <Show when={said()}>
-        {(text) => (
-          <Section title="What is new">
-            <Row title={<Prose text={text()} />} />
-          </Section>
-        )}
-      </Show>
       <Show
         when={rows().length > 0}
         fallback={
-          <Show when={listed.isSuccess && !going()}>
-            <Empty title="This build has nothing to install" />
+          <Show
+            when={!missing()}
+            fallback={
+              <Empty
+                title="The files did not load"
+                action={{
+                  verb: 'Try again',
+                  pending: listed.isFetching,
+                  onAct: () => void listed.refetch(),
+                }}
+              />
+            }
+          >
+            <Show when={listed.isSuccess && !going()}>
+              <Empty title="This build has nothing to install" />
+            </Show>
           </Show>
         }
       >
@@ -173,9 +189,10 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
               <Row
                 title={row().title}
                 meta={
-                  row().file.file_size
+                  (asked() === row().file.id && afterInstall(device)) ||
+                  (row().file.file_size
                     ? fileSize(row().file.file_size ?? 0)
-                    : ''
+                    : '')
                 }
               >
                 <Show when={row().act} fallback={row().why}>
@@ -183,7 +200,7 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
                     <Button
                       primary={how() === 'install'}
                       pending={openingId() === row().file.id}
-                      onClick={() => void open(row().file, how())}
+                      onClick={() => void press(row().file, how())}
                     >
                       {how() === 'install' ? 'Install' : 'Download'}
                     </Button>
@@ -196,11 +213,20 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
             <ThisDevice pipelineId={build().pipeline_id} />
           </Show>
           <Show when={device === 'other'}>
-            <Row title="Open on your phone">
-              <Qr value={location.href} label="Opens this page on a phone" />
-            </Row>
+            <PhoneCode
+              title="Open on your phone"
+              value={location.href}
+              label="Opens this page on a phone"
+            />
           </Show>
         </Section>
+      </Show>
+      <Show when={said()}>
+        {(text) => (
+          <Section title="What is new">
+            <Row title={<Prose text={text()} />} />
+          </Section>
+        )}
       </Show>
       <TesterNotes buildId={build().id} />
       <notes.Sheet />
