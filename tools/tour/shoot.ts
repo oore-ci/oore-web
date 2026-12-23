@@ -14,9 +14,23 @@ const WAIT_MS = 4000
 
 export type Theme = 'light' | 'dark'
 
+/** Waits for what is still drawn as loading; what never loads is shown so. */
+const loaded = (page: Page) =>
+  page
+    .waitForFunction(
+      () => !document.querySelector('[aria-busy="true"]'),
+      null,
+      {
+        timeout: WAIT_MS,
+      },
+    )
+    .then(() => page.waitForTimeout(REST_MS / 4))
+    .catch(() => undefined)
+
 async function look(page: Page, base: string, view: View) {
   await page.goto(base + view.path)
   await page.waitForTimeout(REST_MS)
+  await loaded(page)
   if (view.waits) {
     // A build without it is shown as it is.
     await page
@@ -33,7 +47,10 @@ async function look(page: Page, base: string, view: View) {
   } catch {
     return undefined
   }
-  if (view.act) await page.waitForTimeout(REST_MS / 2)
+  if (view.act) {
+    await page.waitForTimeout(REST_MS / 2)
+    await loaded(page)
+  }
   return page.screenshot({ animations: 'disabled' })
 }
 
