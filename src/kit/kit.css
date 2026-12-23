@@ -2589,11 +2589,7 @@
       grid-column: 2;
     }
   }
-  /* In a narrow window what is known comes first, as a line of facts. */
   @media (width < 1180px) {
-    .sided > .known {
-      order: -1;
-    }
     .bench {
       grid-template-columns: 200px minmax(0, 1fr);
     }
