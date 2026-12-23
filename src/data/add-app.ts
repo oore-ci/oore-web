@@ -33,6 +33,13 @@ export function appRequest(asked: AppAsked): CreateProjectRequest | undefined {
     : { name, default_branch, repository_id: source }
 }
 
+/** What is still to be filled in, in the order the sheet asks for it. */
+export function appMissing(asked: Omit<AppAsked, 'branch'>): string {
+  if (asked.folder && !asked.path.trim()) return 'Add the path'
+  if (!asked.folder && !asked.repositoryId) return 'Pick a repository'
+  return 'Name the app'
+}
+
 /** The daemon names the field it refused; people see it as "Path". */
 export function addAppRefusal(cause: unknown): string {
   return refusal(cause, 'Could not add the app').replace(

@@ -76,6 +76,7 @@ function RunnerPage(props: { runner: Runner }) {
   const save = async () => {
     const now = sheet.draft()
     if (!now) return
+    if (now.name.trim() === '') return sheet.refuse('name', 'Name the runner')
     await sheet.submit(
       () =>
         actions.update.mutate({
@@ -209,6 +210,7 @@ function RunnerPage(props: { runner: Runner }) {
           kind="text"
           label="Name"
           value={sheet.draft()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Field

@@ -16,6 +16,15 @@ type Here = Pick<Location, 'pathname' | 'search'>
 
 export const links = {
   home: (): string => '/',
+  /** The list a thing would be in: "/builds" for a build. */
+  listOf: (path: string): string => {
+    const parts = path.split('/').slice(1, -1)
+    if (parts[0] === 'settings' && parts.length > 1)
+      return `/${parts.join('/')}`
+    return ['apps', 'approvals', 'builds', 'releases'].includes(parts[0])
+      ? `/${parts[0]}`
+      : '/'
+  },
   /** What the list beside is narrowed to: "?show=failed". */
   narrowed: (here: Here): string => {
     const words = new URLSearchParams(here.search)
@@ -40,10 +49,14 @@ export const links = {
   apps: (): string => '/apps',
   /** The app with its Run build sheet open. */
   run: (projectId: string): string => `/apps/${projectId}?run=1`,
+  runPipeline: (projectId: string, pipelineId: string): string =>
+    `/apps/${projectId}/pipelines/${pipelineId}?run=1`,
   appBuilds: (projectId: string): string => `/apps/${projectId}?tab=builds`,
   pipeline: (projectId: string, pipelineId: string): string =>
     `/apps/${projectId}/pipelines/${pipelineId}`,
   appSigning: (projectId: string): string => `/apps/${projectId}?tab=settings`,
+  appStores: (projectId: string): string => `/apps/${projectId}?tab=settings`,
+  appHealth: (projectId: string): string => `/apps/${projectId}?tab=health`,
   appReleases: (projectId: string): string => `/apps/${projectId}?tab=releases`,
   release: (releaseId: string): string => `/releases/${releaseId}`,
   approvals: (): string => '/approvals',
@@ -51,6 +64,9 @@ export const links = {
   insights: (): string => '/insights',
   runners: (): string => '/settings/runners',
   runner: (runnerId: string): string => `/settings/runners/${runnerId}`,
+  users: (): string => '/settings/users',
+  user: (userId: string): string => `/settings/users/${userId}`,
+  testers: (): string => '/settings/testers',
   channels: (): string => '/settings/notifications',
   channel: (channelId: string): string =>
     `/settings/notifications/${channelId}`,

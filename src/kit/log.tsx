@@ -18,6 +18,7 @@ import {
   Show,
   untrack,
 } from 'solid-js'
+import { copyText } from '../data/files'
 import { Button } from './button'
 import { useOverlays } from './overlays'
 import { State, type StateName } from './state'
@@ -178,11 +179,16 @@ export function Log(props: {
   onDownload?: () => void
 }) {
   // Local view state resets itself when another log is shown: these are
-  // signals derived from `of`.
-  const [find, setFind] = createSignal(() => (props.of, ''))
-  const [unfolded, setUnfolded] = createSignal(() => (props.of, false))
+  // signals derived from `of`, which only a change of its value resets: a
+  // build that runs hands over a new object every second.
+  const of = createMemo(() => props.of)
+  const [find, setFind] = createSignal(() => (of(), ''))
+  const [unfolded, setUnfolded] = createSignal(() => (of(), false))
   const [stamps, setStamps] = createSignal(false)
-  const [wrap, setWrap] = createSignal(false)
+  // A phone shows a third of a line; there a log starts wrapped.
+  const [wrap, setWrap] = createSignal(
+    untrack(() => matchMedia('(width < 800px)').matches),
+  )
 
   let watcher: IntersectionObserver | undefined
   const listeners = new WeakMap<Element, (near: boolean) => void>()
@@ -317,7 +323,7 @@ export function Log(props: {
       if (n !== undefined) show(n)
     },
   )
-  const [stop, setStop] = createSignal(() => (props.of, 0))
+  const [stop, setStop] = createSignal(() => (of(), 0))
   const nextError = () => {
     const stops = errors()
     const next = (stop() + 1) % stops.length
@@ -330,11 +336,12 @@ export function Log(props: {
   const lineCount = () =>
     props.lines.length === 1 ? '1 line' : `${props.lines.length} lines`
   const overlays = useOverlays()
-  const copy = () => {
+  const copy = async () => {
     const text = props.lines.map((line) => line.text).join('\n')
-    void navigator.clipboard.writeText(text).then(
-      () => overlays.notify(`${lineCount()} copied`),
-      () => overlays.notify('Could not copy the log'),
+    overlays.notify(
+      (await copyText(text))
+        ? `${lineCount()} copied`
+        : 'Could not copy the log',
     )
   }
 
@@ -376,7 +383,7 @@ export function Log(props: {
               Wrap
             </Toggle>
           </Show>
-          <Button quiet onClick={copy}>
+          <Button quiet onClick={() => void copy()}>
             Copy
           </Button>
           <Show when={props.onDownload}>

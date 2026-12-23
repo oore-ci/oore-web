@@ -1,7 +1,7 @@
 // Every app: the ones that build, with how they are doing, and under them
 // the names of those that never did.
 import type { Build } from '@oore/client/models'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import type { AppLine } from '../data/apps'
 import { buildState, buildTitle, outcome } from '../data/builds'
 import { links } from '../data/links'
@@ -11,6 +11,8 @@ import { Bad, Row, Section, Strip } from '../kit'
 
 /** The runs one app's strip shows. */
 const RUNS = 30
+/** This many apps without a build are simply listed. */
+const FEW = 6
 const NONE: ReadonlyArray<Build> = []
 
 function Latest(props: { build: Build }) {
@@ -58,6 +60,9 @@ export function AppRows(props: {
   const runs = createMemo(() => byApp(props.builds))
   const built = () => props.apps.filter((app) => app.project.last_build_at)
   const rest = () => props.apps.filter((app) => !app.project.last_build_at)
+  /** Apps nobody built stay out of the way of the ones that ship. */
+  const [open, setOpen] = createSignal(false)
+  const folds = () => built().length > 0 && rest().length > FEW
   return (
     <>
       <Show when={built().length > 0}>
@@ -73,8 +78,23 @@ export function AppRows(props: {
         </Section>
       </Show>
       <Show when={rest().length > 0}>
-        <Section title="No builds yet" count={rest().length} tiled>
-          <For each={rest()} keyed={(app) => app.project.id}>
+        <Section
+          title="No builds yet"
+          count={rest().length}
+          tiled
+          action={
+            folds()
+              ? {
+                  verb: open() ? 'Hide' : 'Show',
+                  onAct: () => setOpen((now) => !now),
+                }
+              : undefined
+          }
+        >
+          <For
+            each={open() || !folds() ? rest() : []}
+            keyed={(app) => app.project.id}
+          >
             {(app) => (
               <Row
                 app={{ id: app().project.id, name: app().project.name }}

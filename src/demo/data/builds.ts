@@ -214,6 +214,7 @@ const EXTRA = new Map<string, Partial<Build>>([
   [
     B.timedOut1,
     {
+      config_snapshot: { timeout_secs: 1800, workflow: 'release' },
       workflow: 'release',
       step_results: parseSteps(
         'flutter pub get:86400-86340,flutter analyze:86340-86280,flutter build apk --release:86280-84480:timed_out',
@@ -248,7 +249,7 @@ const BUILD_ROWS = `
 ${B.running1}|${P.shopAndroid}|147|running|a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0|300,180,,30|${R.macStudio}|main|mina-patel|push|refs/heads/main
 ${B.running2}|${P.paymentsAll}|49|running|f0e1d2c3b4a5f6e7d8c9b0a1f2e3d4c5b6a7f8e9|120,90,,15|${R.macMini}|main|demo+developer@oore.build||
 ${B.queued1}|${P.shopIos}|149|queued|a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0|60||main|jordan-kim|push|refs/heads/main
-${B.awaitingApproval1}|${P.shopIos}|148|queued|c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3|240||||octocat|tag_push|v2.4.0
+${B.awaitingApproval1}|${P.shopIos}|148|queued|c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3|240|||octocat|tag_push|v2.5.2
 ${B.rehearsalFailed}|${P.paymentsAll}|48|failed|a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0|1560,1500,300|${R.macMini}|release/3.3.0|demo+developer@oore.build||
 ${B.rehearsalPassed}|${P.shopAndroid}|144|succeeded|b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0|6060,6000,5540|${R.macStudio}|main|demo+owner@oore.build||
 ${B.succeeded8}|${P.shopIos}|146|succeeded|f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5|1260,1200,240|${R.macStudio}|||tag_push|v2.5.1
@@ -515,18 +516,44 @@ const AUTHORS = new Map([
   ['jordan-kim', 'Jordan Kim'],
   ['priya-shah', 'Priya Shah'],
 ])
-const VERSION_NAMES = new Map<string, string>([
-  [PROJECT_IDS.flutterShop, '2.5.1'],
-  [PROJECT_IDS.internalAdmin, '1.8.2'],
-  [PROJECT_IDS.nativePayments, '3.2.0'],
+/** The version each app was at from a build on, the newest first. */
+const VERSIONS = new Map<string, Array<[from: number, name: string]>>([
+  [
+    PROJECT_IDS.flutterShop,
+    [
+      [147, '2.5.2'],
+      [146, '2.5.1'],
+      [144, '2.5.0'],
+      [141, '2.4.0'],
+      [0, '2.3.1'],
+    ],
+  ],
+  [
+    PROJECT_IDS.internalAdmin,
+    [
+      [89, '1.8.2'],
+      [0, '1.8.1'],
+    ],
+  ],
+  [
+    PROJECT_IDS.nativePayments,
+    [
+      [45, '3.3.0'],
+      [0, '3.2.0'],
+    ],
+  ],
 ])
+const versionAt = (build: Build) =>
+  VERSIONS.get(build.project_id)?.find(
+    ([from]) => build.build_number >= from,
+  )?.[1] ?? '1.0.0'
 
 for (const item of demoBuilds) {
   if (item.started_at) {
     item.commit_title ??=
       COMMIT_TITLES[item.build_number % COMMIT_TITLES.length]
     item.commit_author ??= AUTHORS.get(item.trigger_actor ?? '') ?? 'Mina Patel'
-    item.version_name ??= VERSION_NAMES.get(item.project_id) ?? '1.0.0'
+    item.version_name ??= versionAt(item)
     item.version_code ??= item.build_number
   }
   if (item.status === 'canceled' && item.id.startsWith('build-demo-history')) {

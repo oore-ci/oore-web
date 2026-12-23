@@ -117,6 +117,8 @@ export function Row(props: {
     props.app !== undefined ||
     props.face !== undefined ||
     props.by !== undefined
+  /** Another site, such as a store's console, gets a tab of its own. */
+  const away = () => props.href?.startsWith('https://') ?? false
   const title = () => (
     <>
       <Show when={props.by}>
@@ -184,7 +186,12 @@ export function Row(props: {
             </Show>
           }
         >
-          <a class="t" href={props.href}>
+          <a
+            class="t"
+            href={props.href}
+            target={away() ? '_blank' : undefined}
+            rel={away() ? 'noreferrer' : undefined}
+          >
             {title()}
           </a>
         </Show>
@@ -219,8 +226,8 @@ export function Row(props: {
         <Show when={props.when}>
           <span class="when">{props.when}</span>
         </Show>
-        {props.children}
       </div>
+      <div class="x">{props.children}</div>
     </div>
   )
 }

@@ -17,22 +17,12 @@ import {
   updatePipelineIosSigning,
 } from '@oore/client/operations'
 import { client } from './client'
-import { mutateAction } from './refresh'
-
-/** The events a repository can start a pipeline with. */
-export const START_EVENTS = [
-  { id: 'push', title: 'Pushes' },
-  { id: 'pull_request', title: 'Pull requests' },
-  { id: 'tag_push', title: 'Tags' },
-]
+import { mutateAction, mutateRemoval } from './refresh'
 
 export interface PipelineEdit {
   name: string
   file: string
   workflow: string
-  events: Array<string>
-  /** As typed: names or patterns, separated by commas. */
-  branches: string
   timeoutMinutes: number
 }
 
@@ -41,13 +31,11 @@ export function editOf(pipeline: Pipeline): PipelineEdit {
     name: pipeline.name,
     file: pipeline.config_path,
     workflow: pipeline.workflow ?? '',
-    events: pipeline.trigger_config.events,
-    branches: pipeline.trigger_config.branches.join(', '),
     timeoutMinutes: pipeline.timeout_minutes,
   }
 }
 
-/** What to send for an edit. The rest of the trigger setup is kept. */
+/** What to send for an edit. */
 export function changes(
   pipeline: Pipeline,
   edit: PipelineEdit,
@@ -60,21 +48,13 @@ export function changes(
       file === pipeline.config_path ? pipeline.config_path_explicit : true,
     workflow: edit.workflow.trim() || null,
     timeout_minutes: edit.timeoutMinutes,
-    trigger_config: {
-      ...pipeline.trigger_config,
-      events: edit.events,
-      branches: edit.branches
-        .split(',')
-        .map((branch) => branch.trim())
-        .filter(Boolean),
-    },
   }
 }
 
 export function usePipelineActions(pipelineId: () => string) {
   const path = () => ({ pipeline_id: pipelineId() })
   return {
-    remove: mutateAction(
+    remove: mutateRemoval(
       () => deletePipeline({ client: client(), path: path() }),
       'Pipelines',
       'Projects',

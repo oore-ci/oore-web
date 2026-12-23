@@ -33,11 +33,14 @@ function Apps() {
     const kept = pins().map((place) => APP.exec(place.href)?.[1])
     const rank = (id: string) =>
       kept.includes(id) ? kept.indexOf(id) : MOST_APPS
-    return (home.projects.data?.projects ?? []).toSorted(
-      (a, b) =>
-        rank(a.id) - rank(b.id) ||
-        (b.last_build_at ?? 0) - (a.last_build_at ?? 0),
-    )
+    return (home.projects.data?.projects ?? [])
+      .filter((app) => app.last_build_at || kept.includes(app.id))
+      .toSorted(
+        (a, b) =>
+          rank(a.id) - rank(b.id) ||
+          (b.last_build_at ?? 0) - (a.last_build_at ?? 0),
+      )
+      .slice(0, MOST_APPS)
   })
   const tone = (id: string) => {
     const own = needs().filter((need) => need.app?.id === id)
@@ -48,7 +51,7 @@ function Apps() {
       ? 'run'
       : undefined
   }
-  const rest = () => (home.projects.data?.total ?? 0) - MOST_APPS
+  const rest = () => (home.projects.data?.total ?? 0) - apps().length
   return (
     <Show
       when={apps().length > 0}
@@ -65,7 +68,7 @@ function Apps() {
         <a class="side-title" href={links.apps()}>
           Apps
         </a>
-        <For each={apps().slice(0, MOST_APPS)} keyed={(app) => app.id}>
+        <For each={apps()} keyed={(app) => app.id}>
           {(app) => {
             const href = () => links.app(app().id)
             return (

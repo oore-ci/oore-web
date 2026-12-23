@@ -8,9 +8,10 @@ import { createEffect, createMemo, createSignal, onFlush, Show } from 'solid-js'
 import { scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
-import { startable, useRunBuild } from '../data/run-build'
+import { platformName } from '../data/pipelines'
+import { commitError, startable, useRunBuild } from '../data/run-build'
 import { refusal } from '../data/refusal'
-import { Field, Sheet, useOverlays } from '../kit'
+import { Button, Field, Row, Sheet, useOverlays } from '../kit'
 
 export function RunBuild(props: {
   open: boolean
@@ -29,8 +30,22 @@ export function RunBuild(props: {
   const [typedBranch, setTypedBranch] = createSignal<string>()
   const [pickedWorkflow, setPickedWorkflow] = createSignal<string>()
 
+  // Asked for now and then, so they wait behind one button.
+  const [more, setMore] = createSignal(false)
+  const [commit, setCommit] = createSignal('')
+  const [platforms, setPlatforms] = createSignal<Array<string>>([])
+  const [rehearsal, setRehearsal] = createSignal(false)
+  const [notes, setNotes] = createSignal('')
+  const [wrong, setWrong] = createSignal<string>()
+
   const resetDraft = () => {
     run.reset()
+    setMore(false)
+    setCommit('')
+    setPlatforms([])
+    setRehearsal(false)
+    setNotes('')
+    setWrong(undefined)
     setPickedPipeline(undefined)
     setTypedBranch(undefined)
     setPickedWorkflow(undefined)
@@ -76,15 +91,30 @@ export function RunBuild(props: {
     return usual && names.includes(usual) ? usual : names[0]
   }
 
+  const offered = () =>
+    (pipeline()?.execution_config.platforms ?? []).map((id) => ({
+      id,
+      title: platformName(id),
+    }))
+
   const start = async () => {
     const chosen = pipeline()
     if (!chosen) return
+    const refused = commitError(commit())
+    setWrong(refused)
+    if (refused) return
     try {
       const made = await run.mutate({
         projectId: props.project.id,
         pipelineId: chosen.id,
         branch: branch(),
         workflow: workflow(),
+        commit: commit(),
+        platforms: offered()
+          .map((each) => each.id)
+          .filter((id) => platforms().includes(id)),
+        rehearsal: rehearsal(),
+        notes: notes(),
       })
       onFlush(() => props.onClose())
       overlays.notify(`Queued as #${made.build.build_number}`)
@@ -97,7 +127,7 @@ export function RunBuild(props: {
   return (
     <Sheet
       open={props.open}
-      title={`Run ${props.project.name}`}
+      title={`Run ${props.pipelineId ? (pipeline()?.name ?? '') : props.project.name}`}
       verb="Run build"
       pending={run.isPending}
       error={
@@ -142,6 +172,48 @@ export function RunBuild(props: {
             onChange={setPickedWorkflow}
           />
         )}
+      </Show>
+      <Show
+        when={more()}
+        fallback={
+          <Row
+            title={
+              <Button quiet onClick={() => setMore(true)}>
+                More options
+              </Button>
+            }
+          />
+        }
+      >
+        <Field
+          kind="code"
+          label="Commit"
+          placeholder="Newest on the branch"
+          value={commit()}
+          error={wrong()}
+          onChange={setCommit}
+        />
+        <Show when={offered().length > 1}>
+          <Field
+            kind="checks"
+            label="Only for"
+            value={platforms()}
+            options={offered()}
+            onChange={setPlatforms}
+          />
+        </Show>
+        <Field
+          kind="long"
+          label="What is new, for testers and stores"
+          value={notes()}
+          onChange={setNotes}
+        />
+        <Field
+          kind="toggle"
+          label="Rehearse, and send nothing to the stores"
+          value={rehearsal()}
+          onChange={setRehearsal}
+        />
       </Show>
     </Sheet>
   )

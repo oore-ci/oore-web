@@ -1,7 +1,12 @@
 import { BUILD_IDS, ago } from '../seed'
 import type { BuildFeedback } from '@oore/client/models'
 
-export const demoBuildFeedback = {
+/** Notes by the build they are about. */
+export interface DemoFeedback {
+  [buildId: string]: Array<BuildFeedback> | undefined
+}
+
+export const demoBuildFeedback: DemoFeedback = {
   [BUILD_IDS.succeeded1]: [
     {
       id: 'feedback-demo-001',
@@ -30,4 +35,4 @@ export const demoBuildFeedback = {
       created_at: ago(1800),
     },
   ],
-} satisfies Partial<Record<string, Array<BuildFeedback>>>
+}

@@ -8,6 +8,7 @@ import { buildLine } from '../data/board'
 import { appOf, buildName, listState } from '../data/builds'
 import { dismiss } from '../data/dismissed'
 import { links } from '../data/links'
+import { usePeople } from '../data/people'
 import type { Need } from '../data/needs'
 import { releaseDial, releaseSays } from '../data/releases'
 import { nowSeconds, since } from '../data/time'
@@ -72,6 +73,7 @@ export function ReleaseItem(props: { release: Release }) {
 
 export function ApprovalItem(props: { request: ApprovalRequest }) {
   const opens = useOpens(() => links.approval(props.request.id))
+  const people = usePeople()
   const app = () =>
     props.request.project_id && props.request.project_name
       ? { id: props.request.project_id, name: props.request.project_name }
@@ -86,7 +88,7 @@ export function ApprovalItem(props: { request: ApprovalRequest }) {
       meta={
         isWaiting(props.request)
           ? asker(props.request)
-          : decided(props.request, nowSeconds())
+          : decided(props.request, nowSeconds(), people.named)
       }
       when={since(props.request.created_at)}
     />

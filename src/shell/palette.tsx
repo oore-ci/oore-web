@@ -18,7 +18,8 @@ import {
 } from '@ui-sdk/solid/dialog'
 import { createMemo, createSignal, For, onFlush, Show, untrack } from 'solid-js'
 import { best, filled, fit, type Found, type FoundGroup } from '../data/find'
-import { look, setLook, setTheme, theme, THEME_CHOICES } from '../data/look'
+import { look, setLook, setTheme, theme } from '../data/look'
+import { THEME_CHOICES } from '../data/look-choices'
 import { isPinned, PIN, pin, recents, UNPIN, unpin } from '../data/pins'
 import { session } from '../data/session'
 import { useFind } from '../data/use-find'
@@ -33,6 +34,7 @@ import { placesFor, settingsFor, wallFor } from './places'
 const MOST = 6
 const MOST_BUILDS = 8
 const MOST_RECENT = 5
+const RUN = /^run\s/i
 
 /** One entry per id; the first wins. */
 function once(items: ReadonlyArray<Found>): Array<Found> {
@@ -155,6 +157,11 @@ function useCommands(typed: () => string, onKeys: () => void) {
         { title: 'Oore', items: settle() },
       ])
     }
+    // The Run button opens the bar on "Run ": then it is only about that.
+    const runs = found.runs().filter((item) => fit(item, query) > 0)
+    if (RUN.test(query) && runs.length > 0) {
+      return [{ title: 'Run build', items: runs }]
+    }
     // What the daemon matched is kept whatever words it matched on.
     const builds = once([
       ...best(found.builds(), query, MOST_BUILDS),
@@ -167,6 +174,7 @@ function useCommands(typed: () => string, onKeys: () => void) {
       { title: 'Pipelines', items: best(found.pipelines(), query, MOST) },
       { title: 'Builds', items: builds },
       { title: 'Releases', items: best(found.releases(), query, MOST) },
+      { title: 'Machines', items: best(found.machines(), query, MOST) },
       { title: 'Go to', items: best(places(), query, MOST) },
       { title: 'Oore', items: best(settle(), query, MOST) },
     ]

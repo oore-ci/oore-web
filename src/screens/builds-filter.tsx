@@ -33,6 +33,7 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { nowSeconds } from '../data/time'
 import { Field, Sheet, type Act, type MenuItem } from '../kit'
+import { useNarrowTo } from './open-first'
 import { pinItem, useSheetDraft } from './screen-helpers'
 
 const MOST_APPS = 100
@@ -44,7 +45,8 @@ interface Draft extends BuildsAsked {
 }
 
 export function useBuildsFilter() {
-  const [search, setSearch] = useSearchParams()
+  const [search] = useSearchParams()
+  const narrow = useNarrowTo(links.builds())
   const sheet = useSheetDraft<Draft>()
   const edit = sheet.draft
   const listed = useQuery(() =>
@@ -96,8 +98,10 @@ export function useBuildsFilter() {
     const now = edit()
     sheet.closeAnd(() => {
       if (!now) return
-      setSearch(
-        askedWords({ ...now, ...whenAsked(now.when, asked(), nowSeconds()) }),
+      narrow(
+        Object.entries(
+          askedWords({ ...now, ...whenAsked(now.when, asked(), nowSeconds()) }),
+        ),
       )
     })
   }
@@ -128,7 +132,7 @@ export function useBuildsFilter() {
     }),
     menu: (): Array<MenuItem> => (isAsked(asked()) ? [pinItem(place())] : []),
     clear: () => {
-      setSearch(askedWords(NOTHING_ASKED))
+      narrow(Object.entries(askedWords(NOTHING_ASKED)))
     },
     Sheet: () => (
       <Sheet

@@ -1,7 +1,7 @@
 // The frame every screen sits in: the sidebar on the left, tabs at the foot of
 // a phone, and over the page the one Notice for a state that blocks the app.
 import { isOoreApiError } from '@oore/client/client'
-import type { User } from '@oore/client/models'
+import type { User, UserRole } from '@oore/client/models'
 import { getMeOptions } from '@oore/client/solid-query'
 import { useIsRouting, useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
@@ -44,6 +44,8 @@ const RoutingProgress = lazy(() => import('./routing-progress'))
 const Failed = lazy(() =>
   import('./failed').then((module) => ({ default: module.Failed })),
 )
+const SettingsList = lazy(() => import('./settings-list'))
+const Barred = lazy(() => import('./failed'))
 const Notice = lazy(() =>
   import('../kit/notice').then((module) => ({ default: module.Notice })),
 )
@@ -69,6 +71,14 @@ export function Shell(props: { children: JSX.Element }) {
 
   const narrow = useNarrow()
   const inSettings = () => location.pathname.startsWith('/settings/')
+
+  /** A settings page this role has no use for says so, whatever it asks. */
+  const opens = (role: UserRole) =>
+    settingsFor(role).some((place) => location.pathname.startsWith(place.href))
+  const barred = () => {
+    const role = session().role
+    return role !== undefined && opens('owner') && !opens(role)
+  }
 
   createEffect(
     () => tabTitle(onScreen()),
@@ -160,12 +170,18 @@ export function Shell(props: { children: JSX.Element }) {
             </Loading>
           )}
         >
-          <div class={['stage', { settling: inSettings() }]}>
-            <Show when={inSettings()}>
-              <SettingsList />
+          <div class={['stage', { settling: inSettings() && !barred() }]}>
+            <Show when={inSettings() && !barred()}>
+              <Loading fallback={<nav class="settings" />}>
+                <SettingsList />
+              </Loading>
             </Show>
             <Failing value={Failed}>
-              <Loading fallback={<Pending />}>{props.children}</Loading>
+              <Loading fallback={<Pending />}>
+                <Show when={!barred()} fallback={<Barred />}>
+                  {props.children}
+                </Show>
+              </Loading>
             </Failing>
           </div>
         </Errored>
@@ -311,29 +327,8 @@ function Side(props: { user?: User }) {
   )
 }
 
-/** Every settings page, one click from any other. */
-function SettingsList() {
-  const settings = createMemo(() => settingsFor(session().role))
-  return (
-    <nav class="settings" aria-label="Settings">
-      <div class="strip">
-        <h2>Settings</h2>
-      </div>
-      <div class="side-body">
-        <For each={settings()} keyed={(place) => place.href}>
-          {(place) => (
-            <a class="nav" href={place().href}>
-              {place().title}
-            </a>
-          )}
-        </For>
-      </div>
-    </nav>
-  )
-}
-
 /** The places a phone has under the thumb; the rest are behind "More". */
-const TABS = new Set(['/', '/builds', '/releases', '/approvals'])
+const TABS = new Set(['/', '/apps', '/builds', '/releases'])
 
 const ACCOUNT: Place = { title: 'Account', href: '/account' }
 

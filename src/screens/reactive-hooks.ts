@@ -48,28 +48,46 @@ export function useSheetDraft<Draft>(
   ...mutations: ReadonlyArray<SheetResettable>
 ) {
   const [draft, setDraft] = createSignal<Draft>()
+  const [isOpen, setOpen] = createSignal(false)
   const [missing, setMissing] = createSignal<string>()
+  /** The field the problem is about, when it is about one. */
+  const [wrongField, setWrongField] = createSignal<keyof Draft>()
 
-  const isOpen = () => draft() !== undefined
+  const [wrongSays, setWrong] = createSignal<string>()
+  const clear = () => {
+    setMissing(undefined)
+    setWrongField(undefined)
+    setWrong(undefined)
+  }
   const open = (initial: Draft) => {
     for (const mutation of mutations) mutation.reset()
-    setMissing(undefined)
+    clear()
     setDraft(() => initial)
+    setOpen(true)
   }
   const patch = (next: Partial<Draft>) => {
-    setMissing(undefined)
+    clear()
     setDraft((now) => (now ? { ...now, ...next } : now))
   }
   const field = <Key extends keyof Draft>(key: Key) => {
     return (value: Draft[Key]) => {
-      setMissing(undefined)
+      clear()
       setDraft((now) => (now ? { ...now, [key]: value } : now))
     }
   }
+  /** The draft stays while the sheet slides out, so it never empties. */
   const close = () => {
-    setMissing(undefined)
-    setDraft(undefined)
+    clear()
+    setOpen(false)
   }
+  /** Says what is wrong at its own field, and that nothing was sent. */
+  const refuse = (key: keyof Draft, says: string) => {
+    setMissing(undefined)
+    setWrongField(() => key)
+    setWrong(says)
+  }
+  const wrong = (key: keyof Draft): string | undefined =>
+    wrongField() === key ? wrongSays() : undefined
   const closeAnd = (after: () => void) => {
     onFlush(close)
     after()
@@ -102,6 +120,8 @@ export function useSheetDraft<Draft>(
     field,
     missing,
     setMissing,
+    refuse,
+    wrong,
     close,
     closeAnd,
     submit,

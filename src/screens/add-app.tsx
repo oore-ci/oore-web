@@ -4,7 +4,12 @@ import type { SourceRepository } from '@oore/client/models'
 import { listSourceRepositories } from '@oore/client/operations'
 import { useNavigate } from '@solidjs/router'
 import { createEffect, createSignal, onFlush, Show } from 'solid-js'
-import { addAppRefusal, appRequest, folderName } from '../data/add-app'
+import {
+  addAppRefusal,
+  appMissing,
+  appRequest,
+  folderName,
+} from '../data/add-app'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useAddApp } from '../data/use-add-app'
@@ -27,6 +32,7 @@ export function AddApp(props: {
   const [path, setPath] = createSignal(() => props.path ?? '')
   const [typedName, setTypedName] = createSignal<string>()
   const [typedBranch, setTypedBranch] = createSignal<string>()
+  const [missing, setMissing] = createSignal<string>()
 
   const resetDraft = () => {
     add.reset()
@@ -50,6 +56,14 @@ export function AddApp(props: {
       : (repository()?.full_name.split('/').at(-1) ?? ''))
   const branch = () => typedBranch() ?? repository()?.default_branch ?? ''
 
+  // Typing anything answers it.
+  createEffect(
+    () => [path(), repositoryId(), name(), branch()],
+    () => {
+      setMissing(undefined)
+    },
+  )
+
   const find = async (text: string, signal?: AbortSignal) => {
     const found = await listSourceRepositories({
       client: client(),
@@ -70,7 +84,17 @@ export function AddApp(props: {
       name: name(),
       branch: branch(),
     })
-    if (!body) return
+    if (!body) {
+      setMissing(
+        appMissing({
+          folder: props.folder,
+          path: path(),
+          repositoryId: repositoryId(),
+          name: name(),
+        }),
+      )
+      return
+    }
     try {
       const made = await add.mutate(body)
       onFlush(() => props.onClose())
@@ -86,7 +110,7 @@ export function AddApp(props: {
       title="Add app"
       verb="Add app"
       pending={add.isPending}
-      error={add.isError ? addAppRefusal(add.error) : undefined}
+      error={missing() ?? (add.isError ? addAppRefusal(add.error) : undefined)}
       onClose={() => {
         resetDraft()
         props.onClose()

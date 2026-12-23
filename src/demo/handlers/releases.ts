@@ -227,6 +227,24 @@ export const releaseHandlers = [
     )
   }),
 
+  demoApi.refreshStoreVitals(async ({ request }) => {
+    await demoDelay(900)
+    const persona = getDemoPersonaFromRequest(request)
+    const { apps } = demoStoreVitals(
+      demoState.projects.filter((p) => getDemoProjectRole(persona, p.id)),
+    )
+    return json({
+      apps: apps.map((app) =>
+        app.refreshed_at ? { ...app, refreshed_at: ago(0) } : app,
+      ),
+    })
+  }),
+
+  demoApi.syncStoreReleases(async () => {
+    await demoDelay(900)
+    return json({ adopted: 0, apps: 3, errors: [] })
+  }),
+
   demoApi.listReleases(async ({ request }) => {
     await demoDelay(150)
     const sp = new URL(request.url).searchParams

@@ -33,8 +33,20 @@ const PARTS = [
   'useOverlays', // Confirm, and the toast line
   'Views', // what a list shows, beside its title
 ]
+// Prose: release notes and what testers wrote, with their lists.
 // Qr: a tester on a computer gets the install page onto a phone.
-const VALUES = ['Bad', 'Chip', 'Copy', 'Mono', 'Qr', 'Sentence', 'Turn']
+// Shot: the screenshot a tester sent with a note.
+const VALUES = [
+  'Bad',
+  'Chip',
+  'Copy',
+  'Mono',
+  'Prose',
+  'Qr',
+  'Sentence',
+  'Shot',
+  'Turn',
+]
 const HELPERS = ['Pending', 'coverLook', 'took']
 
 test('the kit exports exactly its parts, values and helpers', () => {

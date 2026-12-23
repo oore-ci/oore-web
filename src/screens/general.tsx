@@ -17,11 +17,13 @@ import {
   getInstancePreferencesOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import {
+  aiError,
+  aiSaid,
   aiUse,
   blockers,
   generalEdit,
@@ -50,6 +52,7 @@ import {
   Sheet,
   useOverlays,
   type Act,
+  type MenuItem,
 } from '../kit'
 import {
   useActionRunner,
@@ -79,8 +82,20 @@ function GeneralPage(props: {
     const count = unsaved(before(), now())
     return count.preferences + count.ai
   }
-  const send = () =>
-    runner.run(
+  const [asked, setAsked] = createSignal(false)
+  /** Said once somebody tried to save, and gone when it is put right. */
+  const wrong = (key: keyof GeneralEdit) => {
+    const stops = asked()
+      ? aiError(now(), props.ai?.has_api_key ?? false)
+      : undefined
+    return stops?.[0] === key ? stops[1] : undefined
+  }
+  const send = () => {
+    if (aiError(now(), props.ai?.has_api_key ?? false)) {
+      setAsked(true)
+      return undefined
+    }
+    return runner.run(
       async () => {
         await actions.save.mutate({
           preferences: props.preferences,
@@ -91,6 +106,7 @@ function GeneralPage(props: {
       },
       { done: 'Saved', failed: 'Could not save' },
     )
+  }
 
   const netSheet = useSheetDraft<NetworkEdit>(actions.network)
   const signInSheet = useSheetDraft<SignInEdit>(actions.signIn)
@@ -144,10 +160,34 @@ function GeneralPage(props: {
     owner()
       ? { verb: remote() ? 'Turn off' : 'Turn on', onAct: () => void reach() }
       : undefined
-  const edits = (title: string, onAct: () => void) =>
+  const edits = (
+    title: string,
+    onAct: () => void,
+    more: Array<MenuItem> = [],
+  ) =>
     owner() ? (
-      <Menu label={`${title} actions`} items={[{ title: 'Edit', onAct }]} />
+      <Menu
+        label={`${title} actions`}
+        items={[{ title: 'Edit', onAct }, ...more]}
+      />
     ) : undefined
+  const checkSignIn = (issuer: string) =>
+    runner.run(() => actions.testSignIn.mutate(issuer), {
+      describe: (said) => `${new URL(said.discovered_issuer).host} answers`,
+      failed: 'The sign-in provider did not answer',
+    })
+  /** A provider can be asked; a proxy only shows itself when someone comes. */
+  const signInChecks = () => {
+    const issuer = props.oidc?.issuer_url
+    return issuer && props.preferences.remote_auth_mode === 'oidc'
+      ? [{ title: 'Check', onAct: () => void checkSignIn(issuer) }]
+      : []
+  }
+  const checkAi = () =>
+    runner.run(() => actions.testAi.mutate(), {
+      describe: aiSaid,
+      failed: 'Could not ask the AI',
+    })
 
   return (
     <Page
@@ -176,7 +216,7 @@ function GeneralPage(props: {
             props.proxy,
           )}
         >
-          {edits('Sign-in', openSignIn)}
+          {edits('Sign-in', openSignIn, signInChecks())}
         </Row>
         <For each={stops()} keyed={(check) => check.id}>
           {(check) => (
@@ -201,7 +241,19 @@ function GeneralPage(props: {
         />
       </Section>
       <Show when={props.ai}>
-        <Section title="AI explanations" aside={aiUse(props.ai)}>
+        <Section
+          title="AI explanations"
+          aside={aiUse(props.ai)}
+          action={
+            props.ai?.enabled && unsaved(before(), now()).ai === 0
+              ? {
+                  verb: 'Test',
+                  pending: actions.testAi.isPending,
+                  onAct: () => void checkAi(),
+                }
+              : undefined
+          }
+        >
           <Field
             kind="toggle"
             label="Explain failed builds"
@@ -224,6 +276,7 @@ function GeneralPage(props: {
                 kind="code"
                 label="Base URL"
                 value={now().baseUrl}
+                error={wrong('baseUrl')}
                 onChange={set('baseUrl')}
               />
             </Show>
@@ -231,6 +284,7 @@ function GeneralPage(props: {
               kind="code"
               label="Model"
               value={now().model}
+              error={wrong('model')}
               onChange={set('model')}
             />
             <Field
@@ -238,6 +292,7 @@ function GeneralPage(props: {
               label="API key"
               stored={props.ai?.has_api_key}
               value={now().key}
+              error={wrong('key')}
               onChange={set('key')}
             />
             <Field

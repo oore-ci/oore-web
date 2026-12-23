@@ -7,30 +7,32 @@ import type {
   Project,
   PipelineWorkflowSummary,
 } from '@oore/client/models'
+import { exportPipelineYaml } from '@oore/client/operations'
 import {
   getPipelineOptions,
   getProjectOptions,
   listBuildsOptions,
   listPipelineWorkflowsOptions,
 } from '@oore/client/solid-query'
-import { useNavigate, useParams } from '@solidjs/router'
+import { useNavigate, useParams, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, lazy, Show } from 'solid-js'
+import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { isGoing } from '../data/builds'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
+import { copyText } from '../data/files'
+import { usePublishReadiness } from '../data/readiness'
 import { links } from '../data/links'
 import { buildsIn, can } from '../data/permissions'
 import {
   changes,
   editOf,
-  START_EVENTS,
   usePipelineActions,
   type PipelineEdit,
 } from '../data/pipeline-actions'
 import { workflowLine } from '../data/pipeline-setup'
-import { sendsEvents, trouble } from '../data/pipelines'
+import { ownBuild, trouble } from '../data/pipelines'
 import { session } from '../data/session'
 import { typicalRun } from '../data/pace'
 import { span } from '../data/time'
@@ -48,7 +50,11 @@ import {
   type Tab,
 } from '../kit'
 import { BuildRow } from './build-row'
+import { InstallLinks } from './install-links'
+import { PipelineDevices } from './pipeline-devices'
+import { PipelineRules } from './pipeline-rules'
 import { PipelineSetup } from './pipeline-setup'
+import { Findings } from './readiness'
 import { RunBuild } from './run-build'
 import { RunsSection } from './runs-section'
 import {
@@ -70,10 +76,39 @@ const KNOWN = 30
 /** Runs drawn beside the pipeline. */
 const RUNS = 20
 
-function Overview(props: {
+function Setup(props: {
   pipeline: Pipeline
   project: Project
   edits: boolean
+}) {
+  const ready = usePublishReadiness(
+    () => props.pipeline.id,
+    () => props.edits,
+  )
+  return (
+    <>
+      <PipelineSetup
+        pipeline={props.pipeline}
+        project={props.project}
+        edits={props.edits}
+      />
+      <PipelineRules
+        pipeline={props.pipeline}
+        project={props.project}
+        edits={props.edits}
+      />
+      <Findings title="What the stores say" items={ready()} />
+      <Show when={props.edits}>
+        <PipelineDevices pipeline={props.pipeline} />
+        <InstallLinks pipeline={props.pipeline} />
+      </Show>
+    </>
+  )
+}
+
+function Overview(props: {
+  pipeline: Pipeline
+  project: Project
   workflows: Array<PipelineWorkflowSummary>
   recentBuilds: Array<Build>
 }) {
@@ -123,16 +158,11 @@ function Overview(props: {
           </For>
         </Section>
       </Show>
-      <PipelineSetup
-        pipeline={props.pipeline}
-        project={props.project}
-        edits={props.edits}
-      />
     </>
   )
 }
 
-const TABS = ['overview', 'builds', 'secrets'] as const
+const TABS = ['overview', 'builds', 'setup', 'secrets'] as const
 
 function PipelinePage(props: {
   detail: PipelineDetailResponse
@@ -147,7 +177,13 @@ function PipelinePage(props: {
   const pipeline = () => props.detail.pipeline
   const actions = usePipelineActions(() => pipeline().id)
 
-  const [running, setRunning] = createSignal(false)
+  // The command bar opens this page with the sheet asked for.
+  const [search, setSearch] = useSearchParams()
+  const [running, setRunning] = createSignal(() => search.run === '1')
+  const stopRunning = () => {
+    onFlush(() => setRunning(false))
+    if (search.run) setSearch({ run: undefined }, { replace: true })
+  }
   const sheet = useSheetDraft<PipelineEdit>(actions.update)
   const [tab, setTab] = useTabParam(TABS, 'overview')
   const edits = () =>
@@ -171,6 +207,7 @@ function PipelinePage(props: {
   const save = async () => {
     const now = sheet.draft()
     if (!now) return
+    if (now.name.trim() === '') return sheet.refuse('name', 'Name the pipeline')
     await sheet.submit(
       () => actions.update.mutate(changes(pipeline(), now)),
       () => overlays.notify('Saved'),
@@ -216,6 +253,29 @@ function PipelinePage(props: {
       fact.value ? [{ label: fact.label, value: fact.value }] : [],
     )
   }
+  /** The settings as a file to commit, so the repository says how it builds. */
+  const copyFile = async () => {
+    const made = await runner.run(
+      () =>
+        exportPipelineYaml({
+          client: client(),
+          body: {
+            execution_config: pipeline().execution_config,
+            trigger_config: pipeline().trigger_config,
+          },
+        }),
+      { failed: 'Could not write the file' },
+    )
+    if (!made) return
+    const copied = made.yaml ? await copyText(made.yaml) : false
+    overlays.notify(
+      made.yaml
+        ? copied
+          ? `Copied. Commit it as ${pipeline().config_path}`
+          : 'Could not copy the file'
+        : (made.errors[0] ?? 'Could not write the file'),
+    )
+  }
   const menu = (): Array<MenuItem> =>
     edits()
       ? [
@@ -224,6 +284,9 @@ function PipelinePage(props: {
             title: 'Edit',
             onAct: () => sheet.open(editOf(pipeline())),
           },
+          ...(ownBuild(pipeline())
+            ? [{ title: 'Copy as a file', onAct: () => void copyFile() }]
+            : []),
           pipeline().enabled
             ? { title: 'Turn off', onAct: () => void turn(false) }
             : { title: 'Turn on', onAct: () => void turn(true) },
@@ -239,7 +302,6 @@ function PipelinePage(props: {
         <Overview
           pipeline={pipeline()}
           project={props.project}
-          edits={edits()}
           workflows={props.workflows}
           recentBuilds={props.recentBuilds}
         />
@@ -256,6 +318,13 @@ function PipelinePage(props: {
           app={false}
           pipeline={false}
         />
+      ),
+    },
+    {
+      id: 'setup',
+      title: 'Setup',
+      body: () => (
+        <Setup pipeline={pipeline()} project={props.project} edits={edits()} />
       ),
     },
     ...(edits()
@@ -278,7 +347,7 @@ function PipelinePage(props: {
           href: links.app(props.project.id),
           app: { id: props.project.id, name: props.project.name },
         },
-        { title: 'Pipelines', href: links.app(props.project.id) },
+        { title: pipeline().name },
       ]}
       state={state()}
       about="Pipeline"
@@ -293,7 +362,7 @@ function PipelinePage(props: {
         project={props.project}
         pipelines={[pipeline()]}
         pipelineId={pipeline().id}
-        onClose={() => setRunning(false)}
+        onClose={stopRunning}
       />
       <Sheet
         open={sheet.isOpen()}
@@ -308,6 +377,7 @@ function PipelinePage(props: {
           kind="text"
           label="Name"
           value={sheet.draft()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Field
@@ -322,21 +392,6 @@ function PipelinePage(props: {
           value={sheet.draft()?.workflow ?? ''}
           onChange={sheet.field('workflow')}
         />
-        <Show when={sendsEvents(props.project)}>
-          <Field
-            kind="checks"
-            label="Starts on"
-            value={sheet.draft()?.events ?? []}
-            options={START_EVENTS}
-            onChange={sheet.field('events')}
-          />
-          <Field
-            kind="code"
-            label="Branches"
-            value={sheet.draft()?.branches ?? ''}
-            onChange={sheet.field('branches')}
-          />
-        </Show>
         <Field
           kind="number"
           label="Stop after"

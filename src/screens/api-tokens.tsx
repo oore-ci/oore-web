@@ -11,6 +11,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
+import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
 import { nowSeconds } from '../data/time'
@@ -39,6 +40,7 @@ const ASKING = ABILITIES.filter((ability) => ability.id !== 'read')
 export default function ApiTokens() {
   const runner = useActionRunner()
   const actions = useTokenActions()
+  const people = usePeople()
   const own = () => session().role
   const admin = () => seesEveryApp(own())
   const listed = useQuery(() =>
@@ -79,6 +81,7 @@ export default function ApiTokens() {
   const create = async () => {
     const now = edit()
     if (!now) return
+    if (now.name.trim() === '') return sheet.refuse('name', 'Name the token')
     await sheet.submit(
       () => actions.create.mutate(tokenBody(now, nowSeconds())),
       (token) => setMade({ name: token.name, value: token.token }),
@@ -116,9 +119,9 @@ export default function ApiTokens() {
         <For each={working()} keyed={(token) => token.id}>
           {(token) => (
             <Row
-              face={token().created_by_email}
+              face={people.named(token().created_by_email)}
               title={token().name}
-              meta={tokenLine(token())}
+              meta={tokenLine(token(), people.named)}
               drawing={
                 <Show when={tokenLife(token(), nowSeconds())}>
                   {(life) => (
@@ -146,9 +149,9 @@ export default function ApiTokens() {
           <For each={ended()} keyed={(token) => token.id}>
             {(token) => (
               <Row
-                face={token().created_by_email}
+                face={people.named(token().created_by_email)}
                 title={token().name}
-                meta={tokenLine(token())}
+                meta={tokenLine(token(), people.named)}
                 end={{ text: tokenStanding(token(), nowSeconds()) }}
               />
             )}
@@ -168,6 +171,7 @@ export default function ApiTokens() {
           kind="text"
           label="Name"
           value={edit()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Show when={services().length > 0}>

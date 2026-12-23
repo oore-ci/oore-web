@@ -1,7 +1,8 @@
 // Beside a list there is always something to read: where the address names
 // nothing yet, the first row opens. On a phone the list is the page.
-import { useNavigate } from '@solidjs/router'
-import { createEffect } from 'solid-js'
+import { useLocation, useNavigate } from '@solidjs/router'
+import { createEffect, onFlush } from 'solid-js'
+import { links } from '../data/links'
 import { useNarrow } from '../data/narrow'
 
 export function useOpenFirst(
@@ -18,4 +19,22 @@ export function useOpenFirst(
       if (href) navigate(href, { replace: true })
     },
   )
+}
+
+/**
+ * Shows another part of a list, under the list's own address: what was open
+ * need not be in it, so the first row opens again.
+ */
+export function useNarrowTo(list: string) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  return (change: ReadonlyArray<[word: string, value: string | undefined]>) => {
+    const words = new URLSearchParams(links.narrowed(location))
+    for (const [word, value] of change) {
+      if (value) words.set(word, value)
+      else words.delete(word)
+    }
+    const href = words.size > 0 ? `${list}?${words}` : list
+    onFlush(() => navigate(href))
+  }
 }

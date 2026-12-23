@@ -79,3 +79,12 @@ export function complete(upload: IdentityUpload): boolean {
     ? upload.profiles.length > 0
     : upload.keyAlias.trim() !== ''
 }
+
+/** The first thing the sheet still needs, in the order it asks. */
+export function stillNeeds(upload: IdentityUpload): string {
+  if (!upload.name.trim()) return 'Name the identity'
+  if (upload.kind === 'ios_distribution') {
+    return upload.file ? 'Add a provisioning profile' : 'Add the certificate'
+  }
+  return upload.file ? 'Add the key alias' : 'Add the keystore'
+}

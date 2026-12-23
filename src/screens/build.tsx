@@ -16,6 +16,9 @@ import { useLocation, useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, lazy, Loading, Show } from 'solid-js'
 import { useBuildActions } from '../data/build-actions'
+import { sizeChange } from '../data/build-quality'
+import { usePeople } from '../data/people'
+import { useBuildQuality } from '../data/use-build-quality'
 import { useBuildLog } from '../data/build-log'
 import { stands } from '../data/board'
 import {
@@ -24,9 +27,10 @@ import {
   inWords,
   isGoing,
   personOf,
+  ranOver,
   verdict,
 } from '../data/builds'
-import { installDevice, installFor } from '../data/installs'
+import { installFor, installs, thisDevice } from '../data/installs'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { copyText, fileSize, saveText } from '../data/files'
@@ -34,6 +38,7 @@ import { links } from '../data/links'
 import { pollNow } from '../data/live'
 import { pace, typicalRun, usualSteps } from '../data/pace'
 import { can, isTester } from '../data/permissions'
+import { useRehearsal } from '../data/readiness'
 import { refresh } from '../data/refresh'
 import { session } from '../data/session'
 import { useBuildTests, useExplanation } from '../data/use-explanation'
@@ -71,9 +76,13 @@ import {
   type Fact,
   type MenuItem,
 } from '../kit'
+import { Analysis } from './build-analysis'
+import { TesterNotes, useNoteSheet } from './build-notes'
+import { ShareLink, useTesters } from './build-share'
 import { FailedTests, Why } from './build-why'
 import { DetailRoute } from './detail-route'
 import { InStores } from './in-stores'
+import { Findings } from './readiness'
 import { RunsSection } from './runs-section'
 import {
   useActionRunner,
@@ -123,6 +132,8 @@ function facts(
   build: Build,
   lasted: string | undefined,
   stay: string | undefined,
+  /** The build it takes its files from, when it repeats part of one. */
+  source: { number: number | undefined; href: string } | undefined,
 ): Array<Fact> {
   const ref = build.branch ?? build.trigger_ref
   const by = personOf(build)
@@ -137,6 +148,20 @@ function facts(
     },
     { label: 'Branch', value: ref && <Mono>{ref}</Mono> },
     { label: 'By', value: by ? `${by}, ${how}` : how },
+    {
+      label: 'Retry of',
+      value: source && (
+        <a href={source.href}>
+          {source.number ? `#${source.number}` : 'An earlier build'}
+        </a>
+      ),
+    },
+    {
+      label: 'Repeats',
+      value:
+        source &&
+        [...new Set((build.retry_steps ?? []).map(retryLabel))].join(', '),
+    },
     { label: 'Machine', value: build.context?.runner_name },
     { label: 'Took', value: lasted },
     { label: 'Ended', value: ended && ago(nowSeconds() - ended) },
@@ -146,9 +171,13 @@ function facts(
   )
 }
 
-function Files(props: { files: Array<Artifact> }) {
+function Files(props: {
+  files: Array<Artifact>
+  /** How a file changed in size, when it did. */
+  changed: (fileId: string) => string | undefined
+}) {
   const { openingId, open } = useArtifactOpen()
-  const device = installDevice(navigator.userAgent)
+  const device = thisDevice()
   // On a phone, the file made for it installs instead of downloading.
   const mine = () => installFor(props.files, device, nowSeconds())
   return (
@@ -160,6 +189,7 @@ function Files(props: { files: Array<Artifact> }) {
             return (
               <Row
                 title={file().name}
+                meta={props.changed(file().id)}
                 press={{
                   verb: `Download ${file().name}`,
                   pending: pending(),
@@ -212,6 +242,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const linkTo = (id: string) => links.beside(location, links.build(id))
   const overlays = useOverlays()
   const runner = useActionRunner()
+  const people = usePeople()
   const build = () => props.detail.build
   const buildId = () => build().id
   const projectId = createMemo(() => build().project_id)
@@ -360,6 +391,22 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         title: `Retry ${retryLabel(step)}`,
         onAct: () => void retry(step),
       })),
+      ...(testers.offers()
+        ? [{ title: 'Send to testers', onAct: testers.open }]
+        : []),
+      ...(writes() && installable()
+        ? [
+            {
+              title: 'Make install link',
+              onAct: () => {
+                setLinking(true)
+              },
+            },
+          ]
+        : []),
+      ...(build().status === 'succeeded'
+        ? [{ title: 'Write a note', onAct: notes.open }]
+        : []),
       ...(writes() && !going() && props.detail.retention
         ? [
             props.detail.retention.kept
@@ -406,6 +453,16 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   }
 
   const neighbours = useNeighbours(build)
+  const source = () => {
+    const id = build().source_build_id
+    return id
+      ? {
+          number: neighbours.earlier().find((each) => each.id === id)
+            ?.build_number,
+          href: linkTo(id),
+        }
+      : undefined
+  }
   const beside = () => {
     const prev = neighbours.earlier()[0]
     const next = neighbours.next()
@@ -463,13 +520,34 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       cause: leadCause(steps(), said?.cause) ?? failureLine(step),
     }
   })
+  const quality = useBuildQuality(buildId, () => build().status === 'succeeded')
+  const rehearsed = useRehearsal(
+    buildId,
+    () => build().rehearsal === true && !going(),
+  )
+  const testers = useTesters(build, writes)
+  const notes = useNoteSheet(build)
+  const [linking, setLinking] = createSignal(false)
+  const installable = () =>
+    (answer(files)?.artifacts ?? []).some((file) =>
+      installs(file, nowSeconds()),
+    )
   const keep = (on: boolean) =>
     runner.run(() => actions.keep.mutate(on), {
       done: on ? 'These files stay' : 'These files may be cleaned up',
       failed: 'Could not change that',
     })
 
+  /** Who said no to it, and why. */
+  const rejected = () => {
+    const said = build().approval
+    if (said?.state !== 'rejected') return undefined
+    const by = said.decided_by && people.named(said.decided_by)
+    return [by, said.reason].filter(Boolean).join(': ') || undefined
+  }
   const why = () => {
+    const over = ranOver(build()) ?? rejected()
+    if (over) return over
     if (stopped()) {
       const { failures = [], summary } = answer(tests, !going()) ?? {}
       const more = (summary?.failed ?? failures.length) - 1
@@ -535,10 +613,15 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         build().status === 'succeeded'
           ? filesStay(props.detail.retention, nowSeconds())
           : undefined,
+        source(),
       )}
       side={
         <>
-          <Files files={answer(files)?.artifacts ?? []} />
+          <Files
+            files={answer(files)?.artifacts ?? []}
+            changed={(id) => sizeChange(quality.sizes(), id)}
+          />
+          <testers.Beside />
           <Show when={summary()}>{(found) => <Tests summary={found()} />}</Show>
           <RunsSection
             runs={[build(), ...neighbours.earlier()]}
@@ -560,6 +643,8 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           />
         )}
       </Show>
+      <Findings title="Release rehearsal" items={rehearsed()} />
+      <TesterNotes buildId={buildId()} action={notes.act()} />
       <Show when={answer(tests, !going())}>
         {(results) => <FailedTests results={results()} />}
       </Show>
@@ -603,6 +688,15 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           action={{ verb: 'Try again', onAct: log.retry }}
         />
       </Show>
+      <Analysis found={quality.analysis()} />
+      <testers.Sheet />
+      <notes.Sheet />
+      <ShareLink
+        open={linking()}
+        build={build()}
+        files={answer(files)?.artifacts ?? []}
+        onClose={() => setLinking(false)}
+      />
       <Sheet
         open={rejectSheet.isOpen()}
         title={`Reject build #${build().build_number}`}

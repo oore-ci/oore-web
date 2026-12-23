@@ -12,13 +12,27 @@ import {
 } from '@oore/client/solid-query'
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  Loading,
+  onFlush,
+  Show,
+} from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useAppActions } from '../data/app-actions'
-import { buildsIn, can, manages, seesEveryApp } from '../data/permissions'
+import {
+  buildsIn,
+  can,
+  isTester,
+  manages,
+  seesEveryApp,
+} from '../data/permissions'
 import { startable } from '../data/run-build'
 import { session } from '../data/session'
 import { ago, nowSeconds } from '../data/time'
@@ -54,6 +68,12 @@ import {
 
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
+)
+const AppHealth = lazy(() =>
+  import('./app-health').then((module) => ({ default: module.AppHealth })),
+)
+const HealthBeside = lazy(() =>
+  import('./app-health').then((module) => ({ default: module.HealthBeside })),
 )
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
@@ -126,7 +146,10 @@ function Overview(props: {
       : undefined
   return (
     <>
-      <NeedsSection needs={needs()} />
+      {/* A tester cannot do anything about them. */}
+      <Show when={!isTester(session().role)}>
+        <NeedsSection needs={needs()} />
+      </Show>
       <Pipelines
         app={project()}
         pipelines={props.pipelines}
@@ -146,7 +169,7 @@ function Overview(props: {
   )
 }
 
-const TABS = ['overview', 'builds', 'releases', 'settings'] as const
+const TABS = ['overview', 'builds', 'releases', 'health', 'settings'] as const
 
 function AppPage(props: { data: AppData }) {
   const navigate = useNavigate()
@@ -203,6 +226,7 @@ function AppPage(props: { data: AppData }) {
   const save = async () => {
     const now = sheet.draft()
     if (!now) return
+    if (now.name.trim() === '') return sheet.refuse('name', 'Name the app')
     await sheet.submit(
       () =>
         actions.update.mutate({
@@ -301,7 +325,12 @@ function AppPage(props: { data: AppData }) {
     {
       id: 'releases',
       title: 'Releases',
-      body: () => <AppReleases projectId={project().id} />,
+      body: () => <AppReleases projectId={project().id} edits={owns()} />,
+    },
+    {
+      id: 'health',
+      title: 'Health',
+      body: () => <AppHealth projectId={project().id} />,
     },
     ...(owns()
       ? [
@@ -318,9 +347,19 @@ function AppPage(props: { data: AppData }) {
     <Page
       title={project().name}
       cover={{ id: project().id, name: project().name }}
+      up={links.apps()}
       about="App"
       facts={facts()}
-      side={<InStores releases={props.data.releases()} />}
+      side={
+        <>
+          <InStores releases={props.data.releases()} />
+          <Show when={tab() !== 'health'}>
+            <Loading>
+              <HealthBeside projectId={project().id} />
+            </Loading>
+          </Show>
+        </>
+      }
       state={freeze.state()}
       action={action()}
       menu={menu()}

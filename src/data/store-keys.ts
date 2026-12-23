@@ -38,6 +38,13 @@ export function editKey(key: AppStoreConnectKeySummary): KeyEdit {
   }
 }
 
+/** The name for one more service account, beside the secrets there are. */
+export function freeSecret(taken: ReadonlyArray<string>): string {
+  let name = PLAY_SECRET
+  for (let n = 2; taken.includes(name); n += 1) name = `${PLAY_SECRET}_${n}`
+  return name
+}
+
 /** What stops a key from being saved, or nothing. */
 export function keyError(
   edit: Pick<KeyEdit, 'store' | 'id' | 'name' | 'keyId' | 'issuerId'>,

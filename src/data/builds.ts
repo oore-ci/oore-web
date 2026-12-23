@@ -190,14 +190,29 @@ export function verdict(
     case 'canceled':
       return {
         is,
-        text: build.superseded_by
-          ? `Replaced by #${build.superseded_by.build_number}`
-          : 'Canceled',
+        text: canceledAs(build),
         meta: when,
       }
     default:
       return { is, text: 'Expired', meta: when }
   }
+}
+
+/** Why it was canceled, when it was not simply stopped by hand. */
+function canceledAs(build: Build): string {
+  if (build.approval?.state === 'rejected') return 'Rejected'
+  return build.superseded_by
+    ? `Replaced by #${build.superseded_by.build_number}`
+    : 'Canceled'
+}
+
+/** "Ran longer than 30m 00s", for a build its pipeline's limit stopped. */
+export function ranOver(build: Build): string | undefined {
+  if (build.status !== 'timed_out') return undefined
+  const limit = Number(build.config_snapshot.timeout_secs)
+  return limit > 0
+    ? `Ran longer than ${took(limit * SECOND)}`
+    : 'Ran longer than its pipeline allows'
 }
 
 /** Running builds, then the queue in the order it will run. */
@@ -259,9 +274,7 @@ export function outcome(build: Build, nowSeconds: number): Outcome {
     case 'canceled':
       return {
         bad: undefined,
-        rest: build.superseded_by
-          ? `Replaced by #${build.superseded_by.build_number} · ${when}`
-          : `Canceled · ${when}`,
+        rest: `${canceledAs(build)} · ${when}`,
       }
     default:
       return { bad: 'Expired', rest: when }

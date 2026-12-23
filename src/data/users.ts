@@ -32,6 +32,12 @@ export function userName(user: Pick<User, 'display_name' | 'email'>): string {
   return user.display_name?.trim() || user.email
 }
 
+/** What to call the person behind an email. */
+export type Named = (email: string) => string
+
+/** Nobody looked up: the email is the name. */
+export const byEmail: Named = (email) => email
+
 /** The email beside a name; nothing when the email is the name. */
 export function userEmail(
   user: Pick<User, 'display_name' | 'email' | 'kind'>,
@@ -54,9 +60,29 @@ export function otherRoles(user: Pick<User, 'role' | 'status'>) {
     : GIVEN_ROLES.filter((role) => role.id !== user.role)
 }
 
+/** Emails as people paste them: a line each, or commas between. */
+export function emailsIn(text: string): Array<string> {
+  return [
+    ...new Set(
+      text
+        .split(/[\s,;]+/)
+        .map((each) => each.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ]
+}
+
+/** What does not look like an email, so it can be said before it is sent. */
+export function notEmail(emails: ReadonlyArray<string>): string | undefined {
+  return emails.find((email) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+}
+
 export function split(users: ReadonlyArray<User>) {
+  const byName = users.toSorted((a, b) =>
+    userName(a).localeCompare(userName(b)),
+  )
   return {
-    people: users.filter((user) => !isService(user)),
-    services: users.filter(isService),
+    people: byName.filter((user) => !isService(user)),
+    services: byName.filter(isService),
   }
 }

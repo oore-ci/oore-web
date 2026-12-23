@@ -19,7 +19,7 @@ const STATE = {
   rolling: 'Rolling out',
   paused: 'Paused',
   halted: 'Halted',
-  complete: 'Complete',
+  complete: 'Live',
   failed: 'Failed',
 } satisfies Record<ReleaseState, string>
 
@@ -31,6 +31,10 @@ const PLAY_TRACK = new Map([
   ['open', 'open testing'],
   ['production', 'production'],
 ])
+
+/** Only testers get what is on this track. */
+const isTesting = (r: Pick<Release, 'store' | 'track'>): boolean =>
+  r.store === 'app_store' ? r.track !== 'app_store' : r.track !== 'production'
 
 /** A release still moving or waiting on someone. */
 export const isLive = (r: Pick<Release, 'state'>): boolean =>
@@ -169,7 +173,7 @@ export function nextStep(r: Release, now: number): string {
     case 'halted':
       return 'Stopped for new users until resumed'
     case 'complete':
-      return 'Live for all users'
+      return isTesting(r) ? 'With every tester' : 'Live for all users'
     case 'failed':
       return 'Release failed'
     case 'rolling': {
@@ -645,7 +649,7 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
       if (share === r.rollout_fraction) {
         return {
           title,
-          is: held ? 'held' : 'now',
+          is: r.state === 'halted' ? 'stop' : held ? 'held' : 'now',
           note: held ? STATE[r.state] : `Now, ${since}`,
         }
       }
@@ -677,7 +681,7 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
         ? { title, is: 'next' }
         : {
             title,
-            is: bad ? 'held' : 'now',
+            is: bad ? 'stop' : 'now',
             note: bad ? stateLabel(r) : since,
           },
   )

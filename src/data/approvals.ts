@@ -7,6 +7,7 @@ import type {
 import * as v from 'valibot'
 import { ago, span } from './time'
 import { abilityTitle } from './tokens'
+import { byEmail, type Named } from './users'
 
 const STATUS = {
   pending: 'Waiting',
@@ -63,22 +64,30 @@ export function asker(
 }
 
 /** Who settled it and when, or how long it still waits. */
-export function settled(request: ApprovalRequest, nowSeconds: number): string {
+export function settled(
+  request: ApprovalRequest,
+  nowSeconds: number,
+  named: Named = byEmail,
+): string {
   if (isWaiting(request)) {
     const left = request.expires_at - nowSeconds
     return left > 0 ? `Expires in ${span(left)}` : 'Expires any moment'
   }
   const when = ago(nowSeconds - (request.decided_at ?? request.expires_at))
   return request.decided_by_email
-    ? `by ${request.decided_by_email} ${when}`
+    ? `by ${named(request.decided_by_email)} ${when}`
     : when
 }
 
-/** What happened to it and when: "Denied by dana@example.com 2h ago". */
-export function decided(request: ApprovalRequest, nowSeconds: number): string {
+/** What happened to it and when: "Denied by Dana 2h ago". */
+export function decided(
+  request: ApprovalRequest,
+  nowSeconds: number,
+  named: Named = byEmail,
+): string {
   return isWaiting(request)
     ? settled(request, nowSeconds)
-    : `${statusLabel(request)} ${settled(request, nowSeconds)}`
+    : `${statusLabel(request)} ${settled(request, nowSeconds, named)}`
 }
 
 function lines(json: string): Array<{ n: number; text: string }> {

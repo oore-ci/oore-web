@@ -72,7 +72,12 @@ function near(
 function step(by: 1 | -1, acts: KeyActs): void {
   const items = shown('.main .items .item a.t')
   if (items.length > 0) {
-    const at = items.findIndex((row) => row === document.activeElement)
+    // From the open row; or from a focused one that opens somewhere else.
+    const at = items.findIndex(
+      (row) =>
+        row === document.activeElement &&
+        !BESIDE.test(row.getAttribute('href') ?? ''),
+    )
     const now =
       at === -1 ? items.findIndex((row) => row.ariaCurrent === 'true') : at
     const item = near(items, now, by)

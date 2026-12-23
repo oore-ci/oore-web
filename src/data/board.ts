@@ -57,7 +57,8 @@ function waits(build: Build, now: number): string {
     return `blocked for ${span(now - build.queued_at)}`
   }
   if (build.approval?.state === 'pending') return 'waits for approval'
-  return `queued for ${span(now - build.queued_at)}`
+  const waited = span(now - build.queued_at)
+  return waited === 'now' ? 'just queued' : `queued for ${waited}`
 }
 
 const lower = (text: string) => `${text[0].toLowerCase()}${text.slice(1)}`
@@ -182,7 +183,8 @@ export function stands(
     title:
       build.status === 'succeeded' && lasted !== undefined
         ? `Passed in ${span(lasted)}`
-        : said.text,
+        : // A flag such as "--release" is never split over two lines.
+          said.text.replaceAll('-', '-\u2060'),
     why: cause,
     took: ranTo || undefined,
   }

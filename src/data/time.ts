@@ -37,6 +37,9 @@ function clock(intervalMs: number): () => number {
 
 const now = clock(TICK_MS)
 
+/** How many minutes this browser's clock is ahead of UTC. */
+export const minutesAhead = (): number => -new Date().getTimezoneOffset()
+
 /** Seconds since the epoch. Tracks the clock. */
 export function nowSeconds(): number {
   return Math.floor(now() / 1000)

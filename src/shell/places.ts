@@ -23,7 +23,10 @@ const PLACES: Array<{ place: Place; team?: boolean }> = [
 /** A tester installs builds; how the team is doing is not their page. */
 export function placesFor(role: UserRole | undefined): Array<Place> {
   return PLACES.filter((entry) => !entry.team || !isTester(role)).map(
-    (entry) => entry.place,
+    ({ place }) =>
+      isTester(role) && place.href === '/'
+        ? { ...place, title: 'Install' }
+        : place,
   )
 }
 

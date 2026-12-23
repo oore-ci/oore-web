@@ -75,9 +75,23 @@ export default function StoreKeys() {
         verb: 'Delete key',
       },
       () => actions.remove.mutate(key.id),
-      { failed: `Could not delete ${key.name}` },
+      {
+        done: `${key.name} is deleted`,
+        failed: `Could not delete ${key.name}`,
+      },
     )
   }
+
+  const removePlay = () =>
+    runner.confirmAndRun(
+      {
+        title: 'Delete the Google Play account?',
+        consequence: 'Apps that publish to Google Play with it stop.',
+        verb: 'Delete account',
+      },
+      () => actions.removePlay.mutate(),
+      { done: 'Deleted', failed: 'Could not delete the account' },
+    )
 
   return (
     <Page title="Secrets and keys">
@@ -117,6 +131,7 @@ export default function StoreKeys() {
                     title: 'Replace',
                     onAct: () => sheet.open(newKey('google_play')),
                   },
+                  { title: 'Delete', onAct: () => void removePlay() },
                 ]}
               />
             </Row>

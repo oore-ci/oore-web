@@ -114,7 +114,15 @@ function AuditList(props: {
     <Section>
       <Show
         when={entries().length > 0}
-        fallback={<Empty title="Nothing recorded yet" />}
+        fallback={
+          <Empty
+            title={
+              props.category || props.actor
+                ? 'Nothing like that recorded'
+                : 'Nothing recorded yet'
+            }
+          />
+        }
       >
         <For each={days()} keyed={(day) => day.date}>
           {(day, index) => (
@@ -174,14 +182,18 @@ export default function AuditLog() {
       }),
     ),
   )
-  const marks = createMemo(() => auditMarks(answer(activity)?.days ?? []))
+  // The count and the strip are of everything, so they stay out of a part.
+  const whole = () => kind() === 'all' && !actor()
+  const marks = createMemo(() =>
+    whole() ? auditMarks(answer(activity)?.days ?? []) : [],
+  )
   const list = (category?: AuditLogCategory) => () => (
     <AuditList category={category} actor={actor()} marks={marks()} />
   )
   return (
     <Page
       title="Audit log"
-      meta={activityLine(answer(activity), DAYS)}
+      meta={whole() ? activityLine(answer(activity), DAYS) : undefined}
       picks={[
         {
           label: 'Person',

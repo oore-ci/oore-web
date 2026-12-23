@@ -7,6 +7,7 @@ import type {
   UserRole,
 } from '@oore/client/models'
 import { ago, span } from './time'
+import { byEmail, type Named } from './users'
 
 const DAY = 86_400
 
@@ -112,11 +113,14 @@ export function works(
 }
 
 /** "deploy-bot · Developer · Read, Build · asks first · 1 app". */
-export function tokenLine(token: ApiTokenSummary): string {
+export function tokenLine(
+  token: ApiTokenSummary,
+  named: Named = byEmail,
+): string {
   const role = RANKED.find((each) => each.id === token.role)?.title
   const apps = (token.project_ids ?? []).length
   return [
-    token.created_by_email,
+    named(token.created_by_email),
     role,
     (token.abilities ?? []).map(abilityTitle).join(', '),
     (token.approval_abilities ?? []).length > 0 ? 'asks first' : undefined,

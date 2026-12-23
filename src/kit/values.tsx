@@ -1,6 +1,7 @@
 // Kit: values. What may sit inside a row or a cell besides plain text.
 import type { JSX } from '@solidjs/web'
 import { createMemo, Errored, For, Loading, Show } from 'solid-js'
+import { copyText } from '../data/files'
 import { Button } from './button'
 import { Cover, type App } from './cover'
 import { Icon } from './icon'
@@ -61,16 +62,17 @@ export function Sentence(props: { parts: ReadonlyArray<Said> }) {
 /** A value people paste elsewhere: shown in mono with a copy button. */
 export function Copy(props: { value: string; label: string }) {
   const overlays = useOverlays()
-  const copy = () => {
-    void navigator.clipboard.writeText(props.value).then(
-      () => overlays.notify(`${props.label} copied`),
-      () => overlays.notify(`Could not copy ${props.label.toLowerCase()}`),
+  const copy = async () => {
+    overlays.notify(
+      (await copyText(props.value))
+        ? `${props.label} copied`
+        : `Could not copy ${props.label.toLowerCase()}`,
     )
   }
   return (
     <span class="copy">
       <span class="mono">{props.value}</span>
-      <Button quiet onClick={copy}>
+      <Button quiet onClick={() => void copy()}>
         Copy
       </Button>
     </span>

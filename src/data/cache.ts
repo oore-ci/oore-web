@@ -16,8 +16,9 @@ import { endSession, session } from './session'
 
 const UNAUTHORIZED = 401
 
-function isUnauthorized(cause: unknown): boolean {
-  return isOoreApiError(cause) && cause.status === UNAUTHORIZED
+/** The daemon answered and said no, which asking again does not change. */
+function isRefused(cause: unknown): boolean {
+  return isOoreApiError(cause) && cause.status >= 400 && cause.status < 500
 }
 
 /** Ends the session when the daemon rejects the token a request carried. */
@@ -35,9 +36,8 @@ export const cache = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      // A rejected session will not recover by retrying.
-      retry: (failureCount, error) =>
-        failureCount < 1 && !isUnauthorized(error),
+      // What the daemon refused, it refuses again.
+      retry: (failureCount, error) => failureCount < 1 && !isRefused(error),
     },
   },
 })

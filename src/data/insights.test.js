@@ -1,13 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  busiest,
-  failingLine,
-  healthFigures,
-  overLimit,
-  slowerLine,
-  vitalsLine,
-  vitalsTrouble,
-} from './insights'
+import { busiest, failingLine, healthFigures, slowerLine } from './insights'
 
 const totals = (finished, rate) => ({ finished, success_rate: rate })
 const insights = (over) => ({
@@ -58,26 +50,5 @@ describe('insights in words', () => {
     expect(slowerLine({ after_seconds: 130, before_seconds: 90 })).toBe(
       '2m 10s, was 1m 30s',
     )
-  })
-
-  test('what the stores measure', () => {
-    const crash = { kind: 'crash_rate', unit: 'ratio', value: 0.0142 }
-    const app = {
-      store: 'google_play',
-      vitals: [
-        { ...crash, threshold: 0.0109 },
-        { kind: 'launch_time', unit: 'ms', value: 640 },
-        { kind: 'hang_rate', unit: 's/hr', value: null },
-      ],
-    }
-    expect(vitalsLine(app)).toBe('Crashes 1.42% · Launch 640 ms')
-    expect(overLimit(app.vitals[0])).toBe(true)
-    expect(overLimit(crash)).toBe(false)
-    expect(vitalsTrouble(app)).toBe('Crashes over the limit')
-    expect(vitalsTrouble({ vitals: [], error: 'Play refused the key' })).toBe(
-      'Play refused the key',
-    )
-    expect(vitalsTrouble({ vitals: [crash] })).toBeUndefined()
-    expect(vitalsLine({ vitals: [] })).toBeUndefined()
   })
 })

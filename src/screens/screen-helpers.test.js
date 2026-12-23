@@ -92,7 +92,8 @@ test('useSheetDraft resets mutations on open, accumulates synchronous fields, an
     sheet.close()
     flush()
     assert.equal(sheet.isOpen(), false)
-    assert.equal(sheet.draft(), undefined)
+    // It is still there while the sheet slides out.
+    assert.deepEqual(sheet.draft(), { host: 'git.team', port: 443 })
   } finally {
     dispose()
   }

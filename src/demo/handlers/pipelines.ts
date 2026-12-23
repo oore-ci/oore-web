@@ -1,3 +1,4 @@
+import { demoReadiness } from '../data/readiness'
 import { demoApi } from './api'
 import * as z from 'zod'
 import { PIPELINE_IDS, ago } from '../seed'
@@ -33,7 +34,9 @@ import {
 import type { JsonObject } from '../json'
 import type {
   CreatePipelineRequest,
+  ExportPipelineYamlRequest,
   Pipeline,
+  RegisteredIosDevice,
   UpdatePipelineAndroidSigningRequest,
   UpdatePipelineRequest,
 } from '@oore/client/models'
@@ -181,6 +184,30 @@ const iosSigningByPipeline: IosSigningFixtures = {
     updated_at: ago(86400 * 7),
   },
 }
+
+const DAY = 86_400
+const iosDevices = new Map<string, Array<RegisteredIosDevice>>([
+  [
+    PIPELINE_IDS.shopIos,
+    (
+      [
+        ['Mina’s iPhone 16', '00008140-001A2B3C4D5E6F70', 9],
+        ['QA iPhone 13', '00008110-000A34E10C9B801E', 64],
+        ['QA iPad Pro', '00008103-001C59D02E91001E', 64],
+        ['Old iPhone 8', '4c8f1b2de37a9056bb1c7e0d42f9a86350ed17c4', 410],
+      ] as const
+    ).map(([name, udid, days], index) => ({
+      id: `ios-device-seed-${index}`,
+      name,
+      udid,
+      platform: 'IOS',
+      status: days > 365 ? 'DISABLED' : 'ENABLED',
+      added_at: ago(days * DAY),
+      last_synced_at: ago(DAY),
+    })),
+  ],
+])
+const devicesOf = (id: string) => iosDevices.get(id) ?? []
 
 export const demoAppStorePublishEnabled = (pipelineId: string): boolean =>
   demoState.appStoreConfigs.get(pipelineId)?.config.enabled === true
@@ -542,6 +569,75 @@ export const pipelineHandlers = [
       if (methodChanged) merged.provisioning_profiles = []
       demoState.iosSigning[id] = merged
       return json(iosSigningResponse(merged))
+    }),
+  ),
+
+  demoApi.listPipelineIosDevices(
+    pipelineOnly('pipelines:write', 150, (_, id) =>
+      json({ pipeline_id: id, devices: devicesOf(id) }),
+    ),
+  ),
+
+  demoApi.registerPipelineIosDevice(
+    pipelineOnly('pipelines:write', 900, async ({ request }, id) => {
+      const body = await parseBody(
+        request,
+        z.object({ name: z.string(), udid: z.string() }),
+      )
+      const device: RegisteredIosDevice = {
+        id: `ios-device-${devicesOf(id).length + 1}`,
+        name: body.name,
+        udid: body.udid.toUpperCase(),
+        platform: 'IOS',
+        status: 'ENABLED',
+        added_at: ago(0),
+        last_synced_at: ago(0),
+      }
+      iosDevices.set(id, [device, ...devicesOf(id)])
+      return json({ pipeline_id: id, device, profile_sync_triggered: true })
+    }),
+  ),
+
+  demoApi.exportPipelineYaml(async ({ request }) => {
+    await demoDelay(250)
+    const { execution_config, trigger_config }: ExportPipelineYamlRequest =
+      await request.json()
+    const branches = trigger_config?.branches ?? []
+    const steps = execution_config.commands.build ?? []
+    return json({
+      valid: true,
+      errors: [],
+      notes: [],
+      warnings: [],
+      yaml: [
+        'version: 2',
+        'on:',
+        `  push: { branches: [${branches.join(', ')}] }`,
+        'jobs:',
+        '  build:',
+        `    platforms: [${execution_config.platforms.join(', ')}]`,
+        '    steps:',
+        ...steps.map((step) => `      - run: ${step}`),
+        '',
+      ].join('\n'),
+    })
+  }),
+
+  demoApi.getPipelinePublishReadiness(
+    pipelineOnly('pipelines:write', 500, (_, id) => {
+      const pipeline = demoState.pipelines.find((each) => each.id === id)
+      const platforms = pipeline?.execution_config.platforms ?? []
+      return json({
+        checked_at: ago(0),
+        pipeline_id: id,
+        preflight: 'auto',
+        items: [
+          ...(platforms.includes('ios') ? demoReadiness('app_store') : []),
+          ...(platforms.includes('android')
+            ? demoReadiness('google_play')
+            : []),
+        ],
+      })
     }),
   ),
 

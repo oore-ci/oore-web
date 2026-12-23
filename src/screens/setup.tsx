@@ -182,6 +182,7 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
               label="Token"
               value={token()}
               onChange={setToken}
+              onEnter={() => start(token())}
             />
           </Section>
         </Page>

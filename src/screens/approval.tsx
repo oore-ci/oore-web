@@ -14,16 +14,70 @@ import {
   settled,
   statusLabel,
 } from '../data/approvals'
+import { buildName, listState } from '../data/builds'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
+import { useSubject } from '../data/use-approval-subject'
 import { links } from '../data/links'
-import { nowSeconds } from '../data/time'
-import { Log, Page, type Act, type Fact, type MenuItem } from '../kit'
+import { usePeople } from '../data/people'
+import { releaseDial, releaseSays } from '../data/releases'
+import { nowSeconds, since } from '../data/time'
+import { Log, Page, Row, Section, type Act, type Fact } from '../kit'
 import { useDecision } from './approval-decision'
 import { DetailRoute } from './detail-route'
+import { Person } from './person'
+
+/** The release, build or pipeline the call would touch, as it is now. */
+function Subject(props: { of: ReturnType<typeof useSubject> }) {
+  return (
+    <>
+      <Show when={props.of.release()}>
+        {(release) => (
+          <Section title="Release now">
+            <Row
+              state={releaseDial(release())}
+              share={release().rollout_fraction}
+              title={releaseSays(release(), nowSeconds()).title}
+              meta={releaseSays(release(), nowSeconds()).meta}
+              href={links.release(release().id)}
+              when={since(release().updated_at)}
+            />
+          </Section>
+        )}
+      </Show>
+      <Show when={props.of.build()}>
+        {(build) => (
+          <Section title="Build">
+            <Row
+              state={listState(build())}
+              title={buildName(build())}
+              meta={[build().branch, build().context?.pipeline_name]
+                .filter(Boolean)
+                .join(' · ')}
+              href={links.build(build().id)}
+              when={since(build().queued_at)}
+            />
+          </Section>
+        )}
+      </Show>
+      <Show when={props.of.pipeline()}>
+        {(pipeline) => (
+          <Section title="Pipeline">
+            <Row
+              title={pipeline().name}
+              href={links.pipeline(pipeline().project_id, pipeline().id)}
+            />
+          </Section>
+        )}
+      </Show>
+    </>
+  )
+}
 
 function ApprovalPage(props: { request: ApprovalRequest }) {
   const decision = useDecision()
+  const people = usePeople()
+  const subject = useSubject(() => props.request)
   const request = () => props.request
   const decides = () => isWaiting(request()) && request().can_decide === true
 
@@ -33,7 +87,10 @@ function ApprovalPage(props: { request: ApprovalRequest }) {
     return [
       { label: 'Needs', value: abilityLabel(request()) },
       { label: 'Token', value: request().token_name },
-      { label: 'Owner', value: request().requested_by_email },
+      {
+        label: 'Owner',
+        value: <Person email={request().requested_by_email} />,
+      },
       ...(request().project_name
         ? [
             {
@@ -56,20 +113,23 @@ function ApprovalPage(props: { request: ApprovalRequest }) {
           onAct: () => void decision.settle(request(), true),
         }
       : undefined
-  const menu = (): Array<MenuItem> =>
+  const deny = (): Act | undefined =>
     decides()
-      ? [{ title: 'Deny', onAct: () => void decision.settle(request(), false) }]
-      : []
+      ? {
+          verb: 'Deny',
+          onAct: () => void decision.settle(request(), false),
+        }
+      : undefined
   const waitsFor = () =>
     isWaiting(request()) && !request().can_decide
       ? 'For someone who may do this'
-      : settled(request(), nowSeconds())
+      : settled(request(), nowSeconds(), people.named)
 
   return (
     <Page
-      title={request().summary}
+      title={subject.title()}
       crumbs={[{ title: 'Approvals', href: links.approvals() }]}
-      meta={`${request().method} ${request().path}`}
+      why={subject.reason()}
       state={{
         is: approvalState(request()),
         text: statusLabel(request()),
@@ -78,12 +138,13 @@ function ApprovalPage(props: { request: ApprovalRequest }) {
       about="Request"
       facts={facts()}
       action={action()}
-      menu={menu()}
+      other={deny()}
     >
+      <Subject of={subject} />
       <Show when={sends(request()).length > 0}>
         <Log
           of={`${request().id}:sends`}
-          title="Sends"
+          title={`${request().method} ${request().path}`}
           state="none"
           lines={sends(request())}
         />

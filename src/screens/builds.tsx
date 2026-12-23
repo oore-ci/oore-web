@@ -9,13 +9,15 @@ import { byDay } from '../data/builds'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
+import { isTester } from '../data/permissions'
+import { session } from '../data/session'
 import { ranLine } from '../data/strips'
 import { dayTitle, nowSeconds } from '../data/time'
 import { Browse, Empty, Group, Views } from '../kit'
 import type { BuildFilter } from './build-list'
 import { useBuildsFilter } from './builds-filter'
 import { BuildItem } from './items'
-import { useOpenFirst } from './open-first'
+import { useNarrowTo, useOpenFirst } from './open-first'
 import { usePagedList, useTabParam } from './screen-helpers'
 import { ShowMoreRow } from './show-more'
 
@@ -37,9 +39,12 @@ const PAGE = 50
 export default function Builds(props: { children?: JSX.Element }) {
   const location = useLocation()
   const narrowed = useBuildsFilter()
-  const [show, setShow] = useTabParam(SHOWS, 'all', 'show')
+  const tester = () => isTester(session().role)
+  const [show] = useTabParam(SHOWS, 'all', 'show')
+  const narrow = useNarrowTo(links.builds())
   const query = createMemo((): BuildFilter => ({
-    ...filters[show()],
+    // A build that did not finish is nothing to test.
+    ...(tester() ? { status: 'succeeded' } : filters[show()]),
     ...narrowed.query(),
   }))
   // Another filter is another list: it starts at its first page again.
@@ -81,16 +86,20 @@ export default function Builds(props: { children?: JSX.Element }) {
         href={`${links.builds()}${links.narrowed(location)}`}
         open={open()}
         views={
-          <Views
-            label="Which builds"
-            value={show()}
-            onChange={setShow}
-            options={[
-              { id: 'all', title: 'All' },
-              { id: 'failed', title: 'Failed' },
-              { id: 'mine', title: 'Mine' },
-            ]}
-          />
+          <Show when={!tester()}>
+            <Views
+              label="Which builds"
+              value={show()}
+              onChange={(id) =>
+                narrow([['show', id === 'all' ? undefined : id]])
+              }
+              options={[
+                { id: 'all', title: 'All' },
+                { id: 'failed', title: 'Failed' },
+                { id: 'mine', title: 'Mine' },
+              ]}
+            />
+          </Show>
         }
         filter={narrowed.act()}
         menu={narrowed.menu()}

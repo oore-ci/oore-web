@@ -4,7 +4,6 @@ import type {
   BuildInsightsResponse,
   BuildTrendsResponse,
   ProjectBuildInsights,
-  StoreAppVitals,
   StoreVitalsResponse,
 } from '@oore/client/models'
 import {
@@ -27,15 +26,20 @@ import {
   PERIODS,
   periodTitle,
   slowerLine,
-  storeName,
   typical,
-  vitalsLine,
-  vitalsTrouble,
   type Period,
 } from '../data/insights'
+import {
+  issuesOf,
+  overLine,
+  readings,
+  storeName,
+  vitalsLine,
+  vitalsTrouble,
+} from '../data/health'
 import { links } from '../data/links'
 import { periodMarks } from '../data/strips'
-import { since } from '../data/time'
+import { nowSeconds, since } from '../data/time'
 import {
   Empty,
   Meter,
@@ -48,6 +52,7 @@ import {
   type Column,
   type Picked,
 } from '../kit'
+import { Issues, useStoreCheck } from './app-health'
 import { useTabParam } from './screen-helpers'
 
 const UTC_OFFSET = -new Date().getTimezoneOffset()
@@ -173,78 +178,53 @@ function Trends(props: { trends: BuildTrendsResponse }) {
 }
 
 function Stores(props: { vitals: StoreVitalsResponse }) {
-  const issues = createMemo(() =>
-    props.vitals.apps
-      .flatMap((app) => app.issues.map((issue) => ({ app, issue })))
-      .toSorted((one, other) => other.issue.users - one.issue.users),
-  )
+  const check = useStoreCheck(() => undefined)
   return (
     <Show
       when={props.vitals.apps.length > 0}
       fallback={<Empty title="No store is connected" />}
     >
-      <Section title="Stores">
+      <Section title="Stores" action={check()}>
         <For
           each={props.vitals.apps}
-          keyed={(app) => `${app.project_id} ${app.store}`}
+          keyed={(app) =>
+            `${app.project_id} ${app.store} ${app.app_identifier}`
+          }
         >
           {(app) => {
-            const summary = createMemo(() => {
-              const current: StoreAppVitals = app()
-              const line = vitalsLine(current)
-              const trouble = vitalsTrouble(current)
-              const state: 'bad' | 'ok' | 'none' = trouble
-                ? 'bad'
-                : line
-                  ? 'ok'
-                  : 'none'
-              return {
-                state,
-                meta: [
-                  storeName(current),
-                  line ?? (current.error ? undefined : 'Nothing measured yet'),
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
-                trouble,
-              }
-            })
+            const trouble = () => vitalsTrouble(app())
             return (
               <Row
-                state={summary().state}
                 app={{ id: app().project_id, name: app().project_name }}
+                state={trouble() ? 'bad' : 'none'}
                 title={app().project_name}
-                meta={summary().meta}
-                href={links.appReleases(app().project_id)}
-                end={{ text: summary().trouble ?? '', bad: true }}
+                meta={
+                  app().error ?? (
+                    <>
+                      {storeName(app())}
+                      {' · '}
+                      {vitalsLine(app()) ?? 'Nothing measured yet'}
+                    </>
+                  )
+                }
+                href={links.appHealth(app().project_id)}
+                drawing={
+                  <Show when={readings(app())[0]}>
+                    {(first) => (
+                      <Strip
+                        label={`${first().title}, ${first().moved}`}
+                        marks={first().marks}
+                      />
+                    )}
+                  </Show>
+                }
+                end={{ text: overLine(app()) ?? '' }}
               />
             )
           }}
         </For>
       </Section>
-      <Show when={issues().length > 0}>
-        <Section title="Top issues">
-          <For
-            each={issues()}
-            keyed={(found) =>
-              `${found.app.project_id} ${found.issue.cause} ${found.issue.location}`
-            }
-          >
-            {(found) => (
-              <Row
-                app={{
-                  id: found().app.project_id,
-                  name: found().app.project_name,
-                }}
-                title={found().issue.cause}
-                meta={`${found().app.project_name} · ${found().issue.location}`}
-                href={found().issue.url ?? undefined}
-                end={{ text: `${found().issue.users} users` }}
-              />
-            )}
-          </For>
-        </Section>
-      </Show>
+      <Issues apps issues={issuesOf(props.vitals.apps, nowSeconds())} />
     </Show>
   )
 }

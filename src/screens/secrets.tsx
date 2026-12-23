@@ -3,7 +3,16 @@ import { For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { useSecrets, type SecretScope } from '../data/secret-actions'
 import { ago, nowSeconds } from '../data/time'
-import { Field, Menu, Mono, Row, Section, Sheet, useOverlays } from '../kit'
+import {
+  Empty,
+  Field,
+  Menu,
+  Mono,
+  Row,
+  Section,
+  Sheet,
+  useOverlays,
+} from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 export function Secrets(props: {
@@ -29,6 +38,11 @@ export function Secrets(props: {
   const save = async () => {
     const draft = sheet.draft()
     if (!draft) return
+    const name = draft.name.trim()
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+      return sheet.refuse('name', 'Use letters, digits and _ only')
+    }
+    if (draft.value === '') return sheet.refuse('value', 'Add the value')
     await sheet.submit(
       () =>
         draft.editing
@@ -48,7 +62,10 @@ export function Secrets(props: {
         verb: 'Delete secret',
       },
       () => actions.remove.mutate(secret),
-      { failed: `Could not delete ${secret}` },
+      {
+        done: `${secret} is deleted`,
+        failed: `Could not delete ${secret}`,
+      },
     )
 
   return (
@@ -56,6 +73,9 @@ export function Secrets(props: {
       title="Secrets"
       action={{ verb: 'Add secret', onAct: () => open('') }}
     >
+      <Show when={actions.listed.isSuccess && secrets().length === 0}>
+        <Empty title="No secrets yet" />
+      </Show>
       <For each={secrets()} keyed={(secret) => secret.name}>
         {(secret) => (
           <Row
@@ -93,6 +113,7 @@ export function Secrets(props: {
             kind="code"
             label="Name"
             value={sheet.draft()?.name ?? ''}
+            error={sheet.wrong('name')}
             onChange={sheet.field('name')}
           />
         </Show>
@@ -100,6 +121,7 @@ export function Secrets(props: {
           kind="secret"
           label="Value"
           value={sheet.draft()?.value ?? ''}
+          error={sheet.wrong('value')}
           onChange={sheet.field('value')}
         />
       </Sheet>

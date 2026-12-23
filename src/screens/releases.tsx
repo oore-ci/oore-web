@@ -12,7 +12,7 @@ import { links } from '../data/links'
 import { isStopped, liveReleases, movingReleases } from '../data/releases'
 import { Browse, Empty, Group, Views } from '../kit'
 import { ReleaseItem } from './items'
-import { useOpenFirst } from './open-first'
+import { useNarrowTo, useOpenFirst } from './open-first'
 import { useTabParam } from './screen-helpers'
 
 const MOST = 200
@@ -32,7 +32,8 @@ function Releases(props: { title: string; releases: Array<Release> }) {
 
 export default function ReleasesScreen(props: { children?: JSX.Element }) {
   const location = useLocation()
-  const [show, setShow] = useTabParam(SHOWS, 'all', 'show')
+  const [show] = useTabParam(SHOWS, 'all', 'show')
+  const narrow = useNarrowTo(links.releases())
   const listed = useQuery(() =>
     scoped(listReleasesOptions({ client: client(), query: { limit: MOST } })),
   )
@@ -59,7 +60,7 @@ export default function ReleasesScreen(props: { children?: JSX.Element }) {
         <Views
           label="Which releases"
           value={show()}
-          onChange={setShow}
+          onChange={(id) => narrow([['show', id === 'all' ? undefined : id]])}
           options={[
             { id: 'all', title: 'All' },
             { id: 'moving', title: 'Moving' },

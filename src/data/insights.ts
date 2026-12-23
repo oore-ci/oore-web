@@ -7,9 +7,6 @@ import type {
   FailingPipelineInsights,
   ProjectBuildInsights,
   SlowerStep,
-  StoreAppVitals,
-  StoreVital,
-  StoreVitalKind,
 } from '@oore/client/models'
 import { took } from '../kit/took'
 
@@ -105,50 +102,4 @@ export function failingLine(pipeline: FailingPipelineInsights): string {
 /** "2m 10s, was 1m 30s". */
 export function slowerLine(step: SlowerStep): string {
   return `${took(step.after_seconds * 1000)}, was ${took(step.before_seconds * 1000)}`
-}
-
-const VITAL = {
-  crash_rate: 'Crashes',
-  anr_rate: 'Not responding',
-  hang_rate: 'Hangs',
-  launch_time: 'Launch',
-} satisfies Record<StoreVitalKind, string>
-
-function measured(vital: StoreVital): string | undefined {
-  if (vital.value === null || vital.value === undefined) return undefined
-  if (vital.unit === 'ratio') {
-    return `${(vital.value * 100).toFixed(2)}%`
-  }
-  return `${Math.round(vital.value * 10) / 10} ${vital.unit}`
-}
-
-/** A store's number is over the line the store draws for it. */
-export function overLimit(vital: StoreVital): boolean {
-  return (
-    vital.value !== null &&
-    vital.value !== undefined &&
-    vital.threshold !== null &&
-    vital.threshold !== undefined &&
-    vital.value > vital.threshold
-  )
-}
-
-/** What a store measures for an app: "Crashes 0.42% · Hangs 3.1 s/hr". */
-export function vitalsLine(app: StoreAppVitals): string | undefined {
-  const lines = app.vitals.flatMap((vital) => {
-    const value = measured(vital)
-    return value ? [`${VITAL[vital.kind]} ${value}`] : []
-  })
-  return lines.length > 0 ? lines.join(' · ') : undefined
-}
-
-/** The numbers over their limit, named: "Crashes over the store's limit". */
-export function vitalsTrouble(app: StoreAppVitals): string | undefined {
-  if (app.error) return app.error
-  const over = app.vitals.filter(overLimit).map((vital) => VITAL[vital.kind])
-  return over.length > 0 ? `${over.join(' and ')} over the limit` : undefined
-}
-
-export function storeName(app: Pick<StoreAppVitals, 'store'>): string {
-  return app.store === 'app_store' ? 'App Store' : 'Google Play'
 }

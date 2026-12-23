@@ -5,6 +5,7 @@ import type { Build } from '@oore/client/models'
 import {
   listBuildsOptions,
   listProjectsOptions,
+  listRunnersOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createMemo, createSignal } from 'solid-js'
@@ -16,6 +17,7 @@ import type { Found } from './find'
 import { links } from './links'
 import { can } from './permissions'
 import { destination, releaseDial, stateLabel, versionLabel } from './releases'
+import { ALL_RUNNERS, standsAt } from './runners'
 import { session } from './session'
 import { useEveryRelease } from './use-needs'
 
@@ -55,6 +57,12 @@ export function useFind(typed: () => string) {
     ),
   )
   const released = useEveryRelease()
+  const machines = useQuery(() =>
+    when(
+      optional(listRunnersOptions({ client: client(), query: ALL_RUNNERS })),
+      can(session().role, 'runners:read'),
+    ),
+  )
 
   const [paused, setPaused] = createSignal('')
   createEffect(
@@ -115,18 +123,20 @@ export function useFind(typed: () => string) {
     }
     return [...found.values()]
   })
-  /** An app that built lately, with its Run build sheet open. */
+  /** A pipeline that built lately, with its Run build sheet open. */
   const runsFound = createMemo((): Array<Found> => {
     if (!can(session().role, 'builds:write')) return []
     const found = new Map<string, Found>()
-    for (const { project_id: id, context } of known()) {
-      if (!context?.project_name || found.has(id)) continue
+    for (const { pipeline_id: id, project_id: app, context } of known()) {
+      if (!context?.project_name || !context.pipeline_name || found.has(id)) {
+        continue
+      }
       found.set(id, {
         id: `run:${id}`,
-        title: `Run ${context.project_name}`,
-        app: { id, name: context.project_name },
+        title: `Run ${context.project_name} ${context.pipeline_name}`,
+        app: { id: app, name: context.project_name },
         also: 'build start',
-        href: links.run(id),
+        href: links.runPipeline(app, id),
       })
     }
     return [...found.values()]
@@ -143,7 +153,19 @@ export function useFind(typed: () => string) {
         }))
       : [],
   )
+  const machinesFound = createMemo((): Array<Found> =>
+    machines.isSuccess
+      ? (answer(machines)?.runners ?? []).map((runner) => ({
+          id: `machine:${runner.id}`,
+          title: runner.name,
+          of: standsAt(runner),
+          also: 'machine runner mac',
+          href: links.runner(runner.id),
+        }))
+      : [],
+  )
   return {
+    machines: machinesFound,
     apps: appsFound,
     pipelines: pipelinesFound,
     runs: runsFound,

@@ -5,11 +5,17 @@ import { installs, type Device } from './installs'
 
 /** "FlutterShop 2.4.0 (118)": the app and the version people will test. */
 export function releaseTitle(build: Build): string {
-  const app = build.context?.project_name ?? 'Build'
-  if (!build.version_name) return `${app} #${build.build_number}`
+  return `${build.context?.project_name ?? 'Build'} ${versionOf(build)}`
+}
+
+/** "2.5.0 (147)", or "#147" where the app was not asked its version. */
+export function versionOf(
+  build: Pick<Build, 'build_number' | 'version_code' | 'version_name'>,
+): string {
+  if (!build.version_name) return `#${build.build_number}`
   return build.version_code
-    ? `${app} ${build.version_name} (${build.version_code})`
-    : `${app} ${build.version_name}`
+    ? `${build.version_name} (${build.version_code})`
+    : build.version_name
 }
 
 type AppFile = Pick<
@@ -104,7 +110,7 @@ export function mayRegister(
 }
 
 export interface Registering {
-  /** What the row says under "This iPhone". */
+  /** What the row says under the device. */
   line: string
   /** Where the profile that reports the phone is downloaded. */
   profile: string | undefined
@@ -112,7 +118,7 @@ export interface Registering {
   done: boolean
 }
 
-/** Where adding this iPhone to the team stands, in a line. */
+/** Where adding this device to the team stands, in a line. */
 export function registering(
   registration:
     | Pick<
@@ -127,7 +133,7 @@ export function registering(
       return {
         ...rest,
         done: true,
-        line: `${registration.device_name ?? 'This iPhone'} is on the team. Builds made from now on install.`,
+        line: `${registration.device_name ?? 'This device'} is on the team. Builds made from now on install.`,
       }
     case 'pending':
       return {

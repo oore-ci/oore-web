@@ -7,7 +7,7 @@ import {
   listRepositoriesOptions,
 } from '@oore/client/solid-query'
 import { useNavigate, useSearchParams } from '@solidjs/router'
-import { useQuery } from '@tanstack/solid-query'
+import { useQueries, useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
@@ -41,7 +41,8 @@ import {
   type MenuItem,
 } from '../kit'
 import { DetailRoute } from './detail-route'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { useActionRunner, usePagedList, useSheetDraft } from './screen-helpers'
+import { ShowMoreRow } from './show-more'
 
 const SHOWN = 50
 
@@ -50,15 +51,18 @@ function useSourceData(id: string) {
     scoped(getIntegrationOptions({ client: client(), path: { id } })),
   )
   // A broken source cannot list its repositories; the page still opens.
-  const listed = useQuery(() =>
-    optional(
-      listRepositoriesOptions({
-        client: client(),
-        path: { id },
-        query: { limit: SHOWN },
-      }),
+  const { pages, more } = usePagedList()
+  const listed = useQueries(() => ({
+    queries: Array.from({ length: pages() }, (_, page) =>
+      optional(
+        listRepositoriesOptions({
+          client: client(),
+          path: { id },
+          query: { limit: SHOWN, offset: page * SHOWN },
+        }),
+      ),
     ),
-  )
+  }))
   const network = useQuery(() =>
     optional(getExternalAccessNetworkSettingsOptions({ client: client() })),
   )
@@ -67,7 +71,15 @@ function useSourceData(id: string) {
     return foundData
       ? {
           found: foundData,
-          repositories: () => answer(listed)?.repositories ?? [],
+          repositories: () =>
+            listed.flatMap((page, index) =>
+              index === 0 || page.isSuccess
+                ? (answer(page)?.repositories ?? [])
+                : [],
+            ),
+          pending: () =>
+            listed.some((page, index) => index > 0 && page.isPending),
+          more,
           publicUrl: () => answer(network)?.settings.public_url,
         }
       : undefined
@@ -147,7 +159,7 @@ function SourcePage(props: { data: SourceData }) {
     })
   const replace = async () => {
     const typed = sheet.draft()?.token.trim()
-    if (!typed) return
+    if (!typed) return sheet.refuse('token', 'Paste the new token')
     await sheet.submit(
       () => actions.replace.mutate({ id: source().id, token: typed }),
       (said) => overlays.notify(tokenSaid(said.status)),
@@ -271,6 +283,12 @@ function SourcePage(props: { data: SourceData }) {
               </Row>
             )}
           </For>
+          <ShowMoreRow
+            shown={repositories().length}
+            total={found().repository_count}
+            pending={props.data.pending()}
+            onMore={props.data.more}
+          />
         </Section>
       </Show>
       <Sheet
@@ -286,6 +304,7 @@ function SourcePage(props: { data: SourceData }) {
           kind="secret"
           label="Access token"
           value={sheet.draft()?.token ?? ''}
+          error={sheet.wrong('token')}
           onChange={sheet.field('token')}
         />
       </Sheet>

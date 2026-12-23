@@ -1,9 +1,6 @@
 // Takes one build of the demo through every view of the tour.
-import { existsSync, statSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import { extname, join, normalize } from 'node:path'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import { serve } from './serve.ts'
 import { VIEWS, type View } from './views.ts'
 
 const SIZES = {
@@ -11,40 +8,11 @@ const SIZES = {
   phone: { width: 390, height: 844 },
   wall: { width: 1920, height: 1080 },
 }
-const TYPES = new Map([
-  ['.css', 'text/css'],
-  ['.html', 'text/html'],
-  ['.js', 'text/javascript'],
-  ['.json', 'application/json'],
-  ['.svg', 'image/svg+xml'],
-  ['.woff2', 'font/woff2'],
-])
 /** Long enough for the demo to answer and the page to come to rest. */
 const REST_MS = 1200
 const WAIT_MS = 4000
 
 export type Theme = 'light' | 'dark'
-
-/** Serves a build as a single page app and resolves its address. */
-async function serve(dist: string) {
-  const server = createServer(async ({ url = '/' }, response) => {
-    const { pathname } = new URL(url, 'http://localhost')
-    const wanted = join(dist, normalize(pathname))
-    const file =
-      existsSync(wanted) && statSync(wanted).isFile()
-        ? wanted
-        : join(dist, 'index.html')
-    response.setHeader(
-      'content-type',
-      TYPES.get(extname(file)) ?? 'application/octet-stream',
-    )
-    response.end(await readFile(file))
-  })
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-  const at = server.address()
-  if (at === null || !(at instanceof Object)) throw new Error('No port')
-  return { base: `http://localhost:${at.port}`, stop: () => server.close() }
-}
 
 async function look(page: Page, base: string, view: View) {
   await page.goto(base + view.path)

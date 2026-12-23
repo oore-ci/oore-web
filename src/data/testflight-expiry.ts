@@ -23,6 +23,15 @@ function isTestflight(release: Pick<Release, 'store' | 'track'>) {
   return release.store === 'app_store' && release.track !== 'app_store'
 }
 
+/** When testers lose a TestFlight build, or nothing where that is no matter. */
+export function testflightEnds(
+  release: Pick<Release, 'created_at' | 'state' | 'store' | 'track'>,
+): number | undefined {
+  return isTestflight(release) && release.state !== 'failed'
+    ? release.created_at + TESTFLIGHT_DAYS * DAY
+    : undefined
+}
+
 /**
  * The newest TestFlight build of each app and group that testers lose
  * within two weeks, or lost in the last week. An older build in the same

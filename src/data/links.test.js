@@ -28,3 +28,11 @@ test('a list stays as it was narrowed while its rows are opened', () => {
     '/releases/r1',
   )
 })
+
+test('a thing that is not there leads back to its list', () => {
+  expect(links.listOf('/builds/nope')).toBe('/builds')
+  expect(links.listOf('/apps/a/pipelines/b')).toBe('/apps')
+  expect(links.listOf('/settings/users/nope')).toBe('/settings/users')
+  expect(links.listOf('/settings/general')).toBe('/')
+  expect(links.listOf('/inbox/builds/nope')).toBe('/')
+})

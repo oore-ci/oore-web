@@ -19,6 +19,7 @@ import { answer } from './answer'
 import { cache, optional, scoped, when } from './cache'
 import { client } from './client'
 import { dismissed } from './dismissed'
+import { inLanes } from './lanes'
 import {
   agentNeeds,
   approvalNeeds,
@@ -26,6 +27,7 @@ import {
   blockedNeeds,
   failingNeeds,
   feedbackNeeds,
+  healthNeeds,
   incidentNeed,
   noRunnerNeed,
   ranked,
@@ -40,6 +42,7 @@ import { session } from './session'
 import { signingExpiries } from './signing-expiry'
 import { testflightExpiries } from './testflight-expiry'
 import { nowSeconds } from './time'
+import { useVitals } from './use-vitals'
 
 /** A streak can be older than any shorter window would show. */
 const INSIGHTS_DAYS = 90
@@ -67,27 +70,8 @@ async function signingOf(
   }
 }
 
-/**
- * A browser opens six connections to a daemon. A question per app takes two
- * of them, so a click never waits in line behind the reminders.
- */
-const LANES = 2
 /** What is about to expire moves by the day. */
 const SIGNING_STALE_MS = 60 * 60_000
-
-async function signingOfEach(
-  api: OoreClient,
-  projectIds: Array<string>,
-  signal: AbortSignal,
-) {
-  const left = projectIds.values()
-  const lane = async () => {
-    const found = []
-    for (const id of left) found.push(...(await signingOf(api, id, signal)))
-    return found
-  }
-  return (await Promise.all(Array.from({ length: LANES }, lane))).flat()
-}
 
 /** Every release the person can see, for a page that can do without. */
 export function useEveryRelease() {
@@ -165,6 +149,7 @@ export function useNeeds(
       }),
     ),
   )
+  const vitals = useVitals()
   // Signing reminders look across every app, so only people who can see
   // every app's signing get them. It is one question whose inputs never
   // change: a question keyed on the list of apps starts over whenever an
@@ -184,11 +169,10 @@ export function useNeeds(
           queryKey: apps.queryKey,
           queryFn: apps.queryFn,
         })
-        return signingOfEach(
-          api,
-          every.map((project) => project.id),
-          signal,
+        const found = await inLanes(every, (project) =>
+          signingOf(api, project.id, signal),
         )
+        return found.flat()
       },
       staleTime: SIGNING_STALE_MS,
     }
@@ -211,6 +195,8 @@ export function useNeeds(
       ...(answer(incidents, repairs())?.incidents ?? []).map(incidentNeed),
       ...failingNeeds(answer(insights)?.failing_pipelines ?? []),
       ...releaseNeeds(answer(releases)?.releases ?? [], nowSeconds()),
+      // The stores' numbers join it as they land too.
+      ...healthNeeds(vitals.isSuccess ? (answer(vitals)?.apps ?? []) : []),
       ...signingNeeds(signingExpiries(identities, hour), names, hour),
       ...testflightNeeds(
         testflightExpiries(answer(releases)?.releases ?? [], hour),

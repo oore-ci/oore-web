@@ -125,6 +125,27 @@ export function usesBucket(provider: ArtifactStorageProvider): boolean {
   return provider === 's3' || provider === 'r2'
 }
 
+/** What a location cannot work without, said before anything is sent. */
+export function storageError(
+  edit: StorageEdit,
+  stored: Pick<
+    ArtifactStorageSettings,
+    'has_access_key_id' | 'has_secret_access_key'
+  >,
+): string | undefined {
+  if (!usesBucket(edit.provider)) return undefined
+  if (edit.bucket.trim() === '') return 'Add the bucket'
+  if (edit.provider === 'r2' && edit.endpoint.trim() === '') {
+    return 'Add the endpoint'
+  }
+  if (!stored.has_access_key_id && edit.accessKey.trim() === '') {
+    return 'Add the access key ID'
+  }
+  return !stored.has_secret_access_key && edit.secretKey.trim() === ''
+    ? 'Add the secret access key'
+    : undefined
+}
+
 export function locationBody(
   edit: StorageEdit,
 ): UpdateArtifactStorageSettingsRequest {

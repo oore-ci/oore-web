@@ -46,5 +46,8 @@ export default defineConfig({
     cssCodeSplit: false,
     // Every browser the es2022 target reaches preloads modules itself.
     modulePreload: { polyfill: false },
+    // The entry lists every chunk a page may need. Without names in them
+    // that list is 1 kB smaller; the manifest still says which is which.
+    rolldownOptions: { output: { chunkFileNames: 'assets/[hash].js' } },
   },
 })

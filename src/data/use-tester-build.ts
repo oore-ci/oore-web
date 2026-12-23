@@ -29,6 +29,25 @@ export function useReleaseNotes(
   })
 }
 
+const registrationKey = (pipelineId: string) => `oore_device_${pipelineId}`
+
+/** The registration this browser started for a pipeline's Apple team. */
+export function keptRegistration(pipelineId: string): string | undefined {
+  try {
+    return localStorage.getItem(registrationKey(pipelineId)) ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function keepRegistration(pipelineId: string, id: string): void {
+  try {
+    localStorage.setItem(registrationKey(pipelineId), id)
+  } catch {
+    // Storage is blocked: followed until the page closes.
+  }
+}
+
 /** Starts a registration: the answer names the profile to install. */
 export function useStartRegistration(pipelineId: () => string) {
   return useMutation(() => {

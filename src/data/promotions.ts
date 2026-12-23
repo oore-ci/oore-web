@@ -10,6 +10,7 @@ import type {
 } from '@oore/client/models'
 import { refusal, refusalCode } from './refusal'
 import { ago } from './time'
+import { byEmail, type Named } from './users'
 
 type Track = Pick<
   ProjectEnvironment,
@@ -54,12 +55,15 @@ export function promotionTargets<Env extends Track>(
   environments: ReadonlyArray<Env>,
   source: Env,
   manages: boolean,
+  /** The build going there; a track that has it already is not offered. */
+  buildId?: string | null,
 ): Array<Env> {
   const from = environments.findIndex((item) => item.id === source.id)
   const open = (item: Env) =>
     item.id !== source.id &&
     item.promotable &&
     item.store === source.store &&
+    (!buildId || item.latest_release?.build_id !== buildId) &&
     (manages || item.approval_required)
   const later = environments.slice(from + 1).filter(open)
   // Only a step forward is offered by name; going back is a choice made
@@ -117,6 +121,7 @@ const SHOWN = 3
 export function promotionsOf(
   promotions: ReadonlyArray<EnvironmentPromotion>,
   releaseId: string,
+  named: Named = byEmail,
 ): Array<PromotionRow> {
   const open = (promotion: EnvironmentPromotion) =>
     promotion.state === 'pending' || promotion.state === 'promoting'
@@ -135,7 +140,7 @@ export function promotionsOf(
           ? `Promoted to ${promotion.environment_name}`
           : `Promotion to ${promotion.environment_name} ${STANDS[promotion.state]}`,
       meta: [
-        promotion.requested_by_email,
+        named(promotion.requested_by_email ?? ''),
         promotion.reason,
         promotion.error ?? promotion.decision_reason,
       ]
@@ -171,11 +176,15 @@ export function freezeLine(
     'created_at' | 'created_by_email' | 'project_id' | 'reason'
   >,
   nowSeconds: number,
+  named: Named = byEmail,
 ): FreezeLine {
   const what = freeze.project_id ? 'Releases are' : 'Every app’s releases are'
   return {
     text: `${what} frozen: ${freeze.reason}`,
-    meta: [freeze.created_by_email, ago(nowSeconds - freeze.created_at)]
+    meta: [
+      named(freeze.created_by_email ?? ''),
+      ago(nowSeconds - freeze.created_at),
+    ]
       .filter(Boolean)
       .join(' · '),
   }

@@ -6,7 +6,12 @@ import type {
   SigningIdentityKind,
 } from '@oore/client/models'
 import { createEffect, createSignal, Show } from 'solid-js'
-import { complete, SIGNING_KINDS, type IdentityUpload } from '../data/signing'
+import {
+  complete,
+  SIGNING_KINDS,
+  stillNeeds,
+  type IdentityUpload,
+} from '../data/signing'
 import { useSigningActions } from '../data/signing-actions'
 import { refusal } from '../data/refusal'
 import { Field, Sheet, useOverlays } from '../kit'
@@ -50,7 +55,11 @@ export function SigningSheet(props: {
     keyAlias: keyAlias() || (props.replaces?.key_alias ?? ''),
     keyPassword: keyPassword(),
   })
+  const [missing, setMissing] = createSignal(false)
+  const says = () =>
+    missing() && !complete(upload()) ? stillNeeds(upload()) : undefined
   const close = () => {
+    setMissing(false)
     setTypedName(undefined)
     setFile(undefined)
     setPassword('')
@@ -60,7 +69,10 @@ export function SigningSheet(props: {
     props.onClose()
   }
   const save = async () => {
-    if (!complete(upload())) return
+    if (!complete(upload())) {
+      setMissing(true)
+      return
+    }
     try {
       await actions.save.mutate({
         upload: upload(),
@@ -80,9 +92,10 @@ export function SigningSheet(props: {
       verb="Save"
       pending={actions.save.isPending}
       error={
-        actions.save.isError
+        says() ??
+        (actions.save.isError
           ? refusal(actions.save.error, 'Could not save the files')
-          : undefined
+          : undefined)
       }
       onClose={close}
       onDone={() => void save()}

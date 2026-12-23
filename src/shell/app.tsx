@@ -95,6 +95,10 @@ const Router = createRouter({
       component: lazy(() => import('../screens/users')),
     },
     {
+      path: '/settings/users/:userId',
+      component: lazy(() => import('../screens/user')),
+    },
+    {
       path: '/insights',
       component: lazy(() => import('../screens/insights')),
     },

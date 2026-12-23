@@ -1,8 +1,10 @@
 // Kit: Page. A bar with where you are and what you can do, the work under it,
 // and beside that a column of what is known.
 import type { JSX } from '@solidjs/web'
+import { useBeforeLeave } from '@solidjs/router'
 import {
   children,
+  createEffect,
   createMemo,
   For,
   lazy,
@@ -19,6 +21,7 @@ import { Icon } from './icon'
 import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
 import { useBack } from './browse'
+import { useOverlays } from './overlays'
 import { putOnScreen, type OnScreen, type PageAct } from './on-screen'
 
 export interface Crumb {
@@ -75,6 +78,8 @@ export function Page(props: {
   /** How far along the thing is, for the tab: "62%". */
   progress?: string
   crumbs?: Array<Crumb>
+  /** The list it is from, where a phone shows no other way back. */
+  up?: string
   /** The app the page is about: its icon stands beside the title. */
   cover?: App
   /** Counts and values that describe the page, such as "2 running". */
@@ -92,6 +97,8 @@ export function Page(props: {
   /** What the page is narrowed to: a period, an app. */
   picks?: ReadonlyArray<Picked>
   action?: Act
+  /** The other answer to the same question: "Deny" beside "Approve". */
+  other?: Act
   menu?: Array<MenuItem>
   unsaved?: {
     count: number
@@ -104,6 +111,7 @@ export function Page(props: {
   // Read when the command bar opens, not on every change of the page.
   const acts = (): Array<PageAct> => {
     const lead = props.action
+    const { other } = props
     return [
       ...(lead
         ? [
@@ -114,6 +122,7 @@ export function Page(props: {
             },
           ]
         : []),
+      ...(other ? [{ title: other.verb, run: () => other.onAct?.() }] : []),
       ...(props.menu ?? []).map((item) => ({
         title: item.title,
         run: () => item.onAct(),
@@ -131,16 +140,50 @@ export function Page(props: {
     acts,
   }))
   onSettled(() => putOnScreen(screen))
+  // What was typed and not saved is never lost without a word.
+  const overlays = useOverlays()
+  const unsavedCount = () => props.unsaved?.count ?? 0
+  useBeforeLeave((leaving) => {
+    const to = String(leaving.to)
+    const stays =
+      to.startsWith('?') || to.split('?')[0] === leaving.from.pathname
+    if (unsavedCount() === 0 || stays || leaving.defaultPrevented) return
+    leaving.preventDefault()
+    void overlays
+      .confirm({
+        title: 'Leave without saving?',
+        consequence:
+          unsavedCount() === 1
+            ? '1 change on this page is lost.'
+            : `${unsavedCount()} changes on this page are lost.`,
+        verb: 'Leave',
+        keep: 'Stay',
+      })
+      .then((yes) => {
+        if (yes) leaving.retry(true)
+      })
+  })
+  createEffect(
+    () => unsavedCount() > 0,
+    (dirty) => {
+      if (!dirty) return undefined
+      const stay = (event: BeforeUnloadEvent) => event.preventDefault()
+      addEventListener('beforeunload', stay)
+      return () => removeEventListener('beforeunload', stay)
+    },
+  )
   const facts = () => (props.facts?.length ? props.facts : undefined)
   const side = children(() => props.side)
   const sided = () => side.toArray().some(Boolean) || facts() !== undefined
   /** A thing's title stands over the work; a list's is in the bar. */
   const thing = () => (props.crumbs?.length ?? 0) > 0
   const back = useBack()
+  const up = () =>
+    props.up ?? props.crumbs?.findLast((crumb) => crumb.href)?.href
   return (
     <div class="page">
       <header class="strip">
-        <Show when={back()}>
+        <Show when={back() ?? up()}>
           {(href) => (
             <a class="btn q icon back" href={href()} aria-label="Back">
               <Icon name="left" />
@@ -233,6 +276,9 @@ export function Page(props: {
             <Loading>
               <LazyMenu items={props.menu ?? []} />
             </Loading>
+          </Show>
+          <Show when={props.other}>
+            {(other) => <ActButton act={other()} />}
           </Show>
           <Show when={props.action}>
             {(action) => <ActButton primary={!action().plain} act={action()} />}

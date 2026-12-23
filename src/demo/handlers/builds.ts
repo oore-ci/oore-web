@@ -1,6 +1,7 @@
 import { demoApi } from './api'
 import * as z from 'zod'
-import { ago } from '../seed'
+import { demoReadiness } from '../data/readiness'
+import { ago, BUILD_IDS } from '../seed'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
 import { demoRetention } from './testers'
@@ -28,6 +29,7 @@ import type {
   BuildReleaseOutcome,
   CreateBuildRequest,
   ReleaseState,
+  ReleaseStore,
 } from '@oore/client/models'
 
 const approvalDecisionSchema = z.object({ reason: z.string().nullish() })
@@ -615,6 +617,95 @@ export const buildHandlers = [
     return json(
       demoState.buildTests[buildId] ?? { failures: [], history_window: 20 },
     )
+  }),
+
+  demoApi.getBuildRehearsal(async ({ params, request }) => {
+    await demoDelay(150)
+    const build = findVisibleBuild(request, String(params.build_id))
+    if (!build) return demoNotFound('Build')
+    const stores: Array<ReleaseStore> =
+      build.id === BUILD_IDS.rehearsalFailed
+        ? ['app_store', 'google_play']
+        : ['google_play']
+    return json({
+      build_id: build.id,
+      stores,
+      checks: stores.flatMap(demoReadiness),
+    })
+  }),
+
+  demoApi.getBuildSizeReport(async ({ params, request }) => {
+    await demoDelay(150)
+    const build = findVisibleBuild(request, String(params.build_id))
+    if (!build) return demoNotFound('Build')
+    const files = demoState.artifacts[build.id] ?? []
+    const MB = 1_048_576
+    return json({
+      base_branch: 'main',
+      baseline: {
+        branch: 'main',
+        build_id: BUILD_IDS.succeeded2,
+        build_number: Math.max(1, build.build_number - 1),
+      },
+      artifacts: files.map((file, index) => {
+        const delta = index === 0 ? Math.round(1.4 * MB) : -Math.round(0.3 * MB)
+        return {
+          artifact_id: file.id,
+          artifact_type: file.artifact_type,
+          name: file.name,
+          size_bytes: file.file_size ?? 0,
+          baseline_name: file.name,
+          baseline_size_bytes: (file.file_size ?? 0) - delta,
+          delta_bytes: delta,
+        }
+      }),
+    })
+  }),
+
+  demoApi.getBuildAnalysis(async ({ params, request }) => {
+    await demoDelay(150)
+    const build = findVisibleBuild(request, String(params.build_id))
+    if (!build) return demoNotFound('Build')
+    if (build.id !== BUILD_IDS.succeeded1) return json({ analysis: null })
+    return json({
+      base_branch: 'main',
+      baseline: {
+        branch: 'main',
+        build_id: BUILD_IDS.succeeded2,
+        build_number: build.build_number - 1,
+        counts: { errors: 0, warnings: 1, infos: 9 },
+      },
+      analysis: {
+        recorded_at: build.updated_at,
+        counts: { errors: 0, warnings: 3, infos: 9 },
+        diagnostics: [
+          {
+            severity: 'warning',
+            code: 'unused_import',
+            file: 'lib/checkout/promo_field.dart',
+            line: 4,
+            column: 8,
+            message: "Unused import: 'package:intl/intl.dart'",
+          },
+          {
+            severity: 'warning',
+            code: 'dead_code',
+            file: 'lib/cart/cart_total.dart',
+            line: 88,
+            column: 5,
+            message: 'Dead code',
+          },
+          {
+            severity: 'warning',
+            code: 'use_build_context_synchronously',
+            file: 'lib/checkout/payment_sheet.dart',
+            line: 131,
+            column: 22,
+            message: "Don't use a BuildContext across an async gap",
+          },
+        ],
+      },
+    })
   }),
 
   demoApi.listArtifacts(async ({ params, request }) => {

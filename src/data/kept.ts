@@ -6,27 +6,10 @@ import type { QueryClient } from '@tanstack/solid-query'
 import * as v from 'valibot'
 import { keptKey, session, signInOf } from './session'
 
-const KEPT = new Set([
-  'buildsOfTheDay',
-  'getBuildInsights',
-  'getInbox',
-  'getMe',
-  'listApprovalRequests',
-  'listBuilds',
-  'listOperatorIncidents',
-  'listProjects',
-  'listRecentFeedback',
-  'listReleases',
-  'listRunners',
-  'signingEverywhere',
-])
 /** Takes a request per app, and moves by the day: its own pace will do. */
 const SLOW = new Set(['signingEverywhere'])
 /** An older answer says too little about now to be worth drawing. */
 const OLDEST_MS = 10 * 60_000
-/** Browsers give a site about five million characters for a tab. */
-const MOST_CHARACTERS = 1_500_000
-
 const answerSchema = v.object({
   key: v.array(v.unknown()),
   data: v.unknown(),
@@ -43,40 +26,7 @@ const keptSchema = v.pipe(
   }),
 )
 
-function keep(cache: QueryClient): void {
-  const { instance, token } = session()
-  const by = signInOf(instance.id)
-  // Signing out ends the page too, after the sign-in was forgotten.
-  if (!token || !by) return
-  const answers = cache
-    .getQueryCache()
-    .getAll()
-    .flatMap(({ queryKey, state }) => {
-      const [of, asked] = queryKey
-      const { success, output } = v.safeParse(askedSchema, asked)
-      return of === instance.id &&
-        success &&
-        KEPT.has(output._id) &&
-        state.status === 'success' &&
-        state.data !== null
-        ? [{ key: queryKey, data: state.data, at: state.dataUpdatedAt }]
-        : []
-    })
-  try {
-    const text = JSON.stringify({
-      by,
-      at: Date.now(),
-      answers,
-    })
-    if (text.length > MOST_CHARACTERS)
-      sessionStorage.removeItem(keptKey(instance.id))
-    else sessionStorage.setItem(keptKey(instance.id), text)
-  } catch {
-    // Storage is full or blocked: the next load starts empty, as before.
-  }
-}
-
-const askedSchema = v.object({ _id: v.string() })
+export const askedSchema = v.object({ _id: v.string() })
 
 /**
  * Puts back what the last page of this tab knew, as old answers: the page
@@ -106,5 +56,8 @@ function putBack(cache: QueryClient): void {
 
 export function keepAnswers(cache: QueryClient): void {
   putBack(cache)
-  addEventListener('pagehide', () => keep(cache))
+  // Writing them down again is for when the page ends, not for its start.
+  void import('./keep-answers').then(({ keepOnLeave }) => {
+    keepOnLeave(cache)
+  })
 }

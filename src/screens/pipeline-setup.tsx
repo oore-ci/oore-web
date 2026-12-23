@@ -31,7 +31,7 @@ import {
   playLine,
   type SetupLine,
 } from '../data/pipeline-setup'
-import { ownBuild, sendsEvents, triggers } from '../data/pipelines'
+import { ownBuild } from '../data/pipelines'
 import { nowSeconds } from '../data/time'
 import { Button, Field, Mono, Row, Section, Sheet, useOverlays } from '../kit'
 import { PipelineBuilds } from './pipeline-builds'
@@ -364,10 +364,6 @@ export function PipelineSetup(props: {
           />
         )}
       </Show>
-      <Row
-        title="Starts on"
-        meta={triggers(props.pipeline, sendsEvents(props.project))}
-      />
       <SetupRow
         title={TITLES.ios}
         line={lineOf.ios()}

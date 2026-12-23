@@ -1,21 +1,43 @@
 // Handing text to the person: as a file, or on the clipboard.
 
-/** Saves `text` as a file named `name`. */
-export function saveText(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+/** Saves what is at `url`, as `name` where the server gives it no other. */
+export function saveFrom(name: string, url: string): void {
   const link = document.createElement('a')
   link.href = url
   link.download = name
   link.click()
+}
+
+/** Saves `text` as a file named `name`. */
+export function saveText(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+  saveFrom(name, url)
   URL.revokeObjectURL(url)
 }
 
 /** Resolves true when `text` reached the clipboard. */
-export function copyText(text: string): Promise<boolean> {
-  return navigator.clipboard.writeText(text).then(
-    () => true,
-    () => false,
-  )
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // On a plain http address, as on an office network, there is no such
+    // clipboard. The older way still works there.
+    return copyByCommand(text)
+  }
+}
+
+function copyByCommand(text: string): boolean {
+  let copied = false
+  const hand = (event: ClipboardEvent) => {
+    event.clipboardData?.setData('text/plain', text)
+    event.preventDefault()
+    copied = true
+  }
+  document.addEventListener('copy', hand)
+  document.execCommand('copy')
+  document.removeEventListener('copy', hand)
+  return copied
 }
 
 /** "812 B", "1.4 MB": a file size in the largest unit that fits. */

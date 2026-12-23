@@ -6,7 +6,7 @@ import { createMemo, For, Show } from 'solid-js'
 export interface Stop {
   /** "20%", "Production". */
   title: string
-  is: 'done' | 'now' | 'held' | 'next'
+  is: 'done' | 'now' | 'held' | 'stop' | 'next'
   /** "Now, 15h", "in 9h". */
   note?: string
 }

@@ -10,8 +10,10 @@ import type {
   RecentFeedback,
   Release,
   RunnerPolicyBlockReason,
+  StoreAppVitals,
 } from '@oore/client/models'
 import type { App } from '../kit'
+import { overLine, storeName, vitalsLine } from './health'
 import { links } from './links'
 import { movingReleases, releaseSays, releaseState } from './releases'
 import type { SigningExpiry } from './signing-expiry'
@@ -329,6 +331,25 @@ export const releaseNeeds = (
         verb: 'Open',
         href: links.release(r.id),
         app: appOf(r.project_id, r.project_name),
+      },
+    ]
+  })
+
+/** Crashes or ANRs past the store's limit, or a store that will not answer. */
+export const healthNeeds = (apps: ReadonlyArray<StoreAppVitals>): Array<Need> =>
+  apps.flatMap((app) => {
+    const over = overLine(app)
+    if (!over) return []
+    return [
+      {
+        key: `health-${app.project_id}-${app.app_identifier}`,
+        is: 'bad' as const,
+        title: `${app.project_name}: ${over}`,
+        here: over,
+        meta: joinMeta(storeName(app), vitalsLine(app)),
+        verb: 'Open',
+        href: links.appHealth(app.project_id),
+        app: appOf(app.project_id, app.project_name),
       },
     ]
   })

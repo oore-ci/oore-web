@@ -1,22 +1,21 @@
 // How this browser shows Oore. Nothing here reaches the daemon.
+import { Show } from 'solid-js'
+import { look, setLook, setTheme, theme, themeFrom } from '../data/look'
 import {
   ACCENT_CHOICES,
   accentFrom,
   DENSITY_CHOICES,
-  look,
-  setLook,
-  setTheme,
   SIDE_CHOICES,
   sideLists,
-  theme,
   THEME_CHOICES,
-  themeFrom,
   TIME_CHOICES,
-} from '../data/look'
+} from '../data/look-choices'
 import { Field, Section, useOverlays } from '../kit'
+import { usePushToggle } from './push-toggle'
 
 export function AccountLook() {
   const overlays = useOverlays()
+  const push = usePushToggle()
   const tell = async (on: boolean) => {
     if (on) {
       const allowed =
@@ -87,6 +86,14 @@ export function AccountLook() {
         value={look().tells}
         onChange={(on) => void tell(on)}
       />
+      <Show when={push.offered()}>
+        <Field
+          kind="toggle"
+          label="Tell me about new builds"
+          value={push.on()}
+          onChange={(on) => void push.turn(on)}
+        />
+      </Show>
     </Section>
   )
 }

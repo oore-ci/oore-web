@@ -6,7 +6,7 @@ import {
   updateRunner,
 } from '@oore/client/operations'
 import { client } from './client'
-import { mutateAction } from './refresh'
+import { mutateAction, mutateRemoval } from './refresh'
 
 export interface RunnerEdit {
   name: string
@@ -22,7 +22,7 @@ export function useRunnerActions(runnerId: () => string) {
       () => purgeRunnerCaches({ client: client(), path: path() }),
       'Runners',
     ),
-    remove: mutateAction(
+    remove: mutateRemoval(
       () => deleteRunner({ client: client(), path: path() }),
       'Runners',
     ),

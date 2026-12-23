@@ -15,6 +15,15 @@ const NEEDS = 5
 const BUILDS = 6
 const RELEASES = 5
 
+/** What did not fit is counted, so nobody thinks this is all. */
+function Rest(props: { count: number }) {
+  return (
+    <Show when={props.count > 0}>
+      <Row title={`${props.count} more`} />
+    </Show>
+  )
+}
+
 export default function Wall() {
   const glance = useGlance(() => false)
   const day = useDay()
@@ -52,6 +61,11 @@ export default function Wall() {
               />
             )}
           </For>
+          <Rest
+            count={
+              glance.needs().length - leading(glance.needs(), NEEDS).length
+            }
+          />
         </Section>
       </Show>
       <Under glance={glance} />
@@ -75,6 +89,7 @@ function Under(props: { glance: ReturnType<typeof useGlance> }) {
               <BuildRow build={build()} known={props.glance.known()} />
             )}
           </For>
+          <Rest count={props.glance.moving().length - BUILDS} />
         </Section>
       </Show>
       <Show when={props.glance.releases().length > 0}>
@@ -88,6 +103,7 @@ function Under(props: { glance: ReturnType<typeof useGlance> }) {
           >
             {(release) => <ReleaseRow release={release()} by="app" />}
           </For>
+          <Rest count={props.glance.releases().length - RELEASES} />
         </Section>
       </Show>
     </>

@@ -16,6 +16,7 @@ export default function SheetDrawer(props: {
   title: string
   verb: string
   pending?: boolean
+  reads?: boolean
   error?: string
   onClose: () => void
   onDone: () => void
@@ -50,7 +51,9 @@ export default function SheetDrawer(props: {
             </div>
           </Show>
           <div class="acts">
-            <DrawerClose class="btn">Cancel</DrawerClose>
+            <Show when={!props.reads}>
+              <DrawerClose class="btn">Cancel</DrawerClose>
+            </Show>
             <Button primary submit pending={props.pending}>
               {props.verb}
             </Button>
