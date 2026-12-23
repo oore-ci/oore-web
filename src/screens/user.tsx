@@ -9,13 +9,8 @@ import { APP_ROLES, roleTitle, rolesFor } from '../data/app-actions'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
-import {
-  appsOf,
-  needsApps,
-  useMembershipActions,
-  useMemberships,
-  type Membership,
-} from '../data/memberships'
+import { needsApps, type Membership } from '../data/memberships'
+import { useMembershipActions, useUserApps } from '../data/use-memberships'
 import { ago, nowSeconds, since } from '../data/time'
 import { useEveryApp } from '../data/use-every-app'
 import { useEveryUser } from '../data/use-every-user'
@@ -91,13 +86,11 @@ function UserPage(props: { user: User }) {
   const accountMenu = useUserMenu(useUserActions())
   const actions = useMembershipActions()
   const member = () => needsApps(user().role)
-  const asked = useMemberships(member)
+  const asked = useUserApps(() => user().id, member)
   const everyApp = useEveryApp()
-  // It is a question per app, so the person is drawn before it is answered.
+  // An older daemon takes a question per app, so the person is drawn first.
   const known = () => asked.isSuccess
-  const mine = createMemo(() =>
-    appsOf((known() ? answer(asked) : undefined) ?? [], user().id),
-  )
+  const mine = createMemo(() => (known() ? (answer(asked) ?? []) : []))
   const others = createMemo(() => {
     const has = new Set(mine().map((membership) => membership.app.id))
     return appChoices(
