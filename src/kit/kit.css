@@ -19,11 +19,13 @@
 
   --ink: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
   --sub: light-dark(oklch(0.4 0 0), oklch(0.8 0 0));
-  --mute: light-dark(oklch(0.54 0 0), oklch(0.708 0 0));
+  --mute: light-dark(oklch(0.525 0 0), oklch(0.708 0 0));
 
   /* What a colour means. An app's own colours never mean any of this. */
   --ok: light-dark(oklch(0.42 0.13 150), oklch(0.72 0.13 150));
   --bad: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216));
+  /* The same red as words, on its own tint and on grey: 4.5 to 1. */
+  --on-bad: light-dark(oklch(0.51 0.21 27.325), oklch(0.76 0.15 22.216));
   --need: light-dark(oklch(0.43 0.11 75), oklch(0.78 0.12 85));
   --run: light-dark(oklch(0.47 0.14 255), oklch(0.74 0.13 255));
   --bar: light-dark(oklch(0.62 0.13 150), oklch(0.6 0.12 150));
@@ -42,11 +44,11 @@
   /* Which app: icons only, the same in both themes. */
   --app-blue: #2f6fe4;
   --app-violet: #7a52d6;
-  --app-orange: #d4561b;
-  --app-teal: #0f8a83;
+  --app-orange: #c94f15;
+  --app-teal: #0d837c;
   --app-pink: #c9417f;
   --app-graphite: #3a3c43;
-  --app-green: #2b8a50;
+  --app-green: #28854c;
   --app-red: #d03d36;
   --on-app: #ffffff;
   --code-paper: #ffffff;
@@ -160,7 +162,7 @@
     color: var(--mute);
   }
   .bad {
-    color: var(--bad);
+    color: var(--on-bad);
   }
   .mono {
     font: 400 13px/20px var(--mono);
@@ -272,6 +274,9 @@
   }
   .crumbs > span:last-child {
     color: var(--ink);
+  }
+  .crumbs > a {
+    padding-block: 2px;
   }
   .crumbs > .icon {
     width: 14px;
@@ -693,6 +698,7 @@
     overflow-wrap: anywhere;
   }
   .values a {
+    padding-block: 3px;
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-color: var(--off);
@@ -899,7 +905,7 @@
     white-space: nowrap;
   }
   .chip.bad {
-    color: var(--bad);
+    color: var(--on-bad);
   }
   .turn {
     display: inline-flex;
@@ -959,7 +965,12 @@
   .btn.danger {
     border-color: transparent;
     background: color-mix(in oklab, var(--bad) 10%, transparent);
-    color: var(--bad);
+    color: var(--on-bad);
+  }
+  /* The way forward, where it cannot be taken back. */
+  .btn.pri.danger {
+    background: light-dark(var(--bad), oklch(0.52 0.2 26));
+    color: var(--on-pri);
   }
   /* Colour comes at once and leaves slowly; a press gives a little. */
   .btn {
@@ -1024,10 +1035,10 @@
   .badge.bad {
     background: color-mix(
       in oklab,
-      currentColor light-dark(10%, 20%),
+      var(--bad) light-dark(10%, 18%),
       transparent
     );
-    color: var(--bad);
+    color: var(--on-bad);
   }
   .badge.need {
     color: var(--need);
@@ -1192,7 +1203,7 @@
     font-weight: 500;
   }
   .callout.bad > b {
-    color: var(--bad);
+    color: var(--on-bad);
   }
   .callout > :not(.st, b) {
     grid-column: 2;
@@ -2104,6 +2115,59 @@
     gap: 8px;
     text-align: left;
   }
+  /* Many choices: a box to type in, with what is chosen in it. */
+  .pick-in {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  .pick-in > .in {
+    padding-right: 34px;
+    text-overflow: ellipsis;
+  }
+  .row .pick-in > button {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .picks {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+  }
+  .picks > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .picks .chip {
+    gap: 6px;
+    height: 28px;
+    padding: 0 0 0 10px;
+    border-radius: 14px;
+    font-size: 13px;
+    & button {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 0;
+      border-radius: 13px;
+      background: none;
+      color: var(--mute);
+    }
+  }
+  .picks .cover,
+  [data-slot='combobox-item'] .cover {
+    --s: 18px;
+  }
+  .picks .chip:has(.cover) {
+    padding-left: 5px;
+  }
   [data-slot='switch'] {
     position: relative;
     width: 32px;
@@ -2113,6 +2177,12 @@
     border-radius: 99px;
     background: var(--edge);
     transition: background var(--quick);
+  }
+  /* 20 pixels to see, 24 and more to press. */
+  [data-slot='switch']::before {
+    content: '';
+    position: absolute;
+    inset: -6px -4px;
   }
   [data-slot='switch'][data-checked] {
     background: var(--pri);
@@ -2237,11 +2307,14 @@
       background-color: var(--raised);
       transition-duration: 0s, var(--quick);
     }
+    .btn.danger:hover {
+      background: color-mix(in oklab, var(--bad) 15%, transparent);
+    }
     .btn.pri:hover {
       background: color-mix(in oklab, var(--pri) 88%, light-dark(black, white));
     }
-    .btn.danger:hover {
-      background: color-mix(in oklab, var(--bad) 20%, transparent);
+    .btn.pri.danger:hover {
+      background: color-mix(in oklab, var(--bad) 88%, black);
     }
     .row:has(> .cell > :is(a, button).t:hover:not(:active)),
     .tbl [role='row']:has(a.t:hover:not(:active)) {
@@ -2331,6 +2404,15 @@
     [data-slot='command-item']
   )[data-highlighted] {
     background: var(--raised);
+  }
+  [data-slot='combobox-item'] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    & > [data-slot='combobox-item-indicator'] {
+      display: grid;
+      margin-left: auto;
+    }
   }
   [data-slot='combobox-empty']:not(:empty),
   [data-slot='combobox-status']:not(:empty) {
@@ -2950,7 +3032,6 @@
     /* What is drawn small is still as large as a finger to press. */
     .btn,
     .views button,
-    [data-slot='switch'],
     .ck {
       position: relative;
     }
@@ -2994,6 +3075,9 @@
     .track i,
     .badge,
     .cover > svg,
+    .stat,
+    .way i,
+    .btn.pri,
     [data-slot='tabs-indicator'],
     .step[data-pressed] {
       outline: 1px solid CanvasText;
@@ -3014,6 +3098,21 @@
     [data-slot='meter-indicator'] {
       background: CanvasText;
       forced-color-adjust: none;
+    }
+    /* Data keeps the colours its words name. */
+    .way i,
+    .way i *,
+    .keys span::before {
+      forced-color-adjust: none;
+    }
+    /* The room between these is a border, which must not be drawn. */
+    .nav,
+    [data-slot='tabs-tab'] {
+      border-color: Canvas;
+    }
+    [data-highlighted] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
     }
   }
 }
