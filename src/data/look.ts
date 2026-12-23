@@ -89,6 +89,8 @@ export function setLook(change: Partial<Look>): void {
 
 function paint(next: Theme): void {
   const root = document.documentElement
+  root.dataset.still = ''
+  setTimeout(() => delete root.dataset.still, 50)
   if (next === 'system') delete root.dataset.theme
   else root.dataset.theme = next
   // The browser's own bar follows the page, not the system.

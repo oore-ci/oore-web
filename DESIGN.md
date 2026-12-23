@@ -54,7 +54,12 @@ people to learn the product again has to be worth more than that.
 10. A drawing is data: a build's steps on their own time, a run of builds, a
     release's way to everyone, a value against its limit. Each mark links to
     what it stands for where it can, and has the same fact in text. Only
-    `Chart` has a scale. No gradients, and nothing moves except what runs.
+    `Chart` has a scale. No gradients. Motion answers a hand or shows what
+    runs, and nothing else: a press, a thing opening from where it was
+    pressed, a run and its end. It uses the three times and one curve in
+    `kit.css`, moves only `translate`, `scale` and `opacity`, and can be
+    turned around midway. What a key starts, what is done all day (command
+    bar, sort, search, changing page) and what is there on arrival never move.
 11. A preference changes how much you see, never what is true. A person can
     set theme, accent, row height, time format, what the sidebar lists,
     single-key shortcuts, pins and an app's icon. Nobody can hide "Needs

@@ -1,6 +1,12 @@
 // Kit: Tabs. At most seven, one level deep. The tab line carries only words
 // and a count.
-import { Tabs as Root, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
+import {
+  Tabs as Root,
+  TabsIndicator,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+} from '@ui-sdk/solid/tabs'
 import type { JSX } from '@solidjs/web'
 import { createSignal, For, Loading, onSettled, Show, untrack } from 'solid-js'
 
@@ -36,6 +42,15 @@ export function Tabs(props: {
       value={active()}
       onValueChange={(next) => {
         if (next === null) return
+        // Over a shorter tab the line of tabs stays where it was pressed.
+        const root = list?.parentElement
+        const stage = root?.closest('.stage')
+        if (root && stage) {
+          const below =
+            stage.getBoundingClientRect().bottom -
+            root.getBoundingClientRect().top
+          root.style.minHeight = stage.scrollTop > 0 ? `${below}px` : ''
+        }
         const id = String(next)
         if (props.value !== undefined) setActive(id)
         props.onChange?.(id)
@@ -55,6 +70,7 @@ export function Tabs(props: {
             </TabsTab>
           )}
         </For>
+        <TabsIndicator />
       </TabsList>
       <For each={shown()} keyed={(tab) => tab.id}>
         {(tab) => (

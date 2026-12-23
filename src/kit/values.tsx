@@ -1,6 +1,15 @@
 // Kit: values. What may sit inside a row or a cell besides plain text.
 import type { JSX } from '@solidjs/web'
-import { children, createMemo, Errored, For, Loading, Show } from 'solid-js'
+import {
+  children,
+  createMemo,
+  createSignal,
+  Errored,
+  For,
+  Loading,
+  onCleanup,
+  Show,
+} from 'solid-js'
 import { copyText } from '../data/files'
 import { Button } from './button'
 import { Cover, type App } from './cover'
@@ -75,18 +84,24 @@ export function Sentence(props: { parts: ReadonlyArray<Said> }) {
 /** A value people paste elsewhere: shown in mono with a copy button. */
 export function Copy(props: { value: string; label: string }) {
   const overlays = useOverlays()
+  const [copied, setCopied] = createSignal(false)
+  let back: ReturnType<typeof setTimeout> | undefined
+  onCleanup(() => clearTimeout(back))
+  // The answer stands where the press was; only a refusal needs the toast.
   const copy = async () => {
-    overlays.notify(
-      (await copyText(props.value))
-        ? `${props.label} copied`
-        : `Could not copy ${props.label.toLowerCase()}`,
-    )
+    if (!(await copyText(props.value))) {
+      overlays.notify(`Could not copy ${props.label.toLowerCase()}`)
+      return
+    }
+    setCopied(true)
+    clearTimeout(back)
+    back = setTimeout(() => setCopied(false), 1500)
   }
   return (
     <span class="copy">
       <span class="mono">{props.value}</span>
       <Button quiet onClick={() => void copy()}>
-        Copy
+        <span aria-live="polite">{copied() ? 'Copied' : 'Copy'}</span>
       </Button>
     </span>
   )

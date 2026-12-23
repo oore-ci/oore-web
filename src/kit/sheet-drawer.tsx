@@ -8,7 +8,7 @@ import {
   DrawerTitle,
 } from '@ui-sdk/solid/drawer'
 import type { JSX } from '@solidjs/web'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, createSignal, onSettled, Show } from 'solid-js'
 import { Button } from './button'
 
 export default function SheetDrawer(props: {
@@ -23,13 +23,18 @@ export default function SheetDrawer(props: {
   onDone: () => void
   children: JSX.Element
 }) {
+  // A drawer that is born open does not slide in: it opens once it is here.
+  const [here, setHere] = createSignal(false)
+  onSettled(() => {
+    setHere(true)
+  })
   const side = createMemo(() => {
     void props.open
     return matchesSheet() ? 'bottom' : 'right'
   })
   return (
     <Drawer
-      open={props.open}
+      open={props.open && here()}
       onOpenChange={(open) => {
         if (!open) props.onClose()
       }}

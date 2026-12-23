@@ -68,6 +68,12 @@
   --pad: 16px;
   --gap: 32px;
   --row: 12px;
+
+  /* How long a thing moves: a colour or a press, what opens, what arrives. */
+  --quick: 0.12s;
+  --open: 0.18s;
+  --land: 0.3s;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -129,6 +135,14 @@
   }
   b {
     font-weight: 600;
+  }
+  :is(a, button) {
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [data-disabled] {
+    cursor: default;
   }
   button,
   input,
@@ -201,7 +215,7 @@
     padding-inline: env(safe-area-inset-left, 0) env(safe-area-inset-right, 0);
   }
   .app.shut {
-    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
   .main {
     display: flex;
@@ -261,9 +275,6 @@
     color: var(--mute);
     box-shadow: inset 1px 0 0 var(--line);
   }
-  .crumbs a:hover {
-    color: var(--ink);
-  }
   .crumbs > span:last-child {
     color: var(--ink);
   }
@@ -280,6 +291,7 @@
     right: 3px;
   }
   .find.btn {
+    min-width: 171px;
     padding: 0 10px 0 11px;
   }
 
@@ -315,7 +327,7 @@
     background: none;
     text-align: left;
   }
-  .who-btn:is(:hover, [data-open]) {
+  .who-btn[data-open] {
     background: var(--raised);
   }
   .who-btn > .nm {
@@ -359,12 +371,8 @@
     font-size: 12px;
     font-weight: 500;
   }
-  button.nav-title:hover,
-  a.nav-title:hover {
-    color: var(--ink);
-  }
   .nav-title .icon {
-    transition: rotate 0.15s;
+    transition: rotate var(--open) var(--out);
   }
   .nav-title[aria-expanded='false'] .icon {
     rotate: -90deg;
@@ -379,16 +387,14 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 32px;
-    margin-bottom: 2px;
+    height: 34px;
     padding: 0 10px;
-    border-radius: 16px;
-  }
-  .nav:hover,
-  .nav.on {
-    background: var(--raised);
+    border-block: 1px solid transparent;
+    border-radius: 17px;
+    background-clip: padding-box;
   }
   .nav.on {
+    background-color: var(--raised);
     font-weight: 500;
   }
   .nm {
@@ -712,9 +718,9 @@
     outline-offset: -2px;
     border-radius: inherit;
   }
-  .row:has(> .cell > :is(a, button).t:hover),
-  .tbl [role='row']:has(a.t:hover) {
-    background: color-mix(in oklab, var(--raised) 55%, transparent);
+  .row:has(> .cell > :is(a, button).t:active),
+  .tbl [role='row']:has(a.t:active) {
+    background: var(--raised);
   }
   /* What can be pressed on its own sits above the row's link. */
   .row > :is(.r, .x) :is(a, button),
@@ -726,9 +732,6 @@
   .row .m a {
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-  .row .m a:hover {
-    color: var(--ink);
   }
   .row > .r,
   .row > .x {
@@ -890,7 +893,6 @@
     font-weight: 500;
     white-space: nowrap;
   }
-  .btn:hover,
   .btn[data-open] {
     background: var(--raised);
   }
@@ -899,14 +901,11 @@
     background: var(--pri);
     color: var(--on-pri);
   }
-  .btn.pri:hover {
-    background: color-mix(in oklab, var(--pri) 88%, light-dark(black, white));
-  }
   .btn.q {
     border-color: transparent;
     background: none;
   }
-  .btn.q:is(:hover, [data-open], [data-pressed]) {
+  .btn.q:is([data-open], [data-pressed]) {
     background: var(--raised);
   }
   .btn.danger {
@@ -914,11 +913,14 @@
     background: color-mix(in oklab, var(--bad) 10%, transparent);
     color: var(--bad);
   }
-  .btn.danger:hover {
-    background: color-mix(in oklab, var(--bad) 20%, transparent);
+  /* Colour comes at once and leaves slowly; a press gives a little. */
+  .btn {
+    transition:
+      background-color var(--quick),
+      scale var(--quick) var(--out);
   }
   .btn:active {
-    translate: 0 1px;
+    scale: 0.97;
   }
   .btn:is(.icon, [data-slot='menu-trigger'].q) {
     width: var(--ctl);
@@ -937,6 +939,7 @@
   }
   .btn[aria-busy='true'] {
     opacity: 0.5;
+    transition: opacity 0s 0.15s;
   }
   .btn.pick .icon {
     margin-right: -4px;
@@ -1052,6 +1055,18 @@
   }
   .st.turns .arc {
     animation: turns 3s linear infinite;
+  }
+  /* A run that ends while it is watched closes its ring and signs it. */
+  @keyframes draws {
+    from {
+      stroke-dasharray: 0 80;
+    }
+    to {
+      stroke-dasharray: 80 0;
+    }
+  }
+  .st.ends path {
+    animation: draws 0.5s var(--out);
   }
   .cover,
   .face {
@@ -1197,7 +1212,6 @@
   .steps {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     padding: 8px;
     border-right: 1px solid var(--line);
     overflow-y: auto;
@@ -1208,17 +1222,17 @@
     align-items: center;
     gap: 2px 8px;
     padding: 7px 8px;
-    border: 0;
+    border: 1px solid transparent;
+    border-width: 1px 0;
     border-radius: 10px;
-    background: none;
+    background: none padding-box;
     text-align: left;
   }
   .step.bad {
     color: inherit;
   }
-  .step:not([data-disabled]):hover,
   .step[data-pressed] {
-    background: var(--raised);
+    background-color: var(--raised);
   }
   .step[data-pressed] .t {
     font-weight: 500;
@@ -1566,9 +1580,6 @@
     color: var(--mute);
     font-weight: 500;
   }
-  .views button:hover {
-    color: var(--ink);
-  }
   .views button[data-pressed] {
     background: light-dark(var(--canvas), var(--off));
     color: var(--ink);
@@ -1666,31 +1677,38 @@
   }
   [data-slot='tabs-list'] {
     flex: none;
+    position: relative;
     display: flex;
-    gap: 4px;
-    margin-inline: 4px;
+    margin-inline: 1px;
     overflow-x: auto;
     scrollbar-width: none;
   }
   [data-slot='tabs-tab'] {
     height: 34px;
     padding: 0 6px;
-    border: 0;
+    border: 0 solid transparent;
+    border-inline-width: 3px;
     background: none;
     color: var(--mute);
     font-weight: 500;
     white-space: nowrap;
   }
-  [data-slot='tabs-tab'] + [data-slot='tabs-tab'] {
-    margin-left: 2px;
-  }
-  [data-slot='tabs-tab']:hover {
-    color: var(--ink);
-  }
   [data-slot='tabs-tab'][data-selected] {
     color: var(--ink);
-    border-radius: 0;
-    box-shadow: inset 0 -2px 0 var(--ink);
+  }
+  [data-slot='tabs-indicator'] {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: var(--active-tab-width);
+    height: 2px;
+    background: var(--ink);
+    translate: var(--active-tab-left);
+    transition: var(--open) var(--out);
+    transition-property: translate, width;
+    &:is(:not([data-visible]), [data-activation-direction='none']) {
+      transition: none;
+    }
   }
   [data-slot='tabs-tab']:focus-visible {
     outline-offset: -2px;
@@ -1811,7 +1829,7 @@
     right: 3px;
     width: 6px;
     opacity: 0;
-    transition: opacity 0.15s;
+    transition: opacity var(--quick);
   }
   .lines [data-slot='scroll-area-scrollbar'][data-visible] {
     opacity: 1;
@@ -1848,9 +1866,6 @@
   .ln :is(i, .i) {
     padding-right: 18px;
     text-align: right;
-  }
-  .ln .i:hover {
-    color: var(--ink);
   }
   .lines:not(.ts) .ln time {
     display: none;
@@ -1894,9 +1909,6 @@
     color: var(--mute);
     font: 400 12px/20px var(--mono);
     text-align: left;
-  }
-  .fold:hover {
-    color: var(--ink);
   }
   .tolatest {
     position: absolute;
@@ -2011,7 +2023,7 @@
     border: 0;
     border-radius: 99px;
     background: var(--edge);
-    transition: background 0.15s;
+    transition: background var(--quick);
   }
   [data-slot='switch'][data-checked] {
     background: var(--pri);
@@ -2024,7 +2036,7 @@
     height: 16px;
     border-radius: 50%;
     background: var(--on-pri);
-    transition: translate 0.15s;
+    transition: translate var(--quick) var(--out);
   }
   [data-slot='switch'][data-checked] [data-slot='switch-thumb'] {
     translate: 12px 0;
@@ -2068,6 +2080,9 @@
     min-width: 0;
     color: var(--ink);
   }
+  .copy .btn {
+    min-width: 76px;
+  }
   .copy .mono {
     max-width: min(56ch, 52vw);
     overflow: hidden;
@@ -2096,6 +2111,12 @@
     border-radius: 26px;
     background: var(--pop);
     box-shadow: var(--lift);
+    transition: var(--open) var(--out);
+    transition-property: opacity, translate;
+    @starting-style {
+      opacity: 0;
+      translate: 0 12px;
+    }
   }
   .savebar > span,
   .notice > .m {
@@ -2113,6 +2134,32 @@
     font-weight: 500;
   }
 
+  /* ---- Under a pointer. A finger has none, so nothing stays lit after it. */
+  @media (hover: hover) {
+    :is(.crumbs, .row .m) a:hover,
+    :is(a, button).nav-title:hover,
+    .views button:hover,
+    [data-slot='tabs-tab']:hover,
+    .ln .i:hover,
+    .fold:hover {
+      color: var(--ink);
+    }
+    :is(.who-btn, .nav, .todo, .btn, :where(.step:not([data-disabled]))):hover {
+      background-color: var(--raised);
+      transition-duration: 0s, var(--quick);
+    }
+    .btn.pri:hover {
+      background: color-mix(in oklab, var(--pri) 88%, light-dark(black, white));
+    }
+    .btn.danger:hover {
+      background: color-mix(in oklab, var(--bad) 20%, transparent);
+    }
+    .row:has(> .cell > :is(a, button).t:hover:not(:active)),
+    .tbl [role='row']:has(a.t:hover:not(:active)) {
+      background: color-mix(in oklab, var(--raised) 55%, transparent);
+    }
+  }
+
   /* ---- Overlays */
   .needs {
     width: min(400px, calc(100vw - 24px));
@@ -2125,9 +2172,6 @@
     gap: 10px;
     padding: 9px 10px;
     border-radius: 10px;
-  }
-  .todo:hover {
-    background: var(--raised);
   }
   .todo .m {
     flex: none;
@@ -2148,6 +2192,26 @@
     color: var(--ink);
     box-shadow: var(--lift);
     font: 400 14px/20px var(--text);
+  }
+  /* Opened by a pointer it grows from what was pressed; by a key, at once. */
+  .needs,
+  [data-slot='menu-content'],
+  [data-slot='alert-dialog-content'],
+  [data-slot='alert-dialog-backdrop'],
+  [data-slot='collapsible-panel'] {
+    transform-origin: var(--transform-origin);
+    transition: var(--quick) var(--out);
+    transition-property: opacity, scale;
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      scale: var(--from, 0.97);
+    }
+    &:has(:focus-visible) {
+      transition: none;
+    }
+  }
+  :is([data-slot='alert-dialog-backdrop'], [data-slot='collapsible-panel']) {
+    --from: 1;
   }
   [data-slot='menu-content'] {
     min-width: 180px;
@@ -2189,15 +2253,6 @@
     z-index: 5;
     background: var(--scrim);
   }
-  :is([data-slot='dialog-backdrop'], [data-slot='alert-dialog-backdrop']) {
-    transition: opacity 0.12s;
-  }
-  :is([data-slot='dialog-backdrop'], [data-slot='alert-dialog-backdrop']):is(
-    [data-starting-style],
-    [data-ending-style]
-  ) {
-    opacity: 0;
-  }
   [data-slot='dialog-content'],
   [data-slot='alert-dialog-content'] {
     --tall: calc(var(--visual-viewport-height, 100dvh) - min(24vh, 200px));
@@ -2216,16 +2271,6 @@
     box-shadow: var(--lift);
     outline: 0;
     overflow: hidden;
-    transition:
-      opacity 0.12s,
-      translate 0.12s;
-  }
-  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']):is(
-    [data-starting-style],
-    [data-ending-style]
-  ) {
-    opacity: 0;
-    translate: 0 6px;
   }
   [data-slot='alert-dialog-content'] {
     width: min(400px, calc(100vw - 32px));
@@ -2419,11 +2464,8 @@
     translate: var(--toast-swipe-x, 0px)
       calc(var(--y) + var(--toast-swipe-y, 0px));
     scale: calc(1 - var(--toast-index) * 0.04);
-    transition:
-      translate 0.3s,
-      scale 0.3s,
-      opacity 0.3s,
-      height 0.3s;
+    transition: var(--land) var(--out);
+    transition-property: translate, scale, opacity, height;
     user-select: none;
   }
   [data-slot='toast']:not([data-front], [data-expanded]) {
@@ -2457,7 +2499,6 @@
     }
   }
   .waits {
-    padding: 32px;
     display: grid;
     gap: 16px;
     justify-items: start;
@@ -2510,6 +2551,10 @@
     }
     .cols {
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    /* It waits in its own column while the first is still on its way. */
+    .app:not(.wall) .cols > :last-child {
+      grid-column: 2;
     }
   }
   /* In a narrow window what is known comes first, as a line of facts. */
@@ -2572,6 +2617,7 @@
       display: none;
     }
     .find.btn {
+      min-width: 0;
       width: var(--ctl);
       padding: 0;
       border-color: transparent;
@@ -2797,12 +2843,20 @@
     }
   }
 
+  /* The theme turns over in one piece. */
+  [data-still] * {
+    transition: none !important;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
-      animation: none !important;
-      transition: none !important;
+      animation-duration: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-property: opacity !important;
+    }
+    .going::before {
+      width: 100%;
     }
   }
   @media (forced-colors: active) {
@@ -2812,7 +2866,7 @@
     .track i,
     .badge,
     .cover > svg,
-    [data-slot='tabs-tab'][data-selected],
+    [data-slot='tabs-indicator'],
     .step[data-pressed] {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
