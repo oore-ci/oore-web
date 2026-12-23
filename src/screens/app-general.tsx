@@ -4,7 +4,7 @@ import type { Project } from '@oore/client/models'
 import { useNavigate } from '@solidjs/router'
 import type { useAppActions } from '../data/app-actions'
 import { links } from '../data/links'
-import { Button, Field, Row, Section } from '../kit'
+import { Button, Field, Row, Section, useUnsaved } from '../kit'
 import { useActionRunner, useUnsavedDraft } from './screen-helpers'
 
 type Actions = ReturnType<typeof useAppActions>
@@ -18,10 +18,19 @@ export function AppGeneral(props: { project: Project; actions: Actions }) {
     adds: props.project.auto_add_pipelines,
   })
   const { now, set, discard } = useUnsavedDraft(before)
-  const changed = () => JSON.stringify(now()) !== JSON.stringify(before())
+  const changes = () => {
+    const [was, is] = [before(), now()]
+    return [
+      was.name !== is.name,
+      was.description !== is.description,
+      was.branch !== is.branch,
+      was.adds !== is.adds,
+    ].filter(Boolean).length
+  }
   const unnamed = () => now().name.trim() === ''
   const save = async () => {
     const edit = now()
+    if (unnamed() || changes() === 0) return
     const saved = await runner.run(
       () =>
         props.actions.update.mutate({
@@ -37,37 +46,36 @@ export function AppGeneral(props: { project: Project; actions: Actions }) {
     )
     if (saved) discard()
   }
+  // The page asks for it, and asks again before it is left behind.
+  useUnsaved(() => ({
+    count: changes(),
+    pending: props.actions.update.isPending,
+    onDiscard: discard,
+    onSave: () => void save(),
+  }))
   return (
-    <Section
-      title="General"
-      action={
-        changed() && !unnamed()
-          ? {
-              verb: 'Save changes',
-              pending: props.actions.update.isPending,
-              onAct: () => void save(),
-            }
-          : undefined
-      }
-    >
+    <Section title="General">
       <Field
         kind="text"
         label="Name"
         value={now().name}
         error={unnamed() ? 'Name the app' : undefined}
         onChange={set('name')}
+        onEnter={() => void save()}
       />
       <Field
         kind="text"
         label="Description"
         value={now().description}
         onChange={set('description')}
+        onEnter={() => void save()}
       />
       <Field
         kind="code"
         label="Default branch"
         value={now().branch}
         onChange={set('branch')}
+        onEnter={() => void save()}
       />
       <Field
         kind="toggle"
