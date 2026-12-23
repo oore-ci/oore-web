@@ -5,6 +5,7 @@ import type { JSX } from '@solidjs/web'
 import { children, Show } from 'solid-js'
 import { ActButton, Button, type Act } from './button'
 import { Cover, type App } from './cover'
+import { stayNear } from './focus'
 import { Icon } from './icon'
 import { Badge, State, type StateName } from './state'
 import { Face } from './face'
@@ -30,6 +31,17 @@ export function Section(props: {
   bare?: boolean
   children: JSX.Element
 }) {
+  /** "5 more" goes when it is pressed; the first of the five has the focus. */
+  const reveal = (act: Act): Act => ({
+    ...act,
+    onAct:
+      act.onAct &&
+      (() => {
+        const stay = stayNear()
+        act.onAct?.()
+        stay()
+      }),
+  })
   return (
     <section class={['part', { tiled: props.tiled, danger: props.danger }]}>
       <Show when={props.title}>
@@ -62,7 +74,7 @@ export function Section(props: {
           <Show when={props.rest}>
             {(rest) => (
               <div class="part-foot">
-                <ActButton act={rest()} quiet />
+                <ActButton act={reveal(rest())} quiet />
               </div>
             )}
           </Show>

@@ -17,7 +17,7 @@ import { endSession, session } from './session'
 const UNAUTHORIZED = 401
 
 /** The daemon answered and said no, which asking again does not change. */
-function isRefused(cause: unknown): boolean {
+export function isRefused(cause: unknown): boolean {
   return isOoreApiError(cause) && cause.status >= 400 && cause.status < 500
 }
 
@@ -106,10 +106,13 @@ export function when<TData>(
 }
 
 /**
- * For a source a page can do without. A failure answers `null` instead of
- * rejecting: a rejected read takes the whole page down when it lands while
- * the page is still opening. The key differs from the plain query's, so a
- * page that needs the same answer never reads a spared `null`.
+ * For a source a page can do without. A first answer that fails is `null`
+ * instead of a rejection: a rejected read takes the whole page down when it
+ * lands while the page is still opening. `null` means unknown, never none
+ * (`data/answer.ts`). Once there is an answer, a later failure keeps it and
+ * marks the query as an error, so an old answer is known to be old. The key
+ * differs from the plain query's, so a page that needs the same answer never
+ * reads a spared `null`.
  */
 export function spared<TData>(
   options: ScopedOptions<TData>,
@@ -126,6 +129,11 @@ export function spared<TData>(
       try {
         return await queryFn(context)
       } catch (cause) {
+        const now = cache.getQueryState(queryKey)
+        const known = now?.data !== undefined && now.data !== null
+        const first = now?.fetchFailureCount === 0 && !isRefused(cause)
+        // Thrown, it is asked once more, or leaves the last answer standing.
+        if (known || first || context.signal.aborted) throw cause
         reportApiError(cause)
         return null
       }

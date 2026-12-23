@@ -13,10 +13,10 @@ import {
   listRunnersOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo } from 'solid-js'
-import { answer } from './answer'
+import { createEffect, createMemo } from 'solid-js'
+import { answer, unanswered } from './answer'
 import type { Beside } from './as-of'
-import { cache, optional, scoped, when } from './cache'
+import { cache, isRefused, optional, scoped, when } from './cache'
 import { client } from './client'
 import { dismissed } from './dismissed'
 import { inLanes } from './lanes'
@@ -27,13 +27,17 @@ import {
   blockedNeeds,
   failingNeeds,
   feedbackNeeds,
+  folded,
+  HARM,
   healthNeeds,
   incidentNeed,
   noRunnerNeed,
   ranked,
+  refusalNeeds,
   releaseNeeds,
   signingNeeds,
   testflightNeeds,
+  unknownNeed,
   unread,
   type Need,
 } from './needs'
@@ -49,10 +53,14 @@ import { useVitals } from './use-vitals'
 const INSIGHTS_DAYS = 90
 const FEEDBACK_DAYS = 2
 const HOUR = 3600
+const AGAIN_MS = 30_000
 
 const SIGNING_EVERYWHERE = 'signingEverywhere'
 
-/** One app's signing identities; an app that cannot say has none to remind of. */
+/**
+ * One app's signing identities, or `null` when it did not answer. What the
+ * daemon refuses is not this person's to be reminded of.
+ */
 async function signingOf(
   api: OoreClient,
   projectId: string,
@@ -65,9 +73,9 @@ async function signingOf(
       signal,
     })
     return answer.identities
-  } catch {
+  } catch (cause) {
     if (signal.aborted) throw signal.reason
-    return []
+    return isRefused(cause) ? [] : [null]
   }
 }
 
@@ -110,13 +118,84 @@ export function homeQueries(includeRunners = true, meta?: Beside) {
   return { builds, insights, projects, runners, seesRunners }
 }
 
+/** Asks again whatever did not answer the last time. */
+export const askAgain = (): Promise<void> =>
+  cache.refetchQueries(
+    {
+      type: 'active',
+      predicate: ({ state }) => state.status === 'error' || state.data === null,
+    },
+    { cancelRefetch: false },
+  )
+
+/** Asked together with `useNeeds`, so the count is the same everywhere. */
+export function useWaiting() {
+  return useQuery(() =>
+    optional(
+      listApprovalRequestsOptions({
+        client: client(),
+        query: { status: 'pending', limit: 20 },
+      }),
+    ),
+  )
+}
+
 /**
- * Everything that needs someone now, broken things first. Reading it waits
- * for the answers, so read it under `<Loading>`.
+ * Everything that needs someone now, what does the most harm first. Reading
+ * it waits for the answers, so read it under `<Loading>`. The slow ones, the
+ * stores' numbers and signing, join it as they land.
  */
 export function useNeeds(
   sharedHome?: ReturnType<typeof homeQueries>,
 ): () => Array<Need> {
+  return askNeeds(sharedHome).needs
+}
+
+/** A list that is drawn does not wait longer than this for every app's signing. */
+const PATIENCE_MS = 700
+
+/**
+ * The list as Home, the bell and the wall show it: one trouble in many apps
+ * is one row, and a source that did not answer is said first. It is drawn
+ * once, whole: what lands after that stands under it.
+ */
+export function useNeedList(
+  sharedHome?: ReturnType<typeof homeQueries>,
+): () => Array<Need> {
+  const { needs, signing, vitals, seesSigning, unknown } = askNeeds(sharedHome)
+  // What never answered is asked again on its own: a wall has nobody to press.
+  createEffect(
+    () => unknown().length > 0,
+    (some) => {
+      if (!some) return undefined
+      const timer = setInterval(() => void askAgain(), AGAIN_MS)
+      return () => clearInterval(timer)
+    },
+  )
+
+  const patience = createMemo(
+    () =>
+      new Promise<true>((done) => {
+        setTimeout(() => done(true), PATIENCE_MS)
+      }),
+  )
+  const slow = () => seesSigning() && signing.isPending
+  /** The list was drawn before signing answered. */
+  const late = createMemo((was?: boolean) => was || (slow() && patience()))
+  return createMemo(() => {
+    // Read for the wait alone: a first answer is worth a moment.
+    answer(vitals)
+    const hour = Math.floor(nowSeconds() / HOUR) * HOUR
+    const found = needs().map((need) =>
+      late() && need.key.startsWith('signing-')
+        ? { ...need, harm: HARM.late }
+        : need,
+    )
+    return [...unknownNeed(unknown()), ...folded(found, hour)]
+  })
+}
+
+function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
   const role = () => session().role
   const repairs = () => can(role(), 'integrations:write')
   const seesSigning = () => seesEveryApp(role())
@@ -136,14 +215,7 @@ export function useNeeds(
   )
   const inbox = useQuery(() => optional(getInboxOptions({ client: client() })))
   const releases = useEveryRelease()
-  const agents = useQuery(() =>
-    optional(
-      listApprovalRequestsOptions({
-        client: client(),
-        query: { status: 'pending', limit: 20 },
-      }),
-    ),
-  )
+  const agents = useWaiting()
   const feedback = useQuery(() =>
     optional(
       listRecentFeedbackOptions({
@@ -176,7 +248,24 @@ export function useNeeds(
     }
   })
 
-  return createMemo(() => {
+  /** What was asked and never answered, by the name a person knows. */
+  const unknown = createMemo(() =>
+    [
+      unanswered(insights) && 'build results',
+      unanswered(releases) && 'releases',
+      vitals.isSuccess && unanswered(vitals) && 'store health',
+      seesSigning() &&
+        !signing.isPending &&
+        (unanswered(signing) || answer(signing)?.includes(null)) &&
+        'signing',
+      (unanswered(inbox) || unanswered(agents)) && 'approvals',
+      unanswered(runners, seesRunners()) && 'runners',
+      unanswered(incidents, repairs()) && 'credential checks',
+      unanswered(feedback) && 'tester notes',
+    ].filter((name) => name !== false && name !== undefined),
+  )
+
+  const needs = createMemo(() => {
     // Expiry moves by the day; the hour keeps the list still between ticks.
     const hour = Math.floor(nowSeconds() / HOUR) * HOUR
     const everyApp = answer(projects)?.projects ?? []
@@ -184,26 +273,31 @@ export function useNeeds(
     // A question per app is the slowest answer here, so the rest does not
     // wait for it: what is about to expire joins the list as it lands.
     const identities =
-      seesSigning() && signing.isSuccess ? (answer(signing) ?? []) : []
+      seesSigning() && signing.isSuccess
+        ? (answer(signing) ?? []).filter((identity) => identity !== null)
+        : []
+    const results = answer(insights)
+    const measured = vitals.isSuccess ? (answer(vitals)?.apps ?? []) : []
     const found = ranked([
       ...(answer(runners, seesRunners())?.online_total === 0
         ? [noRunnerNeed()]
         : []),
       ...blockedNeeds(blockedBuilds(answer(builds)?.builds ?? [])),
       ...(answer(incidents, repairs())?.incidents ?? []).map(incidentNeed),
-      ...failingNeeds(answer(insights)?.failing_pipelines ?? []),
+      ...(results ? failingNeeds(results) : []),
       ...releaseNeeds(answer(releases)?.releases ?? [], nowSeconds()),
-      // The stores' numbers join it as they land too.
-      ...healthNeeds(vitals.isSuccess ? (answer(vitals)?.apps ?? []) : []),
+      ...healthNeeds(measured),
+      ...refusalNeeds(measured, hour),
       ...signingNeeds(signingExpiries(identities, hour), names, hour),
       ...testflightNeeds(
         testflightExpiries(answer(releases)?.releases ?? [], hour),
         hour,
       ),
       ...approvalNeeds(answer(inbox)?.items ?? []),
-      ...agentNeeds(answer(agents)?.approval_requests ?? []),
+      ...agentNeeds(answer(agents)?.approval_requests ?? [], nowSeconds()),
       ...feedbackNeeds(answer(feedback)?.feedback ?? []),
     ])
     return unread(found, dismissed())
   })
+  return { needs, signing, vitals, seesSigning, unknown }
 }

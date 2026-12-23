@@ -35,6 +35,7 @@ const PARTS = [
   'Table',
   'Tabs',
   'Track', // a release's way to everyone
+  'stayNear', // the focus, after a press took its own button away
   'useOverlays', // Confirm, and the toast line
   'useUnsaved', // a form in a tab: its page asks before it is lost
   'Views', // what a list shows, beside its title

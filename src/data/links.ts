@@ -16,6 +16,7 @@ export const links = {
   },
   build: (buildId: string): string => `/builds/${buildId}`,
   builds: (): string => '/builds',
+  failedBuilds: (): string => '/builds?show=failed',
   buildsBetween: (from: number, to: number): string =>
     `/builds?from=${from}&to=${to}`,
   releases: (): string => '/releases',
@@ -42,6 +43,9 @@ export const links = {
   approvals: (): string => '/approvals',
   approval: (approvalId: string): string => `/approvals/${approvalId}`,
   insights: (): string => '/insights',
+  storesOver: (): string => '/insights?tab=stores&show=over',
+  storesUnreadable: (): string => '/insights?tab=stores&show=unreadable',
+  secrets: (): string => '/settings/secrets',
   general: (): string => '/settings/general',
   runners: (): string => '/settings/runners',
   runner: (runnerId: string): string => `/settings/runners/${runnerId}`,

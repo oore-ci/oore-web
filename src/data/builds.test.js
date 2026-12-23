@@ -64,6 +64,8 @@ test('the workload line leaves out what is zero', () => {
     workload(
       { running: 0, waiting: 0, awaiting_approval: 1 },
       { online_total: 1, total: 1, runners: [] },
+      0,
+      1,
     ),
     '1 for approval · 1 of 1 runner online',
   )

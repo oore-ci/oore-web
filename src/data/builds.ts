@@ -85,11 +85,13 @@ export function workload(
   queue: BuildQueueSnapshot | undefined,
   runners: ListRunnersResponse | undefined,
   rolling = 0,
+  /** What the Approvals link counts, so the two never differ. */
+  approvals = 0,
 ): string | undefined {
   const parts = [
     queue?.running ? `${queue.running} building` : '',
     queue?.waiting ? `${queue.waiting} waiting` : '',
-    queue?.awaiting_approval ? `${queue.awaiting_approval} for approval` : '',
+    approvals ? `${approvals} for approval` : '',
     rolling ? `${rolling} rolling out` : '',
     runners?.total
       ? `${runners.online_total} of ${runners.total} ${runners.total === 1 ? 'runner' : 'runners'} online`

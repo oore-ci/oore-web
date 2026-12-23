@@ -219,6 +219,8 @@ const ACTION_ROUTES = [
 export const releaseHandlers = [
   demoApi.getStoreVitals(async ({ request }) => {
     await demoDelay(150)
+    if (demoState.scenario === 'degraded')
+      return demoError('The store numbers are not there', 'store_error', 500)
     const persona = getDemoPersonaFromRequest(request)
     return json(
       demoStoreVitals(
