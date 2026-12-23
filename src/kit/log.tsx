@@ -53,6 +53,7 @@ const LINE = 20
 const LETTER = 7.2
 /** What a line leaves empty at its end. */
 const EDGE = 16
+const LIVE_DIGITS = 4
 /** Frames a line that is far away may take to be drawn. */
 const PATIENCE = 30
 const WRAP_KEY = 'oore_log_wrap'
@@ -339,11 +340,18 @@ export function Log(props: {
     })
   })
 
-  /** Room for the longest line number. */
-  const digits = () => String(lines().at(-1)?.n ?? 0).length
+  /**
+   * Room for the longest line number. A log that is written has room for what
+   * may come: a wider number would wrap every line anew under the reader.
+   */
+  const digits = () =>
+    Math.max(
+      String(lines().at(-1)?.n ?? 0).length,
+      watched().live ? LIVE_DIGITS : 2,
+    )
   /** Rows a block takes: more than its lines where long ones wrap. */
   const rowsOf = (block: Array<LogLine>): number => {
-    const room = width() - EDGE - 38 - Math.max(digits(), 2) * LETTER
+    const room = width() - EDGE - 38 - digits() * LETTER
     const letters = Math.floor(room / LETTER)
     if (!wraps() || letters < 1) return block.length
     let rows = 0
