@@ -16,9 +16,10 @@ import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createMemo, untrack } from 'solid-js'
 import { answer, unanswered } from './answer'
 import type { Beside } from './as-of'
-import { cache, isRefused, optional, scoped, when } from './cache'
+import { cache, isRefused, optional, scoped, spared, when } from './cache'
 import { client } from './client'
 import { dismissed } from './dismissed'
+import { PAGE, readRecentReleases } from './every-release'
 import { inLanes } from './lanes'
 import {
   agentNeeds,
@@ -83,14 +84,22 @@ async function signingOf(
 /** What is about to expire moves by the day. */
 const SIGNING_STALE_MS = 60 * 60_000
 
-/** Every release the person can see, for a page that can do without. */
+/** The newest releases and all that are on their way. */
 export function useEveryRelease(meta?: Beside) {
-  return useQuery(() => ({
-    ...optional(
-      listReleasesOptions({ client: client(), query: { limit: 200 } }),
-    ),
-    meta,
-  }))
+  return useQuery(() => {
+    const api = client()
+    const { enabled, queryKey } = scoped(
+      listReleasesOptions({ client: api, query: { limit: PAGE } }),
+    )
+    return {
+      ...spared({
+        enabled,
+        queryKey,
+        queryFn: ({ signal }) => readRecentReleases(api, signal),
+      }),
+      meta,
+    }
+  })
 }
 
 /**

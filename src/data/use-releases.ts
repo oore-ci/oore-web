@@ -1,50 +1,15 @@
 // Every app's releases, asked for in two questions: what is on its way, all
 // of it, and what is live, the newest of each track. One question for both
 // would let new versions push a release that stopped long ago off the end.
-import type { OoreClient } from '@oore/client/client'
-import type { ReleaseState } from '@oore/client/models'
-import { listReleases } from '@oore/client/operations'
 import { listReleasesOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { scoped, spared } from './cache'
 import { client } from './client'
-import { everyPage } from './every-page'
+import { MOVING, PAGE, readReleases } from './every-release'
 import { liveReleases } from './releases'
 
-/** The most the daemon gives at once. */
-const PAGE = 200
 /** How far back the live ones are looked for. */
 const LOOKS_BACK = 1000
-
-const MOVING: Array<ReleaseState> = [
-  'uploading',
-  'processing',
-  'blocked',
-  'in_review',
-  'approved',
-  'rejected',
-  'rolling',
-  'paused',
-  'halted',
-]
-
-async function readReleases(
-  api: OoreClient,
-  state: string,
-  most: number,
-  signal: AbortSignal,
-) {
-  const { items, total } = await everyPage(async (offset) => {
-    const page = await listReleases({
-      client: api,
-      query: { state, limit: PAGE, offset },
-      signal,
-    })
-    return { items: page.releases, total: page.total }
-  }, most)
-  /** Older ones that were not looked at. */
-  return { releases: items, unread: Math.max(0, total - most) }
-}
 
 function question(state: string) {
   const api = client()
@@ -57,12 +22,11 @@ function question(state: string) {
 /** Either may fail and leave the other standing: see `data/answer.ts`. */
 export function useMovingReleases() {
   return useQuery(() => {
-    const state = MOVING.join(',')
-    const { api, enabled, queryKey } = question(state)
+    const { api, enabled, queryKey } = question(MOVING)
     return spared({
       enabled,
       queryKey,
-      queryFn: ({ signal }) => readReleases(api, state, Infinity, signal),
+      queryFn: ({ signal }) => readReleases(api, MOVING, Infinity, signal),
     })
   })
 }
