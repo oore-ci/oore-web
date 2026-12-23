@@ -178,7 +178,8 @@ export function AppReleases(props: { projectId: string; edits: boolean }) {
   )
   const tracks = useTracks(() => props.projectId)
   const acts = useReleaseActs()
-  const check = useStoreCheck(() => props.projectId)
+  const read = useStoreCheck(() => props.projectId)
+  const check = () => (props.edits ? read() : undefined)
   const sorted = createMemo(() =>
     standings(listed.data?.releases ?? [], tracks.environments()),
   )

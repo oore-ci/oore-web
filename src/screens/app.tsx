@@ -113,6 +113,10 @@ function useAppData(id: string) {
 
 type AppData = NonNullable<ReturnType<typeof useAppData>['data']>
 
+/** Who may change the app, and have its releases read again. */
+const owns = (detail: ProjectDetailResponse) =>
+  seesEveryApp(session().role) || manages(detail.current_user_role)
+
 function Overview(props: {
   detail: ProjectDetailResponse
   recent: Array<Build>
@@ -131,7 +135,8 @@ function Overview(props: {
   const needs = () =>
     everyNeed().filter((need) => need.app?.id === project().id)
   const acts = useReleaseActs()
-  const check = useStoreCheck(() => project().id)
+  const read = useStoreCheck(() => project().id)
+  const check = () => (owns(props.detail) ? read() : undefined)
   const moving = createMemo(() => movingReleases(props.releases))
   return (
     <>
@@ -219,8 +224,6 @@ function AppPage(props: { data: AppData }) {
       : undefined
 
   const actions = useAppActions(() => project().id)
-  const owns = () =>
-    seesEveryApp(session().role) || manages(detail().current_user_role)
   const [covering, setCovering] = createSignal(false)
   // A new app opens with this sheet, on the way to its first build.
   const [addingPipeline, setAddingPipeline] = createSignal(
@@ -230,7 +233,10 @@ function AppPage(props: { data: AppData }) {
     onFlush(() => setAddingPipeline(false))
     if (search.add) setSearch({ add: undefined }, { replace: true })
   }
-  const freeze = useAppFreeze(() => project().id, owns)
+  const freeze = useAppFreeze(
+    () => project().id,
+    () => owns(detail()),
+  )
   const follow = () => {
     const on = !project().is_favorite
     return runner.run(() => actions.follow.mutate(on), {
@@ -309,14 +315,18 @@ function AppPage(props: { data: AppData }) {
     {
       id: 'releases',
       title: 'Releases',
-      body: () => <AppReleases projectId={project().id} edits={owns()} />,
+      body: () => (
+        <AppReleases projectId={project().id} edits={owns(detail())} />
+      ),
     },
     {
       id: 'health',
       title: 'Health',
-      body: () => <AppHealth projectId={project().id} connects={owns()} />,
+      body: () => (
+        <AppHealth projectId={project().id} connects={owns(detail())} />
+      ),
     },
-    ...(owns()
+    ...(owns(detail())
       ? [
           {
             id: 'stores',

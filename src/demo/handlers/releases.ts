@@ -259,8 +259,19 @@ export const releaseHandlers = [
     return json(demoStoreVitals(seen, demoState.storeVitals))
   }),
 
-  demoApi.syncStoreReleases(async () => {
+  demoApi.syncStoreReleases(async ({ request }) => {
     await demoDelay(900)
+    const persona = getDemoPersonaFromRequest(request)
+    const manages = demoState.projects.some(
+      ({ id }) => getDemoProjectRole(persona, id) === 'maintainer',
+    )
+    if (!manages) {
+      return demoError(
+        "You can't manage releases in that project",
+        'forbidden',
+        403,
+      )
+    }
     return json({ adopted: 0, apps: 3, errors: [] })
   }),
 

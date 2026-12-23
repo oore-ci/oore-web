@@ -4,6 +4,7 @@ import type { Release } from '@oore/client/models'
 import { createMemo, For, Show } from 'solid-js'
 import { answer, unanswered } from '../data/answer'
 import { links } from '../data/links'
+import { manages, seesEveryApp } from '../data/permissions'
 import {
   appOf,
   isStopped,
@@ -16,6 +17,7 @@ import {
   stateLabel,
   versionLabel,
 } from '../data/releases'
+import { session } from '../data/session'
 import { nowSeconds, since } from '../data/time'
 import { useEveryApp } from '../data/use-every-app'
 import { useLiveReleases, useMovingReleases } from '../data/use-releases'
@@ -197,8 +199,16 @@ export default function ReleasesScreen() {
   const failed = () => unanswered(moving) || unanswered(live)
   const acts = useReleaseActs()
   const check = useStoreCheck(() => undefined)
+  /** Only who manages an app may have its releases read again. */
+  const manager = () =>
+    seesEveryApp(session().role) ||
+    (!apps.isLoadingError &&
+      apps.data.projects.some(
+        ({ current_user_role: role }) => role && manages(role),
+      ))
+  const action = () => (manager() ? { ...check(), plain: true } : undefined)
   return (
-    <Page title="Releases" action={{ ...check(), plain: true }}>
+    <Page title="Releases" action={action()}>
       <Show
         when={failed() || all().length + out().length > 0}
         fallback={<Empty title="No releases yet" />}

@@ -8,7 +8,7 @@ import { getStoreVitalsOptions } from '@oore/client/solid-query'
 import type { StoreVitalsResponse } from '@oore/client/models'
 import { useMutation, useQuery } from '@tanstack/solid-query'
 import type { Beside } from './as-of'
-import { optional } from './cache'
+import { isRefused, optional } from './cache'
 import { client } from './client'
 import { readSaid, vitalsOf } from './health'
 import { refresh } from './refresh'
@@ -39,17 +39,22 @@ export function useCheckStores() {
         const before = own(await getStoreVitals({ client: api }))
         const [read, synced] = await Promise.all([
           refreshStoreVitals({ client: api }),
-          syncStoreReleases({ client: api, body: { project_id: projectId } }),
+          // A viewer may have the numbers read again, but not the releases.
+          syncStoreReleases({
+            client: api,
+            body: { project_id: projectId },
+          }).catch((cause: unknown) => {
+            if (isRefused(cause) && before.length > 0) return undefined
+            throw cause
+          }),
         ])
         const after = own(read)
         if (after.length > 0) {
-          return readSaid(before, after, synced.errors, nowSeconds())
+          return readSaid(before, after, synced?.errors ?? [], nowSeconds())
         }
         return (
-          synced.errors[0] ??
-          (synced.apps > 0
-            ? 'Releases are up to date'
-            : 'No store is connected')
+          synced?.errors[0] ??
+          (synced?.apps ? 'Releases are up to date' : 'No store is connected')
         )
       },
       onSuccess: () => refresh('Releases'),
