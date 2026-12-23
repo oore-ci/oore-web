@@ -20,7 +20,14 @@ const createApiTokenSchema = z.object({
   expires_at: z.number().optional(),
   abilities: z
     .array(
-      z.enum(['read', 'build', 'release_operate', 'release_manage', 'manage']),
+      z.enum([
+        'read',
+        'read_admin',
+        'build',
+        'release_operate',
+        'release_manage',
+        'manage',
+      ]),
     )
     .optional(),
   project_ids: z.array(z.string()).optional(),
