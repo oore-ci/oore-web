@@ -42,7 +42,7 @@ test('a known refusal code gets a short sentence', () => {
     'The daemon said so',
   )
   expect(signInRefusal({ code: 'user_not_found', error: 'long' })).toBe(
-    'Nobody here has that email.',
+    'No account here has that email. Ask an admin.',
   )
   expect(signInRefusal(new TypeError('Failed to fetch'))).toBe(
     'Could not sign in',
