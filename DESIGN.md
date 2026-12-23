@@ -53,7 +53,8 @@ people to learn the product again has to be worth more than that.
 5. Orange is the one way forward and how far along something is. A state is a
    word on its own colour (`Badge`): green for done, blue for running, red for
    failed, amber for a person's turn, plain for the rest. A page has one
-   orange button. An app's own colour is on its icon and nowhere else. Every
+   orange button. A build that succeeded has none: its Re-run is plain, for
+   running it again is not the way forward. An app's own colour is on its icon and nowhere else. Every
    colour is a token in `kit.css`; the kit test fails on any other.
 6. Text is 14 pixels on a 20 pixel line, its second line 12 on 16. A page's
    title is 24.
@@ -105,6 +106,8 @@ people to learn the product again has to be worth more than that.
 - A `Log` keeps its step and lines in the address, and follows what is written
   until its reader scrolls up.
 - A second line is a phrase with commas: "#147 Android Release, 5m left".
+- What is on its way keeps the room it will need: a bar in a cell, lines of
+  text in a card (`Coming`).
 - What did not load is said in words, with `Try again`: an unknown is never
   drawn as none, and never as fine (`data/answer.ts`).
 - Home, the bell and the wall show one list (`data/needs.ts`), most harm
