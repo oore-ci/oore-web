@@ -1,7 +1,6 @@
-// An app as a list shows it: the project, how its last build ended, and its
-// newest build when that is recent enough to be known.
+// An app as a list shows it: the project, how its last build ended, and
+// how many of them succeed.
 import type {
-  Build,
   BuildStatus,
   Project,
   ProjectBuildInsights,
@@ -11,8 +10,8 @@ export interface AppLine {
   project: Project
   /** How its newest finished build ended. Absent before the first one. */
   status: BuildStatus | undefined
-  /** Its newest build, when that is among the recent ones. */
-  latest: Build | undefined
+  /** The share of its finished builds that succeeded, 0 to 1. */
+  passed: number | undefined
 }
 
 function byLastBuild(a: Project, b: Project): number {
@@ -23,16 +22,23 @@ function byLastBuild(a: Project, b: Project): number {
 export const appChoices = (projects: ReadonlyArray<Project>) =>
   projects.toSorted(byLastBuild).map((app) => ({ id: app.id, title: app.name }))
 
-/** Apps with the one built last first. `recent` is newest first. */
+/** Apps with the pinned ones first, then the one built last. */
 export function appLines(
   projects: ReadonlyArray<Project>,
   ended: ReadonlyArray<ProjectBuildInsights>,
-  recent: ReadonlyArray<Build>,
 ): Array<AppLine> {
-  const status = new Map(ended.map((app) => [app.project_id, app.last_status]))
-  return [...projects].sort(byLastBuild).map((project) => ({
-    project,
-    status: status.get(project.id),
-    latest: recent.find((build) => build.project_id === project.id),
-  }))
+  const known = new Map(ended.map((app) => [app.project_id, app]))
+  return projects
+    .toSorted(
+      (a, b) =>
+        Number(b.is_favorite) - Number(a.is_favorite) || byLastBuild(a, b),
+    )
+    .map((project) => {
+      const its = known.get(project.id)
+      return {
+        project,
+        status: its?.last_status,
+        passed: its?.totals.success_rate ?? undefined,
+      }
+    })
 }

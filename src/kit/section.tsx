@@ -1,11 +1,12 @@
-// Kit: Section, Group, Row and Empty. A section is a heading over rows or
-// fields, straight on the page: hairlines hold it together, never a box.
+// Kit: Section, Group, Row and Empty. A section is a heading over one
+// bordered card of rows or fields. A card never holds another card.
 import { Button as Press } from '@ui-sdk/solid/button'
 import type { JSX } from '@solidjs/web'
 import { children, Show } from 'solid-js'
-import { ActButton, type Act } from './button'
+import { ActButton, Button, type Act } from './button'
 import { Cover, type App } from './cover'
-import { State, type StateName } from './state'
+import { Icon } from './icon'
+import { Badge, State, type StateName } from './state'
 import { Face } from './face'
 
 export function Section(props: {
@@ -22,22 +23,31 @@ export function Section(props: {
   action?: Act
   /** What the sheet leaves out, on its last line. */
   rest?: Act
+  /** What cannot be undone: its name and its edge are red. */
+  danger?: boolean
+  /** Its children are cards already: a Table, Stats. */
+  bare?: boolean
   children: JSX.Element
 }) {
   return (
-    <section class={['part', { tiled: props.tiled }]}>
+    <section class={['part', { tiled: props.tiled, danger: props.danger }]}>
       <Show when={props.title}>
         <div class="part-head">
           <h2>{props.title}</h2>
           <Show when={props.count !== undefined}>
-            <span class="n">{props.count}</span>
+            <span class="count">{props.count}</span>
           </Show>
           <span class="more">
             <Show when={props.aside}>
               <span>{props.aside}</span>
             </Show>
             <Show when={props.all}>
-              {(all) => <a href={all().href}>{all().title}</a>}
+              {(all) => (
+                <Button quiet href={all().href}>
+                  {all().title}
+                  <Icon name="right" />
+                </Button>
+              )}
             </Show>
             <Show when={props.action}>
               {(action) => <ActButton act={action()} />}
@@ -45,13 +55,17 @@ export function Section(props: {
           </span>
         </div>
       </Show>
-      {props.children}
-      <Show when={props.rest}>
-        {(rest) => (
-          <div class="part-foot">
-            <ActButton act={rest()} quiet />
-          </div>
-        )}
+      <Show when={!props.bare} fallback={props.children}>
+        <div class="box">
+          {props.children}
+          <Show when={props.rest}>
+            {(rest) => (
+              <div class="part-foot">
+                <ActButton act={rest()} quiet />
+              </div>
+            )}
+          </Show>
+        </div>
       </Show>
     </section>
   )
@@ -98,8 +112,8 @@ export function Row(props: {
   press?: Act
   /** For sentences to read: the text wraps, and the meta sits under it. */
   wrap?: boolean
-  /** One line instead of two, for lists that are scanned. */
-  dense?: boolean
+  /** How it stands, in a word on its colour, at the end of the row. */
+  badge?: { is: StateName; text?: string }
   /** Who started it, by name. */
   who?: string
   /** One drawing: a Strip, a Meter or a small Track. */
@@ -137,7 +151,6 @@ export function Row(props: {
         'row',
         {
           wrap: props.wrap,
-          dense: props.dense,
           said: props.by !== undefined,
         },
       ]}
@@ -151,14 +164,10 @@ export function Row(props: {
           >
             {(state) => <State is={state()} share={props.share} />}
           </Show>
-          <Show when={props.dense || props.by ? props.tag : undefined}>
+          <Show when={props.by ? props.tag : undefined}>
             <span class="tag">{props.tag}</span>
           </Show>
-          <Show when={props.app}>
-            {(app) => (
-              <Cover app={app()} state={props.state} share={props.share} />
-            )}
-          </Show>
+          <Show when={props.app}>{(app) => <Cover app={app()} />}</Show>
           <Show when={props.face ?? props.by}>
             {(face) => <Face name={face()} />}
           </Show>
@@ -199,8 +208,11 @@ export function Row(props: {
           <span class="m">{meta()}</span>
         </Show>
       </div>
-      <div class="r">
-        <Show when={props.dense || props.who}>
+      <div class={['r', { over: props.badge !== undefined }]}>
+        <Show when={props.badge}>
+          {(badge) => <Badge is={badge().is} text={badge().text} />}
+        </Show>
+        <Show when={props.who}>
           <span class="who">
             <Show when={props.who}>
               {(who) => (
@@ -212,7 +224,7 @@ export function Row(props: {
             </Show>
           </span>
         </Show>
-        <Show when={props.dense || drawing.toArray().some(Boolean)}>
+        <Show when={drawing.toArray().some(Boolean)}>
           <span class="drawing">{drawing()}</span>
         </Show>
         <Show when={props.number}>

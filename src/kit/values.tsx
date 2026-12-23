@@ -1,6 +1,6 @@
 // Kit: values. What may sit inside a row or a cell besides plain text.
 import type { JSX } from '@solidjs/web'
-import { createMemo, Errored, For, Loading, Show } from 'solid-js'
+import { children, createMemo, Errored, For, Loading, Show } from 'solid-js'
 import { copyText } from '../data/files'
 import { Button } from './button'
 import { Cover, type App } from './cover'
@@ -20,6 +20,19 @@ export function Mono(props: { children: JSX.Element }) {
 /** One word about a row that is not its state: a role, a store, "Private". */
 export function Chip(props: { bad?: boolean; children: JSX.Element }) {
   return <span class={['chip', { bad: props.bad }]}>{props.children}</span>
+}
+
+/** Two lines in one cell: what it is, and what else is known. */
+export function Lines(props: { sub?: JSX.Element; children: JSX.Element }) {
+  const sub = children(() => props.sub)
+  return (
+    <span class="lines2">
+      <span>{props.children}</span>
+      <Show when={sub.toArray().some(Boolean)}>
+        <span class="m">{sub()}</span>
+      </Show>
+    </span>
+  )
 }
 
 /** What a value was and what it became. */

@@ -1,4 +1,4 @@
-// Every app, the one built last first.
+// Every app, the pinned ones first and then the one built last.
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { listBuildsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
@@ -22,13 +22,9 @@ import { useActionRunner } from './screen-helpers'
 const KNOWN = 200
 
 export default function Apps() {
-  const { builds, insights, projects } = homeQueries(false)
+  const { insights, projects } = homeQueries(false)
   const apps = createMemo(() =>
-    appLines(
-      projects.data?.projects ?? [],
-      answer(insights)?.projects ?? [],
-      answer(builds)?.builds ?? [],
-    ),
+    appLines(projects.data?.projects ?? [], answer(insights)?.projects ?? []),
   )
   const known = useQuery(() =>
     optional(listBuildsOptions({ client: client(), query: { limit: KNOWN } })),
@@ -51,7 +47,9 @@ export default function Apps() {
   const sample = useAddSampleApp()
   const writes = () => can(session().role, 'projects:write')
   const add = (): Act | undefined =>
-    writes() ? { verb: 'Add app', onAct: () => setAdding(true) } : undefined
+    writes()
+      ? { verb: 'Add app', icon: 'plus', onAct: () => setAdding(true) }
+      : undefined
   const trySample = () =>
     runner
       .run(() => sample.mutate(), {

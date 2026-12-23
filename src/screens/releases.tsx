@@ -1,85 +1,104 @@
-// Every app's releases: what is on its way, what is stopped, and what
-// everyone has, with the one you are on open beside it.
+// Every app's releases: what is stopped, what is on its way, and what
+// everyone has.
 import type { Release } from '@oore/client/models'
 import { listReleasesOptions } from '@oore/client/solid-query'
-import { useLocation } from '@solidjs/router'
-import type { JSX } from '@solidjs/web'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
-import { isStopped, liveReleases, movingReleases } from '../data/releases'
-import { Browse, Empty, Group, Views } from '../kit'
-import { ReleaseItem } from './items'
-import { useNarrowTo, useOpenFirst } from './open-first'
-import { useTabParam } from './screen-helpers'
+import {
+  isStopped,
+  liveReleases,
+  movingReleases,
+  placeOf,
+  releaseDial,
+  stateLabel,
+  versionLabel,
+} from '../data/releases'
+import { since } from '../data/time'
+import { Badge, Empty, Page, Section, Table } from '../kit'
+import { useStoreCheck } from './app-health'
+import { useReleaseActs } from './release-acts'
+import { ReleaseStage } from './release-stage'
 
 const MOST = 200
-const SHOWS = ['all', 'moving', 'live'] as const
 
-function Releases(props: { title: string; releases: Array<Release> }) {
+function Moving(props: {
+  title: string
+  releases: Array<Release>
+  acts: ReturnType<typeof useReleaseActs>
+}) {
   return (
     <Show when={props.releases.length > 0}>
-      <Group title={props.title}>
+      <Section title={props.title} count={props.releases.length} tiled>
         <For each={props.releases} keyed={(release) => release.id}>
-          {(release) => <ReleaseItem release={release()} />}
+          {(release) => <ReleaseStage release={release()} acts={props.acts} />}
         </For>
-      </Group>
+      </Section>
     </Show>
   )
 }
 
-export default function ReleasesScreen(props: { children?: JSX.Element }) {
-  const location = useLocation()
-  const [show] = useTabParam(SHOWS, 'all', 'show')
-  const narrow = useNarrowTo(links.releases())
+export default function ReleasesScreen() {
   const listed = useQuery(() =>
     scoped(listReleasesOptions({ client: client(), query: { limit: MOST } })),
   )
   const every = () => listed.data?.releases ?? []
-  const all = createMemo(() =>
-    show() === 'live' ? [] : movingReleases(every()),
-  )
+  const all = createMemo(() => movingReleases(every()))
   const stopped = createMemo(() => all().filter(isStopped))
   const moving = createMemo(() => all().filter((each) => !isStopped(each)))
-  const live = createMemo(() =>
-    show() === 'moving' ? [] : liveReleases(every()),
-  )
-  const open = () => location.pathname !== links.releases()
-  useOpenFirst(open, () => {
-    const first = stopped()[0] ?? moving()[0] ?? live()[0]
-    return first && links.beside(location, links.release(first.id))
-  })
+  const live = createMemo(() => liveReleases(every()))
+  const acts = useReleaseActs()
+  const check = useStoreCheck(() => undefined)
   return (
-    <Browse
+    <Page
       title="Releases"
-      href={`${links.releases()}${links.narrowed(location)}`}
-      open={open()}
-      views={
-        <Views
-          label="Which releases"
-          value={show()}
-          onChange={(id) => narrow([['show', id === 'all' ? undefined : id]])}
-          options={[
-            { id: 'all', title: 'All' },
-            { id: 'moving', title: 'Moving' },
-            { id: 'live', title: 'Live' },
-          ]}
-        />
-      }
-      list={
-        <Show
-          when={all().length + live().length > 0}
-          fallback={<Empty title="No releases yet" />}
-        >
-          <Releases title="Stopped" releases={stopped()} />
-          <Releases title="On the way" releases={moving()} />
-          <Releases title="Live" releases={live()} />
-        </Show>
-      }
+      action={{ ...check(), verb: 'Check stores', plain: true }}
     >
-      {props.children}
-    </Browse>
+      <Show
+        when={all().length + live().length > 0}
+        fallback={<Empty title="No releases yet" />}
+      >
+        <Moving title="Stopped" releases={stopped()} acts={acts} />
+        <Moving title="On the way" releases={moving()} acts={acts} />
+        <Show when={live().length > 0}>
+          <Section title="Live" count={live().length} bare>
+            <Table
+              label="Live releases"
+              items={live()}
+              id={(release) => release.id}
+              href={(release) => links.release(release.id)}
+              app={(release) => ({
+                id: release.project_id,
+                name: release.project_name ?? 'App',
+              })}
+              columns={[
+                {
+                  title: 'App',
+                  cell: (release) => release.project_name ?? 'App',
+                },
+                { title: 'Version', keep: true, cell: versionLabel },
+                { title: 'Store', cell: placeOf },
+                {
+                  title: 'Status',
+                  cell: (release) => (
+                    <Badge
+                      is={releaseDial(release)}
+                      text={stateLabel(release)}
+                    />
+                  ),
+                },
+                {
+                  title: 'Released',
+                  cell: (release) => since(release.updated_at),
+                },
+              ]}
+            />
+          </Section>
+        </Show>
+      </Show>
+      <acts.Sheet />
+    </Page>
   )
 }

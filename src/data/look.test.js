@@ -5,9 +5,11 @@ const FIRST = {
   density: 'comfortable',
   times: 'relative',
   keys: true,
-  accent: 'blue',
-  apps: true,
-  machines: true,
+  accent: 'orange',
+  apps: false,
+  machines: false,
+  shut: false,
+  folded: false,
   tells: false,
 }
 

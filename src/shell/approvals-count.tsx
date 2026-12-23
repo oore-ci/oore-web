@@ -1,5 +1,5 @@
 // How many calls from agents wait for a person, beside the Approvals link.
-// It asks what the inbox's "Needs you" asks, so the two share one answer.
+// It asks what Home's "Needs attention" asks, so the two share one answer.
 import { listApprovalRequestsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { answer } from '../data/answer'

@@ -1,5 +1,5 @@
-// What needs someone now. One list feeds the inbox's "Needs you" and the dot on
-// the Inbox link, so the two never disagree. Everything here is a plain
+// What needs someone now. One list feeds Home's "Needs attention" and the
+// bell, so the two never disagree. Everything here is a plain
 // function of answers the daemon gave; `use-needs.ts` asks the questions.
 import type {
   ApprovalRequest,

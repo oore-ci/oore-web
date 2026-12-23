@@ -1,4 +1,5 @@
 // Sources: where Oore reads code from, and the form that connects one.
+import type { Integration } from '@oore/client/models'
 import {
   getExternalAccessNetworkSettingsOptions,
   getInstancePreferencesOptions,
@@ -6,12 +7,13 @@ import {
 } from '@oore/client/solid-query'
 import { useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { For, onSettled, Show } from 'solid-js'
+import { onSettled, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { session } from '../data/session'
+import { since } from '../data/time'
 import { useSourceActions } from '../data/source-actions'
 import {
   endpoints,
@@ -19,26 +21,62 @@ import {
   KINDS,
   newSource,
   SIGN_INS,
+  signInTitle,
   sourceError,
+  sourceHost,
   sourceKind,
+  sourceKindTitle,
   sourceLine,
   sourceName,
   sourceState,
   sourceTrouble,
+  sourceWord,
   type SourceEdit,
 } from '../data/sources'
 import {
-  Bad,
+  Badge,
+  Chip,
   Copy,
   Empty,
   Field,
+  Lines,
+  Mono,
   Page,
   Row,
-  Section,
   Sheet,
+  Table,
   useOverlays,
+  type Column,
 } from '../kit'
 import { useSheetDraft } from './screen-helpers'
+
+const COLUMNS: [Column<Integration>, ...Array<Column<Integration>>] = [
+  {
+    title: 'Source',
+    cell: sourceName,
+    sort: (a, b) => sourceName(a).localeCompare(sourceName(b)),
+  },
+  {
+    title: 'Status',
+    keep: true,
+    cell: (source) => (
+      <Lines sub={sourceTrouble(source)}>
+        <Badge is={sourceState(source)} text={sourceWord(source)} />
+      </Lines>
+    ),
+  },
+  {
+    title: 'Provider',
+    cell: (source) => <Chip>{sourceKindTitle(source)}</Chip>,
+  },
+  { title: 'Signs in with', cell: signInTitle },
+  { title: 'Host', cell: (source) => <Mono>{sourceHost(source)}</Mono> },
+  {
+    title: 'Updated',
+    cell: (source) => since(source.updated_at),
+    sort: (a, b) => a.updated_at - b.updated_at,
+  },
+]
 
 export default function Sources() {
   const navigate = useNavigate()
@@ -119,30 +157,27 @@ export default function Sources() {
   }
 
   return (
-    <Page title="Sources" action={{ verb: 'Connect source', onAct: open }}>
-      <Section title="Connected" count={sources().length}>
-        <For
-          each={sources()}
-          keyed={(source) => source.id}
-          fallback={<Empty title="No sources yet" />}
-        >
-          {(source) => (
-            <Row
-              state={sourceState(source())}
-              title={sourceName(source())}
-              meta={sourceLine(source())}
-              href={links.source(source().id)}
-            >
-              <Show when={source().status === 'error'}>
-                <Bad>{sourceTrouble(source())}</Bad>
-              </Show>
-              <Show when={source().status === 'inactive'}>
-                {sourceTrouble(source())}
-              </Show>
-            </Row>
-          )}
-        </For>
-      </Section>
+    <Page
+      title="Sources"
+      action={{ verb: 'Connect source', icon: 'plus', onAct: open }}
+    >
+      <Show
+        when={sources().length > 0}
+        fallback={<Empty title="No sources yet" />}
+      >
+        <Table
+          label="Sources"
+          columns={COLUMNS}
+          items={sources()}
+          id={(source) => source.id}
+          href={(source) => links.source(source.id)}
+          find={{
+            label: 'Search connected sources',
+            text: (source) => `${sourceName(source)} ${sourceLine(source)}`,
+          }}
+          total={sources().length}
+        />
+      </Show>
       <Sheet
         open={sheet.isOpen()}
         title="Connect source"

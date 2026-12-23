@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  abilitiesLine,
+  asksLine,
   newToken,
   sortedTokens,
   tokenBody,
-  tokenLine,
+  tokenRole,
   tokenRoles,
-  tokenStanding,
+  tokenWord,
 } from './tokens'
 
 const NOW = 1_800_000_000
@@ -56,25 +58,15 @@ describe('API tokens in words', () => {
     )
   })
 
-  test('a line and a standing for the list', () => {
-    expect(
-      tokenLine(
-        token({
-          created_by_email: 'deploy-bot',
-          approval_abilities: ['build'],
-          project_ids: ['p1'],
-        }),
-      ),
-    ).toBe('deploy-bot · Developer · Read, Build · asks first · 1 app')
-    expect(tokenStanding(token({ is_revoked: true }), NOW)).toBe('Revoked')
-    expect(tokenStanding(token({ is_expired: true }), NOW)).toBe('Expired')
-    expect(
-      tokenStanding(
-        token({ last_used_at: NOW - 7200, expires_at: NOW + 12 * 86_400 }),
-        NOW,
-      ),
-    ).toBe('Used 2h ago')
-    expect(tokenStanding(token({}), NOW)).toBe('Never used')
+  test('its cells in the list', () => {
+    const asking = token({ approval_abilities: ['build'] })
+    expect(tokenRole(asking)).toBe('Developer')
+    expect(abilitiesLine(asking)).toBe('Read, Build')
+    expect(asksLine(asking)).toBe('Asks first: Build')
+    expect(asksLine(token({}))).toBeUndefined()
+    expect(tokenWord(token({ is_revoked: true }))).toBe('Revoked')
+    expect(tokenWord(token({ is_expired: true }))).toBe('Expired')
+    expect(tokenWord(token({}))).toBe('Active')
   })
 
   test('tokens that work come first', () => {

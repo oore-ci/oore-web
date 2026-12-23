@@ -85,7 +85,31 @@ export function sourceTrouble(source: Standing): string | undefined {
 
 export function sourceState(source: Standing): StateName {
   if (source.status === 'error') return 'bad'
-  return source.status === 'inactive' ? 'need' : 'none'
+  return source.status === 'inactive' ? 'need' : 'ok'
+}
+
+export function sourceWord(source: Standing): string {
+  if (source.status === 'error') return 'Error'
+  return source.status === 'inactive' ? 'Not ready' : 'Active'
+}
+
+export function sourceKindTitle(source: Pick<Integration, 'provider'>): string {
+  return KINDS.find((each) => each.id === source.provider)?.title ?? ''
+}
+
+export function sourceHost(
+  source: Pick<Integration, 'host_url' | 'provider'>,
+): string {
+  return source.provider === 'local_git'
+    ? source.host_url
+    : host(source.host_url)
+}
+
+/** How Oore proves itself to the provider. */
+export function signInTitle(source: Pick<Integration, 'auth_mode'>): string {
+  if (source.auth_mode === 'github_app') return 'GitHub App'
+  if (source.auth_mode === 'local_path') return 'Folder'
+  return SIGN_INS.find((each) => each.id === source.auth_mode)?.title ?? ''
 }
 
 /** Where the provider manages what Oore may read. */

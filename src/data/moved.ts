@@ -10,6 +10,8 @@ const MOVED = [
   ['/settings/retention', '/settings/artifacts'],
   ['/settings/preferences', '/settings/general'],
   ['/account/notifications', '/account'],
+  // For a while builds, releases and approvals opened beside an inbox.
+  ['/inbox', ''],
 ] as const
 
 /** The new path of a page that moved, or nothing when it did not. */
@@ -18,7 +20,7 @@ export function movedPath(pathname: string): string | undefined {
     return '/settings/general'
   }
   for (const [from, to] of MOVED) {
-    if (pathname === from) return to
+    if (pathname === from) return to || '/'
     if (pathname.startsWith(`${from}/`)) {
       // Adding a pipeline was a page; it is a sheet on the app now.
       return `${to}${pathname.slice(from.length)}`.replace(

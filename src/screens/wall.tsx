@@ -1,19 +1,19 @@
-// The office wall: what the inbox says, large enough to read across a room,
+// The office wall: what Home says, large enough to read across a room,
 // with nothing to press. It follows the live stream like every page does.
 import { For, onSettled, Show } from 'solid-js'
 import { stayAwake } from '../data/awake'
 import { leading } from '../data/needs'
 import { since } from '../data/time'
 import { useDay } from '../data/use-day'
-import { Empty, Page, Row, Runs, Section, Strip } from '../kit'
+import { Columns, Empty, Page, Row, Runs, Section, Strip } from '../kit'
 import { BuildRow } from './build-row'
 import { useGlance } from './glance'
 import { ReleaseRow } from './release-row'
 
 /** What fits on one screen without scrolling. */
 const NEEDS = 5
-const BUILDS = 6
-const RELEASES = 5
+const BUILDS = 3
+const RELEASES = 2
 
 /** What did not fit is counted, so nobody thinks this is all. */
 function Rest(props: { count: number }) {
@@ -25,7 +25,7 @@ function Rest(props: { count: number }) {
 }
 
 export default function Wall() {
-  const glance = useGlance(() => false)
+  const glance = useGlance()
   const day = useDay()
   onSettled(stayAwake)
   const title = () => {
@@ -47,28 +47,32 @@ export default function Wall() {
           </Runs>
         </Section>
       </Show>
-      <Show when={glance.needs().length > 0}>
-        <Section title="Needs someone" count={glance.needs().length}>
-          <For each={leading(glance.needs(), NEEDS)} keyed={(need) => need.key}>
-            {(need) => (
-              <Row
-                state={need().mark ?? need().is}
-                app={need().app}
-                title={need().title}
-                meta={need().meta}
-                href={need().href}
-                when={need().at ? since(need().at ?? 0) : undefined}
-              />
-            )}
-          </For>
-          <Rest
-            count={
-              glance.needs().length - leading(glance.needs(), NEEDS).length
-            }
-          />
-        </Section>
-      </Show>
-      <Under glance={glance} />
+      <Columns side={<Under glance={glance} />}>
+        <Show when={glance.needs().length > 0}>
+          <Section title="Needs someone" count={glance.needs().length}>
+            <For
+              each={leading(glance.needs(), NEEDS)}
+              keyed={(need) => need.key}
+            >
+              {(need) => (
+                <Row
+                  state={need().mark ?? need().is}
+                  app={need().app}
+                  title={need().title}
+                  meta={need().meta}
+                  href={need().href}
+                  when={need().at ? since(need().at ?? 0) : undefined}
+                />
+              )}
+            </For>
+            <Rest
+              count={
+                glance.needs().length - leading(glance.needs(), NEEDS).length
+              }
+            />
+          </Section>
+        </Show>
+      </Columns>
       <Show when={quiet()}>
         <Empty title="Nothing is building" />
       </Show>
@@ -85,9 +89,7 @@ function Under(props: { glance: ReturnType<typeof useGlance> }) {
             each={props.glance.moving().slice(0, BUILDS)}
             keyed={(build) => build.id}
           >
-            {(build) => (
-              <BuildRow build={build()} known={props.glance.known()} />
-            )}
+            {(build) => <BuildRow build={build()} />}
           </For>
           <Rest count={props.glance.moving().length - BUILDS} />
         </Section>

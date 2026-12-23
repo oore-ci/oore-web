@@ -94,12 +94,13 @@ export default function StoreKeys() {
     )
 
   return (
-    <Page title="Secrets and keys">
+    <Page title="Secrets and credentials">
       <Secrets scope="instance" except={PLAY_SECRET} />
       <Section
         title="Store keys"
         action={{
           verb: 'Add key',
+          icon: 'plus',
           onAct: () => sheet.open(newKey('app_store')),
         }}
       >

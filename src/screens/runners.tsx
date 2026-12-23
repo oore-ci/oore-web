@@ -3,56 +3,93 @@
 import type { Runner } from '@oore/client/models'
 import { listRunnersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { For, Show } from 'solid-js'
+import { Show } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { can } from '../data/permissions'
 import {
   ALL_RUNNERS,
+  allLabels,
+  canBuild,
   fleet,
   loads,
   machine,
-  runnerState,
-  runnerStatus,
+  RUNNER_LOOK,
   runnerTrouble,
+  runnerWord,
   unmatched,
 } from '../data/runners'
 import { session } from '../data/session'
-import { nowSeconds } from '../data/time'
-import { Copy, Empty, Meter, Page, Row, Section } from '../kit'
+import { since } from '../data/time'
+import {
+  Bad,
+  Badge,
+  Copy,
+  Empty,
+  Lines,
+  Mono,
+  Page,
+  Row,
+  Section,
+  Table,
+  type Column,
+} from '../kit'
 
 const INSTALL = '~/.oore/bin/oore install --profile runner'
 
-/** What stops it, or else what it is doing. */
-function standing(runner: Runner) {
-  const trouble = runnerTrouble(runner)
-  return {
-    text: trouble ?? runnerStatus(runner, nowSeconds()),
-    bad: trouble !== undefined && runnerState(runner) === 'bad',
-  }
-}
-
-/** The load that says most about it: the disk, once it is short of room. */
-function Fullest(props: { runner: Runner }) {
-  const load = () => {
-    const all = loads(props.runner)
-    return all.find((one) => one.bad) ?? all[0]
-  }
+/** What this machine can build, and what it lacks. */
+function Builds(props: { runner: Runner }) {
   return (
-    <Show when={load()}>
-      {(one) => (
-        <Meter
-          label={one().label}
-          share={one().share}
-          text={one().text}
-          end={one().end}
-          bad={one().bad}
-        />
-      )}
-    </Show>
+    <Lines sub={runnerTrouble(props.runner)}>{canBuild(props.runner)}</Lines>
   )
 }
+
+const COLUMNS: [Column<Runner>, ...Array<Column<Runner>>] = [
+  {
+    title: 'Name',
+    grow: 2,
+    cell: (runner) => <Lines sub={machine(runner)}>{runner.name}</Lines>,
+    sort: (a, b) => a.name.localeCompare(b.name),
+  },
+  {
+    title: 'Status',
+    keep: true,
+    cell: (runner) => (
+      <Lines sub={runner.last_heartbeat_at && since(runner.last_heartbeat_at)}>
+        <Badge is={RUNNER_LOOK[runner.status]} text={runnerWord(runner)} />
+      </Lines>
+    ),
+  },
+  {
+    title: 'Load',
+    grow: 2,
+    cell: (runner) => {
+      const disk = () => loads(runner).find((load) => load.label === 'Disk')
+      const text = () => disk()?.end
+      return (
+        <Lines
+          sub={
+            <Show when={disk()?.bad} fallback={text()}>
+              <Bad>{text()}</Bad>
+            </Show>
+          }
+        >
+          {loads(runner)
+            .filter((load) => load.label !== 'Disk')
+            .map((load) => `${load.label} ${load.text}`)
+            .join(' · ') || 'No recent data'}
+        </Lines>
+      )
+    },
+  },
+  { title: 'Can build', grow: 2, cell: (runner) => <Builds runner={runner} /> },
+  {
+    title: 'Labels',
+    grow: 2,
+    cell: (runner) => <Mono>{allLabels(runner)}</Mono>,
+  },
+]
 
 export default function Runners() {
   const listed = useQuery(() =>
@@ -75,20 +112,19 @@ export default function Runners() {
         when={runners().length > 0}
         fallback={<Empty title="No runners connected" />}
       >
-        <Section>
-          <For each={runners()} keyed={(runner) => runner.id}>
-            {(runner) => (
-              <Row
-                state={runnerState(runner())}
-                title={runner().name}
-                meta={machine(runner())}
-                href={links.runner(runner().id)}
-                drawing={<Fullest runner={runner()} />}
-                end={standing(runner())}
-              />
-            )}
-          </For>
-        </Section>
+        <Table
+          label="Runners"
+          columns={COLUMNS}
+          items={runners()}
+          id={(runner) => runner.id}
+          href={(runner) => links.runner(runner.id)}
+          find={{
+            label: 'Search runners',
+            text: (runner) =>
+              `${runner.name} ${machine(runner)} ${allLabels(runner)}`,
+          }}
+          total={listed.data?.total}
+        />
       </Show>
       <Show when={can(session().role, 'runners:write')}>
         <Section title="Add a runner">

@@ -5,25 +5,12 @@ import { cache } from '../data/cache'
 import { OverlayRoot } from '../kit/overlays'
 import { Shell } from './shell'
 
-// These open beside their own list, and beside the inbox.
-const Build = lazy(() => import('../screens/build'))
-const Release = lazy(() => import('../screens/release'))
-const Approval = lazy(() => import('../screens/approval'))
 const Setup = lazy(() => import('../screens/setup'))
 
 const Router = createRouter({
   preloadLinks: intentPreload(),
   routes: [
-    {
-      path: '/',
-      component: lazy(() => import('../screens/inbox')),
-      children: [
-        { path: '/' },
-        { path: '/inbox/builds/:buildId', component: Build },
-        { path: '/inbox/releases/:releaseId', component: Release },
-        { path: '/inbox/approvals/:approvalId', component: Approval },
-      ],
-    },
+    { path: '/', component: lazy(() => import('../screens/home')) },
     { path: '/apps', component: lazy(() => import('../screens/apps')) },
     {
       path: '/apps/:projectId',
@@ -33,10 +20,10 @@ const Router = createRouter({
       path: '/apps/:projectId/pipelines/:pipelineId',
       component: lazy(() => import('../screens/pipeline')),
     },
+    { path: '/builds', component: lazy(() => import('../screens/builds')) },
     {
-      path: '/builds',
-      component: lazy(() => import('../screens/builds')),
-      children: [{ path: '/' }, { path: '/:buildId', component: Build }],
+      path: '/builds/:buildId',
+      component: lazy(() => import('../screens/build')),
     },
     {
       path: '/settings/runners',
@@ -105,12 +92,18 @@ const Router = createRouter({
     {
       path: '/approvals',
       component: lazy(() => import('../screens/approvals')),
-      children: [{ path: '/' }, { path: '/:approvalId', component: Approval }],
+    },
+    {
+      path: '/approvals/:approvalId',
+      component: lazy(() => import('../screens/approval')),
     },
     {
       path: '/releases',
       component: lazy(() => import('../screens/releases')),
-      children: [{ path: '/' }, { path: '/:releaseId', component: Release }],
+    },
+    {
+      path: '/releases/:releaseId',
+      component: lazy(() => import('../screens/release')),
     },
     { path: '/wall', component: lazy(() => import('../screens/wall')) },
     { path: '/account', component: lazy(() => import('../screens/account')) },

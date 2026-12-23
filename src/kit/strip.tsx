@@ -19,6 +19,8 @@ export interface Mark {
   size: number
   /** The part of a slot's builds that failed, 0 to 1, drawn at its foot. */
   bad?: number
+  /** The part that was canceled, drawn at its top in a tall one. */
+  off?: number
   /** The fact the mark stands for: "#142 passed in 4m 10s, 2h ago". */
   title: string
   /** Absent for a slot with nothing behind it. */
@@ -34,11 +36,30 @@ const LEAST = 4
 /** Drawn in this order, so what failed is never covered. */
 const LOOKS = ['skip', 'ok', 'run', 'bad'] as const
 
+/** The other way round in a stack, each covering the foot of the one before. */
+const STACK = ['skip', 'bad', 'ok'] as const
+
 const tall = (size: number) => LEAST + (TALL - LEAST) * Math.min(1, size)
 
 /** An upright mark at place `index`, standing on the floor. */
 function line(index: number, height: number): string {
   return `M${index * STEP + BAR / 2} ${TALL}V${(TALL - height).toFixed(1)}`
+}
+
+/** A tall strip is a chart: what passed, what failed on it, then the rest. */
+function stacked(marks: ReadonlyArray<Mark>, look: MarkState): string {
+  const left = (mark: Mark) => {
+    const off = mark.off ?? 0
+    if (look === 'skip') return off ? 1 : 0
+    if (look === 'bad') return mark.bad ? 1 - off : 0
+    return look === 'ok' ? 1 - off - (mark.bad ?? 0) : 0
+  }
+  return marks
+    .flatMap((mark, index) => {
+      const height = TALL * mark.size * left(mark)
+      return height > 0 ? [line(index, height)] : []
+    })
+    .join('')
 }
 
 /** Marks of one look as one path. */
@@ -64,6 +85,8 @@ export function Strip(props: {
    * beside it. It takes focus and the arrow keys move along it.
    */
   wide?: boolean
+  /** A chart a hundred and more pixels high, for counts to compare. */
+  tall?: boolean
   /** What stands before a wide one: "Last 24 hours". */
   name?: string
 }) {
@@ -81,8 +104,8 @@ export function Strip(props: {
       ? `${(BAR - STEP) / 2} 0 ${width()} ${TALL}`
       : `0 0 ${width()} ${TALL}`
   const drawn = createMemo(() =>
-    LOOKS.flatMap((look) => {
-      const d = path(props.marks, look)
+    (props.tall ? STACK : LOOKS).flatMap((look) => {
+      const d = (props.tall ? stacked : path)(props.marks, look)
       return d ? [{ look, d }] : []
     }),
   )
@@ -113,7 +136,7 @@ export function Strip(props: {
   return (
     <Show when={props.marks.length > 0}>
       <div
-        class={['marks', { wide: props.wide }]}
+        class={['marks', { wide: props.wide, tall: props.tall }]}
         style={{ '--marks': props.wide ? props.marks.length : undefined }}
       >
         <Show when={props.name}>

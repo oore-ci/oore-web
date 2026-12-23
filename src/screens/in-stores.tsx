@@ -1,6 +1,5 @@
 // What stands in each store now, for the column beside an app or a build.
 import type { Release } from '@oore/client/models'
-import { useLocation } from '@solidjs/router'
 import { createMemo, For, Show } from 'solid-js'
 import { links } from '../data/links'
 import { lanesOf, placeOf } from '../data/releases'
@@ -12,7 +11,6 @@ export function InStores(props: {
   /** The build these are beside: its own versions say so. */
   buildId?: string
 }) {
-  const location = useLocation()
   const stops = createMemo(() =>
     lanesOf(props.releases, nowSeconds()).flatMap((lane) => lane.stops),
   )
@@ -38,7 +36,7 @@ export function InStores(props: {
                   ? `${placeOf(stop().release)}, this build`
                   : placeOf(stop().release)
               }
-              href={links.beside(location, links.release(stop().id))}
+              href={links.release(stop().id)}
               end={{ text: stop().said, bad: stop().bad }}
             />
           )}
@@ -49,7 +47,7 @@ export function InStores(props: {
               state="skip"
               title={release().version_name ?? 'Unversioned'}
               meta={`${placeOf(release())}, this build`}
-              href={links.beside(location, links.release(release().id))}
+              href={links.release(release().id)}
               end={{ text: 'Replaced' }}
             />
           )}

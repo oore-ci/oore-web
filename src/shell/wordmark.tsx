@@ -1,3 +1,5 @@
+import { session } from '../data/session'
+
 /** The Double O wordmark, drawn in the text colour. */
 export function Wordmark() {
   return (
@@ -26,5 +28,34 @@ export function Wordmark() {
         stroke-linejoin="round"
       />
     </svg>
+  )
+}
+
+/** The Double O alone, where the name does not fit. */
+export function Mark() {
+  return (
+    <svg viewBox="0 0 34 16" width="24" aria-hidden="true">
+      <circle
+        cx="8"
+        cy="8"
+        r="6.4"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3.2"
+      />
+      <circle cx="26" cy="8" r="8" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** Which Oore this is: the mark on its tile, and its name. */
+export function Instance() {
+  return (
+    <span class="who-btn">
+      <span class="tile">
+        <Mark />
+      </span>
+      <span class="nm">{session().instance.label}</span>
+    </span>
   )
 }

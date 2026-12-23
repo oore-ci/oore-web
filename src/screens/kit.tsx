@@ -299,7 +299,11 @@ export default function Kit() {
             body: () => (
               <Empty
                 title="No apps yet"
-                action={{ verb: 'Add app', onAct: () => setSheet(true) }}
+                action={{
+                  verb: 'Add app',
+                  icon: 'plus',
+                  onAct: () => setSheet(true),
+                }}
               />
             ),
           },

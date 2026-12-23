@@ -52,9 +52,6 @@ const shown = (selector: string) =>
     link.checkVisibility(),
   )
 
-/** What opens beside its list. A row that leads elsewhere waits for Enter. */
-const BESIDE = /^\/(?:inbox|builds|releases|approvals)\//
-
 /** The row `by` away from the one at `now`, within the list. */
 function near(
   rows: ReadonlyArray<HTMLAnchorElement>,
@@ -65,30 +62,8 @@ function near(
   return rows[Math.max(0, Math.min(rows.length - 1, next))]
 }
 
-/**
- * Opens the next or previous thing of the list beside it. On a page without
- * such a list, moves the focus among its rows.
- */
-function step(by: 1 | -1, acts: KeyActs): void {
-  const items = shown('.main .items .item a.t')
-  if (items.length > 0) {
-    // From the open row; or from a focused one that opens somewhere else.
-    const at = items.findIndex(
-      (row) =>
-        row === document.activeElement &&
-        !BESIDE.test(row.getAttribute('href') ?? ''),
-    )
-    const now =
-      at === -1 ? items.findIndex((row) => row.ariaCurrent === 'true') : at
-    const item = near(items, now, by)
-    item?.focus({ preventScroll: true })
-    item?.scrollIntoView({ block: 'nearest' })
-    const href = item?.getAttribute('href')
-    if (href && BESIDE.test(href) && item?.ariaCurrent !== 'true') {
-      acts.go(href)
-    }
-    return
-  }
+/** Moves the focus among the rows of the page. */
+function step(by: 1 | -1): void {
   const rows = shown('.main .row > .cell > a.t, .main .tbl a.t')
   const row = near(
     rows,
@@ -126,10 +101,10 @@ export function listenForKeys(acts: KeyActs): () => void {
         going = performance.now()
         break
       case 'j':
-        step(1, acts)
+        step(1)
         break
       case 'k':
-        step(-1, acts)
+        step(-1)
         break
       case '[':
         turn('prev', acts)

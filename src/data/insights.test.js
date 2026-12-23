@@ -1,23 +1,45 @@
 import { describe, expect, test } from 'bun:test'
 import { busiest, failingLine, healthFigures, slowerLine } from './insights'
 
-const totals = (finished, rate) => ({ finished, success_rate: rate })
+const totals = (finished, rate) => ({
+  finished,
+  success_rate: rate,
+  succeeded: finished - 10,
+  failed: 10,
+  canceled: 2,
+})
 const insights = (over) => ({
   totals: totals(124, 0.914),
   previous_totals: totals(98, 0.88),
   duration: { p50_seconds: 420, p90_seconds: 900, samples: 124 },
   previous_duration: { p50_seconds: 480, p90_seconds: 900, samples: 98 },
   queue_wait: { p50_seconds: 35, samples: 124 },
+  queue: { running: 3, waiting: 1 },
   ...over,
 })
 
 describe('insights in words', () => {
   test('the period beside the one before it', () => {
     expect(healthFigures(insights({}))).toEqual([
-      { title: 'Passed', big: '91%', small: 'was 88%' },
-      { title: 'Builds', big: '124', small: 'was 98' },
-      { title: 'Typical', big: '7m 00s', small: 'was 8m 00s' },
-      { title: 'Wait', big: '35s', small: undefined },
+      {
+        title: 'Success rate',
+        value: '91%',
+        note: '114 of 124 passed',
+        turn: { is: 'ok', text: '+3 pts' },
+      },
+      {
+        title: 'Finished',
+        value: '124',
+        note: '10 failed · 2 canceled',
+        turn: { is: 'none', text: '+26' },
+      },
+      {
+        title: 'Median build time',
+        value: '7m 00s',
+        note: '9 of 10 under 15m 00s',
+        turn: { is: 'ok', text: '−1m 00s' },
+      },
+      { title: 'Median wait', value: '35s', note: '3 running · 1 waiting' },
     ])
   })
 
@@ -29,8 +51,8 @@ describe('insights in words', () => {
       previous_duration: { samples: 0 },
       queue_wait: { samples: 0 },
     })
-    expect(healthFigures(quiet)).toEqual([
-      { title: 'Builds', big: '0', small: undefined },
+    expect(healthFigures(quiet).map((figure) => figure.title)).toEqual([
+      'Finished',
     ])
   })
 

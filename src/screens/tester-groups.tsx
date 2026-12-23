@@ -78,7 +78,11 @@ export default function TesterGroups() {
   return (
     <Page
       title="Tester groups"
-      action={{ verb: 'New group', onAct: () => sheet.open(newGroup()) }}
+      action={{
+        verb: 'New group',
+        icon: 'plus',
+        onAct: () => sheet.open(newGroup()),
+      }}
     >
       <Section title="Groups" count={groups().length}>
         <For

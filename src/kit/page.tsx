@@ -1,5 +1,6 @@
-// Kit: Page. A bar with where you are and what you can do, the work under it,
-// and beside that a column of what is known.
+// Kit: Page. What it is and what can be done with it, then the work, and
+// beside that a column of what is known. The way to it stands in the bar the
+// shell draws over every page.
 import type { JSX } from '@solidjs/web'
 import { useBeforeLeave } from '@solidjs/router'
 import {
@@ -13,22 +14,18 @@ import {
   Show,
 } from 'solid-js'
 import { ActButton, Button, type Act } from './button'
-import { Cover, type App } from './cover'
-import { State, type StateName } from './state'
-import { Facts } from './facts'
+import type { App } from './cover'
+import { Badge, type StateName } from './state'
 import type { Option } from './field'
 import { Icon } from './icon'
 import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
-import { useBack } from './browse'
 import { useOverlays } from './overlays'
 import { putOnScreen, type OnScreen, type PageAct } from './on-screen'
 
 export interface Crumb {
   title: string
   href?: string
-  /** The app the crumb is; its cover stands before it. */
-  app?: App
 }
 
 export interface Fact {
@@ -57,16 +54,18 @@ export function Values(props: { title?: string; facts: ReadonlyArray<Fact> }) {
           <h2>{props.title}</h2>
         </div>
       </Show>
-      <dl class="values">
-        <For each={props.facts} keyed={(fact) => fact.label}>
-          {(fact) => (
-            <div>
-              <dt>{fact().label}</dt>
-              <dd>{fact().value}</dd>
-            </div>
-          )}
-        </For>
-      </dl>
+      <div class="box">
+        <dl class="values">
+          <For each={props.facts} keyed={(fact) => fact.label}>
+            {(fact) => (
+              <div>
+                <dt>{fact().label}</dt>
+                <dd>{fact().value}</dd>
+              </div>
+            )}
+          </For>
+        </dl>
+      </div>
     </section>
   )
 }
@@ -78,19 +77,18 @@ export function Page(props: {
   /** How far along the thing is, for the tab: "62%". */
   progress?: string
   crumbs?: Array<Crumb>
-  /** The list it is from, where a phone shows no other way back. */
-  up?: string
-  /** The app the page is about: its icon stands beside the title. */
-  cover?: App
+  /** The app the page is about. */
+  app?: App
   /** Counts and values that describe the page, such as "2 running". */
   meta?: string
+  /** Its state on a badge, and what follows from it in plain words. */
   state?: { is: StateName; text: string; meta?: string }
-  /** What the facts are headed by: "Build". */
+  /** What the facts are headed by, "Details" unless said. */
   about?: string
   facts?: Array<Fact>
   /** The things before and after this one. `[` and `]` follow them. */
   beside?: { prev?: Crumb; next?: Crumb }
-  /** The one sentence that explains the title. */
+  /** The one line under the title. */
   why?: string
   /** What else is known, under the facts: sections of short rows. */
   side?: JSX.Element
@@ -133,10 +131,11 @@ export function Page(props: {
     name: props.name ?? props.title,
     title: props.title,
     app:
-      props.cover?.name ??
+      props.app?.name ??
       props.crumbs?.find((crumb) => APP.test(crumb.href ?? ''))?.title,
     progress: props.progress,
-    thing: props.cover !== undefined || (props.crumbs?.length ?? 0) > 0,
+    crumbs: props.crumbs,
+    thing: props.app !== undefined || (props.crumbs?.length ?? 0) > 0,
     acts,
   }))
   onSettled(() => putOnScreen(screen))
@@ -175,148 +174,114 @@ export function Page(props: {
   const facts = () => (props.facts?.length ? props.facts : undefined)
   const side = children(() => props.side)
   const sided = () => side.toArray().some(Boolean) || facts() !== undefined
-  /** A thing's title stands over the work; a list's is in the bar. */
-  const thing = () => (props.crumbs?.length ?? 0) > 0
-  const back = useBack()
-  const up = () =>
-    props.up ?? props.crumbs?.findLast((crumb) => crumb.href)?.href
+  const meta = () => props.meta?.split(' · ')
+  const acting = () =>
+    props.beside?.prev ??
+    props.beside?.next ??
+    props.action ??
+    props.other ??
+    ((props.picks?.length ?? 0) > 0 || (props.menu?.length ?? 0) > 0)
   return (
     <div class="page">
-      <header class="strip">
-        <Show when={back() ?? up()}>
-          {(href) => (
-            <a class="btn q icon back" href={href()} aria-label="Back">
-              <Icon name="left" />
-            </a>
-          )}
+      <header class="lede">
+        <h1>{props.title}</h1>
+        <Show when={props.why}>
+          <p>{props.why}</p>
         </Show>
-        <Show
-          when={thing()}
-          fallback={
-            <div class="where">
-              <Show when={props.cover}>
-                {(app) => <Cover app={app()} size="s" />}
-              </Show>
-              <h1>{props.title}</h1>
-              <Facts of={props.meta?.split(' · ')} />
-            </div>
-          }
-        >
-          <nav class="where" aria-label="Breadcrumb">
-            <For each={props.crumbs} keyed={false}>
-              {(crumb) => (
+        <Show when={props.state ?? meta()}>
+          <div class="meta">
+            <Show when={props.state}>
+              {(state) => (
                 <>
-                  <Show when={crumb().app}>
-                    {(app) => <Cover app={app()} size="s" />}
-                  </Show>
-                  <Show
-                    when={crumb().href}
-                    fallback={<span>{crumb().title}</span>}
-                  >
-                    <a href={crumb().href}>{crumb().title}</a>
+                  <Badge is={state().is} text={state().text} />
+                  <Show when={state().meta}>
+                    <span>{state().meta}</span>
                   </Show>
                 </>
               )}
+            </Show>
+            <For each={meta()} keyed={false}>
+              {(fact) => <span>{fact()}</span>}
             </For>
-          </nav>
+          </div>
         </Show>
-        <div class="acts">
-          <Show when={props.beside?.prev ?? props.beside?.next}>
-            <span class="beside">
-              <Show when={props.beside?.prev}>
-                {(prev) => (
-                  <a
-                    class="btn q icon"
-                    rel="prev"
-                    href={prev().href}
-                    aria-label={`Previous, ${prev().title}`}
-                    title={prev().title}
-                  >
-                    <Icon name="left" />
-                  </a>
-                )}
-              </Show>
-              <Show when={props.beside?.next}>
-                {(next) => (
-                  <a
-                    class="btn q icon"
-                    rel="next"
-                    href={next().href}
-                    aria-label={`Next, ${next().title}`}
-                    title={next().title}
-                  >
-                    <Icon name="right" />
-                  </a>
-                )}
-              </Show>
-            </span>
-          </Show>
-          <For each={props.picks} keyed={(pick) => pick.label}>
-            {(pick) => (
-              <Loading
-                fallback={
-                  <span class="btn pick">
-                    {
-                      pick().options.find((each) => each.id === pick().value)
-                        ?.title
-                    }
-                  </span>
-                }
-              >
-                <Pick
-                  label={pick().label}
-                  value={pick().value}
-                  options={pick().options}
-                  onChange={pick().onChange}
-                />
+        <Show when={acting()}>
+          <div class="acts">
+            <Show when={props.beside?.prev ?? props.beside?.next}>
+              <span class="beside">
+                <Show when={props.beside?.prev}>
+                  {(prev) => (
+                    <a
+                      class="btn q icon"
+                      rel="prev"
+                      href={prev().href}
+                      aria-label={`Previous, ${prev().title}`}
+                      title={prev().title}
+                    >
+                      <Icon name="left" />
+                    </a>
+                  )}
+                </Show>
+                <Show when={props.beside?.next}>
+                  {(next) => (
+                    <a
+                      class="btn q icon"
+                      rel="next"
+                      href={next().href}
+                      aria-label={`Next, ${next().title}`}
+                      title={next().title}
+                    >
+                      <Icon name="right" />
+                    </a>
+                  )}
+                </Show>
+              </span>
+            </Show>
+            <For each={props.picks} keyed={(pick) => pick.label}>
+              {(pick) => (
+                <Loading
+                  fallback={
+                    <span class="btn pick">
+                      {
+                        pick().options.find((each) => each.id === pick().value)
+                          ?.title
+                      }
+                    </span>
+                  }
+                >
+                  <Pick
+                    label={pick().label}
+                    value={pick().value}
+                    options={pick().options}
+                    onChange={pick().onChange}
+                  />
+                </Loading>
+              )}
+            </For>
+            <Show when={props.menu?.length}>
+              <Loading>
+                <LazyMenu items={props.menu ?? []} />
               </Loading>
-            )}
-          </For>
-          <Show when={props.menu?.length}>
-            <Loading>
-              <LazyMenu items={props.menu ?? []} />
-            </Loading>
-          </Show>
-          <Show when={props.other}>
-            {(other) => <ActButton act={other()} />}
-          </Show>
-          <Show when={props.action}>
-            {(action) => <ActButton primary={!action().plain} act={action()} />}
-          </Show>
-        </div>
+            </Show>
+            <Show when={props.other}>
+              {(other) => <ActButton act={other()} />}
+            </Show>
+            <Show when={props.action}>
+              {(action) => (
+                <ActButton primary={!action().plain} act={action()} />
+              )}
+            </Show>
+          </div>
+        </Show>
       </header>
       <div class={['body', { sided: sided() }]}>
-        <div class="work">
-          <Show when={thing() || props.why || props.state}>
-            <div class="lede">
-              <Show when={thing()}>
-                <h1>{props.title}</h1>
-              </Show>
-              <Show when={props.why}>
-                <p>{props.why}</p>
-              </Show>
-              <Show when={props.state}>
-                {(state) => (
-                  <div class={['stateline', state().is]}>
-                    <State is={state().is} />
-                    <span>{state().text}</span>
-                    <Show when={state().meta}>
-                      <span class="m">{state().meta}</span>
-                    </Show>
-                  </div>
-                )}
-              </Show>
-              <Show when={thing()}>
-                <Facts of={props.meta?.split(' · ')} />
-              </Show>
-            </div>
-          </Show>
-          {props.children}
-        </div>
+        <div class="work">{props.children}</div>
         <Show when={sided()}>
           <aside class="known">
             <Show when={facts()}>
-              {(known) => <Values title={props.about} facts={known()} />}
+              {(known) => (
+                <Values title={props.about ?? 'Details'} facts={known()} />
+              )}
             </Show>
             {side()}
           </aside>

@@ -1,6 +1,6 @@
 {
   "runtime": [
-    "@fontsource-variable/inter",
+    "@fontsource-variable/dm-sans",
     "@fontsource-variable/jetbrains-mono",
     "@oore/client",
     "@solidjs/router",

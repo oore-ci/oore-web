@@ -1,6 +1,6 @@
-// The frame's two buttons, Find and Run build, and the keys that go with them.
-// Find opens with a click or with Cmd or Ctrl + K. The command bar itself loads on first use,
-// and is on its way as soon as the pointer or the focus reaches the button.
+// Quick open, and the keys that go with it. It opens with a click, with Cmd or
+// Ctrl + K, or when a page asks. The command bar itself loads on first use, and
+// is on its way as soon as the pointer or the focus reaches the button.
 import { useLocation, useNavigate } from '@solidjs/router'
 import { Button } from '@ui-sdk/solid/button'
 import { useShortcut, useShortcutHint } from '@ui-sdk/solid/shortcuts'
@@ -13,9 +13,9 @@ import {
   Show,
   untrack,
 } from 'solid-js'
+import { asked, openFind } from '../data/find-open'
 import { followLook, look } from '../data/look'
 import { remember } from '../data/pins'
-import { can } from '../data/permissions'
 import { session } from '../data/session'
 import { Icon } from '../kit/icon'
 import { onScreen } from '../kit/on-screen'
@@ -32,14 +32,12 @@ export function Search() {
   const [open, setOpen] = createSignal(false)
   const [help, setHelp] = createSignal(false)
   const [helped, setHelped] = createSignal(false)
-  const [asked, setAsked] = createSignal('')
-  const show = (words = '') => {
-    setAsked(words)
+  createEffect(asked, (ask) => {
+    if (!ask) return
     setWanted(true)
     setOpen(true)
-  }
-  const find = () => show()
-  const runs = () => can(session().role, 'builds:write')
+  })
+  const find = () => openFind()
   const showKeys = () => {
     setHelped(true)
     setHelp(true)
@@ -83,34 +81,23 @@ export function Search() {
   return (
     <>
       <Button
-        class="find"
+        class="btn find"
         aria-keyshortcuts={hint.ariaKeyshortcuts()}
+        aria-label="Quick open"
         onPointerEnter={() => void loadPalette()}
-        aria-label="Find or do"
         onClick={find}
       >
         <Icon name="search" />
-        <span>Find</span>
+        <span>Quick open</span>
         <kbd class="key" aria-hidden="true">
           {hint.text()}
         </kbd>
       </Button>
-      <Show when={runs()}>
-        <Button
-          class="btn icon run"
-          aria-label="Run build"
-          title="Run build"
-          onPointerEnter={() => void loadPalette()}
-          onClick={() => show('Run ')}
-        >
-          <Icon name="play" />
-        </Button>
-      </Show>
       <Show when={wanted()}>
         <Loading>
           <Palette
             open={open()}
-            words={asked()}
+            words={asked()?.words ?? ''}
             onOpenChange={setOpen}
             onKeys={showKeys}
           />

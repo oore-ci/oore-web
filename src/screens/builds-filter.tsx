@@ -7,7 +7,7 @@ import {
 } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, onFlush, Show } from 'solid-js'
 import {
   ANYHOW,
   ANYONE,
@@ -33,7 +33,6 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { nowSeconds } from '../data/time'
 import { Field, Sheet, type Act, type MenuItem } from '../kit'
-import { useNarrowTo } from './open-first'
 import { pinItem, useSheetDraft } from './screen-helpers'
 
 const MOST_APPS = 100
@@ -45,8 +44,10 @@ interface Draft extends BuildsAsked {
 }
 
 export function useBuildsFilter() {
-  const [search] = useSearchParams()
-  const narrow = useNarrowTo(links.builds())
+  const [search, setSearch] = useSearchParams()
+  const narrow = (words: ReturnType<typeof askedWords>) => {
+    onFlush(() => setSearch(words))
+  }
   const sheet = useSheetDraft<Draft>()
   const edit = sheet.draft
   const listed = useQuery(() =>
@@ -99,30 +100,35 @@ export function useBuildsFilter() {
     sheet.closeAnd(() => {
       if (!now) return
       narrow(
-        Object.entries(
-          askedWords({ ...now, ...whenAsked(now.when, asked(), nowSeconds()) }),
-        ),
+        askedWords({ ...now, ...whenAsked(now.when, asked(), nowSeconds()) }),
       )
     })
   }
 
-  const line = () => askedLine(asked(), apps(), pipelines(), nowSeconds())
+  /** The words have a box of their own over the list. */
+  const besides = () => ({ ...asked(), q: '' })
+  const line = () => askedLine(besides(), apps(), pipelines(), nowSeconds())
   /** The list as it is now, for the top bar. */
   const place = () => {
     const words = new URLSearchParams()
     for (const [word, value] of Object.entries(askedWords(asked()))) {
       if (value) words.set(word, value)
     }
-    return { title: line() ?? 'Builds', href: `${links.builds()}?${words}` }
+    return {
+      title: line() ?? (asked().q || 'Builds'),
+      href: `${links.builds()}?${words}`,
+    }
   }
 
   return {
     /** What the daemon is asked on top of the tab's own filter. */
     query: () => askedQuery(asked()),
     line,
+    words: () => asked().q,
+    look: (q: string) => narrow(askedWords({ ...asked(), q })),
     act: (): Act => ({
-      verb: 'Filter',
-      plain: true,
+      verb: 'Filters',
+      icon: 'filter',
       onAct: () => {
         sheet.open({
           ...asked(),
@@ -131,9 +137,14 @@ export function useBuildsFilter() {
       },
     }),
     menu: (): Array<MenuItem> => (isAsked(asked()) ? [pinItem(place())] : []),
-    clear: () => {
-      narrow(Object.entries(askedWords(NOTHING_ASKED)))
-    },
+    /** Every build again, while the sheet narrows them. */
+    clear: (): Act | undefined =>
+      isAsked(besides())
+        ? {
+            verb: 'Clear',
+            onAct: () => narrow(askedWords({ ...NOTHING_ASKED, q: asked().q })),
+          }
+        : undefined,
     Sheet: () => (
       <Sheet
         open={sheet.isOpen()}
@@ -142,13 +153,6 @@ export function useBuildsFilter() {
         onClose={sheet.close}
         onDone={apply}
       >
-        <Field
-          kind="text"
-          label="Words"
-          placeholder="Number, branch or commit"
-          value={edit()?.q ?? ''}
-          onChange={(q) => sheet.patch({ q })}
-        />
         <Field
           kind="select"
           label="App"

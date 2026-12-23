@@ -9,12 +9,12 @@ export interface Place {
 }
 
 const PLACES: Array<{ place: Place; team?: boolean }> = [
-  { place: { title: 'Inbox', href: '/' } },
+  { place: { title: 'Home', href: '/' } },
   { place: { title: 'Apps', href: '/apps' } },
   { place: { title: 'Builds', href: '/builds' } },
   { place: { title: 'Releases', href: '/releases' }, team: true },
-  { place: { title: 'Approvals', href: '/approvals' }, team: true },
   { place: { title: 'Insights', href: '/insights' }, team: true },
+  { place: { title: 'Approvals', href: '/approvals' }, team: true },
   ...(import.meta.env.DEV
     ? [{ place: { title: 'Kit', href: '/kit' }, team: true }]
     : []),
@@ -43,42 +43,88 @@ export function wallFor(role: UserRole | undefined): Array<Place> {
  */
 type Audience = 'operators' | 'admins' | 'owners'
 
-const SETTINGS: Array<{ place: Place; for: Audience }> = [
-  { place: { title: 'General', href: '/settings/general' }, for: 'admins' },
-  { place: { title: 'Audit log', href: '/settings/audit-log' }, for: 'admins' },
+interface Setting {
+  place: Place
+  for: Audience
+}
+
+/** The settings pages, under what they are about. */
+const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
   {
-    place: { title: 'Runners', href: '/settings/runners' },
-    for: 'operators',
+    pages: [
+      { place: { title: 'General', href: '/settings/general' }, for: 'admins' },
+      { place: { title: 'Updates', href: '/settings/updates' }, for: 'owners' },
+    ],
   },
   {
-    place: { title: 'API tokens', href: '/settings/api-tokens' },
-    for: 'operators',
+    title: 'Build',
+    pages: [
+      {
+        place: { title: 'Runners', href: '/settings/runners' },
+        for: 'operators',
+      },
+      { place: { title: 'Sources', href: '/settings/sources' }, for: 'admins' },
+      {
+        place: { title: 'Storage', href: '/settings/artifacts' },
+        for: 'admins',
+      },
+    ],
   },
   {
-    place: { title: 'Notifications', href: '/settings/notifications' },
-    for: 'admins',
+    title: 'Release',
+    pages: [
+      {
+        place: { title: 'Secrets and credentials', href: '/settings/secrets' },
+        for: 'admins',
+      },
+      {
+        place: { title: 'Notifications', href: '/settings/notifications' },
+        for: 'admins',
+      },
+      {
+        place: { title: 'Tester groups', href: '/settings/testers' },
+        for: 'admins',
+      },
+    ],
   },
   {
-    place: { title: 'Secrets and keys', href: '/settings/secrets' },
-    for: 'admins',
+    title: 'Access',
+    pages: [
+      { place: { title: 'Users', href: '/settings/users' }, for: 'admins' },
+      {
+        place: { title: 'API tokens', href: '/settings/api-tokens' },
+        for: 'operators',
+      },
+      {
+        place: { title: 'Audit log', href: '/settings/audit-log' },
+        for: 'admins',
+      },
+    ],
   },
-  { place: { title: 'Sources', href: '/settings/sources' }, for: 'admins' },
-  { place: { title: 'Storage', href: '/settings/artifacts' }, for: 'admins' },
-  {
-    place: { title: 'Tester groups', href: '/settings/testers' },
-    for: 'admins',
-  },
-  { place: { title: 'Updates', href: '/settings/updates' }, for: 'owners' },
-  { place: { title: 'Users', href: '/settings/users' }, for: 'admins' },
 ]
+
+/** The settings pages a role may open, in their groups. */
+export function settingGroups(
+  role: UserRole | undefined,
+): Array<{ title?: string; places: Array<Place> }> {
+  const admin = role === 'owner' || role === 'admin'
+  const operator = admin || role === 'developer'
+  const sees = { operators: operator, admins: admin, owners: role === 'owner' }
+  return SETTINGS.map((group) => ({
+    title: group.title,
+    places: group.pages
+      .filter((page) => sees[page.for])
+      .map((page) => page.place),
+  })).filter((group) => group.places.length > 0)
+}
 
 /**
  * Settings pages sit in one menu, each one click away; there is no page
  * in between. A role sees the ones it may open.
  */
-export function settingsFor(role: UserRole | undefined): Array<Place> {
-  const admin = role === 'owner' || role === 'admin'
-  const operator = admin || role === 'developer'
-  const sees = { operators: operator, admins: admin, owners: role === 'owner' }
-  return SETTINGS.filter((entry) => sees[entry.for]).map((entry) => entry.place)
-}
+export const settingsFor = (role: UserRole | undefined): Array<Place> =>
+  settingGroups(role).flatMap((group) => group.places)
+
+/** Whether an address is a place, or something under it. */
+export const isHere = (path: string, href: string): boolean =>
+  path === href || (href !== '/' && path.startsWith(`${href}/`))
