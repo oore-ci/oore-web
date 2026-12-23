@@ -290,7 +290,7 @@ export function afterRaise(r: Release, share: number): string {
 const short = (r: Release) => r.version_name ?? versionLabel(r)
 
 /** "Crash rate 0.4%, limit 2%." or that nobody knows it. */
-export function crashSays(r: Release): string | undefined {
+function crashSays(r: Release): string | undefined {
   if (isApple(r)) return undefined
   if (r.crash_rate == null) return 'No crash data yet.'
   const limit = r.crash_rate_threshold
@@ -508,6 +508,7 @@ export function doneSays(
     return share >= 1
       ? `${nameOf(r)} is going to everyone`
       : `${nameOf(r)} is going to ${percent(share)}`
+  if (action === 'resume' && isDraft(r)) return `${nameOf(r)} started`
   return `${nameOf(r)} ${DONE[action]}`
 }
 
