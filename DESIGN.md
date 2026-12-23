@@ -18,6 +18,9 @@ people to learn the product again has to be worth more than that.
 - The bar over the panel holds the way here, the bell and Quick open.
 - A page is a title with what can be done, a line of facts under it, then
   tabs or sections. It stops at 1280 wide.
+- The panel is what scrolls. A new page starts at its top; Back, Forward and a
+  reload return to where it was left (`shell/scroll.tsx`). A tab or a filter
+  does not move it.
 - A build and a pipeline have a second column of details. It moves under the
   first on a narrow panel.
 - Under 800 the sidebar is a bar of five places at the foot.

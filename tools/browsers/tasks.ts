@@ -11,6 +11,27 @@ export interface Task {
 const button = (page: Page, name: string) =>
   page.locator('.page').getByRole('button', { name, exact: true }).first()
 
+/** How far the page is scrolled, or `undefined` while there is none. */
+const scrolled = (page: Page) =>
+  page.evaluate(() => document.querySelector('.stage')?.scrollTop)
+
+/** Waits until the page stands at `top`, give or take a pixel. */
+const standsAt = (page: Page, top: number) =>
+  page.waitForFunction((want) => {
+    const stage = document.querySelector('.stage')
+    return stage !== null && Math.abs(stage.scrollTop - want) <= 1
+  }, top)
+
+/** Scrolls the page to `top`, as soon as it is that tall, and lets go. */
+const scrollTo = async (page: Page, top: number) => {
+  await page.waitForFunction((want) => {
+    const stage = document.querySelector('.stage')
+    stage?.scrollTo(0, want)
+    return stage?.scrollTop === want
+  }, top)
+  await page.waitForTimeout(100)
+}
+
 export const TASKS: Array<Task> = [
   {
     name: 'Find an app in the command bar',
@@ -81,6 +102,33 @@ export const TASKS: Array<Task> = [
       await page.waitForURL('**tab=health**')
       await page.getByText('Crashes and ANRs').first().waitFor()
       await page.goBack()
+    },
+  },
+  {
+    name: 'Open a page at its top, and go back to where the last one was',
+    path: '/builds',
+    act: async (page) => {
+      await scrollTo(page, 240)
+      // A click would first scroll its link into view.
+      await page
+        .locator('.tbl a.t')
+        .nth(2)
+        .evaluate((link: HTMLElement) => link.click())
+      await page.waitForURL('**/builds/build-**')
+      await page.getByRole('tab').first().waitFor()
+      await standsAt(page, 0)
+      await scrollTo(page, 60)
+      await page.goBack()
+      await page.waitForURL('**/builds')
+      await standsAt(page, 240)
+      await page.reload()
+      await standsAt(page, 240)
+      await page.goForward()
+      await page.waitForURL('**/builds/build-**')
+      await standsAt(page, 60)
+      await page.getByRole('tab').nth(1).click()
+      await page.waitForURL('**tab=**')
+      if ((await scrolled(page)) !== 60) throw new Error('A tab moved the page')
     },
   },
   {

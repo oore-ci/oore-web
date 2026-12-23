@@ -46,6 +46,7 @@ const Crumbs = lazy(() => import('./crumbs'))
 const Oores = lazy(() => import('./oores'))
 const Person = lazy(() => import('./person'))
 const SideToggle = lazy(() => import('./side-toggle'))
+const Scroll = lazy(() => import('./scroll'))
 const RoutingProgress = lazy(() => import('./routing-progress'))
 const Failed = lazy(() =>
   import('./failed').then((module) => ({ default: module.Failed })),
@@ -165,6 +166,9 @@ export function Shell(props: { children: JSX.Element }) {
         </Show>
       </Show>
       <main class="main">
+        <Loading>
+          <Scroll />
+        </Loading>
         <Loading>
           <Show when={routing()}>
             <RoutingProgress />
