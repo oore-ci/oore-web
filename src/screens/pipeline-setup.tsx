@@ -39,6 +39,7 @@ import {
 } from '../data/pipeline-setup'
 import { links } from '../data/links'
 import { ownBuild } from '../data/pipelines'
+import { refusal } from '../data/refusal'
 import { nowSeconds } from '../data/time'
 import { Button, Field, Mono, Row, Section, Sheet, useOverlays } from '../kit'
 import { PipelineBuilds } from './pipeline-builds'
@@ -392,9 +393,14 @@ export function PipelineSetup(props: {
   /** What was just added is what this pipeline signs with. */
   const signWith = async (identity: SigningIdentity) => {
     const use = { enabled: true, identity_id: identity.id }
-    if (identity.kind === 'ios_distribution') {
-      await actions.setIos.mutate({ mode: 'manual', ...use })
-    } else await actions.setAndroid.mutate({ release: use })
+    try {
+      if (identity.kind === 'ios_distribution') {
+        await actions.setIos.mutate({ mode: 'manual', ...use })
+      } else await actions.setAndroid.mutate({ release: use })
+    } catch (cause) {
+      // The files are kept: sending them again would add them twice.
+      overlays.notify(refusal(cause, `Could not sign with ${identity.name}`))
+    }
   }
 
   return (
