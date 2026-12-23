@@ -7,7 +7,13 @@ import type { BuildLogChunk, BuildLogsResponse } from '@oore/client/models'
 import { getBuildLogs } from '@oore/client/operations'
 import { getBuildLogsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  snapshot,
+  untrack,
+} from 'solid-js'
 import { scoped, when } from './cache'
 import { client } from './client'
 import { createLogFrameBatcher, mergeBuildLogChunks } from './log-merge'
@@ -41,6 +47,8 @@ async function wholeLog(
 }
 
 interface Following {
+  /** What was written so far has been asked for, or could not be. */
+  onRead: () => void
   onLines: (lines: Array<BuildLogChunk>) => void
   /** The build said it is done; its last lines have been asked for. */
   onDone: () => void
@@ -87,6 +95,7 @@ function follow(api: OoreClient, buildId: string, to: Following): () => void {
       // The next poll asks again.
     } finally {
       asking = false
+      if (!abort.signal.aborted) to.onRead()
     }
   }
   const stopPolling = () => {
@@ -133,7 +142,7 @@ function follow(api: OoreClient, buildId: string, to: Following): () => void {
 export interface BuildLog {
   /** Every line so far, in order, step markers included. */
   lines: () => Array<BuildLogChunk>
-  /** The finished log is still on its way. */
+  /** What there is of the log is still on its way. */
   loading: () => boolean
   /** The finished log could not be read. */
   failed: () => boolean
@@ -153,6 +162,8 @@ export function useBuildLog(
     of: string
     lines: Array<BuildLogChunk>
   }>(() => ({ of: buildId(), lines: [] }))
+  /** The build whose log has been read up to now. */
+  const [caughtUp, setCaughtUp] = createSignal<string>()
 
   // The build's page refreshes every few seconds; only another build, another
   // session, or this one ending, should start or stop the following.
@@ -171,6 +182,7 @@ export function useBuildLog(
   createEffect(followedId, (next) => {
     if (!next) return undefined
     return follow(untrack(client), next.id, {
+      onRead: () => setCaughtUp(next.id),
       onLines: (lines) => setFollowed({ of: next.id, lines }),
       onDone,
     })
@@ -191,13 +203,20 @@ export function useBuildLog(
     }
   })
 
+  // A finished log does not change, so its thousands of lines are handed over
+  // as they are, without each of them being watched.
+  const kept = createMemo(() =>
+    !going() && whole.isSuccess ? snapshot(whole.data.logs) : undefined,
+  )
+
   return {
     lines: () => {
-      if (!going() && whole.isSuccess) return whole.data.logs
+      const all = kept()
+      if (all) return all
       const live = followed()
       return live.of === buildId() ? live.lines : []
     },
-    loading: () => !going() && whole.isPending,
+    loading: () => (going() ? caughtUp() !== buildId() : whole.isPending),
     failed: () => !going() && whole.isError,
     retry: () => void whole.refetch(),
   }
