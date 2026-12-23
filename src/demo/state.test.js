@@ -14,6 +14,8 @@ import { auditLogHandlers } from './handlers/audit-logs'
 import { notificationHandlers } from './handlers/notifications'
 import { settingsHandlers } from './handlers/settings'
 import { setupHandlers } from './handlers/setup'
+import { signingHandlers } from './handlers/signing'
+import { userHandlers } from './handlers/users'
 
 afterEach(() => {
   resetDemoState()
@@ -202,6 +204,8 @@ const LISTS = {
   insights: [buildHandlers, 'GET */v1/builds/insights'],
   projects: [projectHandlers, 'GET */v1/projects'],
   releases: [releaseHandlers, 'GET */v1/releases'],
+  signing: [signingHandlers, 'GET */v1/signing/expiring'],
+  users: [userHandlers, 'GET */v1/users'],
   vitals: [releaseHandlers, 'GET */v1/store-vitals'],
 }
 
@@ -266,6 +270,13 @@ test('the portfolio demo is 300 apps, listed the way the daemon lists', async ()
   const insights = await listed('insights', '?days=90')
   assert.equal(insights.projects.length, 50)
   assert.equal(insights.failing_pipelines.length, 5)
+  // A daemon that is asked for all failing pipelines names all.
+  const all = await listed('insights', '?days=90&failing_limit=100')
+  assert.ok(all.failing_pipelines.length > 5)
+  // Every app says how its last finished build went.
+  for (const app of [...apps.projects, ...rest.projects]) {
+    assert.ok(app.last_build_status && app.last_build_finished_at, app.name)
+  }
   // The stores' numbers come whole.
   assert.equal((await listed('vitals')).apps.length, 120)
 })
@@ -281,4 +292,56 @@ test('the team demo is the four big apps, each doing differently', async () => {
     app.vitals.filter((vital) => vital.value >= vital.threshold),
   )
   assert.equal(over.length, 1)
+})
+
+test('a person says how many apps, and names them when asked', async () => {
+  const { users } = await listed('users')
+  const count = (id) => users.find((user) => user.id === id).project_count
+  const appsOf = async (id) => {
+    const { info } = userHandlers.find((each) =>
+      each.info.header.endsWith('/projects'),
+    )
+    const handler = findHandler(userHandlers, info.header)
+    const url = `http://localhost/v1/users/${id}/projects`
+    const { response } = await handler.run({
+      request: new Request(url, asOwner),
+    })
+    return response.json()
+  }
+  const developer = await appsOf('usr-demo-dev-003')
+  assert.equal(developer.all_projects, false)
+  assert.equal(developer.projects.length, count('usr-demo-dev-003'))
+  const owner = demoState.personas.find((each) => each.role === 'owner')
+  assert.equal((await appsOf(owner.userId)).all_projects, true)
+  assert.equal(count(owner.userId), demoState.projects.length)
+})
+
+test('expiring signing is one list, soonest first', async () => {
+  const { signing } = await listed('signing', '?days=3650')
+  assert.ok(signing.length > 1)
+  const ends = signing.map((each) => each.expires_at)
+  assert.deepEqual(
+    ends,
+    ends.toSorted((one, other) => one - other),
+  )
+  const soon = await listed('signing')
+  assert.ok(soon.signing.length < signing.length)
+})
+
+test('Check now says how many apps were read, of one app or of all', async () => {
+  const check = (body) =>
+    runJsonHandler(
+      releaseHandlers,
+      'POST */v1/store-vitals/refresh',
+      'http://localhost/v1/store-vitals/refresh',
+      { ...asOwner, method: 'POST', body: body && JSON.stringify(body) },
+    )
+  const app = demoState.storeVitals[0].project_id
+  const own = demoState.storeVitals.filter((each) => each.project_id === app)
+  const one = (await check({ project_id: app })).body.refresh
+  assert.equal(one.total, own.length)
+  assert.equal(one.read + one.waiting, one.total)
+  const all = (await check()).body.refresh
+  assert.equal(all.total, demoState.storeVitals.length)
+  assert.equal((await check({ project_id: 'nobody' })).status, 404)
 })
