@@ -17,6 +17,8 @@ const POLL_MS = 2500
 /** Lines read again on each poll, in case some were stored out of order. */
 const POLL_BACKFILL = 50
 const PAGE = 5000
+/** How long a hidden tab keeps its stream, for a quick look elsewhere. */
+const HIDDEN_MS = 5000
 
 /**
  * Every line of a build's log, a page at a time. They come behind a
@@ -51,7 +53,11 @@ interface Following {
   onDone: () => void
 }
 
-/** Follows a running build's log until `stop` is called or the build ends. */
+/**
+ * Follows a running build's log until `stop` is called or the build ends. A
+ * stream holds one of the few connections all tabs share, so a hidden tab
+ * lets go of it, and reads what it missed when it is shown again.
+ */
 function follow(api: OoreClient, buildId: string, to: Following): () => void {
   const abort = new AbortController()
   const bySequence = new Map<number, BuildLogChunk>()
@@ -59,6 +65,9 @@ function follow(api: OoreClient, buildId: string, to: Following): () => void {
   let last = -1
   let timer: ReturnType<typeof setInterval> | undefined
   let asking = false
+  let ended = false
+  let stream: AbortController | undefined
+  let hiding: ReturnType<typeof setTimeout> | undefined
 
   const add = (chunks: Array<BuildLogChunk>) => {
     if (abort.signal.aborted || chunks.length === 0) return
@@ -103,36 +112,57 @@ function follow(api: OoreClient, buildId: string, to: Following): () => void {
 
   // What exists already is read while the stream connects, and it is asked
   // for again until the first line streams: giving up on one takes a while.
-  void ask()
-  timer = setInterval(() => void ask(), POLL_MS)
-  void (async () => {
-    try {
-      for await (const event of streamBuildLogEvents({
-        client: api,
-        path: { build_id: buildId },
-        signal: abort.signal,
-      })) {
-        if (abort.signal.aborted) return
-        stopPolling()
-        if (event.type === 'log') batch.enqueue(event.chunk)
-        if (event.type === 'done') {
-          batch.flush()
-          await ask()
-          to.onDone()
-          return
-        }
-      }
-    } catch {
-      // No stream: asking on a timer is the supported way without one.
-    }
-    if (abort.signal.aborted || timer) return
+  const start = () => {
+    const mine = new AbortController()
+    stream = mine
+    void ask()
     timer = setInterval(() => void ask(), POLL_MS)
-  })()
+    void (async () => {
+      try {
+        for await (const event of streamBuildLogEvents({
+          client: api,
+          path: { build_id: buildId },
+          signal: mine.signal,
+        })) {
+          if (mine.signal.aborted) return
+          stopPolling()
+          if (event.type === 'log') batch.enqueue(event.chunk)
+          if (event.type === 'done') {
+            ended = true
+            batch.flush()
+            await ask()
+            to.onDone()
+            return
+          }
+        }
+      } catch {
+        // No stream: asking on a timer is the supported way without one.
+      }
+      if (mine.signal.aborted || timer) return
+      timer = setInterval(() => void ask(), POLL_MS)
+    })()
+  }
+  const pause = () => {
+    stream?.abort()
+    stream = undefined
+    stopPolling()
+  }
+  const turned = () => {
+    clearTimeout(hiding)
+    if (ended) return
+    if (document.hidden) hiding = setTimeout(pause, HIDDEN_MS)
+    else if (!stream) start()
+  }
+  document.addEventListener('visibilitychange', turned)
+  start()
+  turned()
 
   return () => {
+    document.removeEventListener('visibilitychange', turned)
+    clearTimeout(hiding)
     abort.abort()
+    pause()
     batch.cancel()
-    stopPolling()
   }
 }
 

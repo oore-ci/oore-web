@@ -14,6 +14,7 @@ import {
   reconnectDelay,
   tagsForLiveEvent,
 } from './live-events'
+import { shareLive } from './live-tabs'
 import { look } from './look'
 import { doubt } from './reach'
 import { endSession, session } from './session'
@@ -44,47 +45,55 @@ function isUnauthorizedStreamError(cause: unknown): boolean {
   return cause instanceof Error && /^SSE failed: 401\b/.test(cause.message)
 }
 
-/** Follows the stream for the current session until the returned stop runs. */
+/**
+ * Follows the stream for the current session until the returned stop runs.
+ *
+ * Over plain HTTP a browser opens six connections to a daemon, for all its
+ * tabs together, and a stream holds one for good: the sixth tab would never
+ * load. So a hidden tab lets go of its stream once another tab has one, and
+ * hears from that tab what happened.
+ */
 export function followLiveEvents(): () => void {
-  const token = session().token
+  const { token, instance, userId } = session()
   if (!token) return () => {}
   const sessionToken = token
 
   const stream = client()
-  const abort = new AbortController()
   const batcher = createTagBatcher((tags) => {
     void cache.invalidateQueries({
       predicate: (query) => queryHasTag(query, tags),
     })
   })
+  let abort: AbortController | undefined
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let attempt = 0
   let hasConnected = false
   let rejected = false
 
-  async function connect() {
+  async function connect(quit: AbortController) {
     attempt += 1
     try {
       for await (const event of streamLiveEvents({
         client: stream,
-        signal: abort.signal,
+        signal: quit.signal,
         onSseError: (cause) => {
           rejected ||= isUnauthorizedStreamError(cause)
         },
       })) {
-        if (abort.signal.aborted) return
+        if (quit.signal.aborted) return
         if (event.type === 'ready') {
           attempt = 0
           setConnected(true)
+          tabs.lead()
           // Older daemons do not replay, so catch up after a reconnect.
-          if (hasConnected) batcher.add(ALL_LIVE_TAGS)
+          if (hasConnected) changed(ALL_LIVE_TAGS)
           hasConnected = true
         } else if (event.type === 'resync') {
-          batcher.add(ALL_LIVE_TAGS)
+          changed(ALL_LIVE_TAGS)
         } else if (event.type === 'done') {
           break
         } else {
-          batcher.add(tagsForLiveEvent(event))
+          changed(tagsForLiveEvent(event))
           if (event.type === 'build') say(event.build)
         }
       }
@@ -92,7 +101,7 @@ export function followLiveEvents(): () => void {
       // Polling covers the gap until the next attempt.
     }
 
-    if (abort.signal.aborted) return
+    if (quit.signal.aborted) return
     setConnected(false)
     if (rejected) {
       // Reconnecting with a rejected session would loop forever.
@@ -101,15 +110,35 @@ export function followLiveEvents(): () => void {
     }
     // It may be a restart, which is over in a moment.
     setTimeout(() => void doubt(), RESTART_MS)
-    retryTimer = setTimeout(() => void connect(), reconnectDelay(attempt))
+    retryTimer = setTimeout(() => void connect(quit), reconnectDelay(attempt))
   }
 
-  void connect()
+  const changed = (tags: Array<string>) => {
+    batcher.add(tags)
+    tabs.tell(tags)
+  }
+  const rest = () => {
+    abort?.abort()
+    abort = undefined
+    clearTimeout(retryTimer)
+    setConnected(false)
+  }
+  const start = () => {
+    if (abort) return
+    attempt = 0
+    abort = new AbortController()
+    void connect(abort)
+  }
+  const tabs = shareLive(`oore-live ${instance.baseUrl} ${userId ?? ''}`, {
+    start,
+    rest,
+    heard: (tags) => batcher.add(tags),
+  })
+  start()
 
   return () => {
-    abort.abort()
+    tabs.leave()
+    rest()
     batcher.cancel()
-    if (retryTimer) clearTimeout(retryTimer)
-    setConnected(false)
   }
 }
