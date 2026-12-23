@@ -818,6 +818,7 @@
     font-weight: 500;
   }
   .row .tag {
+    min-width: 34px;
     color: var(--mute);
     font-size: 12px;
     font-weight: 400;
@@ -2947,7 +2948,10 @@
       min-width: min(56%, 190px);
     }
     .row:not(.set)
-      > :is(.r:has(.drawing > *, .end + .when), .x:has(.btn ~ .btn, .copy)) {
+      > :is(
+        .r:has(.drawing > :not(.faces), .end + .when),
+        .x:has(.btn ~ .btn, .copy)
+      ) {
       flex: 1 0 100%;
       flex-wrap: wrap;
       justify-content: flex-start;
@@ -2955,7 +2959,10 @@
       padding-top: 4px;
     }
     .row:has(> .lead):not(.set)
-      > :is(.r:has(.drawing > *, .end + .when), .x:has(.btn ~ .btn, .copy)) {
+      > :is(
+        .r:has(.drawing > :not(.faces), .end + .when),
+        .x:has(.btn ~ .btn, .copy)
+      ) {
       padding-left: 38px;
     }
     .row:has(> .lead .st):not(.set) > :is(.r, .x):not(:empty) {

@@ -110,8 +110,10 @@ export default function StoreKeys() {
       >
         <For each={listed.data?.keys ?? []} keyed={(key) => key.id}>
           {(key) => (
-            <Row title={key().name} meta={keyLine(key())}>
-              App Store Connect
+            <Row
+              title={key().name}
+              meta={`App Store Connect · ${keyLine(key())}`}
+            >
               <Menu
                 label={`${key().name} actions`}
                 items={[
@@ -126,9 +128,8 @@ export default function StoreKeys() {
           {(secret) => (
             <Row
               title="Service account"
-              meta={`Changed ${ago(nowSeconds() - secret().updated_at)}`}
+              meta={`Google Play · Changed ${ago(nowSeconds() - secret().updated_at)}`}
             >
-              Google Play
               <Menu
                 label="Service account actions"
                 items={[

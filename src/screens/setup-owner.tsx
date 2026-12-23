@@ -18,12 +18,12 @@ export default function SetupOwner(props: {
   const access = () => accessOf(props.status)
   const [email, setEmail] = createSignal('owner@local')
 
+  const [unnamed, setUnnamed] = createSignal(false)
+
   const create = () => {
     const label = ownerLabel(email())
-    if (!label) {
-      props.flow.refuse('Enter a label such as owner@local')
-      return
-    }
+    setUnnamed(!label)
+    if (!label) return
     void props.flow.run(() => createLocalOwner(label))
   }
 
@@ -47,6 +47,7 @@ export default function SetupOwner(props: {
               label="Email"
               like="email"
               value={email()}
+              error={unnamed() ? 'Type one such as owner@local' : undefined}
               onChange={setEmail}
               onEnter={create}
             />

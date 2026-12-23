@@ -65,7 +65,19 @@ export default function Apps() {
       : []
   return (
     <Page title="Apps" action={add()} menu={menu()}>
-      <Show when={apps().length > 0} fallback={<Empty title="No apps yet" />}>
+      <Show
+        when={apps().length > 0}
+        fallback={
+          <Empty
+            title="No apps yet"
+            action={
+              writes() && folder()
+                ? { verb: 'Try a sample app', onAct: () => void trySample() }
+                : undefined
+            }
+          />
+        }
+      >
         <AppRows apps={apps()} builds={runs()} />
       </Show>
       <AddApp
