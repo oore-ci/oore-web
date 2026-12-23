@@ -244,4 +244,19 @@ export const VIEWS: Array<View> = [
     as: 'Taylor',
     shows: 'text=Write a note',
   },
+  {
+    name: 'Home, one app',
+    note: 'One person, one app and one phone, with nothing they do not use',
+    path: '/?demoScenario=solo',
+  },
+  {
+    name: 'Home, 300 apps',
+    note: 'A company: what is wrong anywhere, worst first',
+    path: '/?demoScenario=portfolio',
+  },
+  {
+    name: 'Apps, 300 of them',
+    note: 'The totals are true, and the app is found by name',
+    path: '/apps?demoScenario=portfolio',
+  },
 ]
