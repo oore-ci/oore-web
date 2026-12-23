@@ -5,7 +5,7 @@ import type {
   DeviceLoginStatus,
   TokenAbility,
 } from '@oore/client/models'
-import { ABILITIES, abilityTitle, EXPIRIES } from './tokens'
+import { ABILITIES, abilityTitle, canAskFirst, EXPIRIES } from './tokens'
 
 const DAY = 86_400
 const CODE_LENGTH = 8
@@ -14,8 +14,8 @@ const CODE_LENGTH = 8
 export const GRANT_EXPIRIES = EXPIRIES.filter(({ id }) => id !== 'never')
 
 /**
- * Ticked for the person when asked for. What changes store releases or
- * settings is always their own tick.
+ * Ticked for the person when asked for. Admin data, and what changes store
+ * releases or settings, is always their own tick.
  */
 const OFFERED: ReadonlyArray<TokenAbility> = [
   'read',
@@ -70,7 +70,7 @@ export function grantBody(
     abilities: held,
     // Only an ability the token holds can ask first.
     approval_abilities: held.filter(
-      (id) => id !== 'read' && edit.asks.includes(id),
+      (id) => canAskFirst(id) && edit.asks.includes(id),
     ),
     project_ids: edit.apps,
     expires_at: nowSeconds + Number(edit.expiry) * DAY,

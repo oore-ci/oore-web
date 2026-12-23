@@ -241,6 +241,7 @@ export function deleteBuildsFor(predicate: (build: Build) => boolean): void {
 
 const ALL_ABILITIES: Array<TokenAbility> = [
   'read',
+  'read_admin',
   'build',
   'release_operate',
   'release_manage',
@@ -250,7 +251,7 @@ const ALL_ABILITIES: Array<TokenAbility> = [
 export function grantableAbilities(role: UserRole): Array<TokenAbility> {
   if (role === 'owner' || role === 'admin') return ALL_ABILITIES
   if (role === 'developer')
-    return ['read', 'build', 'release_operate', 'manage']
+    return ['read', 'read_admin', 'build', 'release_operate', 'manage']
   return ['read']
 }
 

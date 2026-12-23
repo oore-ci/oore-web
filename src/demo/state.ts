@@ -168,6 +168,7 @@ const rows = (t: string) =>
 
 const ABILITIES = new Map<string, TokenAbility>([
   ['read', 'read'],
+  ['read_admin', 'read_admin'],
   ['build', 'build'],
   ['release_operate', 'release_operate'],
   ['release_manage', 'release_manage'],
@@ -400,7 +401,7 @@ ${EXTRA_BUILD_IDS.policyBlocked}|${P.internalAdmin}|${PIPELINE_IDS.adminAndroid}
 
 const makeApiTokens = (): Array<ApiTokenSummary> =>
   rows(`
-token-demo-mcp-001|Example Chat (MCP)|oore_chat7e21|owner|${U.owner}|demo+owner@oore.build|${D * 2}|${-D * 88}|1500|read,build|1||||
+token-demo-mcp-001|Example Chat (MCP)|oore_chat7e21|owner|${U.owner}|demo+owner@oore.build|${D * 2}|${-D * 88}|1500|read,read_admin,build|1||||
 token-demo-svc-001|GitHub Actions|oore_gha7c02f|developer|${U.deployBot}|deploy-bot|${D * 4 + H * 2}|${-D * 86}|1500|read,build|1|svc||${P.flutterShop}|demo+admin@oore.build
 token-demo-001|Production deploys|oore_prod4a1c|developer|${U.owner}|demo+owner@oore.build|${D * 48}||480|read,build,release_operate,manage|0||||
 token-demo-002|Release automation|oore_rel8b20e|admin|${U.admin}|demo+admin@oore.build|${D * 21}|${-D * 30}|${H * 3}|read,build,release_operate,release_manage|1||release_manage|${P.flutterShop}|
@@ -502,7 +503,7 @@ BCDF-GHJK|oore CLI on ci-runner-3|198.51.100.7|oore/0.1.60 (linux; aarch64)|95`)
 const makeMcpOAuthRequests = (): Array<DemoMcpOAuthRequest> =>
   rows(`
 demo-chat|https://chat.example.com/oauth/client-metadata.json|chat.example.com|Example Chat|https://chat.example.com/|https://chat.example.com/api/mcp/auth_callback|chat.example.com|0|read,build|203.0.113.80|30
-demo-local|https://tools.example.dev/mcp/client.json|tools.example.dev|Example Desktop Agent||http://127.0.0.1:33418/callback|127.0.0.1:33418|1|read,build,release_operate|198.51.100.12|70`).map(
+demo-local|https://tools.example.dev/mcp/client.json|tools.example.dev|Example Desktop Agent||http://127.0.0.1:33418/callback|127.0.0.1:33418|1|read,read_admin,build|198.51.100.12|70`).map(
     ([
       request,
       client_id,

@@ -7,6 +7,7 @@ import { Show } from 'solid-js'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
 import { GRANT_EXPIRIES, grantChoices, type GrantEdit } from '../data/grants'
+import { canAskFirst } from '../data/tokens'
 import { Field } from '../kit'
 
 export function GrantFields(props: {
@@ -23,10 +24,9 @@ export function GrantFields(props: {
       (app) => ({ id: app.id, title: app.name }),
     )
   const choices = () => grantChoices(props.available)
-  // Reading is what every token can do, so it never asks first.
   const asking = () =>
     choices().filter(
-      ({ id }) => id !== 'read' && props.edit.abilities.includes(id),
+      ({ id }) => canAskFirst(id) && props.edit.abilities.includes(id),
     )
   return (
     <>

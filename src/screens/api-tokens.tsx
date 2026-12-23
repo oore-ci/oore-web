@@ -17,6 +17,7 @@ import { nowSeconds } from '../data/time'
 import { useTokenActions } from '../data/token-actions'
 import {
   ABILITIES,
+  canAskFirst,
   EXPIRIES,
   newToken,
   sortedTokens,
@@ -33,7 +34,7 @@ import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 const MOST = 100
 /** Reading is what every token can do, so it never asks first. */
-const ASKING = ABILITIES.filter((ability) => ability.id !== 'read')
+const ASKING = ABILITIES.filter(({ id }) => canAskFirst(id))
 
 export default function ApiTokens() {
   const runner = useActionRunner()

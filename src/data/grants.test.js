@@ -10,7 +10,14 @@ import {
   safeReturn,
 } from './grants'
 
-const all = ['read', 'build', 'release_operate', 'release_manage', 'manage']
+const all = [
+  'read',
+  'read_admin',
+  'build',
+  'release_operate',
+  'release_manage',
+  'manage',
+]
 
 test('a new grant ticks reading and building, when they may be given', () => {
   expect(newGrant(all).abilities).toEqual(['read', 'build'])
@@ -23,6 +30,8 @@ test('what an app asks for is ticked only when it is harmless', () => {
     newGrant(all, ['read', 'release_operate', 'manage']).abilities,
   ).toEqual(['read', 'release_operate'])
   expect(newGrant(all, ['manage']).abilities).toEqual(['read'])
+  // Admin data is the person's own tick, even when the app asks for it.
+  expect(newGrant(all, ['read', 'read_admin']).abilities).toEqual(['read'])
   expect(askedFor(['read', 'manage'])).toBe('Read, Manage settings')
 })
 
