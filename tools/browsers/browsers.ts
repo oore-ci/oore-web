@@ -18,6 +18,8 @@ import { TASKS } from './tasks.ts'
 
 const KINDS = { chromium, firefox, webkit }
 const REST_MS = 500
+/** Windows open at a time. A CI machine is slower with more. */
+const LANES = 3
 const WAIT_MS = 8000
 
 const [dist, kind, pictures] = process.argv.slice(2)
@@ -86,6 +88,17 @@ async function heard(page: Page, what: string, go: () => Promise<void>) {
   page.off('console', onConsole)
 }
 
+/**
+ * A page fetches the code of the next one while it rests. Leaving before
+ * that lands is an error to WebKit and Firefox, and it is ours, not the
+ * page's.
+ */
+async function settled(page: Page) {
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(REST_MS)
+  await page.waitForLoadState('networkidle')
+}
+
 async function look(browser: Browser, base: string, size: Size) {
   const page = await signedIn(browser, base, size)
   for (const path of PAGES) {
@@ -93,7 +106,7 @@ async function look(browser: Browser, base: string, size: Size) {
     await heard(page, what, async () => {
       await page.goto(base + path)
       await page.locator(':is(.page, .list, .empty):visible').first().waitFor()
-      await page.waitForTimeout(REST_MS)
+      await settled(page)
       for (const it of await page.evaluate(outside)) {
         wrong.push(`${what}: ${it} is outside the window`)
       }
@@ -113,8 +126,9 @@ async function perform(browser: Browser, base: string, size: Size) {
     await heard(page, what, async () => {
       await page.goto(base + task.path)
       await page.locator(':is(.page, .list):visible').first().waitFor()
-      await page.waitForTimeout(REST_MS)
+      await settled(page)
       await task.act(page)
+      await settled(page)
     })
   }
   await page.context().close()
@@ -126,11 +140,16 @@ const browser = await KINDS[kind].launch(
     ? { executablePath: process.env.CHROME }
     : {},
 )
-await Promise.all([
-  ...SIZES.map((size) => look(browser, base, size)),
-  perform(browser, base, { width: 1280, height: 720 }),
-  perform(browser, base, { width: 390, height: 844 }),
-])
+const rounds = [
+  ...SIZES.map((size) => () => look(browser, base, size)),
+  () => perform(browser, base, { width: 1280, height: 720 }),
+  () => perform(browser, base, { width: 390, height: 844 }),
+]
+await Promise.all(
+  Array.from({ length: LANES }, async () => {
+    for (let next = rounds.shift(); next; next = rounds.shift()) await next()
+  }),
+)
 await browser.close()
 stop()
 

@@ -827,7 +827,8 @@
 
   /* ---- Row */
   /* A setting's value stays in reach of its name; only the lines run on. */
-  .app:has(.settings) :is(.page > .strip, .work .row, .work .part-head) {
+  .app:has(.settings)
+    :is(.page:not(:has(.sided)) > .strip, .work .row, .work .part-head) {
     padding-right: max(var(--pad), calc(100% - 800px));
   }
   .app:has(.settings) .work .drawer .row {
@@ -2533,8 +2534,23 @@
     }
     .app:not(.wall, :has(.settings))
       .work
-      :is(.row:not(.tiled .row, .set), .part-head) {
+      :is(.row:not(.tiled .row, .set), .part-head, .tbl, .track, .step) {
       padding-right: max(var(--pad), calc(100% - 1240px));
+    }
+    /* Its cells keep together too, and its lines still reach the edge. */
+    .tbl {
+      overflow-x: clip;
+    }
+    .tbl [role='row'] {
+      padding-right: 0;
+    }
+    .tbl [role='row']::after {
+      content: '';
+      position: absolute;
+      inset: 0 auto -1px 100%;
+      width: 100vw;
+      border-bottom: inherit;
+      background: inherit;
     }
     .app:not(.wall, .alone, :has(.settings))
       .page:not(:has(.sided), .detail .page)

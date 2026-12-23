@@ -352,7 +352,9 @@ function AppPage(props: { data: AppData }) {
       facts={facts()}
       side={
         <>
-          <InStores releases={props.data.releases()} />
+          <Show when={tab() !== 'releases'}>
+            <InStores releases={props.data.releases()} />
+          </Show>
           <Show when={tab() !== 'health'}>
             <Loading>
               <HealthBeside projectId={project().id} />

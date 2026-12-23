@@ -84,14 +84,25 @@ first row opens. On a phone the list is the page.
 - Sentences live in `src/data`, next to the rule that decides when they show,
   so they can be tested. A screen holds labels.
 - Light, dark and system appearance all work; every colour is a token.
-- Phones: a build stays two lines, a row's drawing drops under its words.
+- Phones: a row is its mark, its words, a short end and one button. Words
+  wrap instead of being cut; a drawing, a second button or a long end drops
+  under them. A build stays two lines. The tab bar has five places at most,
+  and a page inside another has an arrow back.
+- People are named, never shown by email, wherever the names may be read
+  (`src/data/people.ts`). Who may not do a thing does not see its button, and
+  a page that is not for a role says so in one line (`shell/failed.tsx`).
+- A form refuses beside the field that is wrong, and keeps what was typed. It
+  asks before it throws that away.
+- What an action did is one line at the top right. It names the thing.
+- A store release is red when it is stopped or refused, amber when a person
+  holds it, green when it is live (`kit/track.tsx`).
 
 ## Adding to the kit
 
 A screen that cannot be built from the kit is a reason to change the kit, in
 its own change: add the part, add its name to `kit.test.js`, and say in the
 pull request why the existing parts were not enough. Field kinds still to
-come, each with the first screen that needs it: multi, file and dates.
+come, each with the first screen that needs it: multi and dates.
 
 ## Checking a change
 
@@ -99,3 +110,12 @@ Run the demo (`make dev-demo`) and walk the changed screen on a desktop and a
 phone width, in light and dark, with the browser console open: Solid's
 development warnings are bugs. `make validate-frontend` runs the lint rules,
 the tests and the build check.
+
+A pull request is also taken through Chromium, WebKit and Firefox: every page
+at seven sizes from 320 to 3440 wide, then what people do most
+(`tools/browsers`). A new page goes in `pages.ts`, a new flow in `tasks.ts`.
+Here, with one browser: `node tools/browsers/browsers.ts <demo build> chromium`,
+with `CHROME` naming the program.
+
+Chunks have no names, only a hash: their names alone cost a first paint more
+than a kilobyte. `bunx vite build --sourcemap` says what is in one.

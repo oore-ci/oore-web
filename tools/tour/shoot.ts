@@ -37,6 +37,14 @@ async function look(page: Page, base: string, view: View) {
   return page.screenshot({ animations: 'disabled' })
 }
 
+/** Signs in by first name, or as the owner, who is first. */
+async function signIn(page: Page, base: string, as: View['as']) {
+  await page.goto(`${base}/login`)
+  const rows = as ? page.locator('.row', { hasText: as }) : page
+  await rows.getByRole('button', { name: 'Sign in' }).first().click()
+  await page.waitForTimeout(REST_MS)
+}
+
 async function inTheme(browser: Browser, base: string, theme: Theme) {
   const context = await browser.newContext({
     colorScheme: theme,
@@ -45,11 +53,18 @@ async function inTheme(browser: Browser, base: string, theme: Theme) {
   })
   context.setDefaultTimeout(WAIT_MS)
   const page = await context.newPage()
-  await page.goto(`${base}/login`)
-  await page.getByRole('button', { name: 'Sign in' }).first().click()
-  await page.waitForTimeout(REST_MS)
+  await signIn(page, base, undefined)
   const shots = new Map<string, Buffer>()
+  let who: View['as']
   for (const view of VIEWS) {
+    if (view.as !== who) {
+      await page.evaluate(() => {
+        localStorage.clear()
+        sessionStorage.clear()
+      })
+      await signIn(page, base, view.as)
+      who = view.as
+    }
     await page.setViewportSize(SIZES[view.size ?? 'desk'])
     const shot = await look(page, base, view)
     if (shot) shots.set(view.name, shot)
