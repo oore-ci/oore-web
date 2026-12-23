@@ -17,17 +17,15 @@ people to learn the product again has to be worth more than that.
   of the two widths keeps its own choice.
 - The bar over the panel holds the way here, the bell and Quick open.
 - A page is a title with what can be done, a line of facts under it, then
-  tabs or sections. It stops at 1280 wide. The facts stand 8 under the title
-  and the work 24 under the head, on every page.
+  tabs or sections. It stops at 1280 wide.
 - What a page shows before its first answer has the shape of what comes, in
   its place: a table, a form or cards (`kit/pending.tsx`).
 - A new page takes the focus to its heading, which is how a screen reader
   says where it is; a tab or a filter does not. The first stop of the Tab key
   is the way past the sidebar.
-- When the daemon is away one line says so over every page, and what is on
-  screen says how old it is: "As of 14:05". It is asked for again until it
-  answers; then every page is right by itself (`data/reach.ts`). The browser's
-  own words, "Failed to fetch", are never shown (`shell/failure.ts`).
+- When the daemon is away one line over every page says so and how old the
+  page is: "As of 14:05" (`data/reach.ts`). The browser's own words, "Failed to
+  fetch", are never shown (`shell/failure.ts`).
 - The panel is what scrolls. A new page starts at its top; Back, Forward and a
   reload return to where it was left (`shell/scroll.tsx`). A tab or a filter
   does not move it.
@@ -69,27 +67,25 @@ people to learn the product again has to be worth more than that.
 10. A drawing is data: a build's steps on their own time, a run of builds, a
     release's way to everyone, a value against its limit. Each mark links to
     what it stands for where it can, and has the same fact in text. Only
-    `Chart` has a scale. A value measured against a limit is grey, drawn from
-    nothing up with the limit as a line, on one scale wherever two of them can
-    be compared; only the number over its limit is red. No gradients. Motion answers a hand or shows what
-    runs, and nothing else: a press, a thing opening from where it was
-    pressed, a run and its end. It uses the three times and one curve in
-    `kit.css`, moves only `translate`, `scale` and `opacity`, and can be
-    turned around midway. What a key starts, what is done all day (command
-    bar, sort, search, changing page) and what is there on arrival never move.
-11. A preference changes how much you see, never what is true. A person can
+    `Chart` has a scale. A value against a limit is grey with the limit as a
+    line, on one scale wherever two can be compared; only the number over its
+    limit is red. No gradients.
+11. Motion answers a hand or shows what runs, and nothing else. It uses the
+    three times and one curve in `kit.css`, moves only `translate`, `scale`
+    and `opacity`, and can be turned around midway. What a key starts, what is
+    done all day (command bar, sort, search, changing page) and what is there
+    on arrival never move.
+12. A preference changes how much you see, never what is true. A person can
     set theme, accent, row height, time format, what the sidebar lists,
     single-key shortcuts, pins and an app's icon. Nobody can hide "Needs
     attention", recolour a state or reorder a screen. Preferences live in the
     browser (`src/data/look.ts`, `src/data/pins.ts`, `src/data/covers.ts`).
-12. Every action is in the command bar. It reads them from the open Page, so a
+13. Every action is in the command bar. It reads them from the open Page, so a
     screen does nothing for it. What starts elsewhere ("Invite user") is a
-    verb in `shell/find-places.ts` that opens its page with `?add=1`, and the
-    other words people type for a place stand beside it. It never acts on a
-    release itself, and never ends at "nothing": a name a letter off is found,
-    and the words can be looked for in every build. A key never does what no
-    visible control does, and single keys are off inside a field.
-13. The tab names the screen: thing, app, Oore. The Page part writes it. A
+    verb in `shell/find-places.ts`. It never acts on a release itself. A key
+    never does what no visible control does, and single keys are off inside a
+    field.
+14. The tab names the screen: thing, app, Oore. The Page part writes it. A
     thing that belongs to an app passes its `app`, and the way to it goes
     through that app: "NativePayments > Builds > #46".
 
@@ -106,9 +102,8 @@ people to learn the product again has to be worth more than that.
   that and never in its place (`src/data/why-failed.ts`).
 - A moving thing leads with how long is left. Its bar is never full before it
   is over, and its end stays on the page of who watched it, said once.
-- A `Log` is in the address: its step and its lines can be sent to somebody.
-  It follows what is written until its reader scrolls up, and nothing moves
-  under them after that.
+- A `Log` keeps its step and lines in the address, and follows what is written
+  until its reader scrolls up.
 - A second line is a phrase with commas: "#147 Android Release, 5m left".
 - What did not load is said in words, with `Try again`: an unknown is never
   drawn as none, and never as fine (`data/answer.ts`).
@@ -127,7 +122,6 @@ people to learn the product again has to be worth more than that.
 - A warning that must be read before acting is the page's amber state line.
 - Sentences live in `src/data`, next to the rule that decides when they show,
   so they can be tested. A screen holds labels.
-- Light, dark and system appearance all work; every colour is a token.
 - Phones: a row is its mark, its words, a short end and one button. Words
   wrap instead of being cut; a drawing, a second button or a long end drops
   under them. A table keeps its name and its state, and `Lines` says under
@@ -143,8 +137,8 @@ people to learn the product again has to be worth more than that.
 - A list is every item or says how many it leaves out. All apps come from
   `useEveryApp`, all accounts from `useEveryUser`. What has not loaded is said
   so, and never drawn as "No apps".
-- Who may not do a thing does not see its button, and
-  a page that is not for a role says so in one line (`shell/failed.tsx`).
+- Who may not do a thing does not see its button. A page that is not for a
+  role says so in one line (`shell/failed.tsx`).
 - A form refuses beside the field that is wrong and puts the cursor there: a
   rule in `src/data` returns the field and the words, and `sheet.stopped` shows
   them. It keeps what was typed, and asks before it throws that away: a `Sheet`
@@ -162,7 +156,7 @@ people to learn the product again has to be worth more than that.
   hollow, so that it reads without its colour.
 - What the store refused leads with the way to the store. The same build again
   is the second choice. What stops a rollout is never the orange button.
-- Raising and halting name the share, the time it stood there and the crash
+- Raising and halting name the store and track, the share, the time it stood there and the crash
   rate against its limit. Their words are in `src/data/release-decisions.ts`,
   and say only what `releases.rs` in the daemon does.
 
