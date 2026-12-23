@@ -101,7 +101,7 @@ export default function Channels() {
             text: (channel) =>
               `${channel.name} ${kindTitle(channel.channel_type)}`,
           }}
-          total={channels().length}
+          total={listed.data?.total}
         />
       </Show>
       <ChannelSheet sheet={sheet} />
