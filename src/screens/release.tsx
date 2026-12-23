@@ -12,6 +12,7 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import {
+  appOf,
   historyTitle,
   moveLine,
   nameOf,
@@ -26,13 +27,14 @@ import {
   versionLabel,
 } from '../data/releases'
 import { testflightEnds } from '../data/testflight-expiry'
-import { ago, moment, nowSeconds, since } from '../data/time'
+import { moment, nowSeconds } from '../data/time'
 import {
   Log,
   Page,
   Row,
   Section,
   Track,
+  When,
   type Act,
   type Crumb,
   type Fact,
@@ -57,10 +59,6 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
 
   const crumbs = (): Array<Crumb> => [
     { title: 'Releases', href: links.releases() },
-    {
-      title: release().project_name ?? 'App',
-      href: links.appReleases(release().project_id),
-    },
   ]
   const console = () =>
     release().store === 'app_store' ? 'App Store Connect' : 'Play Console'
@@ -76,7 +74,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     return [
       { label: 'Version', value: versionLabel(now) },
       { label: 'Goes to', value: placeOf(now) },
-      { label: 'Sent', value: ago(nowSeconds() - now.created_at) },
+      { label: 'Sent', value: <When at={now.created_at} /> },
       ...(staged && plan ? [{ label: 'Schedule', value: plan }] : []),
       ...(build
         ? [
@@ -169,8 +167,9 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
   return (
     <Page
       title={title()}
-      name={nameOf(release())}
+      name={release().version_name ?? versionLabel(release())}
       crumbs={crumbs()}
+      app={appOf(release())}
       state={held()}
       why={why()}
       about="Release"
@@ -204,7 +203,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
                 meta={[who(entry().actor_email), entry().reason]
                   .filter(Boolean)
                   .join(' · ')}
-                when={since(entry().at)}
+                at={entry().at}
               />
             )}
           </For>

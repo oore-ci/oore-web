@@ -1,14 +1,10 @@
 // Every app's releases: what is stopped, what is on its way, and what
 // everyone has.
 import type { Release } from '@oore/client/models'
-import { listProjectsOptions } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { answer } from '../data/answer'
-import { optional } from '../data/cache'
-import { client } from '../data/client'
 import { links } from '../data/links'
 import {
+  appOf,
   isStaged,
   isStopped,
   movingReleases,
@@ -19,9 +15,10 @@ import {
   stateLabel,
   versionLabel,
 } from '../data/releases'
-import { nowSeconds, since } from '../data/time'
+import { nowSeconds } from '../data/time'
+import { useEveryApp } from '../data/use-every-app'
 import { useLiveReleases, useMovingReleases } from '../data/use-releases'
-import { Badge, Empty, Page, Section, Table, type Column } from '../kit'
+import { Badge, Empty, Page, Section, Table, When, type Column } from '../kit'
 import { useStoreCheck } from './app-health'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
@@ -33,10 +30,6 @@ type Acts = ReturnType<typeof useReleaseActs>
 
 const app = (release: Release) => release.project_name ?? 'App'
 const byApp = (a: Release, b: Release) => app(a).localeCompare(app(b))
-const cover = (release: Release) => ({
-  id: release.project_id,
-  name: app(release),
-})
 
 const APP: Column<Release> = { title: 'App', grow: 1.3, cell: app, sort: byApp }
 const VERSION: Column<Release> = {
@@ -84,7 +77,7 @@ function OnTheWay(props: { releases: Array<Release>; acts: Acts }) {
           items={props.releases}
           id={(release) => release.id}
           href={(release) => links.release(release.id)}
-          app={cover}
+          app={appOf}
           find={{ label: 'Search releases', text: found }}
           menu={(release) => props.acts.menu(release)}
           columns={[
@@ -126,10 +119,11 @@ function Live(props: { releases: Array<Release>; unread: number }) {
       >
         <Table
           label="Live releases"
+          place="live"
           items={props.releases}
           id={(release) => release.id}
           href={(release) => links.release(release.id)}
-          app={cover}
+          app={appOf}
           find={{ label: 'Search live releases', text: found }}
           columns={[
             APP,
@@ -138,7 +132,7 @@ function Live(props: { releases: Array<Release>; unread: number }) {
             STATE,
             {
               title: 'Released',
-              cell: (release) => since(release.updated_at),
+              cell: (release) => <When at={release.updated_at} />,
               sort: (a, b) => b.updated_at - a.updated_at,
             },
           ]}
@@ -161,12 +155,10 @@ function Unread(props: { title: string; onRetry: () => void }) {
 export default function ReleasesScreen() {
   const moving = useMovingReleases()
   const live = useLiveReleases()
-  const counted = useQuery(() =>
-    optional(listProjectsOptions({ client: client(), query: { limit: 1 } })),
-  )
+  const apps = useEveryApp()
   // Read once: the page does not change its shape while it is open.
   const many = createMemo<boolean>(
-    (was) => was ?? (answer(counted)?.total ?? 0) > FEW_APPS,
+    (was) => was ?? (!apps.isLoadingError && apps.data.total > FEW_APPS),
   )
   const all = createMemo(() =>
     moving.isLoadingError ? [] : movingReleases(moving.data?.releases ?? []),

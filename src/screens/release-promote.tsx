@@ -20,7 +20,6 @@ import {
 import { usePromotionReadiness } from '../data/readiness'
 import { nameOf } from '../data/releases'
 import { session } from '../data/session'
-import { since } from '../data/time'
 import {
   Button,
   Field,
@@ -28,6 +27,7 @@ import {
   Section,
   Sheet,
   useOverlays,
+  When,
   type Act,
 } from '../kit'
 import { Findings } from './readiness'
@@ -88,7 +88,7 @@ export function usePromotion(release: () => Release) {
       (made) =>
         overlays.notify(
           made.state === 'pending'
-            ? `Asked to promote ${nameOf(release())} to ${to.name}`
+            ? `Asked to promote ${nameOf(release())}`
             : `${nameOf(release())} promoted to ${to.name}`,
         ),
     )
@@ -135,7 +135,7 @@ export function usePromotion(release: () => Release) {
                   meta={row().meta}
                   href={href()}
                 >
-                  <Show when={row().decides} fallback={since(row().at)}>
+                  <Show when={row().decides} fallback={<When at={row().at} />}>
                     <Button
                       pending={actions.decide.isPending}
                       onClick={() => void decide(row().id, false)}

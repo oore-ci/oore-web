@@ -195,6 +195,44 @@ export function verbOf(r: Release, offer: Offer): string {
 export const raiseVerb = (share: number): string =>
   share >= 1 ? 'Release to everyone' : `Raise to ${percent(share)}`
 
+/** The act with its release in it: "Raise FlutterShop 2.4.0 to 50%". */
+export function nameAct(r: Release, offer: Offer): string {
+  const name = nameOf(r)
+  const share = nextShare(r)
+  switch (offer) {
+    case 'open_store':
+      return `${verbOf(r, offer)} for ${name}`
+    case 'raise':
+      return share >= 1
+        ? `Release ${name} to everyone`
+        : `Raise ${name} to ${percent(share)}`
+    case 'complete':
+      return `Release ${name} to everyone`
+    case 'resume':
+      return isDraft(r) ? `Start ${name}` : `Resume ${name}`
+    case 'release_now':
+      return `Release ${name} now`
+    case 'resubmit':
+      return isPulled(r) ? `Submit ${name} for review` : `Resubmit ${name}`
+    case 'pull_from_review':
+      return `Pull ${name} from review`
+    case 'mark_sent_for_review':
+      return `Mark ${name} as sent`
+    case 'mark_rejected':
+      return `Mark ${name} rejected`
+    case 'attach_schedule':
+      return `Let Oore roll out ${name}`
+    case 'detach_schedule':
+      return `Stop the steps of ${name}`
+    case 'retry':
+      return `Check ${name} now`
+    case 'approve':
+    case 'pause':
+    case 'halt':
+      return `${VERBS[offer]} ${name}`
+  }
+}
+
 // ---- How far a rollout can go.
 
 /** The policy's steps above where it is, and everyone. */
@@ -437,7 +475,7 @@ const DONE = {
   raise: 'raised',
   resume: 'resumed',
   pause: 'paused',
-  complete: 'goes to everyone',
+  complete: 'is going to everyone',
   halt: 'halted',
   release_now: 'goes live once Apple processed it',
   resubmit: 'submitted for review',
@@ -457,12 +495,12 @@ export function doneSays(
   if (action === 'retry') return `Asking ${consoleOf(r)} about ${nameOf(r)}`
   if (action === 'raise' && share !== undefined)
     return share >= 1
-      ? `${nameOf(r)} goes to everyone`
-      : `${nameOf(r)} goes to ${percent(share)}`
+      ? `${nameOf(r)} is going to everyone`
+      : `${nameOf(r)} is going to ${percent(share)}`
   return `${nameOf(r)} ${DONE[action]}`
 }
 
 export const failedSays = (r: Release, action: ReleaseAction): string => {
-  const verb = verbOf(r, action)
-  return `${nameOf(r)}: could not ${verb[0].toLowerCase()}${verb.slice(1)}`
+  const act = nameAct(r, action)
+  return `Could not ${act[0].toLowerCase()}${act.slice(1)}`
 }

@@ -1,12 +1,7 @@
 // What the command bar can reach by name: apps, pipelines, builds, releases,
 // people and machines. It reads the answers other pages already hold, and
 // asks the daemon only for builds that are not among them.
-import type {
-  Build,
-  Project,
-  Release,
-  ReleaseAction,
-} from '@oore/client/models'
+import type { Build, Project, Release } from '@oore/client/models'
 import { listBuildsOptions, listRunnersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createMemo, createSignal } from 'solid-js'
@@ -17,13 +12,8 @@ import { client } from './client'
 import type { Found } from './find'
 import { links } from './links'
 import { can, seesEveryApp } from './permissions'
-import {
-  ACTIONS,
-  destination,
-  releaseDial,
-  stateLabel,
-  versionLabel,
-} from './releases'
+import { nameAct, offered, type Offer } from './release-decisions'
+import { destination, releaseDial, stateLabel, versionLabel } from './releases'
 import { ALL_RUNNERS, standsAt } from './runners'
 import { session } from './session'
 import { useEveryApp } from './use-every-app'
@@ -69,7 +59,7 @@ const runApp = (app: Pick<Project, 'id' | 'name'>): Found => ({
 })
 
 /** What people come to do to a release by name, in the words they use. */
-const DECIDED: ReadonlyArray<ReleaseAction> = [
+const DECIDED: ReadonlyArray<Offer> = [
   'approve',
   'release_now',
   'resubmit',
@@ -78,6 +68,13 @@ const DECIDED: ReadonlyArray<ReleaseAction> = [
   'pause',
   'halt',
 ]
+
+/** The same as its own page offers: some of what the daemon allows cannot work. */
+function decisions(release: Release): Array<Offer> {
+  const { lead, beside, rest } = offered(release)
+  const all = new Set([lead, beside, ...rest])
+  return DECIDED.filter((act) => all.has(act))
+}
 
 const releaseName = (release: Release): string =>
   `${release.project_name ?? 'App'} ${versionLabel(release)}`
@@ -227,15 +224,13 @@ export function useFind(typed: () => string) {
   const releaseActsFound = createMemo((): Array<Found> =>
     released.isSuccess
       ? (answer(released)?.releases ?? []).flatMap((release) =>
-          DECIDED.filter((act) => release.allowed_actions.includes(act)).map(
-            (act) => ({
-              id: `${act}:${release.id}`,
-              title: `${ACTIONS[act].verb} ${releaseName(release)}`,
-              of: destination(release),
-              also: act === 'halt' ? 'stop' : undefined,
-              href: links.release(release.id),
-            }),
-          ),
+          decisions(release).map((act) => ({
+            id: `${act}:${release.id}`,
+            title: nameAct(release, act),
+            of: destination(release),
+            also: act === 'halt' ? 'stop' : undefined,
+            href: links.release(release.id),
+          })),
         )
       : [],
   )

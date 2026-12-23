@@ -1,5 +1,6 @@
 // The path an app's releases take, a row for each step in order. What stands
-// on each is in the rows above it, so only an empty step says anything here. People who own the app change it from here.
+// on each is in the rows above it, so only an empty step says anything here.
+// People who own the app change it from here.
 import type { ProjectEnvironment } from '@oore/client/models'
 import { For, Show } from 'solid-js'
 import {
@@ -55,12 +56,12 @@ export function AppPath(props: {
           edit: now,
           taken: steps().map((step) => step.key),
         }),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${now.name} ${now.id ? 'saved' : 'added'}`),
     )
   }
   const move = (step: ProjectEnvironment, position: number) =>
     runner.run(() => actions.move.mutate({ id: step.id, position }), {
-      failed: 'Could not move the step',
+      failed: `Could not move ${step.name}`,
     })
   const remove = (step: ProjectEnvironment) =>
     runner.confirmAndRun(
@@ -68,11 +69,12 @@ export function AppPath(props: {
         title: `Delete ${step.name}?`,
         consequence: 'Its releases stay. Its promotions go.',
         verb: 'Delete step',
+        danger: true,
       },
       () => actions.remove.mutate(step.id),
       {
-        done: `Deleted ${step.name}`,
-        failed: 'Could not delete the step',
+        done: `${step.name} deleted`,
+        failed: `Could not delete ${step.name}`,
       },
     )
   const menu = (step: ProjectEnvironment, at: number): Array<MenuItem> => [

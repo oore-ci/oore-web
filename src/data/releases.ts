@@ -6,7 +6,7 @@ import type {
   ReleaseHistoryEntry,
   ReleaseState,
 } from '@oore/client/models'
-import type { StateName, Stop } from '../kit'
+import type { App, StateName, Stop } from '../kit'
 import { testflightEnds } from './testflight-expiry'
 import { span } from './time'
 
@@ -787,6 +787,11 @@ export function releaseSays(r: Release, now: number) {
     meta: [placeOf(r), next].filter(Boolean).join(', '),
   }
 }
+
+/** The app it belongs to, for its cover, the tab and the way here. */
+export const appOf = (
+  r: Pick<Release, 'project_id' | 'project_name'>,
+): App => ({ id: r.project_id, name: r.project_name ?? 'App' })
 
 /** What a sentence calls it: "FlutterShop 2.4.0". */
 export const nameOf = (

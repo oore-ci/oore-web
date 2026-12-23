@@ -6,13 +6,14 @@ import { createMemo, Show } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import { links } from '../data/links'
 import {
+  appOf,
   percent,
   releaseDial,
   releaseLine,
   shortDestination,
   versionLabel,
 } from '../data/releases'
-import { nowSeconds, since } from '../data/time'
+import { nowSeconds } from '../data/time'
 import { Bad, Row } from '../kit'
 
 export function ReleaseRow(props: {
@@ -55,14 +56,7 @@ export function ReleaseRow(props: {
           : releaseDial(props.release, nowSeconds())
       }
       share={props.release.rollout_fraction}
-      app={
-        props.by === 'app'
-          ? {
-              id: props.release.project_id,
-              name: props.release.project_name ?? 'App',
-            }
-          : undefined
-      }
+      app={props.by === 'app' ? appOf(props.release) : undefined}
       title={title()}
       meta={
         <>
@@ -78,7 +72,7 @@ export function ReleaseRow(props: {
         line().share === undefined ? undefined : percent(line().share ?? 0)
       }
       end={props.says ? { text: props.says } : undefined}
-      when={props.dated ? since(props.release.updated_at) : undefined}
+      at={props.dated ? props.release.updated_at : undefined}
     >
       {props.children}
     </Row>

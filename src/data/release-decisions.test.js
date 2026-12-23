@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import {
   afterRaise,
   doneSays,
+  failedSays,
   heldBack,
+  nameAct,
   offered,
   questionOf,
   rolloutError,
@@ -215,7 +217,17 @@ describe('what is asked before it is done', () => {
   test('the line at the foot names the thing', () => {
     expect(doneSays(release({}), 'halt')).toBe('FlutterShop 2.4.0 halted')
     expect(doneSays(release({}), 'raise', 0.5)).toBe(
-      'FlutterShop 2.4.0 goes to 50%',
+      'FlutterShop 2.4.0 is going to 50%',
     )
+  })
+
+  test('the command bar and a refusal name the act with its release', () => {
+    const rolling = release({ allowed_actions: ['raise', 'halt'] })
+    expect(nameAct(rolling, 'raise')).toBe('Raise FlutterShop 2.4.0 to 50%')
+    expect(nameAct(release({ rollout_fraction: 0.5 }), 'raise')).toBe(
+      'Release FlutterShop 2.4.0 to everyone',
+    )
+    expect(nameAct(rolling, 'halt')).toBe('Halt FlutterShop 2.4.0')
+    expect(failedSays(rolling, 'halt')).toBe('Could not halt FlutterShop 2.4.0')
   })
 })
