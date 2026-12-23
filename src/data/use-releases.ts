@@ -8,7 +8,7 @@ import { listReleasesOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { scoped, spared } from './cache'
 import { client } from './client'
-import { inLanes } from './lanes'
+import { everyPage } from './every-page'
 import { liveReleases } from './releases'
 
 /** The most the daemon gives at once. */
@@ -34,27 +34,16 @@ async function readReleases(
   most: number,
   signal: AbortSignal,
 ) {
-  const page = (offset: number) =>
-    listReleases({
+  const { items, total } = await everyPage(async (offset) => {
+    const page = await listReleases({
       client: api,
       query: { state, limit: PAGE, offset },
       signal,
     })
-  const first = await page(0)
-  const pages = Math.ceil(Math.min(first.total, most) / PAGE)
-  const rest = Array.from(
-    { length: Math.max(0, pages - 1) },
-    (_, at) => (at + 1) * PAGE,
-  )
-  const releases = [first, ...(await inLanes(rest, page))].flatMap(
-    (each) => each.releases,
-  )
-  return {
-    // One that came in between two pages may be in both.
-    releases: [...new Map(releases.map((each) => [each.id, each])).values()],
-    /** Older ones that were not looked at. */
-    unread: Math.max(0, first.total - most),
-  }
+    return { items: page.releases, total: page.total }
+  }, most)
+  /** Older ones that were not looked at. */
+  return { releases: items, unread: Math.max(0, total - most) }
 }
 
 function question(state: string) {

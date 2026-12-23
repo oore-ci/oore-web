@@ -9,12 +9,16 @@ interface Page<Item> {
 
 export async function everyPage<Item extends { id: string }>(
   ask: (offset: number) => Promise<Page<Item>>,
+  /** How far to read a list that may be very long. */
+  most = Infinity,
 ) {
   const first = await ask(0)
   const step = first.items.length
   const rest = step
     ? Array.from(
-        { length: Math.ceil(first.total / step) - 1 },
+        {
+          length: Math.ceil(Math.min(first.total, most) / step) - 1,
+        },
         (_, at) => (at + 1) * step,
       )
     : []
