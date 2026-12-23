@@ -157,6 +157,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
         title: `Delete ${identity.name}?`,
         consequence: 'Its certificate or keystore is removed from Oore.',
         verb: 'Delete',
+        danger: true,
       },
       () => signing.remove.mutate(identity.id),
       { failed: `Could not delete ${identity.name}` },

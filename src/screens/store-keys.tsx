@@ -74,6 +74,7 @@ export default function StoreKeys() {
         title: `Delete ${key.name}?`,
         consequence: 'No pipeline signs with it.',
         verb: 'Delete key',
+        danger: true,
       },
       () => actions.remove.mutate(key.id),
       {
@@ -89,6 +90,7 @@ export default function StoreKeys() {
         title: 'Delete the Google Play account?',
         consequence: 'Apps that publish to Google Play with it stop.',
         verb: 'Delete account',
+        danger: true,
       },
       () => actions.removePlay.mutate(),
       {

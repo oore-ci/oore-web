@@ -97,6 +97,7 @@ export function DeleteApp(props: { project: Project; actions: Actions }) {
         title: `Delete ${name}?`,
         consequence: 'Its pipelines, builds, files and releases go with it.',
         verb: 'Delete app',
+        danger: true,
       },
       async () => {
         await props.actions.remove.mutate()

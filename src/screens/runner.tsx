@@ -108,6 +108,7 @@ function RunnerPage(props: { runner: Runner }) {
         title: `Remove ${name}?`,
         consequence: 'It stops taking builds until it is installed again.',
         verb: 'Remove runner',
+        danger: true,
       },
       async () => {
         await actions.remove.mutate()

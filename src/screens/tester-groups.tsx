@@ -67,6 +67,7 @@ export default function TesterGroups() {
         title: `Delete ${group.name}?`,
         consequence: 'Builds already sent to it stay installed.',
         verb: 'Delete group',
+        danger: true,
       },
       () => actions.remove.mutate(group.id),
       {

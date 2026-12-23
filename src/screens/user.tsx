@@ -159,6 +159,7 @@ function UserPage(props: { user: User }) {
         title: `Remove from ${at.app.name}?`,
         consequence: `${userName(user())} loses access to ${at.app.name}.`,
         verb: 'Remove',
+        danger: true,
       },
       () => actions.remove.mutate({ userId: user().id, appId: at.app.id }),
       { failed: 'Could not remove them' },

@@ -60,6 +60,7 @@ export function Secrets(props: {
         title: `Delete ${secret}?`,
         consequence: 'Builds that read it fail until it is added again.',
         verb: 'Delete secret',
+        danger: true,
       },
       () => actions.remove.mutate(secret),
       {

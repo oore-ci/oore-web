@@ -253,6 +253,7 @@ function PipelinePage(props: {
         title: `Delete ${name}?`,
         consequence: 'Its builds stay. Its signing, secrets and settings go.',
         verb: 'Delete pipeline',
+        danger: true,
       },
       async () => {
         await actions.remove.mutate()

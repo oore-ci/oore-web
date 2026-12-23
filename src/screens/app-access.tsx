@@ -110,6 +110,7 @@ export function Access(props: { project: Project; actions: Actions }) {
         title: `Remove ${name(member)}?`,
         consequence: `They lose access to ${props.project.name}.`,
         verb: 'Remove',
+        danger: true,
       },
       () => props.actions.removeMember.mutate(member.user_id),
       {

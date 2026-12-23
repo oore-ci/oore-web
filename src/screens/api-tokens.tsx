@@ -117,6 +117,7 @@ export default function ApiTokens() {
         title: `Revoke ${token.name}?`,
         consequence: 'Anything using it loses access at once.',
         verb: 'Revoke',
+        danger: true,
       },
       () => actions.revoke.mutate(token.id),
       {

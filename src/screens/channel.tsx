@@ -107,6 +107,7 @@ function ChannelPage(props: { data: ChannelData }) {
         title: `Delete ${channel().name}?`,
         consequence: 'Nothing is posted there any more.',
         verb: 'Delete channel',
+        danger: true,
       },
       async () => {
         await actions.remove.mutate(channel().id)

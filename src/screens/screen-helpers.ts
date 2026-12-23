@@ -24,6 +24,8 @@ export interface ConfirmCopy {
   consequence: string
   verb: string
   keep?: string
+  /** It cannot be taken back. */
+  danger?: boolean
 }
 
 export interface ActionMessages<Made> {
