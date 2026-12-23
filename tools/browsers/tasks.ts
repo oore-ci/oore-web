@@ -182,7 +182,7 @@ export const TASKS: Array<Task> = [
         .getByRole('alertdialog')
         .getByRole('button', { name: 'Halt', exact: true })
         .click()
-      await page.getByRole('heading', { name: /stopped at 20%/ }).waitFor()
+      await page.getByRole('heading', { name: /halted at 20%/ }).waitFor()
     },
   },
   {
