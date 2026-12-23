@@ -79,11 +79,7 @@ export default function Frame() {
   const signedInTo = createMemo(
     () => `${session().instance.id} ${session().token ?? ''}`,
   )
-  createEffect(
-    signedInTo,
-    () => forgetReach(),
-    { defer: true },
-  )
+  createEffect(signedInTo, () => forgetReach(), { defer: true })
   return (
     <a
       class="skip"
