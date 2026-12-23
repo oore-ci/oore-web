@@ -9,7 +9,15 @@ import {
 } from '@oore/client/solid-query'
 import { useLocation, useNavigate, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, lazy, Loading, Show } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  Loading,
+  Show,
+  untrack,
+} from 'solid-js'
 import { useBuildActions } from '../data/build-actions'
 import {
   branchOf,
@@ -483,6 +491,8 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const [held, setHeld] = createSignal<string>()
   const runs = () => steps().findLast((step) => step.status === 'running')?.name
   const openStep = () => {
+    // Which step runs is in the log: none is open until it has been read.
+    if (going() && log.loading()) return undefined
     const named = held() ?? one(search.step)
     if (named && steps().some((step) => step.name === named)) return named
     return (
@@ -512,7 +522,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   /** Asked for and not answered, which is not the same as none. */
   const unread = () => !going() && tests.isSuccess && tests.data === null
   const found = () => quality.analysis()?.analysis?.counts
-  const [tab, setTab] = useTabParam(TABS, mark() ? 'logs' : 'summary')
+  const [tab, setTab] = useTabParam(TABS, untrack(mark) ? 'logs' : 'summary')
 
   const Summary = () => (
     <Columns
@@ -533,10 +543,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         </>
       }
     >
-      <TesterNotes buildId={buildId()} action={notes.act()} />
+      {/* What the page has at once comes first: what lands later must not
+          push Install away from under a finger. */}
       <Apps files={artifacts()} changed={changed} />
       <SentTo releases={sent()} />
       <Findings title="Release rehearsal" items={rehearsed()} />
+      <TesterNotes buildId={buildId()} action={notes.act()} />
+      <RunsSection runs={[build(), ...neighbours.earlier()]} most={AROUND} />
       <Show when={build().version_name}>
         {(version) => (
           <ReleaseNotes
@@ -546,7 +559,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           />
         )}
       </Show>
-      <RunsSection runs={[build(), ...neighbours.earlier()]} most={AROUND} />
     </Columns>
   )
 
@@ -825,7 +837,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       <ShareLink
         open={linking()}
         build={build()}
-        files={answer(files)?.artifacts ?? []}
+        files={files.isSuccess ? artifacts() : []}
         onClose={() => setLinking(false)}
       />
       <Sheet
