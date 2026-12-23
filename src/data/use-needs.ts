@@ -1,7 +1,5 @@
 // Asks the daemon everything "Needs attention" is made of. Home lists the
 // answer, and the bell wears a dot when it is not empty.
-import type { OoreClient } from '@oore/client/client'
-import { listSigningIdentities } from '@oore/client/operations'
 import {
   getBuildInsightsOptions,
   getInboxOptions,
@@ -16,16 +14,18 @@ import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createMemo, untrack } from 'solid-js'
 import { answer, unanswered } from './answer'
 import type { Beside } from './as-of'
-import { cache, isRefused, optional, scoped, spared, when } from './cache'
+import { cache, optional, scoped, spared, when } from './cache'
 import { client } from './client'
 import { dismissed } from './dismissed'
 import { PAGE, readRecentReleases } from './every-release'
-import { inLanes } from './lanes'
+import { readEverySigning } from './every-signing'
+import { hasFeature, useMeta } from './features'
 import {
   agentNeeds,
   approvalNeeds,
   blockedBuilds,
   blockedNeeds,
+  FAILING_ASKED,
   failingNeeds,
   feedbackNeeds,
   folded,
@@ -44,7 +44,7 @@ import {
 } from './needs'
 import { can, isTester, seesEveryApp } from './permissions'
 import { session } from './session'
-import { signingExpiries } from './signing-expiry'
+import { expiringOf } from './signing-expiry'
 import { testflightExpiries } from './testflight-expiry'
 import { nowSeconds } from './time'
 import { everyApp } from './use-every-app'
@@ -57,29 +57,7 @@ const FEEDBACK_DAYS = 2
 const HOUR = 3600
 const AGAIN_MS = 30_000
 
-const SIGNING_EVERYWHERE = 'signingEverywhere'
-
-/**
- * One app's signing identities, or `null` when it did not answer. What the
- * daemon refuses is not this person's to be reminded of.
- */
-async function signingOf(
-  api: OoreClient,
-  projectId: string,
-  signal: AbortSignal,
-) {
-  try {
-    const answer = await listSigningIdentities({
-      client: api,
-      path: { project_id: projectId },
-      signal,
-    })
-    return answer.identities
-  } catch (cause) {
-    if (signal.aborted) throw signal.reason
-    return isRefused(cause) ? [] : [null]
-  }
-}
+const SIGNING_EVERYWHERE = 'expiringEverywhere'
 
 /** What is about to expire moves by the day. */
 const SIGNING_STALE_MS = 60 * 60_000
@@ -117,7 +95,7 @@ export function homeQueries(includeRunners = true, meta?: Beside) {
     ...optional(
       getBuildInsightsOptions({
         client: client(),
-        query: { days: INSIGHTS_DAYS },
+        query: { days: INSIGHTS_DAYS, failing_limit: FAILING_ASKED },
       }),
     ),
     meta,
@@ -168,8 +146,9 @@ export function useNeeds(
 }
 
 /**
- * Signing is a question per app. Up to this many answer soon, and the list
- * waits for them; hundreds take their time, and it is drawn without.
+ * An older daemon is asked for signing app by app. Up to this many answer
+ * soon, and the list waits for them; hundreds take their time, and it is drawn
+ * without. A newer one answers at once, like everything else here.
  */
 const SOON_APPS = 50
 const PATIENCE_MS = 1000
@@ -183,7 +162,7 @@ const SHORT_PATIENCE_MS = 700
 export function useNeedList(
   sharedHome?: ReturnType<typeof homeQueries>,
 ): () => Array<Need> {
-  const { needs, projects, signing, vitals, seesSigning, unknown } =
+  const { needs, projects, signing, vitals, seesSigning, atOnce, unknown } =
     askNeeds(sharedHome)
   // What never answered is asked again on its own: a wall has nobody to press.
   createEffect(
@@ -195,7 +174,9 @@ export function useNeedList(
     },
   )
 
-  const soon = createMemo(() => (asOne(projects)?.total ?? 0) <= SOON_APPS)
+  const soon = createMemo(
+    () => !atOnce() && (asOne(projects)?.total ?? 0) <= SOON_APPS,
+  )
   const patience = createMemo(() => {
     const most = soon() ? PATIENCE_MS : SHORT_PATIENCE_MS
     return new Promise<true>((done) => {
@@ -271,17 +252,25 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
       queryKey: [instance.id, { _id: SIGNING_EVERYWHERE, tags: ['Projects'] }],
       enabled: !!token && seesSigning(),
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const { projects: every } = await cache.ensureQueryData(apps)
-        const found = await inLanes(every, (project) =>
-          signingOf(api, project.id, signal),
+        const has = await hasFeature('signing_expiry')
+        return readEverySigning(
+          api,
+          has,
+          async () => (await cache.ensureQueryData(apps)).projects,
+          signal,
         )
-        return found.flat()
       },
       staleTime: SIGNING_STALE_MS,
       meta,
     }
   })
 
+  const daemon = useMeta(meta)
+  /** The daemon answers for every app at once. */
+  const atOnce = () =>
+    answer(daemon)?.features.includes('signing_expiry') ?? false
+  /** How many failing pipelines the daemon names: an older one stops at five. */
+  const named = () => (atOnce() ? FAILING_ASKED : undefined)
   /** What was asked and never answered, by the name a person knows. */
   const unknown = createMemo(() =>
     [
@@ -290,7 +279,7 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
       vitals.isSuccess && unanswered(vitals) && 'store health',
       seesSigning() &&
         !signing.isPending &&
-        (unanswered(signing) || answer(signing)?.includes(null)) &&
+        (unanswered(signing) || answer(signing)?.partial) &&
         'signing',
       (unanswered(inbox) || unanswered(agents)) && 'approvals',
       unanswered(runners, seesRunners()) && 'runners',
@@ -304,11 +293,12 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
     const now = nowSeconds()
     const hour = Math.floor(now / HOUR) * HOUR
     const every = asOne(projects)?.projects ?? []
-    // A question per app is the slowest answer here, so the rest does not
-    // wait for it: what is about to expire joins the list as it lands.
-    const signed =
-      seesSigning() && signing.isSuccess ? (asOne(signing) ?? []) : []
+    // With an older daemon it is a question per app, the slowest answer here,
+    // so the rest does not wait: what is about to expire joins as it lands.
+    const dates =
+      seesSigning() && signing.isSuccess ? (asOne(signing)?.dates ?? []) : []
     const results = asOne(insights)
+    const most = named()
     const measured = vitals.isSuccess ? (asOne(vitals)?.apps ?? []) : []
     const machines = asOne(runners, seesRunners())
     const listed = asOne(builds)?.builds ?? []
@@ -319,16 +309,15 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
     const notes = asOne(feedback, readsNotes())?.feedback ?? []
     const found = untrack(() => {
       const names = new Map(every.map((project) => [project.id, project.name]))
-      const identities = signed.filter((identity) => identity !== null)
       return ranked([
         ...(machines?.online_total === 0 ? [noRunnerNeed()] : []),
         ...blockedNeeds(blockedBuilds(listed)),
         ...broken.map(incidentNeed),
-        ...(results ? failingNeeds(results) : []),
+        ...(results ? failingNeeds(results, most) : []),
         ...releaseNeeds(released, now),
         ...healthNeeds(measured),
         ...refusalNeeds(measured, hour),
-        ...signingNeeds(signingExpiries(identities, hour), names, hour),
+        ...signingNeeds(expiringOf(dates, hour), names, hour),
         ...testflightNeeds(testflightExpiries(released, hour), hour),
         ...approvalNeeds(waiting),
         ...agentNeeds(asking, now, released),
@@ -337,5 +326,5 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
     })
     return unread(found, dismissed())
   })
-  return { needs, projects, signing, vitals, seesSigning, unknown }
+  return { needs, projects, signing, vitals, seesSigning, atOnce, unknown }
 }

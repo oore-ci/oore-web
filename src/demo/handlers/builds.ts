@@ -364,6 +364,7 @@ export const buildHandlers = [
       demoBuildInsights({
         builds,
         days: Number(sp.get('days') ?? 7),
+        failingLimit: Number(sp.get('failing_limit') ?? 5),
         // These two hold their whole history.
         history: ['portfolio', 'solo', 'team'].includes(demoState.scenario)
           ? []

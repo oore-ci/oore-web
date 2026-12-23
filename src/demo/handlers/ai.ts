@@ -56,7 +56,13 @@ function settle(explanation: BuildExplanation): BuildExplanation {
 export const aiHandlers = [
   demoApi.getInstanceMeta(async () => {
     await demoDelay(80)
-    const features = ['diagnosis', 'log_filters', 'error_hints']
+    const features = [
+      'diagnosis',
+      'log_filters',
+      'error_hints',
+      'signing_expiry',
+      'user_projects',
+    ]
     if (demoState.preferences.mcp_enabled) features.push('mcp')
     if (demoState.aiSettings.enabled) features.push('ai_explain')
     return json({

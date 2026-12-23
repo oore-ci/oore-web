@@ -7,6 +7,7 @@ import { keptKey, session, signInOf } from './session'
 
 const KEPT = new Set([
   'buildsOfTheDay',
+  'expiringEverywhere',
   'getBuildInsights',
   'getInbox',
   'getMe',
@@ -17,7 +18,6 @@ const KEPT = new Set([
   'listRecentFeedback',
   'listReleases',
   'listRunners',
-  'signingEverywhere',
 ])
 /** Browsers give a site about five million characters for a tab. */
 const MOST_CHARACTERS = 1_500_000

@@ -5,10 +5,12 @@ import type {
   SigningIdentityProfile,
 } from '@oore/client/models'
 import { SIGNING_IDENTITY_NAME } from '../rules'
+import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { ago } from '../seed'
 import { demoState } from '../state'
 import { demoApi } from './api'
 import {
+  demoDelay,
   demoError,
   demoNotFound,
   json,
@@ -162,7 +164,53 @@ const findIdentity = (projectId: string, id: string) =>
     (i) => i.project_id === projectId && i.id === id,
   )
 
+const DAY = 86_400
+const DEFAULT_DAYS = 30
+
 export const signingHandlers = [
+  demoApi.listExpiringSigning(async ({ request }) => {
+    await demoDelay(200)
+    const persona = getDemoPersonaFromRequest(request)
+    const days = new URL(request.url).searchParams.get('days') ?? DEFAULT_DAYS
+    const until = ago(-Number(days) * DAY)
+    const signing = demoState.signingIdentities.flatMap((identity) => {
+      const project = demoState.projects.find(
+        (each) => each.id === identity.project_id,
+      )
+      if (!project || !getDemoProjectRole(persona, project.id)) return []
+      const file = (
+        kind: 'certificate' | 'profile',
+        expires_at: number | null | undefined,
+        bundle_id?: string,
+      ) =>
+        expires_at && expires_at <= until
+          ? [
+              {
+                key: [`library-${kind}`, identity.id, bundle_id]
+                  .filter(Boolean)
+                  .join(':'),
+                project_id: project.id,
+                project_name: project.name,
+                kind,
+                bundle_id,
+                name: identity.name,
+                identity_id: identity.id,
+                expires_at,
+              },
+            ]
+          : []
+      return [
+        ...file('certificate', identity.expires_at),
+        ...(identity.profiles ?? []).flatMap((profile) =>
+          file('profile', profile.expires_at, profile.bundle_id),
+        ),
+      ]
+    })
+    return json({
+      signing: signing.toSorted((a, b) => a.expires_at - b.expires_at),
+    })
+  }),
+
   demoApi.listSigningIdentities(
     projectRead(150, (_, projectId) =>
       json({
