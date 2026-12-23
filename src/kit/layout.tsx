@@ -6,9 +6,14 @@ import { ActButton, type Act } from './button'
 import { Badge, State, type StateName } from './state'
 
 /** Two columns on a wide panel, one under the other on a narrow one. */
-export function Columns(props: { side: JSX.Element; children: JSX.Element }) {
+export function Columns(props: {
+  side: JSX.Element
+  /** The side leads where one column is all there is room for. */
+  sideFirst?: boolean
+  children: JSX.Element
+}) {
   return (
-    <div class="cols">
+    <div class={['cols', { lead: props.sideFirst }]}>
       <div>{props.children}</div>
       <div>{props.side}</div>
     </div>
