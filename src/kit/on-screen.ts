@@ -17,6 +17,8 @@ export interface OnScreen {
   title: string
   /** The app it belongs to, when it belongs to one. */
   app?: string
+  /** Whose pages the way here goes through. */
+  appId?: string
   /** How long is left, for the tab of a build that runs: "4m left". */
   progress?: string
   /** The way to it, for the bar over every page. */

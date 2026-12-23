@@ -67,7 +67,7 @@ export function Search() {
     () => {
       const page = onScreen()
       if (!page?.thing) return undefined
-      return page.name === page.title
+      return page.title.includes(page.name)
         ? page.title
         : `${page.name} ${page.title}`
     },

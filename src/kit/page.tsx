@@ -7,11 +7,14 @@ import {
   children,
   createEffect,
   createMemo,
+  createSignal,
   For,
   lazy,
   Loading,
+  onFlush,
   onSettled,
   Show,
+  untrack,
 } from 'solid-js'
 import { ActButton, Button, type Act } from './button'
 import type { App } from './cover'
@@ -22,6 +25,7 @@ import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
 import { useOverlays } from './overlays'
 import { putOnScreen, type OnScreen, type PageAct } from './on-screen'
+import { Unsaving, type Keeper, type Unsaved } from './unsaved'
 
 export interface Crumb {
   title: string
@@ -72,12 +76,20 @@ export function Values(props: { title?: string; facts: ReadonlyArray<Fact> }) {
 
 export function Page(props: {
   title: string
-  /** What the tab and the command bar call it, when the title is a sentence. */
+  /**
+   * What the tab, the way here and the command bar call it, when the title
+   * says more: "#46", "2.4.0".
+   */
   name?: string
   /** How far along the thing is, for the tab: "62%". */
   progress?: string
   crumbs?: Array<Crumb>
-  /** The app the page is about. */
+  /**
+   * The app the page is about, or belongs to. A build and a release pass
+   * theirs, `app={appOf(build())}`, and leave `crumbs` as they are. The tab
+   * then says "#46 · NativePayments · Oore", and the way here is
+   * "NativePayments > Builds > #46", where Builds are that app's builds.
+   */
   app?: App
   /** Counts and values that describe the page, such as "2 running". */
   meta?: string
@@ -98,12 +110,12 @@ export function Page(props: {
   /** The other answer to the same question: "Deny" beside "Approve". */
   other?: Act
   menu?: Array<MenuItem>
-  unsaved?: {
-    count: number
-    pending?: boolean
-    onDiscard: () => void
-    onSave: () => void
-  }
+  /**
+   * What was typed and not saved. It gets a bar with Save and Discard, and
+   * leaving the page or its tab asks first. A form inside a tab hands its own
+   * over with `useUnsaved`.
+   */
+  unsaved?: Unsaved
   children?: JSX.Element
 }) {
   // Read when the command bar opens, not on every change of the page.
@@ -133,6 +145,7 @@ export function Page(props: {
     app:
       props.app?.name ??
       props.crumbs?.find((crumb) => APP.test(crumb.href ?? ''))?.title,
+    appId: props.app?.id,
     progress: props.progress,
     crumbs: props.crumbs,
     thing: props.app !== undefined || (props.crumbs?.length ?? 0) > 0,
@@ -141,29 +154,57 @@ export function Page(props: {
   onSettled(() => putOnScreen(screen))
   // What was typed and not saved is never lost without a word.
   const overlays = useOverlays()
-  const unsavedCount = () => props.unsaved?.count ?? 0
+  const [held, setHeld] = createSignal<() => Unsaved | undefined>()
+  const unsaved = createMemo(() => {
+    const now = held()?.() ?? props.unsaved
+    return now?.count ? now : undefined
+  })
+  const mayLose = () => {
+    const count = unsaved()?.count
+    return overlays.confirm({
+      title: 'Leave without saving?',
+      consequence:
+        count === 1
+          ? '1 change on this page is lost.'
+          : `${count} changes on this page are lost.`,
+      verb: 'Leave',
+      keep: 'Stay',
+    })
+  }
+  const keeper: Keeper = {
+    hold: (read) => {
+      setHeld(() => read)
+      return () => setHeld((now) => (now === read ? undefined : now))
+    },
+    leave: (go) => {
+      const typed = untrack(unsaved)
+      if (!typed) {
+        go()
+        return
+      }
+      void untrack(mayLose).then((yes) => {
+        if (!yes) return
+        typed.onDiscard()
+        onFlush(go)
+      })
+    },
+  }
   useBeforeLeave((leaving) => {
-    const to = String(leaving.to)
+    const { from, to } = leaving
+    // Back and Forward leave by a number of entries, to who knows where.
+    const next = new URL(String(to), new URL(from.pathname, location.origin))
     const stays =
-      to.startsWith('?') || to.split('?')[0] === leaving.from.pathname
-    if (unsavedCount() === 0 || stays || leaving.defaultPrevented) return
+      next.pathname === from.pathname &&
+      next.searchParams.get('tab') ===
+        new URLSearchParams(from.search).get('tab')
+    if (!untrack(unsaved) || stays || leaving.defaultPrevented) return
     leaving.preventDefault()
-    void overlays
-      .confirm({
-        title: 'Leave without saving?',
-        consequence:
-          unsavedCount() === 1
-            ? '1 change on this page is lost.'
-            : `${unsavedCount()} changes on this page are lost.`,
-        verb: 'Leave',
-        keep: 'Stay',
-      })
-      .then((yes) => {
-        if (yes) leaving.retry(true)
-      })
+    void untrack(mayLose).then((yes) => {
+      if (yes) leaving.retry(true)
+    })
   })
   createEffect(
-    () => unsavedCount() > 0,
+    () => unsaved() !== undefined,
     (dirty) => {
       if (!dirty) return undefined
       const stay = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -275,7 +316,9 @@ export function Page(props: {
         </Show>
       </header>
       <div class={['body', { sided: sided() }]}>
-        <div class="work">{props.children}</div>
+        <div class="work">
+          <Unsaving value={keeper}>{props.children}</Unsaving>
+        </div>
         <Show when={sided()}>
           <aside class="known">
             <Show when={facts()}>
@@ -287,18 +330,18 @@ export function Page(props: {
           </aside>
         </Show>
       </div>
-      <Show when={props.unsaved?.count ? props.unsaved : undefined}>
-        {(unsaved) => (
+      <Show when={unsaved()}>
+        {(typed) => (
           <div class="savebar">
             <span>
-              {unsaved().count} unsaved{' '}
-              {unsaved().count === 1 ? 'change' : 'changes'}
+              {typed().count} unsaved{' '}
+              {typed().count === 1 ? 'change' : 'changes'}
             </span>
-            <Button onClick={() => unsaved().onDiscard()}>Discard</Button>
+            <Button onClick={() => typed().onDiscard()}>Discard</Button>
             <Button
               primary
-              pending={unsaved().pending}
-              onClick={() => unsaved().onSave()}
+              pending={typed().pending}
+              onClick={() => typed().onSave()}
             >
               Save
             </Button>

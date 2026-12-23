@@ -8,7 +8,16 @@ import {
   TabsTab,
 } from '@ui-sdk/solid/tabs'
 import type { JSX } from '@solidjs/web'
-import { createSignal, For, Loading, onSettled, Show, untrack } from 'solid-js'
+import {
+  createSignal,
+  For,
+  Loading,
+  onSettled,
+  Show,
+  untrack,
+  useContext,
+} from 'solid-js'
+import { Unsaving } from './unsaved'
 
 export interface Tab {
   id: string
@@ -29,6 +38,7 @@ export function Tabs(props: {
 }) {
   const shown = () => props.tabs.slice(0, MOST)
   const [active, setActive] = createSignal(() => props.value)
+  const keeper = useContext(Unsaving)
   let list: HTMLDivElement | undefined
   // On a narrow phone the open tab may be past the edge.
   onSettled(() => {
@@ -36,24 +46,28 @@ export function Tabs(props: {
       ?.querySelector('[aria-selected="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   })
+  const open = (id: string) => {
+    // Over a shorter tab the line of tabs stays where it was pressed.
+    const root = list?.parentElement
+    const stage = root?.closest('.stage')
+    if (root && stage) {
+      const below =
+        stage.getBoundingClientRect().bottom - root.getBoundingClientRect().top
+      root.style.minHeight = stage.scrollTop > 0 ? `${below}px` : ''
+    }
+    if (props.value !== undefined) setActive(id)
+    props.onChange?.(id)
+  }
   return (
     <Root
       defaultValue={props.value === undefined ? props.tabs[0].id : undefined}
       value={active()}
       onValueChange={(next) => {
         if (next === null) return
-        // Over a shorter tab the line of tabs stays where it was pressed.
-        const root = list?.parentElement
-        const stage = root?.closest('.stage')
-        if (root && stage) {
-          const below =
-            stage.getBoundingClientRect().bottom -
-            root.getBoundingClientRect().top
-          root.style.minHeight = stage.scrollTop > 0 ? `${below}px` : ''
-        }
         const id = String(next)
-        if (props.value !== undefined) setActive(id)
-        props.onChange?.(id)
+        // What was typed in the open tab is not lost without a word.
+        if (keeper) keeper.leave(() => open(id))
+        else open(id)
       }}
     >
       <TabsList

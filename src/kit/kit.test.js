@@ -35,6 +35,7 @@ const PARTS = [
   'Tabs',
   'Track', // a release's way to everyone
   'useOverlays', // Confirm, and the toast line
+  'useUnsaved', // a form in a tab: its page asks before it is lost
   'Views', // what a list shows, beside its title
 ]
 // Prose: release notes and what testers wrote, with their lists.
