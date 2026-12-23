@@ -41,6 +41,9 @@ test('a known refusal code gets a short sentence', () => {
   expect(signInRefusal({ code: 'other', error: 'The daemon said so' })).toBe(
     'The daemon said so',
   )
+  expect(signInRefusal({ code: 'user_not_found', error: 'long' })).toBe(
+    'Nobody here has that email.',
+  )
   expect(signInRefusal(new TypeError('Failed to fetch'))).toBe(
     'Could not sign in',
   )

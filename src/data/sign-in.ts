@@ -60,6 +60,8 @@ const SAID = new Map([
     'trusted_proxy_identity_invalid',
     'The proxy identity header is not an email address.',
   ],
+  ['email_required', 'Several people use this Oore. Type your email.'],
+  ['user_not_found', 'Nobody here has that email.'],
 ])
 
 /** Why a sign-in was refused, short where the code is a known one. */
