@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Before and after</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fff, #111);
+        --ink: light-dark(#141414, #ededed);
+        --soft: light-dark(#6b6b6b, #999);
+        --line: light-dark(#e4e4e4, #2a2a2a);
+        --fill: light-dark(#f3f3f3, #1d1d1d);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+      }
+      nav {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow: auto;
+        padding: 20px 12px;
+        border-right: 1px solid var(--line);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        border-radius: 6px;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      nav button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        color: var(--soft);
+      }
+      button[aria-current='true'],
+      button[aria-pressed='true'] {
+        background: var(--fill);
+        color: var(--ink);
+      }
+      main {
+        padding: 20px 28px 40px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+        color: var(--soft);
+        flex: 1;
+        min-width: 220px;
+      }
+      .stage {
+        position: relative;
+        width: fit-content;
+        max-width: 100%;
+        border: 1px solid var(--line);
+      }
+      .stage img {
+        display: block;
+        max-width: 100%;
+        max-height: calc(100vh - 140px);
+      }
+      .stage .old {
+        position: absolute;
+        inset: 0;
+        clip-path: inset(0 calc(100% - var(--at)) 0 0);
+      }
+      .stage .old img {
+        width: 100%;
+        height: 100%;
+      }
+      .stage i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--at);
+        width: 1px;
+        background: #d33;
+      }
+      .stage input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: ew-resize;
+      }
+      .ends {
+        display: flex;
+        justify-content: space-between;
+        color: var(--soft);
+        margin-top: 8px;
+      }
+      .new .old,
+      .new i,
+      .new input {
+        display: none;
+      }
+      @media (max-width: 800px) {
+        body {
+          display: block;
+        }
+        nav {
+          position: static;
+          height: auto;
+          display: flex;
+          border: 0;
+        }
+        nav button {
+          width: auto;
+          white-space: nowrap;
+        }
+        main {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Screens"></nav>
+    <main>
+      <header>
+        <h1></h1>
+        <p></p>
+        <button data-at="100">Before</button>
+        <button data-at="50">Both</button>
+        <button data-at="0">After</button>
+        <button id="theme">Dark</button>
+      </header>
+      <div class="stage">
+        <img class="now" alt="After" />
+        <div class="old"><img alt="Before" /></div>
+        <i></i>
+        <input type="range" min="0" max="100" aria-label="How much of before" />
+      </div>
+      <div class="ends"><span></span><span></span></div>
+    </main>
+    <script id="views" type="application/json">
+      __VIEWS__
+    </script>
+    <script>
+      const views = JSON.parse(document.getElementById('views').textContent)
+      const $ = (selector) => document.querySelector(selector)
+      const stage = $('.stage')
+      let index = Math.max(
+        0,
+        views.findIndex(
+          (view) => view.name === decodeURIComponent(location.hash.slice(1)),
+        ),
+      )
+      let theme = 'light'
+      let at = 50
+      const items = views.map((view, at) => {
+        const item = document.createElement('button')
+        item.textContent = view.name
+        item.onclick = () => show(at)
+        $('nav').append(item)
+        return item
+      })
+      function slide(next) {
+        at = Number(next)
+        stage.style.setProperty('--at', `${at}%`)
+        $('input').value = at
+        for (const button of document.querySelectorAll('[data-at]'))
+          button.setAttribute(
+            'aria-pressed',
+            String(Number(button.dataset.at) === at),
+          )
+      }
+      function show(next) {
+        index = (next + views.length) % views.length
+        const view = views[index]
+        const { before, after } = view[theme]
+        $('h1').textContent = view.name
+        $('p').textContent = view.note
+        $('.now').src = after ?? before
+        if (before) $('.old img').src = before
+        const only = !before || !after
+        stage.classList.toggle('new', only)
+        const [left, right] = document.querySelectorAll('.ends span')
+        left.textContent = only ? (before ? 'Removed' : 'New') : 'Before'
+        right.textContent = only ? '' : 'After'
+        for (const button of document.querySelectorAll('[data-at]'))
+          button.hidden = only
+        $('#theme').textContent = theme === 'light' ? 'Dark' : 'Light'
+        items.forEach((item, at) =>
+          item.setAttribute('aria-current', String(at === index)),
+        )
+        history.replaceState(null, '', `#${encodeURIComponent(view.name)}`)
+      }
+      $('input').oninput = (event) => slide(event.target.value)
+      for (const button of document.querySelectorAll('[data-at]'))
+        button.onclick = () => slide(button.dataset.at)
+      $('#theme').onclick = () => {
+        theme = theme === 'light' ? 'dark' : 'light'
+        show(index)
+      }
+      addEventListener('keydown', (event) => {
+        if (event.target === $('input') && event.key.startsWith('Arrow')) return
+        if (event.key === 'ArrowDown' || event.key === 'j') show(index + 1)
+        else if (event.key === 'ArrowUp' || event.key === 'k') show(index - 1)
+        else return
+        event.preventDefault()
+      })
+      slide(50)
+      show(index)
+    </script>
+  </body>
+</html>

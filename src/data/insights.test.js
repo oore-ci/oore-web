@@ -1,13 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  busiest,
-  failingLine,
-  healthFacts,
-  overLimit,
-  slowerLine,
-  vitalsLine,
-  vitalsTrouble,
-} from './insights'
+import { busiest, failingLine, healthFigures, slowerLine } from './insights'
 
 const totals = (finished, rate) => ({ finished, success_rate: rate })
 const insights = (over) => ({
@@ -21,11 +13,11 @@ const insights = (over) => ({
 
 describe('insights in words', () => {
   test('the period beside the one before it', () => {
-    expect(healthFacts(insights({}))).toEqual([
-      { label: 'Builds', value: '124, was 98' },
-      { label: 'Passed', value: '91%, was 88%' },
-      { label: 'Typical build', value: '7m 00s, was 8m 00s' },
-      { label: 'Typical wait', value: '35s' },
+    expect(healthFigures(insights({}))).toEqual([
+      { title: 'Passed', big: '91%', small: 'was 88%' },
+      { title: 'Builds', big: '124', small: 'was 98' },
+      { title: 'Typical', big: '7m 00s', small: 'was 8m 00s' },
+      { title: 'Wait', big: '35s', small: undefined },
     ])
   })
 
@@ -37,7 +29,9 @@ describe('insights in words', () => {
       previous_duration: { samples: 0 },
       queue_wait: { samples: 0 },
     })
-    expect(healthFacts(quiet)).toEqual([{ label: 'Builds', value: '0' }])
+    expect(healthFigures(quiet)).toEqual([
+      { title: 'Builds', big: '0', small: undefined },
+    ])
   })
 
   test('apps, failing pipelines and slower steps', () => {
@@ -56,26 +50,5 @@ describe('insights in words', () => {
     expect(slowerLine({ after_seconds: 130, before_seconds: 90 })).toBe(
       '2m 10s, was 1m 30s',
     )
-  })
-
-  test('what the stores measure', () => {
-    const crash = { kind: 'crash_rate', unit: 'ratio', value: 0.0142 }
-    const app = {
-      store: 'google_play',
-      vitals: [
-        { ...crash, threshold: 0.0109 },
-        { kind: 'launch_time', unit: 'ms', value: 640 },
-        { kind: 'hang_rate', unit: 's/hr', value: null },
-      ],
-    }
-    expect(vitalsLine(app)).toBe('Crashes 1.42% · Launch 640 ms')
-    expect(overLimit(app.vitals[0])).toBe(true)
-    expect(overLimit(crash)).toBe(false)
-    expect(vitalsTrouble(app)).toBe('Crashes over the limit')
-    expect(vitalsTrouble({ vitals: [], error: 'Play refused the key' })).toBe(
-      'Play refused the key',
-    )
-    expect(vitalsTrouble({ vitals: [crash] })).toBeUndefined()
-    expect(vitalsLine({ vitals: [] })).toBeUndefined()
   })
 })

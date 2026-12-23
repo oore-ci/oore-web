@@ -7,6 +7,7 @@ import type {
   UserRole,
 } from '@oore/client/models'
 import { ago, span } from './time'
+import { byEmail, type Named } from './users'
 
 const DAY = 86_400
 
@@ -118,11 +119,14 @@ export function works(
 }
 
 /** "deploy-bot · Developer · Read, Build · asks first · 1 app". */
-export function tokenLine(token: ApiTokenSummary): string {
+export function tokenLine(
+  token: ApiTokenSummary,
+  named: Named = byEmail,
+): string {
   const role = RANKED.find((each) => each.id === token.role)?.title
   const apps = (token.project_ids ?? []).length
   return [
-    token.created_by_email,
+    named(token.created_by_email),
     role,
     (token.abilities ?? []).map(abilityTitle).join(', '),
     (token.approval_abilities ?? []).length > 0 ? 'asks first' : undefined,
@@ -132,19 +136,33 @@ export function tokenLine(token: ApiTokenSummary): string {
     .join(' · ')
 }
 
-/** "Revoked", "Expired", "Used 2h ago · expires in 12d", "Never used". */
+/** "Revoked", "Expired", "Used 2h ago", "Never used". */
 export function tokenStanding(
   token: ApiTokenSummary,
   nowSeconds: number,
 ): string {
   if (token.is_revoked) return 'Revoked'
   if (token.is_expired) return 'Expired'
-  const used = token.last_used_at
+  return token.last_used_at
     ? `Used ${ago(nowSeconds - token.last_used_at)}`
     : 'Never used'
-  return token.expires_at
-    ? `${used} · expires in ${span(token.expires_at - nowSeconds)}`
-    : used
+}
+
+/** With this many days left, whoever uses it should have a new one. */
+const SOON = 7 * DAY
+
+/** How much of its life a token has left, for one that ends. */
+export function tokenLife(
+  token: Pick<ApiTokenSummary, 'created_at' | 'expires_at'>,
+  nowSeconds: number,
+) {
+  if (!token.expires_at) return undefined
+  const left = Math.max(0, token.expires_at - nowSeconds)
+  return {
+    left: span(left),
+    share: left / Math.max(1, token.expires_at - token.created_at),
+    soon: left < SOON,
+  }
 }
 
 /** Tokens that work first, newest first within each group. */

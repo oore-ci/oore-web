@@ -22,11 +22,12 @@ import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { refusal } from '../data/refusal'
-import { session } from '../data/session'
 import { switchInstance } from '../data/session-edit'
 import { signOut } from '../data/sign-in-actions'
 import { Field, Page, Section, useOverlays } from '../kit'
+import { AccountLook } from './account-look'
 import { useOtherOores } from './other-oores'
+import { useActionRunner } from './screen-helpers'
 
 export default function Account() {
   const me = useQuery(() => scoped(getMeOptions({ client: client() })))
@@ -46,12 +47,19 @@ function AccountPage(props: {
 }) {
   const overlays = useOverlays()
   const actions = useAccountActions()
+  const runner = useActionRunner()
   const [leaving, setLeaving] = createSignal(false)
   const oores = useOtherOores(switchInstance)
   const [optimistic, setOptimistic] = createOptimistic(
     () => props.reaches?.preferences,
   )
   const preferences = () => optimistic() ?? props.reaches?.preferences
+
+  const sendDigest = () =>
+    runner.run(() => actions.sendDigest.mutate(), {
+      done: `Sent to ${props.reaches?.email_address ?? 'you'}`,
+      failed: 'Could not send the summary',
+    })
 
   const leave = () => {
     setLeaving(true)
@@ -89,9 +97,6 @@ function AccountPage(props: {
     <Page
       title={personName(props.user)}
       meta={accountLine(props.user)}
-      facts={[
-        { label: 'Oore', value: new URL(session().instance.baseUrl).host },
-      ]}
       menu={[oores.item]}
       action={{
         verb: 'Sign out',
@@ -135,7 +140,15 @@ function AccountPage(props: {
               />
             </Section>
             <Show when={reaches().email_available}>
-              <Section title="By email" aside={reaches().email_address}>
+              <Section
+                title="By email"
+                aside={reaches().email_address}
+                action={{
+                  verb: 'Send summary now',
+                  pending: actions.sendDigest.isPending,
+                  onAct: () => void sendDigest(),
+                }}
+              >
                 <Field
                   kind="toggle"
                   label="Each of these"
@@ -156,6 +169,7 @@ function AccountPage(props: {
           </>
         )}
       </Show>
+      <AccountLook />
       <oores.Rows />
       <oores.Sheet />
     </Page>

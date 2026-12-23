@@ -1,0 +1,69 @@
+import { describe, expect, test } from 'bun:test'
+import { keyOf, newStep, sharesOf, stepEdit, stepError, stepLine } from './path'
+
+const beta = {
+  id: 'env',
+  name: 'Beta',
+  store: 'google_play',
+  track: 'open',
+  approval_required: true,
+  rollout_policy: {
+    steps: [0.5, 1],
+    interval_hours: 12,
+    crash_rate_threshold: 0.02,
+  },
+}
+
+describe('a step of the path', () => {
+  test('says its track, who lets releases through and how it opens', () => {
+    expect(stepLine(beta)).toBe(
+      'Open testing · needs approval · 50%, 100% every 12h · stops at 2% crashes',
+    )
+    expect(
+      stepLine({ ...beta, track: 'internal', approval_required: false }),
+    ).toBe('Internal testing · stops at 2% crashes')
+  })
+
+  test('is written down as people type it', () => {
+    expect(stepEdit(beta)).toMatchObject({
+      track: 'open',
+      shares: '50, 100',
+      crashes: 2,
+      group: '',
+    })
+    expect(stepEdit({ ...beta, track: 'friends' })).toMatchObject({
+      track: 'closed',
+      group: 'friends',
+    })
+    expect(
+      stepEdit({ ...beta, store: 'app_store', track: 'Internal' }),
+    ).toMatchObject({ track: 'testflight', group: 'Internal' })
+  })
+
+  test('says what is missing, at the field it is missing from', () => {
+    expect(stepError(newStep())?.[0]).toBe('name')
+    const named = { ...newStep(), name: 'Live' }
+    expect(stepError(named)).toBeUndefined()
+    expect(
+      stepError({ ...named, track: 'production', shares: '50, 20' })?.[0],
+    ).toBe('shares')
+    expect(
+      stepError({ ...named, store: 'app_store', track: 'testflight' })?.[0],
+    ).toBe('group')
+  })
+})
+
+test('shares climb to everyone', () => {
+  expect(sharesOf('5, 20, 100')).toEqual([0.05, 0.2, 1])
+  expect(sharesOf('10% 50%')).toEqual([0.1, 0.5, 1])
+  expect(sharesOf('')).toBeUndefined()
+  expect(sharesOf('0, 100')).toBeUndefined()
+  expect(sharesOf('50, 150')).toBeUndefined()
+})
+
+test('a name becomes a key nothing else has', () => {
+  expect(keyOf('Beta testers', [])).toBe('beta-testers')
+  expect(keyOf('Beta', ['beta', 'beta-2'])).toBe('beta-3')
+  expect(keyOf('2nd', [])).toBe('nd')
+  expect(keyOf('***', [])).toBe('step')
+})

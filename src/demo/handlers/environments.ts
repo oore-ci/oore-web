@@ -2,7 +2,8 @@ import { HttpResponse } from 'msw'
 import * as z from 'zod'
 import type { CreatePromotionRequest } from '@oore/client/models'
 import { approversSummary, playTrackStagesRollouts } from '../rules'
-import { ago } from '../seed'
+import { ago, PIPELINE_IDS } from '../seed'
+import { demoReadiness } from '../data/readiness'
 import type { DemoEnvironment, DemoPromotion } from '../data/environments'
 import type { DemoRelease } from '../data/releases'
 import type { DemoPersona } from '../personas'
@@ -15,7 +16,9 @@ import {
   demoNotFound,
   json,
   parseBody,
+  projectOnly,
   projectRead,
+  uid,
 } from './helpers'
 import { withReleaseContext } from './releases'
 
@@ -26,6 +29,28 @@ const promoteSchema = z.toZod<CreatePromotionRequest>()(
     reason: z.string().nullish(),
   }),
 )
+const policySchema = z.object({
+  steps: z.array(z.number()).optional(),
+  interval_hours: z.number().optional(),
+  crash_rate_threshold: z.number().nullish(),
+})
+const environmentSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  store: z.enum(['google_play', 'app_store']),
+  track: z.string(),
+  approval_required: z.boolean().optional(),
+  submit_for_review: z.boolean().optional(),
+  rollout_policy: policySchema.nullish(),
+})
+const environmentEditSchema = z.object({
+  name: z.string().nullish(),
+  track: z.string().nullish(),
+  position: z.number().nullish(),
+  approval_required: z.boolean().nullish(),
+  submit_for_review: z.boolean().nullish(),
+  rollout_policy: policySchema.nullish(),
+})
 const decisionSchema = z.object({ reason: z.string().nullish() })
 
 const findEnv = (id: string | null | undefined) =>
@@ -143,6 +168,81 @@ export const environmentHandlers = [
         .slice(0, 25)
         .map((p) => withPromotionContext(p, persona))
       return json({ environments, promotions })
+    }),
+  ),
+
+  demoApi.createProjectEnvironment(
+    projectOnly('pipelines:write', 250, async ({ request }, pid) => {
+      const body = await parseBody(request, environmentSchema)
+      const now = ago(0)
+      const made: DemoEnvironment = {
+        id: uid('env-demo'),
+        project_id: pid,
+        key: body.key,
+        name: body.name,
+        store: body.store,
+        track: body.track,
+        position: demoState.environments.filter((e) => e.project_id === pid)
+          .length,
+        approval_required: body.approval_required ?? false,
+        approvers: { users: [] },
+        rollout_policy: body.rollout_policy ?? { steps: [1] },
+        promotable: true,
+        submit_for_review: body.submit_for_review ?? false,
+        created_at: now,
+        updated_at: now,
+      }
+      demoState.environments.push(made)
+      return json(made)
+    }),
+  ),
+
+  demoApi.updateProjectEnvironment(
+    projectOnly('pipelines:write', 250, async ({ params, request }, pid) => {
+      const body = await parseBody(request, environmentEditSchema)
+      const own = demoState.environments
+        .filter((e) => e.project_id === pid)
+        .toSorted((a, b) => a.position - b.position)
+      const env = own.find((e) => e.id === String(params.environment_id))
+      if (!env) return demoNotFound('Environment')
+      if (body.position != null) {
+        const rest = own.filter((e) => e.id !== env.id)
+        rest.splice(body.position, 0, env)
+        for (const [position, each] of rest.entries()) each.position = position
+      }
+      env.name = body.name ?? env.name
+      env.track = body.track ?? env.track
+      env.approval_required = body.approval_required ?? env.approval_required
+      env.submit_for_review = body.submit_for_review ?? env.submit_for_review
+      env.rollout_policy = body.rollout_policy ?? env.rollout_policy
+      env.updated_at = ago(0)
+      return json(env)
+    }),
+  ),
+
+  demoApi.deleteProjectEnvironment(
+    projectOnly('pipelines:write', 250, ({ params }) => {
+      const id = String(params.environment_id)
+      demoState.environments = demoState.environments.filter((e) => e.id !== id)
+      demoState.promotions = demoState.promotions.filter(
+        (p) => p.environment_id !== id,
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ),
+
+  demoApi.getPromotionReadiness(
+    projectRead(700, ({ params }) => {
+      const env = demoState.environments.find(
+        (e) => e.id === String(params.environment_id),
+      )
+      if (!env) return demoNotFound('Environment')
+      return json({
+        checked_at: ago(0),
+        pipeline_id: PIPELINE_IDS.shopAndroid,
+        preflight: 'auto',
+        items: demoReadiness(env.store),
+      })
     }),
   ),
 

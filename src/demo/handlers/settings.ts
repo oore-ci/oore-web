@@ -261,6 +261,24 @@ export const settingsHandlers = [
     })
   }),
 
+  demoApi.testOidcConnection(
+    instanceOnly('instance_settings:write', 700, async ({ request }) => {
+      const { issuer_url } = await parseBody(
+        request,
+        z.object({ issuer_url: z.string() }),
+      )
+      const base = issuer_url.replace(/\/$/, '')
+      return json({
+        success: true,
+        discovered_issuer: issuer_url,
+        authorization_endpoint: `${base}/o/oauth2/v2/auth`,
+        token_endpoint: `${base}/token`,
+        jwks_uri: `${base}/jwks`,
+        scopes_supported: ['openid', 'email', 'profile'],
+      })
+    }),
+  ),
+
   demoApi.configureExternalAccessOidc(
     instanceOnly('instance_settings:write', 250, async ({ request }) => {
       const body = await parseBody(request, oidcSchema)

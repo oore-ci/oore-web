@@ -31,7 +31,7 @@ export const demoFrozenResponse = (freeze: ReleaseFreeze) =>
     409,
   )
 
-const FAILURE_HINTS = new Map<string, BuildFailureHint>([
+export const FAILURE_HINTS = new Map<string, BuildFailureHint>([
   [
     BUILD_IDS.failed2,
     {
@@ -87,11 +87,6 @@ export const releaseFreezeHandlers = [
       if (f.id === params.freeze_id) demoState.releaseFreezes.delete(scope)
     }
     return new HttpResponse(null, { status: 204 })
-  }),
-
-  demoApi.getBuildFailureHint(async ({ params }) => {
-    await demoDelay(150)
-    return json({ hint: FAILURE_HINTS.get(String(params.build_id)) ?? null })
   }),
 
   demoApi.getBuildTrends(async ({ request }) => {

@@ -22,7 +22,7 @@ import {
   updateProjectMember,
 } from '@oore/client/operations'
 import { client } from './client'
-import { mutateAction, mutateActionAsked } from './refresh'
+import { mutateAction, mutateActionAsked, mutateActionSettled } from './refresh'
 
 export const APP_ROLES: Array<{ id: ProjectRole; title: string }> = [
   { id: 'maintainer', title: 'Maintainer' },
@@ -64,9 +64,13 @@ export function useAppActions(projectId: () => string) {
       'Projects',
       'Builds',
     ),
-    addMember: mutateAction(
-      (body: { user_id: string; role: ProjectRole }) =>
-        addProjectMember({ client: client(), path: path(), body }),
+    /** One after the other, so a refusal says who it was about. */
+    addMembers: mutateActionSettled(
+      async (people: Array<{ user_id: string; role: ProjectRole }>) => {
+        for (const body of people) {
+          await addProjectMember({ client: client(), path: path(), body })
+        }
+      },
       'Project Members',
     ),
     changeMember: mutateAction(

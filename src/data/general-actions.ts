@@ -1,8 +1,14 @@
 // Saving general settings. Each kind of answer has its own endpoint, and
 // only what changed is sent.
-import type { InstancePreferences, RuntimeMode } from '@oore/client/models'
+import type {
+  AiSettingsTestResponse,
+  InstancePreferences,
+  RuntimeMode,
+} from '@oore/client/models'
 import {
   configureExternalAccessOidc,
+  testAiSettings,
+  testOidcConnection,
   updateAiSettings,
   updateExternalAccessNetworkSettings,
   updateExternalAccessTrustedProxySettings,
@@ -99,5 +105,13 @@ export function useGeneralActions() {
     'Instance Settings',
     'Runners',
   )
-  return { network, reach, save, signIn }
+  /** Asks the sign-in provider whether it is there and what it is called. */
+  const testSignIn = mutateAction((issuer: string) =>
+    testOidcConnection({ client: client(), body: { issuer_url: issuer } }),
+  )
+  /** Asks the AI one small thing, with the settings as they are saved. */
+  const testAi = mutateAction<void, AiSettingsTestResponse>(() =>
+    testAiSettings({ client: client() }),
+  )
+  return { network, reach, save, signIn, testAi, testSignIn }
 }

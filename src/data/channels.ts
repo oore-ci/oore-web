@@ -176,7 +176,11 @@ export function channelError(edit: ChannelEdit): string | undefined {
     return undefined
   }
   // A stored URL stays unless a new one is typed.
-  return edit.url.trim() === '' && !edit.id ? 'Add the URL' : undefined
+  const url = edit.url.trim()
+  if (url === '') return edit.id ? undefined : 'Add the URL'
+  return URL.canParse(url) && /^https?:/i.test(url)
+    ? undefined
+    : 'The URL must start with https://'
 }
 
 function chosen(edit: ChannelEdit): Array<string> {

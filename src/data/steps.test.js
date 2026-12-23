@@ -3,6 +3,8 @@ import { test } from 'bun:test'
 
 import {
   failureLine,
+  leadCause,
+  leadStep,
   logLines,
   logText,
   readLog,
@@ -157,5 +159,45 @@ test('combined SGR, non-error colour, and CSI control sequences strip cleanly', 
       'Compiler exited with code 1',
       'error: build failed',
     ].join('\n'),
+  )
+})
+
+test('a build leads with the log that says why, even of a silent step', () => {
+  const output = lines(
+    marker('start', 'build-1'),
+    'lib/a.dart:4:2: Error: No such method',
+    'FAILURE: Build failed with an exception.',
+    marker('end', 'build-1', { status: 'failed' }),
+    marker('start', 'publish-play'),
+    marker('end', 'publish-play', { status: 'failed' }),
+  )
+  const { steps } = readLog(output, [])
+  assert.equal(leadStep(steps)?.name, 'build-1')
+  assert.equal(
+    leadCause(steps.slice(0, 1), undefined),
+    'lib/a.dart:4:2: Error: No such method',
+  )
+  assert.equal(
+    leadCause(steps, undefined),
+    'Upload to Google Play stopped and wrote nothing',
+  )
+  assert.equal(leadCause(steps, 'The key expired'), 'The key expired')
+  assert.equal(leadStep([]), undefined)
+})
+
+test('steps that have not begun follow, for as long as they usually take', () => {
+  const { steps } = readLog(lines(marker('start', 'build-1')), [])
+  const drawn = timeline(steps, 1000, 1010, [
+    { name: 'checkout', duration: 4000 },
+    { name: 'build-1', duration: 60_000 },
+    { name: 'artifacts', duration: 5000 },
+  ])
+  assert.deepEqual(
+    drawn.map((step) => [step.id, step.state, step.start, step.duration]),
+    [
+      ['build-1', 'run', 0, 10_000],
+      ['checkout', 'wait', 60_000, 4000],
+      ['artifacts', 'wait', 64_000, 5000],
+    ],
   )
 })

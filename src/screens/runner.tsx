@@ -15,10 +15,11 @@ import {
   isCommand,
   labelsFrom,
   labelsText,
-  load,
+  loads,
   machine,
   runnerState,
   runnerStatus,
+  runnerTrouble,
   runnerVersion,
   toolLine,
   toolTroubles,
@@ -28,6 +29,7 @@ import { nowSeconds } from '../data/time'
 import {
   Copy,
   Field,
+  Meter,
   Mono,
   Page,
   Row,
@@ -35,7 +37,6 @@ import {
   Sheet,
   useOverlays,
   type Act,
-  type Fact,
   type MenuItem,
 } from '../kit'
 import { DetailRoute } from './detail-route'
@@ -49,7 +50,7 @@ function RunnerPage(props: { runner: Runner }) {
   const actions = useRunnerActions(() => runner().id)
   const sheet = useSheetDraft<RunnerEdit>(actions.update)
 
-  const facts = (): Array<Fact> => {
+  const kept = () => {
     const caches = cacheSize(runner())
     const version = runnerVersion(runner())
     return [
@@ -75,6 +76,7 @@ function RunnerPage(props: { runner: Runner }) {
   const save = async () => {
     const now = sheet.draft()
     if (!now) return
+    if (now.name.trim() === '') return sheet.refuse('name', 'Name the runner')
     await sheet.submit(
       () =>
         actions.update.mutate({
@@ -130,9 +132,8 @@ function RunnerPage(props: { runner: Runner }) {
       state={{
         is: runnerState(runner()),
         text: runnerStatus(runner(), nowSeconds()),
-        meta: load(runner()),
+        meta: runnerTrouble(runner()),
       }}
-      facts={facts()}
       menu={menu()}
     >
       <Show when={troubles().length > 0}>
@@ -165,12 +166,35 @@ function RunnerPage(props: { runner: Runner }) {
           </For>
         </Section>
       </Show>
+      <Show when={loads(runner()).length > 0}>
+        <Section title="Now">
+          <For each={loads(runner())} keyed={(load) => load.label}>
+            {(load) => (
+              <Row
+                title={load().label}
+                drawing={
+                  <Meter
+                    label="In use"
+                    share={load().share}
+                    text={load().text}
+                    end={load().end}
+                    bad={load().bad}
+                  />
+                }
+              />
+            )}
+          </For>
+        </Section>
+      </Show>
       <Section title="Setup" action={editing()}>
         <Show when={(runner().labels ?? []).length > 0}>
           <Row title="Labels">
             <Mono>{(runner().labels ?? []).join(' ')}</Mono>
           </Row>
         </Show>
+        <For each={kept()} keyed={(fact) => fact.label}>
+          {(fact) => <Row title={fact().label}>{fact().value}</Row>}
+        </For>
         <Row title="Builds at once">{runner().max_concurrent_builds ?? 1}</Row>
       </Section>
       <Sheet
@@ -186,6 +210,7 @@ function RunnerPage(props: { runner: Runner }) {
           kind="text"
           label="Name"
           value={sheet.draft()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Field

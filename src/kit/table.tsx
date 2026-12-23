@@ -4,6 +4,7 @@ import type { JSX } from '@solidjs/web'
 import { createMemo, For, Loading, Show } from 'solid-js'
 import { LazyMenu } from './lazy-menu'
 import type { MenuItem } from './menu'
+import { Cover, type App } from './cover'
 import { State, type StateName } from './state'
 
 export interface Column<Item> {
@@ -17,12 +18,23 @@ export interface Column<Item> {
   keep?: boolean
 }
 
+function Named(props: { app: App | undefined; children: JSX.Element }) {
+  return (
+    <>
+      <Show when={props.app}>{(app) => <Cover app={app()} />}</Show>
+      <span>{props.children}</span>
+    </>
+  )
+}
+
 export function Table<Item>(props: {
   label: string
   columns: [Column<Item>, ...Array<Column<Item>>]
   items: Array<Item>
   id: (item: Item) => string
   state?: (item: Item) => StateName
+  /** The app each row is about; its cover stands before the name. */
+  app?: (item: Item) => App
   href?: (item: Item) => string | undefined
   menu?: (item: Item) => Array<MenuItem>
 }) {
@@ -32,7 +44,11 @@ export function Table<Item>(props: {
       .map((column) =>
         column.fit ? 'auto' : `minmax(0, ${column.grow ?? 1}fr)`,
       )
-    return [props.state ? '16px' : '', ...columns, props.menu ? '40px' : '']
+    return [
+      props.state ? 'calc(20px + var(--pad))' : '',
+      ...columns,
+      props.menu ? '40px' : '',
+    ]
       .filter(Boolean)
       .join(' ')
   }
@@ -88,12 +104,18 @@ export function Table<Item>(props: {
                       <Show
                         when={props.href?.(item())}
                         fallback={
-                          <span class="t">{column().cell(item())}</span>
+                          <span class="t">
+                            <Named app={props.app?.(item())}>
+                              {column().cell(item())}
+                            </Named>
+                          </span>
                         }
                       >
                         {(href) => (
                           <a class="t" href={href()}>
-                            {column().cell(item())}
+                            <Named app={props.app?.(item())}>
+                              {column().cell(item())}
+                            </Named>
                           </a>
                         )}
                       </Show>

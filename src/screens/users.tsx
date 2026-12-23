@@ -1,104 +1,94 @@
 // Who is on this instance: people, then the service accounts tools use.
 import type { User, UserRole } from '@oore/client/models'
-import { listUsersOptions } from '@oore/client/solid-query'
+import { listProjectsOptions, listUsersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { scoped } from '../data/cache'
+import { answer } from '../data/answer'
+import { appChoices } from '../data/apps'
+import { scoped, when } from '../data/cache'
 import { client } from '../data/client'
+import { links } from '../data/links'
+import {
+  needsApps,
+  reach,
+  useMembershipActions,
+  useMemberships,
+} from '../data/memberships'
 import { useUserActions } from '../data/user-actions'
 import {
+  emailsIn,
   GIVEN_ROLES,
   givenRole,
-  isService,
-  otherRoles,
+  notEmail,
   split,
-  standing,
+  userRole,
   userEmail,
   userName,
-  userState,
+  userStanding,
 } from '../data/users'
-import {
-  Field,
-  Menu,
-  Page,
-  Row,
-  Section,
-  Sheet,
-  useOverlays,
-  type MenuItem,
-} from '../kit'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { Field, Menu, Page, Row, Section, Sheet, useOverlays } from '../kit'
+import { useSheetDraft } from './screen-helpers'
+import { useUserMenu } from './user-acts'
 
 const MOST = 200
+const MOST_APPS = 100
 
 interface Adding {
   /** A person is invited by email; a service account is named. */
   what: 'person' | 'service'
   name: string
   role: UserRole
+  /** The apps they are let into at once. */
+  apps: Array<string>
 }
 
 export default function Users() {
   const overlays = useOverlays()
-  const runner = useActionRunner()
   const actions = useUserActions()
   const listed = useQuery(() =>
     scoped(listUsersOptions({ client: client(), query: { limit: MOST } })),
   )
   const sorted = createMemo(() => split(listed.data?.users ?? []))
-  const sheet = useSheetDraft<Adding>(actions.invite, actions.addService)
+  const granting = useMembershipActions()
+  const sheet = useSheetDraft<Adding>(
+    actions.invite,
+    actions.addService,
+    granting.grant,
+  )
   const adding = sheet.draft
 
-  const move = (user: User, role: UserRole, title: string) =>
-    runner.run(() => actions.setRole.mutate({ id: user.id, role }), {
-      done: `${userName(user)} is now ${title}`,
-      failed: 'Could not change the role',
-    })
-  const disable = (user: User) =>
-    runner.confirmAndRun(
-      {
-        title: `Disable ${userName(user)}?`,
-        consequence: isService(user)
-          ? 'Its tokens stop working until it is enabled again.'
-          : 'They are signed out and cannot sign in until enabled again.',
-        verb: 'Disable',
-      },
-      () => actions.disable.mutate(user.id),
-      {
-        done: `${userName(user)} is disabled`,
-        failed: 'Could not disable the account',
-      },
-    )
-  const enable = (user: User) =>
-    runner.run(() => actions.enable.mutate(user.id), {
-      done: `${userName(user)} is enabled`,
-      failed: 'Could not enable the account',
-    })
-  const menu = (user: User): Array<MenuItem> => {
-    if (user.role === 'owner') return []
-    if (user.status === 'disabled') {
-      return [{ title: 'Enable', onAct: () => void enable(user) }]
-    }
-    return [
-      ...otherRoles(user).map((role) => ({
-        title: `Make ${role.title}`,
-        onAct: () => void move(user, role.id, role.title),
-      })),
-      { title: 'Disable', onAct: () => void disable(user) },
+  const menu = useUserMenu(actions)
+  const memberships = useMemberships(() => true)
+  const everyApp = useQuery(() =>
+    when(
+      scoped(
+        listProjectsOptions({ client: client(), query: { limit: MOST_APPS } }),
+      ),
+      sheet.isOpen(),
+    ),
+  )
+  /** "Developer, 3 apps". Owners and admins are in all of them. */
+  const place = (user: User) =>
+    [
+      userStanding(user),
+      userRole(user),
+      needsApps(user.role)
+        ? reach(user, memberships.isSuccess ? answer(memberships) : undefined)
+        : undefined,
     ]
-  }
+      .filter(Boolean)
+      .join(', ')
   const account = (user: () => User) => {
     const items = createMemo(() => menu(user()))
     return (
       <Row
-        state={userState(user())}
+        face={userName(user())}
         title={userName(user())}
         meta={userEmail(user())}
+        href={links.user(user().id)}
+        end={{ text: place(user()) }}
       >
-        {standing(user())}
-        <Show when={items().length > 0}>
-          <Menu label={`Actions for ${userName(user())}`} items={items()} />
-        </Show>
+        <Menu label={`Actions for ${userName(user())}`} items={items()} />
       </Row>
     )
   }
@@ -106,22 +96,44 @@ export default function Users() {
   const add = async () => {
     const now = adding()
     if (!now) return
-    const name = now.name.trim()
+    const names = now.what === 'person' ? emailsIn(now.name) : [now.name.trim()]
+    const wrong = now.what === 'person' ? notEmail(names) : undefined
+    if (wrong || !names[0]) {
+      sheet.refuse('name', wrong ? `${wrong} is not an email` : 'Type a name')
+      return
+    }
+    const send = (name: string) =>
+      now.what === 'person'
+        ? actions.invite.mutate({ email: name, role: now.role })
+        : actions.addService.mutate({ name, role: now.role })
     await sheet.submit(
-      () =>
-        now.what === 'person'
-          ? actions.invite.mutate({ email: name, role: now.role })
-          : actions.addService.mutate({ name, role: now.role }),
+      async () => {
+        const made = []
+        for (const name of names) made.push((await send(name)).user.id)
+        if (now.apps.length > 0 && needsApps(now.role)) {
+          await granting.grant.mutate({
+            userIds: made,
+            appIds: now.apps,
+            role: now.role === 'developer' ? 'developer' : 'viewer',
+          })
+        }
+      },
       () =>
         overlays.notify(
-          now.what === 'person' ? `Invited ${name}` : `Added ${name}`,
+          `${now.what === 'person' ? 'Invited' : 'Added'} ${
+            names.length === 1 ? names[0] : `${names.length} people`
+          }`,
         ),
     )
   }
   const sending = () =>
-    adding()?.what === 'service' ? actions.addService : actions.invite
+    granting.grant.isError || granting.grant.isPending
+      ? granting.grant
+      : adding()?.what === 'service'
+        ? actions.addService
+        : actions.invite
   const open = (what: Adding['what']) =>
-    sheet.open({ what, name: '', role: 'developer' })
+    sheet.open({ what, name: '', role: 'developer', apps: [] })
 
   return (
     <Page
@@ -155,8 +167,9 @@ export default function Users() {
       >
         <Field
           kind="text"
-          label={adding()?.what === 'service' ? 'Name' : 'Email'}
+          label={adding()?.what === 'service' ? 'Name' : 'Emails'}
           value={adding()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Field
@@ -169,6 +182,17 @@ export default function Users() {
             if (role) sheet.patch({ role })
           }}
         />
+        <Show when={needsApps(adding()?.role ?? 'developer')}>
+          <Field
+            kind="checks"
+            label="Apps"
+            value={adding()?.apps ?? []}
+            options={appChoices(
+              answer(everyApp, sheet.isOpen())?.projects ?? [],
+            )}
+            onChange={sheet.field('apps')}
+          />
+        </Show>
       </Sheet>
     </Page>
   )

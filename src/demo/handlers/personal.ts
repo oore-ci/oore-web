@@ -3,6 +3,8 @@ import type {
   InboxItem,
   NotificationPreferences,
   ReleaseState,
+  WebPushSubscriptionRequest,
+  WebPushUnsubscribeRequest,
 } from '@oore/client/models'
 import { demoApi } from './api'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
@@ -107,7 +109,51 @@ function inboxFor(request: Request): Array<InboxItem> {
   return items.sort((a, b) => b.at - a.at).slice(0, 50)
 }
 
+/** A key browsers accept; nothing is ever sent with it. */
+const PUSH_KEY =
+  'BDIOBoxBQ3OESv3Pu6NWa5SVN5MU-WMkSGNahFOmVFvJ4FnQd-0ioSX9V1XCAo_rwKw70bedG4bjRm86aely-Jk'
+const pushEndpoints = new Map<string, Set<string>>()
+const endpointsOf = (request: Request) => {
+  const { userId } = getDemoPersonaFromRequest(request)
+  const found = pushEndpoints.get(userId) ?? new Set<string>()
+  pushEndpoints.set(userId, found)
+  return found
+}
+
 export const personalHandlers = [
+  demoApi.getWebPushConfig(async ({ request }) => {
+    await demoDelay(80)
+    const endpoint = new URL(request.url).searchParams.get('endpoint')
+    return json({
+      public_key: PUSH_KEY,
+      subscribed: endpoint !== null && endpointsOf(request).has(endpoint),
+    })
+  }),
+
+  demoApi.subscribeWebPush(async ({ request }) => {
+    await demoDelay(120)
+    const { endpoint }: WebPushSubscriptionRequest = await request.json()
+    endpointsOf(request).add(endpoint)
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  demoApi.unsubscribeWebPush(async ({ request }) => {
+    await demoDelay(120)
+    const { endpoint }: WebPushUnsubscribeRequest = await request.json()
+    endpointsOf(request).delete(endpoint)
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  demoApi.sendTestWebPush(async () => {
+    await demoDelay(120)
+    return new HttpResponse(null, { status: 202 })
+  }),
+
+  demoApi.sendWeeklyDigest(async () => {
+    await demoDelay(600)
+    return new HttpResponse(null, { status: 202 })
+  }),
+
   demoApi.getNotificationPreferences(async ({ request }) => {
     await demoDelay(100)
     const p = getDemoPersonaFromRequest(request)

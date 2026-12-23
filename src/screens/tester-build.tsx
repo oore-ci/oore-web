@@ -12,7 +12,8 @@ import { isGoing, verdict } from '../data/builds'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
 import { fileSize } from '../data/files'
-import { installDevice } from '../data/installs'
+import { thisAppleDevice, thisDevice } from '../data/installs'
+import { links } from '../data/links'
 import {
   appRows,
   EMBEDDED_BROWSER,
@@ -22,16 +23,33 @@ import {
 } from '../data/tester-build'
 import { nowSeconds, thisSecond } from '../data/time'
 import {
+  keepRegistration,
+  keptRegistration,
   useRegistration,
   useReleaseNotes,
   useStartRegistration,
 } from '../data/use-tester-build'
-import { Button, Empty, Mono, Page, Qr, Row, Section, type Fact } from '../kit'
+import {
+  Button,
+  Empty,
+  Mono,
+  Page,
+  Prose,
+  Qr,
+  Row,
+  Section,
+  type Fact,
+} from '../kit'
+import { TesterNotes, useNoteSheet } from './build-notes'
 import { useActionRunner, useArtifactOpen } from './screen-helpers'
 
 /** Follows a registration that was started, and says where it stands. */
-function Registering(props: { started: DeviceRegistration }) {
-  const followed = useRegistration(() => props.started.id)
+function Registering(props: {
+  id: string
+  /** What the daemon said when it was started just now. */
+  started: DeviceRegistration | undefined
+}) {
+  const followed = useRegistration(() => props.id)
   const now = () =>
     registering(
       (followed.isSuccess ? followed.data : undefined) ?? props.started,
@@ -39,7 +57,7 @@ function Registering(props: { started: DeviceRegistration }) {
   return (
     <Row
       state={now().waiting ? 'run' : 'none'}
-      title="This iPhone"
+      title={thisAppleDevice()}
       meta={now().line}
     >
       <Show when={now().profile}>
@@ -49,28 +67,35 @@ function Registering(props: { started: DeviceRegistration }) {
   )
 }
 
-function ThisIphone(props: { pipelineId: string }) {
+function ThisDevice(props: { pipelineId: string }) {
   const runner = useActionRunner()
   const start = useStartRegistration(() => props.pipelineId)
   const [started, setStarted] = createSignal<DeviceRegistration>()
+  // Installing the profile leaves the page, so it remembers what it follows.
+  const [following, setFollowing] = createSignal(() =>
+    keptRegistration(props.pipelineId),
+  )
   const register = async () => {
     const made = await runner.run(() => start.mutate(), {
-      failed: 'Could not register this iPhone',
+      failed: 'Could not register this device',
     })
-    if (made) setStarted(made)
+    if (!made) return
+    keepRegistration(props.pipelineId, made.id)
+    setStarted(made)
+    setFollowing(made.id)
   }
   return (
     <Show
-      when={started()}
+      when={following()}
       fallback={
-        <Row title="This iPhone" meta={registering(undefined).line}>
+        <Row title={thisAppleDevice()} meta={registering(undefined).line}>
           <Button pending={start.isPending} onClick={() => void register()}>
             Register
           </Button>
         </Row>
       }
     >
-      {(registration) => <Registering started={registration()} />}
+      {(id) => <Registering id={id()} started={started()} />}
     </Show>
   )
 }
@@ -78,7 +103,7 @@ function ThisIphone(props: { pipelineId: string }) {
 export function TesterBuild(props: { detail: BuildDetailResponse }) {
   const { openingId, open } = useArtifactOpen()
   const build = () => props.detail.build
-  const device = installDevice(navigator.userAgent)
+  const device = thisDevice()
   const going = createMemo(() => isGoing(build()))
   const listed = useQuery(() =>
     optional(
@@ -88,7 +113,8 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
       }),
     ),
   )
-  const notes = useReleaseNotes(
+  const notes = useNoteSheet(build)
+  const written = useReleaseNotes(
     () => build().project_id,
     () => build().version_name,
   )
@@ -114,18 +140,22 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
     ].flatMap((fact) =>
       fact.value ? [{ label: fact.label, value: fact.value }] : [],
     )
-  const said = () => answer(notes)?.text.trim() || build().changelog?.trim()
+  const said = () =>
+    answer(written, !!build().version_name)?.text.trim() ||
+    build().changelog?.trim()
 
   return (
-    <Page title={releaseTitle(build())} state={state()} facts={facts()}>
+    <Page
+      title={releaseTitle(build())}
+      crumbs={[{ title: 'Builds', href: links.builds() }]}
+      state={state()}
+      facts={facts()}
+      action={{ ...notes.act(), plain: true }}
+    >
       <Show when={said()}>
         {(text) => (
           <Section title="What is new">
-            <Row
-              wrap
-              title={build().version_name ?? `#${build().build_number}`}
-              meta={text()}
-            />
+            <Row title={<Prose text={text()} />} />
           </Section>
         )}
       </Show>
@@ -163,7 +193,7 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
             )}
           </For>
           <Show when={mayRegister(rows(), device)}>
-            <ThisIphone pipelineId={build().pipeline_id} />
+            <ThisDevice pipelineId={build().pipeline_id} />
           </Show>
           <Show when={device === 'other'}>
             <Row title="Open on your phone">
@@ -172,6 +202,8 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
           </Show>
         </Section>
       </Show>
+      <TesterNotes buildId={build().id} />
+      <notes.Sheet />
     </Page>
   )
 }

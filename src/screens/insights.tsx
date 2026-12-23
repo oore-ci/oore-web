@@ -4,7 +4,6 @@ import type {
   BuildInsightsResponse,
   BuildTrendsResponse,
   ProjectBuildInsights,
-  StoreAppVitals,
   StoreVitalsResponse,
 } from '@oore/client/models'
 import {
@@ -21,31 +20,44 @@ import { client } from '../data/client'
 import {
   busiest,
   failingLine,
-  healthFacts,
+  failedLine,
+  healthFigures,
   passed,
   PERIODS,
   periodTitle,
   slowerLine,
-  storeName,
   typical,
-  vitalsLine,
-  vitalsTrouble,
   type Period,
 } from '../data/insights'
+import {
+  issuesOf,
+  overLine,
+  readings,
+  storeFigures,
+  storeName,
+  vitalsLine,
+  vitalsTrouble,
+} from '../data/health'
 import { links } from '../data/links'
-import { since } from '../data/time'
+import { periodMarks } from '../data/strips'
+import { nowSeconds, since } from '../data/time'
 import {
   Bad,
   Empty,
+  Meter,
   Page,
   Row,
   Section,
+  Strip,
   Table,
   Tabs,
   type Column,
-  type MenuItem,
+  type Picked,
 } from '../kit'
+import { Issues, useStoreCheck } from './app-health'
 import { useTabParam } from './screen-helpers'
+
+const UTC_OFFSET = -new Date().getTimezoneOffset()
 
 const apps: [
   Column<ProjectBuildInsights>,
@@ -76,12 +88,23 @@ function Builds(props: { insights: BuildInsightsResponse }) {
             {(pipeline) => (
               <Row
                 state="bad"
-                title={`${pipeline().project_name} · ${pipeline().pipeline_name}`}
-                meta={failingLine(pipeline())}
+                app={{
+                  id: pipeline().project_id,
+                  name: pipeline().project_name,
+                }}
+                title={pipeline().pipeline_name}
+                meta={`${pipeline().project_name} · ${failingLine(pipeline())}`}
                 href={links.build(pipeline().last_failed_build_id)}
-              >
-                {since(pipeline().last_failed_at)}
-              </Row>
+                drawing={
+                  <Meter
+                    bad
+                    label="Failed"
+                    share={pipeline().failures / pipeline().finished}
+                    text={`${pipeline().failures} of ${pipeline().finished}`}
+                  />
+                }
+                when={since(pipeline().last_failed_at)}
+              />
             )}
           </For>
         </Section>
@@ -93,6 +116,7 @@ function Builds(props: { insights: BuildInsightsResponse }) {
           items={busiest(props.insights.projects)}
           id={(app) => app.project_id}
           state={(app) => buildState(app.last_status)}
+          app={(app) => ({ id: app.project_id, name: app.project_name })}
           href={(app) => links.app(app.project_id)}
         />
       </Section>
@@ -118,14 +142,17 @@ function Trends(props: { trends: BuildTrendsResponse }) {
           >
             {(found) => (
               <Row
+                app={{ id: found().project_id, name: found().project_name }}
                 title={found().name}
                 meta={`${found().project_name} · ${found().pipeline_name}`}
                 href={links.build(found().failed_build_id)}
-              >
-                {found().occurrences === 1
-                  ? 'Flipped once'
-                  : `Flipped ${found().occurrences} times`}
-              </Row>
+                end={{
+                  text:
+                    found().occurrences === 1
+                      ? 'Flipped once'
+                      : `Flipped ${found().occurrences} times`,
+                }}
+              />
             )}
           </For>
         </Section>
@@ -138,12 +165,12 @@ function Trends(props: { trends: BuildTrendsResponse }) {
           >
             {(step) => (
               <Row
+                app={{ id: step().project_id, name: step().project_name }}
                 title={step().step}
                 meta={`${step().project_name} · ${step().pipeline_name}`}
                 href={links.pipeline(step().project_id, step().pipeline_id)}
-              >
-                {slowerLine(step())}
-              </Row>
+                end={{ text: slowerLine(step()) }}
+              />
             )}
           </For>
         </Section>
@@ -153,77 +180,60 @@ function Trends(props: { trends: BuildTrendsResponse }) {
 }
 
 function Stores(props: { vitals: StoreVitalsResponse }) {
-  const issues = createMemo(() =>
-    props.vitals.apps
-      .flatMap((app) => app.issues.map((issue) => ({ app, issue })))
-      .toSorted((one, other) => other.issue.users - one.issue.users),
-  )
+  const check = useStoreCheck(() => undefined)
   return (
     <Show
       when={props.vitals.apps.length > 0}
       fallback={<Empty title="No store is connected" />}
     >
-      <Section title="Stores">
+      <Section title="Stores" action={check()}>
         <For
           each={props.vitals.apps}
-          keyed={(app) => `${app.project_id} ${app.store}`}
+          keyed={(app) =>
+            `${app.project_id} ${app.store} ${app.app_identifier}`
+          }
         >
           {(app) => {
-            const summary = createMemo(() => {
-              const current: StoreAppVitals = app()
-              const line = vitalsLine(current)
-              const trouble = vitalsTrouble(current)
-              const state: 'bad' | 'ok' | 'none' = trouble
-                ? 'bad'
-                : line
-                  ? 'ok'
-                  : 'none'
-              return {
-                state,
-                meta: [
-                  storeName(current),
-                  line ?? (current.error ? undefined : 'Nothing measured yet'),
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
-                trouble,
-              }
-            })
+            const trouble = () => vitalsTrouble(app())
             return (
               <Row
-                state={summary().state}
+                app={{ id: app().project_id, name: app().project_name }}
+                state={trouble() ? 'bad' : 'none'}
                 title={app().project_name}
-                meta={summary().meta}
-                href={links.appReleases(app().project_id)}
-              >
-                <Show when={summary().trouble}>
-                  {(trouble) => <Bad>{trouble()}</Bad>}
-                </Show>
-              </Row>
+                meta={
+                  app().error ?? (
+                    <>
+                      {storeName(app())}
+                      {' · '}
+                      {vitalsLine(app()) ?? 'Nothing measured yet'}
+                      <Show when={overLine(app())}>
+                        {(over) => (
+                          <>
+                            {' · '}
+                            <Bad>{over()}</Bad>
+                          </>
+                        )}
+                      </Show>
+                    </>
+                  )
+                }
+                href={links.appHealth(app().project_id)}
+                drawing={
+                  <Show when={readings(app())[0]}>
+                    {(first) => (
+                      <Strip
+                        label={`${first().title}, ${first().moved}`}
+                        marks={first().marks}
+                      />
+                    )}
+                  </Show>
+                }
+              />
             )
           }}
         </For>
       </Section>
-      <Show when={issues().length > 0}>
-        <Section title="Top issues">
-          <For
-            each={issues()}
-            keyed={(found) =>
-              `${found.app.project_id} ${found.issue.cause} ${found.issue.location}`
-            }
-          >
-            {(found) => (
-              <Row
-                title={found().issue.cause}
-                meta={`${found().app.project_name} · ${found().issue.location}`}
-                href={found().issue.url ?? undefined}
-              >
-                {found().issue.users} users
-              </Row>
-            )}
-          </For>
-        </Section>
-      </Show>
+      <Issues apps issues={issuesOf(props.vitals.apps, nowSeconds())} />
     </Show>
   )
 }
@@ -240,7 +250,11 @@ export default function Insights() {
 
   const insights = useQuery(() =>
     scoped(
-      getBuildInsightsOptions({ client: client(), query: { days: days() } }),
+      getBuildInsightsOptions({
+        client: client(),
+        // Days begin at the reader's midnight, not at Greenwich's.
+        query: { days: days(), utc_offset_minutes: UTC_OFFSET },
+      }),
     ),
   )
   const trends = useQuery(() =>
@@ -257,21 +271,51 @@ export default function Insights() {
       tab() === 'stores',
     ),
   )
-  const menu = (): Array<MenuItem> =>
-    PERIODS.filter((period) => period !== days()).map((period) => ({
-      title: periodTitle(period),
-      onAct: () => {
-        setSearch({ days: period === 7 ? undefined : String(period) })
+  const picks = (): Array<Picked> => [
+    {
+      label: 'Period',
+      value: String(days()),
+      options: PERIODS.map((period) => ({
+        id: String(period),
+        title: periodTitle(period),
+      })),
+      onChange: (period) => {
+        setSearch({ days: period === '7' ? undefined : period })
       },
-    }))
-
+    },
+  ]
+  const marks = createMemo(() =>
+    insights.isSuccess ? periodMarks(insights.data.daily) : [],
+  )
+  const figures = createMemo(() =>
+    insights.isSuccess ? healthFigures(insights.data) : [],
+  )
+  /** The stores measure their own 28 days, whatever period is picked. */
+  const stores = () => tab() === 'stores'
+  const facts = () =>
+    stores()
+      ? storeFigures(vitals.isSuccess ? (vitals.data?.apps ?? []) : [])
+      : figures().map((figure) => ({
+          label: figure.title,
+          value: [figure.big, figure.small].filter(Boolean).join(', '),
+        }))
   return (
     <Page
       title="Insights"
-      // The period picked shows at once; its numbers follow when they land.
-      meta={periodTitle(latest(days))}
-      facts={insights.isSuccess ? healthFacts(insights.data) : []}
-      menu={menu()}
+      picks={stores() ? [] : picks()}
+      about={stores() ? 'Last 28 days' : 'Builds'}
+      facts={facts()}
+      side={
+        <Show when={!stores()}>
+          <Section title={periodTitle(latest(days))}>
+            <Strip
+              wide
+              label={insights.isSuccess ? failedLine(insights.data) : ''}
+              marks={marks()}
+            />
+          </Section>
+        </Show>
+      }
     >
       <Tabs
         label="Insights"

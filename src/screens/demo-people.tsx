@@ -15,7 +15,11 @@ export default function DemoPeople() {
       <Section title="Sign in as">
         <For each={demoPeople} keyed={(person) => person.id}>
           {(person) => (
-            <Row title={person().name} meta={userRole(person())}>
+            <Row
+              face={person().name}
+              title={person().name}
+              meta={userRole(person())}
+            >
               <Button
                 onClick={() => {
                   signInAsDemoPerson(person().id)

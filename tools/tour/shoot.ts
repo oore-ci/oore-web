@@ -1,0 +1,98 @@
+// Takes one build of the demo through every view of the tour.
+import { chromium, type Browser, type Page } from 'playwright-core'
+import { serve } from './serve.ts'
+import { VIEWS, type View } from './views.ts'
+
+const SIZES = {
+  desk: { width: 1440, height: 900 },
+  phone: { width: 390, height: 844 },
+  wall: { width: 1920, height: 1080 },
+}
+/** Long enough for the demo to answer and the page to come to rest. */
+const REST_MS = 1200
+const WAIT_MS = 4000
+
+export type Theme = 'light' | 'dark'
+
+async function look(page: Page, base: string, view: View) {
+  await page.goto(base + view.path)
+  await page.waitForTimeout(REST_MS)
+  if (view.waits) {
+    // A build without it is shown as it is.
+    await page
+      .getByText(view.waits)
+      .first()
+      .waitFor({ timeout: WAIT_MS })
+      .catch(() => undefined)
+  }
+  try {
+    await view.act?.(page)
+    if (view.shows) {
+      await page.locator(view.shows).first().waitFor({ timeout: WAIT_MS })
+    }
+  } catch {
+    return undefined
+  }
+  if (view.act) await page.waitForTimeout(REST_MS / 2)
+  return page.screenshot({ animations: 'disabled' })
+}
+
+/** Signs in by first name, or as the owner, who is first. */
+async function signIn(page: Page, base: string, as: View['as']) {
+  await page.goto(`${base}/login`)
+  const rows = as ? page.locator('.row', { hasText: as }) : page
+  await rows.getByRole('button', { name: 'Sign in' }).first().click()
+  await page.waitForTimeout(REST_MS)
+}
+
+async function inTheme(browser: Browser, base: string, theme: Theme) {
+  const context = await browser.newContext({
+    colorScheme: theme,
+    deviceScaleFactor: 2,
+    viewport: SIZES.desk,
+  })
+  context.setDefaultTimeout(WAIT_MS)
+  const page = await context.newPage()
+  await signIn(page, base, undefined)
+  const shots = new Map<string, Buffer>()
+  let who: View['as']
+  for (const view of VIEWS) {
+    if (view.as !== who) {
+      await page.evaluate(() => {
+        localStorage.clear()
+        sessionStorage.clear()
+      })
+      await signIn(page, base, view.as)
+      who = view.as
+    }
+    await page.setViewportSize(SIZES[view.size ?? 'desk'])
+    const shot = await look(page, base, view)
+    if (shot) shots.set(view.name, shot)
+  }
+  await context.close()
+  return shots
+}
+
+/** CI machines come with Chrome; elsewhere CHROME names the program. */
+export const openBrowser = () =>
+  chromium.launch(
+    process.env.CHROME
+      ? { executablePath: process.env.CHROME }
+      : { channel: 'chrome' },
+  )
+
+/** Every view of one build, by theme and then by the view's name. */
+export async function shoot(dist: string) {
+  const { base, stop } = await serve(dist)
+  const browser = await openBrowser()
+  try {
+    const [light, dark] = await Promise.all([
+      inTheme(browser, base, 'light'),
+      inTheme(browser, base, 'dark'),
+    ])
+    return { light, dark }
+  } finally {
+    await browser.close()
+    stop()
+  }
+}

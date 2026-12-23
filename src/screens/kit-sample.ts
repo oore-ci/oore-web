@@ -1,5 +1,5 @@
 // Fixed content for the parts the kit screen cannot yet fill from the API.
-import type { LogLine, Step } from '../kit'
+import type { LogLine, Mark, Step } from '../kit'
 
 const SECOND = 1000
 
@@ -25,15 +25,6 @@ export const sampleSteps: Array<Step> = [
     state: 'bad',
     start: 118 * SECOND,
     duration: 96 * SECOND,
-    parts: [
-      {
-        id: 'build-gradle',
-        title: 'assembleRelease',
-        state: 'bad',
-        start: 118 * SECOND,
-        duration: 96 * SECOND,
-      },
-    ],
   },
   {
     id: 'publish',
@@ -75,3 +66,10 @@ export const sampleLines: Array<LogLine> = text.map((line, index) => ({
   text: line,
   kind: index >= FIRST_ERROR ? 'err' : line.startsWith('$') ? 'cmd' : undefined,
 }))
+
+export const sampleMarks: Array<Mark> = [
+  { is: 'ok', size: 0.6, title: '#45 passed in 3m 10s', href: '/builds' },
+  { is: 'bad', size: 1, title: '#46 failed after 5m 02s', href: '/builds' },
+  { is: 'skip', size: 0.3, title: '#47 canceled', href: '/builds' },
+  { is: 'run', size: 0.4, title: '#48 running for 2m', href: '/builds' },
+]

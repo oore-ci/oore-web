@@ -32,6 +32,12 @@ export function userName(user: Pick<User, 'display_name' | 'email'>): string {
   return user.display_name?.trim() || user.email
 }
 
+/** What to call the person behind an email. */
+export type Named = (email: string) => string
+
+/** Nobody looked up: the email is the name. */
+export const byEmail: Named = (email) => email
+
 /** The email beside a name; nothing when the email is the name. */
 export function userEmail(
   user: Pick<User, 'display_name' | 'email' | 'kind'>,
@@ -41,19 +47,10 @@ export function userEmail(
     : user.email
 }
 
-/** How a list draws an account: waiting to join, switched off, or fine. */
-export function userState(
-  user: Pick<User, 'status'>,
-): 'none' | 'skip' | 'wait' {
-  if (user.status === 'invited') return 'wait'
-  return user.status === 'disabled' ? 'skip' : 'none'
-}
-
-/** "Admin", "Developer · Invited", "QA viewer · Disabled". */
-export function standing(user: Pick<User, 'role' | 'status'>): string {
-  const role = userRole(user)
-  if (user.status === 'invited') return `${role} · Invited`
-  return user.status === 'disabled' ? `${role} · Disabled` : role
+/** What is unusual about an account: it has not joined, or is switched off. */
+export function userStanding(user: Pick<User, 'status'>): string | undefined {
+  if (user.status === 'invited') return 'Invited'
+  return user.status === 'disabled' ? 'Disabled' : undefined
 }
 
 /** The roles an account could move to from the one it has. */
@@ -63,9 +60,29 @@ export function otherRoles(user: Pick<User, 'role' | 'status'>) {
     : GIVEN_ROLES.filter((role) => role.id !== user.role)
 }
 
+/** Emails as people paste them: a line each, or commas between. */
+export function emailsIn(text: string): Array<string> {
+  return [
+    ...new Set(
+      text
+        .split(/[\s,;]+/)
+        .map((each) => each.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ]
+}
+
+/** What does not look like an email, so it can be said before it is sent. */
+export function notEmail(emails: ReadonlyArray<string>): string | undefined {
+  return emails.find((email) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+}
+
 export function split(users: ReadonlyArray<User>) {
+  const byName = users.toSorted((a, b) =>
+    userName(a).localeCompare(userName(b)),
+  )
   return {
-    people: users.filter((user) => !isService(user)),
-    services: users.filter(isService),
+    people: byName.filter((user) => !isService(user)),
+    services: byName.filter(isService),
   }
 }

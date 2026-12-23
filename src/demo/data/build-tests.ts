@@ -65,16 +65,6 @@ export const demoBuildTests = {
     failures: [],
     history_window: HISTORY_WINDOW,
   },
-  [BUILD_IDS.timedOut1]: {
-    summary: summary(47, 45, 1, 1, 15800),
-    failures: [
-      {
-        ...checkoutTimeout,
-        history: history([...older, ...recent.slice(0, 2)], [42, 45]),
-      },
-    ],
-    history_window: HISTORY_WINDOW,
-  },
   [BUILD_IDS.failed1]: {
     summary: summary(47, 44, 2, 1, 11200),
     failures: [

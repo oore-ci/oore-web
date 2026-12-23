@@ -1,9 +1,11 @@
-import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import '@ui-sdk/core/layer.css'
 import './kit/kit.css'
 import { render } from '@solidjs/web'
 import { session } from './data/session'
+import { cache } from './data/cache'
+import { keepAnswers } from './data/kept'
 import { openingAddress } from './data/opening'
 import { App } from './shell/app'
 
@@ -18,6 +20,9 @@ async function boot(): Promise<void> {
     const { takeSetupLink } = await import('./data/setup-link')
     takeSetupLink()
   }
+  keepAnswers(cache)
+  // The icons this browser gave the apps are here before the lists are.
+  void import('./data/covers').then(({ readCovers }) => readCovers())
   // Before the router reads the address: a redirect made while the app
   // mounts would run outside any loading boundary.
   const instead = openingAddress(

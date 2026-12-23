@@ -1,0 +1,238 @@
+// What the before and after tour looks at. A view that the older build
+// cannot show, because `shows` never appears there, counts as new.
+import type { Page } from 'playwright-core'
+
+export interface View {
+  name: string
+  /** One line: what to look for. */
+  note: string
+  path: string
+  size?: 'desk' | 'phone' | 'wall'
+  /** Who looks, by first name. The owner, when nobody is named. */
+  as?: 'Taylor'
+  /** Text that lands late and has to be there first. */
+  waits?: string
+  /** What a person does once the page is there. */
+  act?: (page: Page) => Promise<void>
+  /** A selector that must be on screen for the view to count. */
+  shows?: string
+}
+
+const press =
+  (...keys: Array<string>) =>
+  async (page: Page) => {
+    for (const key of keys) await page.keyboard.press(key)
+  }
+
+const find = (words: string) => async (page: Page) => {
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.locator('[role=dialog] input').first().waitFor()
+  await page.keyboard.type(words, { delay: 20 })
+}
+
+const click = (name: string) => async (page: Page) => {
+  await page.getByRole('button', { name, exact: true }).first().click()
+}
+
+const FLUTTER_SHOP = '/apps/proj-demo-001'
+const INTERNAL_ADMIN = '/apps/proj-demo-002'
+const IOS = `${FLUTTER_SHOP}/pipelines/pipe-demo-002`
+
+export const VIEWS: Array<View> = [
+  {
+    name: 'Inbox',
+    note: 'What needs you, what is under way and what is done, with the first one open',
+    path: '/',
+    waits: 'signing expires',
+  },
+  {
+    name: 'Build that failed',
+    note: 'The step, the tests and the line of the log that say why, facts on the right',
+    path: '/builds/build-demo-007',
+  },
+  {
+    name: 'Build that is running',
+    note: 'Time left, and each step against what it usually takes',
+    path: '/builds/build-demo-001',
+  },
+  {
+    name: 'Build that passed',
+    note: 'Steps, log, files and where it was released',
+    path: '/builds/build-demo-004',
+  },
+  {
+    name: 'Builds, filter',
+    note: 'Words, app, branch, person, source and time, kept in the address',
+    path: '/builds',
+    act: click('Filter'),
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Releases',
+    note: 'Every rollout and review across apps, what is stopped first',
+    path: '/releases',
+    shows: '.item',
+  },
+  {
+    name: 'Approvals',
+    note: 'What an agent asks for, and exactly what it would send',
+    path: '/approvals',
+  },
+  {
+    name: 'Apps',
+    note: 'The last 30 builds of each app as marks that open them',
+    path: '/apps',
+  },
+  {
+    name: 'App',
+    note: 'What is stuck, each pipeline with its runs, and what is in the stores',
+    path: FLUTTER_SHOP,
+  },
+  {
+    name: 'App, releases',
+    note: 'What each store has, the path a release takes, and its next step',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    shows: 'text=Add step',
+  },
+  {
+    name: 'App, health',
+    note: 'Crashes, ANRs, hangs and launch time from both stores, and what crashes',
+    path: `${FLUTTER_SHOP}?tab=health`,
+    shows: 'text=ANRs',
+  },
+  {
+    name: 'App, settings',
+    note: 'Signing, stores, who has access, secrets and how long files stay',
+    path: `${FLUTTER_SHOP}?tab=settings`,
+    shows: 'text=Old builds',
+  },
+  {
+    name: 'Give people an app',
+    note: 'Several people at once, with what they may do',
+    path: `${INTERNAL_ADMIN}?tab=settings`,
+    act: click('Add person'),
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Pipeline, setup',
+    note: 'When it starts, who approves, what the stores say, and test devices',
+    path: `${IOS}?tab=setup`,
+    shows: 'text=Test devices',
+  },
+  {
+    name: 'Run a build',
+    note: 'Branch, commit and options, with the last ones filled in',
+    path: IOS,
+    act: click('Run build'),
+    shows: '[role=dialog]',
+  },
+  { name: 'Insights', note: 'Which pipelines fail', path: '/insights' },
+  {
+    name: 'Insights, stores',
+    note: 'Crashes and ANRs of every app, across Google Play and the App Store',
+    path: '/insights?tab=stores',
+    shows: 'text=Crashes and ANRs',
+  },
+  {
+    name: 'Runners',
+    note: 'Settings keep their own list beside them',
+    path: '/settings/runners',
+  },
+  {
+    name: 'Users',
+    note: 'People and service accounts, each with a page of their own',
+    path: '/settings/users',
+  },
+  {
+    name: 'A person',
+    note: 'Their role, their apps and what they did, on one page',
+    path: '/settings/users',
+    act: async (page) => {
+      await page.getByRole('link', { name: 'Morgan Lee' }).first().click()
+    },
+    shows: 'text=Joined',
+  },
+  {
+    name: 'General settings',
+    note: 'Access from outside, agents and explanations, each with a test',
+    path: '/settings/general',
+  },
+  {
+    name: 'Audit log',
+    note: 'One line for each thing somebody did',
+    path: '/settings/audit-log',
+  },
+  {
+    name: 'Command bar',
+    note: 'Ctrl or Cmd K finds apps, builds and releases, and runs actions',
+    path: '/',
+    act: find('flutter'),
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Keyboard shortcuts',
+    note: 'Press ? anywhere; every key can be turned off in Account',
+    path: '/',
+    act: press('?'),
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Account',
+    note: 'Theme, accent, row height, times, sidebar and shortcuts',
+    path: '/account',
+  },
+  {
+    name: 'Office wall',
+    note: 'The inbox for a screen across the room',
+    path: '/wall',
+    size: 'wall',
+    shows: '.app.wall',
+  },
+  {
+    name: 'Inbox on a phone',
+    note: 'The list is the page; what you tap covers it',
+    path: '/',
+    size: 'phone',
+  },
+  {
+    name: 'Failed build on a phone',
+    note: 'The reason without scrolling',
+    path: '/builds/build-demo-007',
+    size: 'phone',
+  },
+  {
+    name: 'App on a phone',
+    note: 'The facts in a few lines, then what needs you',
+    path: FLUTTER_SHOP,
+    size: 'phone',
+  },
+  {
+    name: 'App health on a phone',
+    note: 'The same numbers, stacked',
+    path: `${FLUTTER_SHOP}?tab=health`,
+    size: 'phone',
+    shows: 'text=ANRs',
+  },
+  {
+    name: 'What a tester sees',
+    note: 'The newest build of each app, one press from the phone',
+    path: '/',
+    as: 'Taylor',
+    shows: 'text=Newest',
+  },
+  {
+    name: 'What a tester sees on a phone',
+    note: 'Install, apps and builds, and nothing they cannot use',
+    path: '/',
+    as: 'Taylor',
+    size: 'phone',
+    shows: 'text=Newest',
+  },
+  {
+    name: 'A build, for a tester',
+    note: 'What is new, how to install it, and a note back to the team',
+    path: '/builds/build-demo-013',
+    as: 'Taylor',
+    shows: 'text=Write a note',
+  },
+]

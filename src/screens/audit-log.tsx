@@ -3,29 +3,39 @@ import type { AuditLogCategory, AuditLogEntry } from '@oore/client/models'
 import {
   getAuditLogActivityOptions,
   listAuditLogsOptions,
+  listUsersOptions,
 } from '@oore/client/solid-query'
+import { useSearchParams } from '@solidjs/router'
 import { useQueries, useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import {
   activityLine,
   auditDayLabel,
-  auditSentence,
+  auditDayLine,
+  auditMarks,
   auditTime,
-  describeAuditEntry,
   groupAuditEntries,
 } from '../data/audit-log'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
-import { links } from '../data/links'
-import { Bad, Empty, Page, Row, Section, Tabs } from '../kit'
+import { userName } from '../data/users'
+import { Empty, Group, Page, Section, Strip, Tabs, type Mark } from '../kit'
+import { AuditEntry } from './audit-entry'
 import { usePagedList, useTabParam } from './screen-helpers'
 import { ShowMoreRow } from './show-more'
 
 const PAGE = 100
 const DAYS = 30
+const MOST_PEOPLE = 100
+const ANYONE = 'anyone'
+const OORE = 'system'
 
-function AuditList(props: { category?: AuditLogCategory }) {
+function AuditList(props: {
+  category?: AuditLogCategory
+  actor?: string
+  marks: Array<Mark>
+}) {
   const { pages, more } = usePagedList()
   const asked = useQueries(() => ({
     queries: Array.from({ length: pages() }, (_, page) =>
@@ -34,6 +44,7 @@ function AuditList(props: { category?: AuditLogCategory }) {
           client: client(),
           query: {
             category: props.category,
+            actor_id: props.actor,
             limit: PAGE,
             offset: page * PAGE,
           },
@@ -54,52 +65,49 @@ function AuditList(props: { category?: AuditLogCategory }) {
   const days = createMemo(() => groupAuditEntries(entries()))
 
   return (
-    <Show
-      when={entries().length > 0}
-      fallback={<Empty title="Nothing recorded yet" />}
-    >
-      <For each={days()} keyed={(day) => day.date}>
-        {(day) => (
-          <Section title={auditDayLabel(day().date)}>
-            <For each={day().rows} keyed={(row) => String(row.entry.id)}>
-              {(row) => {
-                const said = createMemo(() => describeAuditEntry(row().entry))
-                const href = createMemo(() => {
-                  const id = row().entry.build_id
-                  return id ? links.build(id) : undefined
-                })
-                return (
-                  <Row
-                    state={said().problem ? 'bad' : 'none'}
-                    title={auditSentence(said())}
-                    meta={said().meta ?? undefined}
-                    href={href()}
-                  >
-                    <Show when={said().problem}>
-                      {(problem) => <Bad>{problem()}</Bad>}
-                    </Show>
-                    {[
-                      row().repeats.length > 0
-                        ? `${row().repeats.length + 1} times`
-                        : undefined,
-                      auditTime(row().entry.created_at),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Row>
-                )
-              }}
-            </For>
-          </Section>
-        )}
-      </For>
-      <ShowMoreRow
-        shown={entries().length}
-        total={total()}
-        pending={loadingMore()}
-        onMore={more}
-      />
-    </Show>
+    <Section>
+      <Show
+        when={entries().length > 0}
+        fallback={
+          <Empty
+            title={
+              props.category || props.actor
+                ? 'Nothing like that recorded'
+                : 'Nothing recorded yet'
+            }
+          />
+        }
+      >
+        <For each={days()} keyed={(day) => day.date}>
+          {(day, index) => (
+            <Group
+              title={auditDayLabel(day().date)}
+              meta={auditDayLine(day())}
+              drawing={
+                <Show when={index() === 0 && props.marks.length > 0}>
+                  <Strip label={`Last ${DAYS} days`} marks={props.marks} />
+                </Show>
+              }
+            >
+              <For each={day().rows} keyed={(row) => String(row.entry.id)}>
+                {(row) => (
+                  <AuditEntry
+                    row={row()}
+                    tag={auditTime(row().entry.created_at)}
+                  />
+                )}
+              </For>
+            </Group>
+          )}
+        </For>
+        <ShowMoreRow
+          shown={entries().length}
+          total={total()}
+          pending={loadingMore()}
+          onMore={more}
+        />
+      </Show>
+    </Section>
   )
 }
 
@@ -107,6 +115,21 @@ const KINDS = ['all', 'builds', 'settings', 'access'] as const
 
 export default function AuditLog() {
   const [kind, setKind] = useTabParam(KINDS, 'all', 'kind')
+  const [search, setSearch] = useSearchParams<{ by?: string }>()
+  const actor = () => search.by || undefined
+  const people = useQuery(() =>
+    optional(
+      listUsersOptions({ client: client(), query: { limit: MOST_PEOPLE } }),
+    ),
+  )
+  const anyone = createMemo(() => [
+    { id: ANYONE, title: 'Anyone' },
+    ...(answer(people)?.users ?? []).map((user) => ({
+      id: user.id,
+      title: userName(user),
+    })),
+    { id: OORE, title: 'Oore' },
+  ])
   const activity = useQuery(() =>
     optional(
       getAuditLogActivityOptions({
@@ -118,29 +141,36 @@ export default function AuditLog() {
       }),
     ),
   )
+  // The count and the strip are of everything, so they stay out of a part.
+  const whole = () => kind() === 'all' && !actor()
+  const marks = createMemo(() =>
+    whole() ? auditMarks(answer(activity)?.days ?? []) : [],
+  )
+  const list = (category?: AuditLogCategory) => () => (
+    <AuditList category={category} actor={actor()} marks={marks()} />
+  )
   return (
-    <Page title="Audit log" meta={activityLine(answer(activity), DAYS)}>
+    <Page
+      title="Audit log"
+      meta={whole() ? activityLine(answer(activity), DAYS) : undefined}
+      picks={[
+        {
+          label: 'Person',
+          value: actor() ?? ANYONE,
+          options: anyone(),
+          onChange: (id) => setSearch({ by: id === ANYONE ? undefined : id }),
+        },
+      ]}
+    >
       <Tabs
         label="Which events"
         value={kind()}
         onChange={setKind}
         tabs={[
-          { id: 'all', title: 'All', body: () => <AuditList /> },
-          {
-            id: 'builds',
-            title: 'Builds',
-            body: () => <AuditList category="builds" />,
-          },
-          {
-            id: 'settings',
-            title: 'Settings',
-            body: () => <AuditList category="settings" />,
-          },
-          {
-            id: 'access',
-            title: 'Access',
-            body: () => <AuditList category="access" />,
-          },
+          { id: 'all', title: 'All', body: list() },
+          { id: 'builds', title: 'Builds', body: list('builds') },
+          { id: 'settings', title: 'Settings', body: list('settings') },
+          { id: 'access', title: 'Access', body: list('access') },
         ]}
       />
     </Page>

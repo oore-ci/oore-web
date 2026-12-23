@@ -1,7 +1,10 @@
 // Kit: values. What may sit inside a row or a cell besides plain text.
 import type { JSX } from '@solidjs/web'
-import { createMemo, Errored, Loading } from 'solid-js'
+import { createMemo, Errored, For, Loading, Show } from 'solid-js'
+import { copyText } from '../data/files'
 import { Button } from './button'
+import { Cover, type App } from './cover'
+import { Icon } from './icon'
 import { useOverlays } from './overlays'
 
 /** Text for something that failed. The only red text a screen can write. */
@@ -14,19 +17,62 @@ export function Mono(props: { children: JSX.Element }) {
   return <span class="mono">{props.children}</span>
 }
 
+/** One word about a row that is not its state: a role, a store, "Private". */
+export function Chip(props: { bad?: boolean; children: JSX.Element }) {
+  return <span class={['chip', { bad: props.bad }]}>{props.children}</span>
+}
+
+/** What a value was and what it became. */
+export function Turn(props: { from: string; to: string }) {
+  return (
+    <span class="turn">
+      <Chip>{props.from}</Chip>
+      <Icon name="right" />
+      <Chip>{props.to}</Chip>
+    </span>
+  )
+}
+
+export interface Said {
+  text: string
+  strong?: boolean
+  app?: App
+  /** What is left to say once the cover beside it says the app. */
+  short?: string
+}
+
+/** What somebody did, with its names standing out. */
+export function Sentence(props: { parts: ReadonlyArray<Said> }) {
+  return (
+    <For each={props.parts} keyed={false}>
+      {(part) => (
+        <Show when={part().strong} fallback={part().short ?? part().text}>
+          <b class="thing">
+            <Show when={part().app}>
+              {(app) => <Cover app={app()} size="s" />}
+            </Show>
+            {part().short ?? part().text}
+          </b>
+        </Show>
+      )}
+    </For>
+  )
+}
+
 /** A value people paste elsewhere: shown in mono with a copy button. */
 export function Copy(props: { value: string; label: string }) {
   const overlays = useOverlays()
-  const copy = () => {
-    void navigator.clipboard.writeText(props.value).then(
-      () => overlays.notify(`${props.label} copied`),
-      () => overlays.notify(`Could not copy ${props.label.toLowerCase()}`),
+  const copy = async () => {
+    overlays.notify(
+      (await copyText(props.value))
+        ? `${props.label} copied`
+        : `Could not copy ${props.label.toLowerCase()}`,
     )
   }
   return (
     <span class="copy">
       <span class="mono">{props.value}</span>
-      <Button quiet onClick={copy}>
+      <Button quiet onClick={() => void copy()}>
         Copy
       </Button>
     </span>

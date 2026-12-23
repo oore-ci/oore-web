@@ -16,6 +16,8 @@ export default function SheetDrawer(props: {
   title: string
   verb: string
   pending?: boolean
+  reads?: boolean
+  leave?: string
   error?: string
   onClose: () => void
   onDone: () => void
@@ -36,21 +38,23 @@ export default function SheetDrawer(props: {
       <DrawerBackdrop />
       <DrawerContent>
         <form
-          class="sheet"
+          class="drawer"
           onSubmit={(event) => {
             event.preventDefault()
             props.onDone()
           }}
         >
           <DrawerTitle>{props.title}</DrawerTitle>
-          <div class="sheetb">{props.children}</div>
+          <div class="drawer-body">{props.children}</div>
           <Show when={props.error}>
             <div class="err bad" role="alert">
               {props.error}
             </div>
           </Show>
           <div class="acts">
-            <DrawerClose class="btn">Cancel</DrawerClose>
+            <Show when={!props.reads}>
+              <DrawerClose class="btn">{props.leave ?? 'Cancel'}</DrawerClose>
+            </Show>
             <Button primary submit pending={props.pending}>
               {props.verb}
             </Button>

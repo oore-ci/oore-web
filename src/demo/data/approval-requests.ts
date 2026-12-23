@@ -1,5 +1,6 @@
 import type { ApprovalRequest } from '@oore/client/models'
-import { PROJECT_IDS, ago } from '../seed'
+import { BUILD_IDS, PROJECT_IDS, ago } from '../seed'
+import { ENVIRONMENT_IDS } from './environment-ids'
 
 const D = 86400
 const SHOP = PROJECT_IDS.flutterShop
@@ -52,9 +53,9 @@ export const demoApprovalRequests: Array<ApprovalRequest> = [
     1500,
     {
       request_body: {
-        build_id: 'build-demo-007',
-        environment_id: 'env-demo-production',
-        reason: 'Beta testers signed off on 2.4.0.',
+        build_id: BUILD_IDS.succeeded7,
+        environment_id: ENVIRONMENT_IDS.shopProduction,
+        reason: 'Beta testers signed off on 2.5.0.',
       },
     },
   ),
@@ -75,7 +76,7 @@ export const demoApprovalRequests: Array<ApprovalRequest> = [
       result: {
         status: 200,
         body: {
-          build: { id: 'build-demo-001', build_number: 142, status: 'queued' },
+          build: { id: 'build-demo-001', build_number: 147, status: 'queued' },
         },
       },
     },

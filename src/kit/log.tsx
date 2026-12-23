@@ -1,4 +1,4 @@
-// Kit: Log. The one filled block on a page.
+// Kit: Log. The one filled block a page has: a bar of tools over its lines.
 import { Button as Fold } from '@ui-sdk/solid/button'
 import { Input } from '@ui-sdk/solid/input'
 import {
@@ -16,7 +16,9 @@ import {
   For,
   onSettled,
   Show,
+  untrack,
 } from 'solid-js'
+import { copyText } from '../data/files'
 import { Button } from './button'
 import { useOverlays } from './overlays'
 import { State, type StateName } from './state'
@@ -44,6 +46,8 @@ const BLOCK = 200
 const BRIEF = 12
 /** How far outside the visible part a block is already drawn. */
 const AHEAD = '600px'
+/** A line's height in pixels, as the stylesheet draws it. */
+const LINE = 20
 
 function sameBlock(
   prior: Array<LogLine> | undefined,
@@ -113,6 +117,8 @@ function Text(props: { text: string; find: string }) {
 function Block(props: {
   lines: Array<LogLine>
   find: string
+  at?: number
+  lineHref?: (n: number) => string
   observe: (
     element: HTMLDivElement,
     onNear: (near: boolean) => void,
@@ -129,8 +135,24 @@ function Block(props: {
       <Show when={near()}>
         <For each={props.lines} keyed={(line) => line.n}>
           {(line) => (
-            <div class={['ln', line().kind]}>
-              <i>{line().n}</i>
+            <div
+              class={['ln', line().kind, { at: line().n === props.at }]}
+              data-n={line().n}
+            >
+              <Show when={props.lineHref} fallback={<i>{line().n}</i>}>
+                {(href) => (
+                  <a
+                    class="i"
+                    href={href()(line().n)}
+                    replace
+                    noscroll
+                    tabindex="-1"
+                    aria-label={`Link to line ${line().n}`}
+                  >
+                    {line().n}
+                  </a>
+                )}
+              </Show>
               <time>{line().at}</time>
               <Text text={line().text} find={props.find} />
             </div>
@@ -146,19 +168,27 @@ export function Log(props: {
   of: string
   title: string
   state: StateName
-  took?: string
   /** The line that explains a failure, lifted above the log. */
   cause?: string
   lines: Array<LogLine>
   live?: boolean
+  /** The line the address names: marked, and scrolled to at first. */
+  at?: number
+  /** Where a line's own number leads, for a log that can be linked into. */
+  lineHref?: (n: number) => string
   onDownload?: () => void
 }) {
   // Local view state resets itself when another log is shown: these are
-  // signals derived from `of`.
-  const [find, setFind] = createSignal(() => (props.of, ''))
-  const [unfolded, setUnfolded] = createSignal(() => (props.of, false))
+  // signals derived from `of`, which only a change of its value resets: a
+  // build that runs hands over a new object every second.
+  const of = createMemo(() => props.of)
+  const [find, setFind] = createSignal(() => (of(), ''))
+  const [unfolded, setUnfolded] = createSignal(() => (of(), false))
   const [stamps, setStamps] = createSignal(false)
-  const [wrap, setWrap] = createSignal(false)
+  // A phone shows a third of a line; there a log starts wrapped.
+  const [wrap, setWrap] = createSignal(
+    untrack(() => matchMedia('(width < 800px)').matches),
+  )
 
   let watcher: IntersectionObserver | undefined
   const listeners = new WeakMap<Element, (near: boolean) => void>()
@@ -224,7 +254,11 @@ export function Log(props: {
     return errorState.index
   })
   const folded = createMemo(() =>
-    !unfolded() && !needle() && firstError() > CONTEXT * 2
+    !unfolded() &&
+    !needle() &&
+    firstError() > CONTEXT * 2 &&
+    // A linked line above the first error must not be folded away.
+    (props.at === undefined || props.at > firstError() - CONTEXT)
       ? firstError() - CONTEXT
       : 0,
   )
@@ -247,31 +281,82 @@ export function Log(props: {
         : lines.slice(start, start + BLOCK)
     })
   })
+  /** Where each run of error lines starts; a stack trace is one stop. */
+  const errors = createMemo(() =>
+    props.lines.flatMap((line, index) =>
+      line.kind === 'err' && props.lines[index - 1]?.kind !== 'err'
+        ? [line.n]
+        : [],
+    ),
+  )
+  let frame: HTMLDivElement | undefined
+  /**
+   * Brings a line into view. Lines far away are not drawn, so it first goes
+   * to where the line must be, and settles on it once it is there.
+   */
+  const show = (n: number, smooth = false) => {
+    const view = frame?.querySelector<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    )
+    const index = untrack(shown).findIndex((line) => line.n === n)
+    if (!view || index === -1) return
+    const middle = view.clientHeight / 3
+    view.scrollTo({
+      top: index * LINE - middle,
+      behavior: smooth ? 'smooth' : 'instant',
+    })
+    if (smooth) return
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const line = view.querySelector<HTMLElement>(`[data-n="${n}"]`)
+        if (!line) return
+        view.scrollTop +=
+          line.getBoundingClientRect().top -
+          view.getBoundingClientRect().top -
+          middle
+      }),
+    )
+  }
+  createEffect(
+    () => (props.at !== undefined && shown().length > 0 ? props.at : undefined),
+    (n) => {
+      if (n !== undefined) show(n)
+    },
+  )
+  const [stop, setStop] = createSignal(() => (of(), 0))
+  const nextError = () => {
+    const stops = errors()
+    const next = (stop() + 1) % stops.length
+    setStop(next)
+    show(stops[next])
+  }
+
   /** Room for the longest line number. */
   const digits = () => String(props.lines.at(-1)?.n ?? 0).length
   const lineCount = () =>
     props.lines.length === 1 ? '1 line' : `${props.lines.length} lines`
   const overlays = useOverlays()
-  const copy = () => {
+  const copy = async () => {
     const text = props.lines.map((line) => line.text).join('\n')
-    void navigator.clipboard.writeText(text).then(
-      () => overlays.notify(`${lineCount()} copied`),
-      () => overlays.notify('Could not copy the log'),
+    overlays.notify(
+      (await copyText(text))
+        ? `${lineCount()} copied`
+        : 'Could not copy the log',
     )
   }
 
   return (
-    <div class="logwrap">
-      <div class="loghead">
-        <div class="ttl">
+    <div class={['log', { brief: brief() }]}>
+      <div class="log-head">
+        <Show when={props.state !== 'none'}>
           <State is={props.state} />
-          <span class="t">{props.title}</span>
-          <span class="m">
-            {needle()
-              ? `${shown().length} of ${props.lines.length} lines`
-              : [props.took, lineCount()].filter(Boolean).join(' · ')}
-          </span>
-        </div>
+        </Show>
+        <b>{props.title}</b>
+        <span class="m">
+          {needle()
+            ? `${shown().length} of ${props.lines.length} lines`
+            : lineCount()}
+        </span>
         <div class="acts">
           <Show when={!brief()}>
             <Input
@@ -283,6 +368,11 @@ export function Log(props: {
               onValueChange={setFind}
             />
           </Show>
+          <Show when={errors().length > 1 && !needle()}>
+            <Button quiet onClick={nextError}>
+              {`Error ${stop() + 1} of ${errors().length}`}
+            </Button>
+          </Show>
           <Show when={timed()}>
             <Toggle pressed={stamps()} onChange={setStamps}>
               Time
@@ -293,7 +383,7 @@ export function Log(props: {
               Wrap
             </Toggle>
           </Show>
-          <Button quiet onClick={copy}>
+          <Button quiet onClick={() => void copy()}>
             Copy
           </Button>
           <Show when={props.onDownload}>
@@ -304,13 +394,14 @@ export function Log(props: {
         </div>
       </div>
       <Show when={props.cause}>
-        <div class="cause">
-          <span class="t">{props.cause}</span>
-        </div>
+        <div class="cause">{props.cause}</div>
       </Show>
       <div
-        class={['log', { ts: stamps(), wrap: wrap() || brief() }]}
+        class={['lines', { ts: stamps(), wrap: wrap() || brief() }]}
         style={{ '--digits': digits() }}
+        ref={(element) => {
+          frame = element
+        }}
       >
         <ScrollArea stickToEnd={props.live} type="hover">
           <ScrollAreaViewport
@@ -326,7 +417,13 @@ export function Log(props: {
               </Show>
               <For each={blocks()} keyed={false}>
                 {(block) => (
-                  <Block lines={block()} find={needle()} observe={observe} />
+                  <Block
+                    lines={block()}
+                    find={needle()}
+                    at={props.at}
+                    lineHref={props.lineHref}
+                    observe={observe}
+                  />
                 )}
               </For>
             </ScrollAreaContent>

@@ -19,6 +19,8 @@ export interface Session {
    * for; the daemon enforces the policy on every request.
    */
   role?: UserRole
+  /** Who signed in, so one person's lists are not shown to the next. */
+  userId?: string
 }
 
 export const INSTANCES_KEY = 'oore_instances'
@@ -26,6 +28,8 @@ export const tokenKey = (instanceId: string) => `oore_auth_token_${instanceId}`
 export const expiresKey = (instanceId: string) =>
   `oore_auth_expires_${instanceId}`
 export const userKey = (instanceId: string) => `oore_auth_user_${instanceId}`
+/** The answers `kept.ts` holds on to between two loads of a tab. */
+export const keptKey = (instanceId: string) => `oore_kept_${instanceId}`
 export const lastWayKey = (instanceId: string) =>
   `oore_auth_last_method_${instanceId}`
 export const lastAtKey = (instanceId: string) =>
@@ -56,7 +60,7 @@ const roles = [
 const userSchema = v.pipe(
   v.string(),
   v.parseJson(),
-  v.object({ role: v.picklist(roles) }),
+  v.object({ role: v.picklist(roles), user_id: v.optional(v.string()) }),
 )
 
 /** The Oore that served this page, for when no other was ever added. */
@@ -97,12 +101,12 @@ function readToken(instanceId: string): string | undefined {
   return expiresAt * 1000 > Date.now() ? token : undefined
 }
 
-function readRole(instanceId: string): UserRole | undefined {
+function readUser(instanceId: string) {
   const stored = v.safeParse(
     userSchema,
     localStorage.getItem(userKey(instanceId)),
   )
-  return stored.success ? stored.output.role : undefined
+  return stored.success ? stored.output : undefined
 }
 
 function read(): Session {
@@ -110,7 +114,8 @@ function read(): Session {
     const instance = readInstance()
     const token = readToken(instance.id)
     if (!token) return { instance }
-    return { instance, token, role: readRole(instance.id) }
+    const user = readUser(instance.id)
+    return { instance, token, role: user?.role, userId: user?.user_id }
   } catch {
     // Storage is blocked: carry on signed out, against this origin.
     return { instance: sameOrigin() }
@@ -137,12 +142,18 @@ export function restoreSession(): Session {
   return next
 }
 
+/** What tells one sign-in from the next without repeating its token. */
+export function signInOf(instanceId: string): string {
+  return localStorage.getItem(expiresKey(instanceId)) ?? ''
+}
+
 /** Drops what is kept for a sign-in to that Oore. */
 export function forgetSession(instanceId: string): void {
   try {
     localStorage.removeItem(tokenKey(instanceId))
     localStorage.removeItem(expiresKey(instanceId))
     localStorage.removeItem(userKey(instanceId))
+    sessionStorage.removeItem(keptKey(instanceId))
   } catch {
     // Storage is blocked: there was nothing kept to forget.
   }

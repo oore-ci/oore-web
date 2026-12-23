@@ -3,6 +3,7 @@
 import type {
   AiProvider,
   AiSettings,
+  AiSettingsTestResponse,
   ConfigureExternalAccessOidcRequest,
   ExternalAccessNetworkSettings,
   ExternalAccessPreflightResponse,
@@ -79,6 +80,21 @@ export function preferencesBody(
   }
 }
 
+/** What stops AI from being saved: it cannot answer without these. */
+export function aiError(
+  now: GeneralEdit,
+  keyStored: boolean,
+): [key: keyof GeneralEdit, says: string] | undefined {
+  if (!now.ai) return undefined
+  if (now.provider === 'openai_compatible' && !isWebAddress(now.baseUrl)) {
+    return ['baseUrl', 'Add an address that starts with https://']
+  }
+  if (now.model.trim() === '') return ['model', 'Name the model']
+  return now.key === '' && !keyStored && now.provider === 'anthropic'
+    ? ['key', 'Add the API key']
+    : undefined
+}
+
 export function aiBody(now: GeneralEdit): UpdateAiSettingsRequest {
   return {
     enabled: now.ai,
@@ -89,6 +105,18 @@ export function aiBody(now: GeneralEdit): UpdateAiSettingsRequest {
       now.provider === 'openai_compatible' ? now.baseUrl.trim() : undefined,
     auto_explain: now.auto,
   }
+}
+
+const AI_SAYS = new Map([
+  ['ai_auth_failed', 'The AI does not take this key'],
+  ['ai_rate_limited', 'The AI is busy, try again in a minute'],
+  ['ai_timeout', 'The AI did not answer in time'],
+])
+
+/** What a test of the AI settings found. */
+export function aiSaid(test: AiSettingsTestResponse): string {
+  if (test.ok) return `${test.model ?? 'The AI'} answers`
+  return AI_SAYS.get(test.code ?? '') ?? test.message ?? 'The AI did not answer'
 }
 
 /** "12 of 200 today", once AI has been asked today. */
@@ -123,7 +151,21 @@ export function networkEdit(
   }
 }
 
+function isWebAddress(text: string): boolean {
+  return URL.canParse(text) && /^https?:\/\//i.test(text)
+}
+
 export function networkError(edit: NetworkEdit): string | undefined {
+  const publicUrl = edit.publicUrl.trim()
+  if (publicUrl !== '' && !isWebAddress(publicUrl)) {
+    return 'The public URL must start with https://'
+  }
+  const artifactUrl = edit.artifactUrl.trim()
+  if (artifactUrl !== '' && !isWebAddress(artifactUrl)) {
+    return 'The download URL must start with https://'
+  }
+  const stray = list(edit.origins).find((origin) => !isWebAddress(origin))
+  if (stray) return `${stray} is not a web address`
   return list(edit.origins).length === 0
     ? 'Add at least one allowed origin'
     : undefined
@@ -187,6 +229,9 @@ export function signInError(edit: SignInEdit): string | undefined {
       : undefined
   }
   if (edit.issuer.trim() === '') return 'Add the issuer URL'
+  if (!isWebAddress(edit.issuer.trim())) {
+    return 'The issuer must start with https://'
+  }
   return edit.clientId.trim() === '' ? 'Add the client ID' : undefined
 }
 

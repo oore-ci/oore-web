@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  leading,
+  unread,
   agentNeeds,
   approvalNeeds,
   blockedBuilds,
@@ -63,11 +65,11 @@ test('a pause is one item for the instance; other blocks are one per app', () =>
   assert.deepEqual(
     found.map((item) => [item.key, item.title, item.meta]),
     [
-      ['instance-paused', 'Mac builds are paused', '2 builds waiting · 5m'],
+      ['instance-paused', 'Mac builds are paused', '2 builds waiting'],
       [
         'blocked-p2',
         'Admin builds are blocked',
-        "Oore can't check out the source · 1 build waiting · 5m",
+        "Oore can't check out the source · 1 build waiting",
       ],
     ],
   )
@@ -96,8 +98,8 @@ test('failing pipelines fold into one item per app', () => {
   assert.deepEqual(
     found.map((item) => [item.title, item.meta]),
     [
-      ['FlutterShop builds are failing', '2 pipelines failing · #48 · 2h'],
-      ['Admin builds are failing', 'Android last build failed · #48 · 2h'],
+      ['FlutterShop builds are failing', '2 pipelines failing'],
+      ['Admin builds are failing', 'Android last build failed'],
     ],
   )
 })
@@ -187,7 +189,7 @@ test('tester notes group by build and quote the newest', () => {
   )
   assert.deepEqual(
     found.map((item) => [item.title, item.meta]),
-    [['FlutterShop #146: 2 tester notes', 'Crash on checkout · 1m']],
+    [['FlutterShop #146: 2 tester notes', 'Crash on checkout']],
   )
 })
 
@@ -219,7 +221,7 @@ test('only approvals from the inbox need you, and broken things rank first', () 
   )
   assert.deepEqual(
     approvals.map((item) => [item.title, item.meta]),
-    [['FlutterShop: Build #144 waits for your approval', 'v2.4.0 · 4m']],
+    [['FlutterShop: Build #144 waits for your approval', 'v2.4.0']],
   )
   const order = ranked([
     ...approvals,
@@ -256,9 +258,33 @@ test('an agent call needs you only while it waits and you may decide', () => {
     [
       [
         'Release automation asks: Raise a store release to 50%',
-        'FlutterShop · 6m',
+        'Release automation asks',
         '/approvals/a1',
       ],
     ],
+  )
+})
+
+test('only a note can be put away, never something broken', () => {
+  const need = (key, note) => ({
+    key,
+    is: 'need',
+    title: key,
+    verb: 'Open',
+    note,
+  })
+  const found = [need('certificate'), need('old', 'n1'), need('new', 'n2')]
+  assert.deepEqual(
+    unread(found, ['n1', 'certificate']).map((each) => each.key),
+    ['certificate', 'new'],
+  )
+})
+
+test('a list that is cut short still says what runs out', () => {
+  const need = (key, expires) => ({ key, expires })
+  const every = [need('a'), need('b'), need('c'), need('d', true)]
+  assert.deepEqual(
+    leading(every, 2).map((each) => each.key),
+    ['a', 'b', 'd'],
   )
 })

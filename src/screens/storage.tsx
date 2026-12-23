@@ -20,6 +20,7 @@ import {
   lastRun,
   PROVIDERS,
   storageEdit,
+  storageError,
   TARGETS,
   unsaved,
   usesBucket,
@@ -27,7 +28,7 @@ import {
 } from '../data/storage'
 import { useSaveStorage } from '../data/storage-actions'
 import { nowSeconds } from '../data/time'
-import { Field, Page, Section } from '../kit'
+import { Field, Page, Section, useOverlays } from '../kit'
 import { useActionRunner, useUnsavedDraft } from './screen-helpers'
 
 function StoragePage(props: {
@@ -35,6 +36,7 @@ function StoragePage(props: {
   policy: RetentionPolicy
   lastCleanup: RetentionCleanupSummary | null | undefined
 }) {
+  const overlays = useOverlays()
   const runner = useActionRunner()
   const save = useSaveStorage()
   const before = createMemo(() => storageEdit(props.settings, props.policy))
@@ -43,14 +45,20 @@ function StoragePage(props: {
     const count = unsaved(before(), now())
     return count.location + count.cleanup
   }
-  const send = () =>
-    runner.run(
+  const send = () => {
+    const missing = storageError(now(), props.settings)
+    if (missing) {
+      overlays.notify(missing)
+      return undefined
+    }
+    return runner.run(
       async () => {
         await save.mutate({ before: before(), now: now() })
         discard()
       },
       { done: 'Saved', failed: 'Could not save' },
     )
+  }
 
   return (
     <Page

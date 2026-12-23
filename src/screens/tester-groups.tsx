@@ -15,12 +15,13 @@ import {
   editGroup,
   groupBody,
   memberCount,
-  memberLine,
+  memberNames,
   newGroup,
   type GroupEdit,
 } from '../data/testers'
 import {
   Empty,
+  Faces,
   Field,
   Menu,
   Page,
@@ -48,6 +49,13 @@ export default function TesterGroups() {
   const save = async () => {
     const now = edit()
     if (!now) return
+    const name = now.name.trim()
+    if (name === '') return sheet.refuse('name', 'Name the group')
+    const taken = groups().some(
+      (group) =>
+        group.id !== now.id && group.name.toLowerCase() === name.toLowerCase(),
+    )
+    if (taken) return sheet.refuse('name', 'Another group has this name')
     await sheet.submit(
       () => actions.save.mutate({ id: now.id, body: groupBody(now) }),
       (saved) => overlays.notify(`Saved ${saved.name}`),
@@ -61,7 +69,10 @@ export default function TesterGroups() {
         verb: 'Delete group',
       },
       () => actions.remove.mutate(group.id),
-      { failed: `Could not delete ${group.name}` },
+      {
+        done: `${group.name} is deleted`,
+        failed: `Could not delete ${group.name}`,
+      },
     )
 
   return (
@@ -76,8 +87,11 @@ export default function TesterGroups() {
           fallback={<Empty title="No tester groups yet" />}
         >
           {(group) => (
-            <Row title={group().name} meta={memberLine(group())}>
-              {memberCount(group())}
+            <Row
+              title={group().name}
+              meta={memberCount(group())}
+              drawing={<Faces names={memberNames(group())} />}
+            >
               <Menu
                 label={`${group().name} actions`}
                 items={[
@@ -105,6 +119,7 @@ export default function TesterGroups() {
           kind="text"
           label="Name"
           value={edit()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Field

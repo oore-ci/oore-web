@@ -23,6 +23,7 @@ import { approvalRequestHandlers } from './approval-requests'
 import { mcpOAuthHandlers } from './mcp-oauth'
 import { secretHandlersList } from './secrets'
 import { storeCredentialHandlers } from './store-credentials'
+import { sharingHandlers } from './sharing'
 import { storeHandlers } from './stores'
 import { signingHandlers } from './signing'
 import { personalHandlers } from './personal'
@@ -57,6 +58,7 @@ export const allHandlers = [
   ...mcpOAuthHandlers,
   ...secretHandlersList,
   ...storeCredentialHandlers,
+  ...sharingHandlers,
   ...storeHandlers,
   ...signingHandlers,
   ...personalHandlers,

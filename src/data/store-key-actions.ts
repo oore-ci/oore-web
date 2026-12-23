@@ -3,6 +3,7 @@ import {
   createAppStoreConnectKey,
   createInstanceSecret,
   deleteAppStoreConnectKey,
+  deleteInstanceSecret,
   rotateInstanceSecret,
   updateAppStoreConnectKey,
 } from '@oore/client/operations'
@@ -56,10 +57,37 @@ export function useStoreKeyActions() {
     },
     ...STALE,
   )
+  /** A key added on the way to connecting an app: gives back its id. */
+  const add = mutateAction(
+    async (sent: {
+      name: string
+      keyId: string
+      issuerId: string
+      file: File
+    }) => {
+      const made = await createAppStoreConnectKey({
+        client: client(),
+        body: {
+          name: sent.name,
+          key_id: sent.keyId,
+          issuer_id: sent.issuerId,
+          private_key_base64: await base64(sent.file),
+        },
+      })
+      return made.key.id
+    },
+    ...STALE,
+  )
   const remove = mutateAction(
     (id: string) =>
       deleteAppStoreConnectKey({ client: client(), path: { id } }),
     ...STALE,
   )
-  return { remove, save }
+  /** Google Play's one key is a secret, so it goes the way secrets do. */
+  const removePlay = mutateAction<void, unknown>(
+    () =>
+      deleteInstanceSecret({ client: client(), path: { name: PLAY_SECRET } }),
+    ...STALE,
+  )
+  return { add, remove, removePlay, save }
 }

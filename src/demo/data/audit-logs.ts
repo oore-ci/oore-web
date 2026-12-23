@@ -56,10 +56,10 @@ const run = (
 const ROWS = `
 ${4 * M}|${owner}|external_access_preflight_checked|instance_settings|external_access|{"failed_checks":[],"ready":true}
 ${login(9 * M, owner, EO)}
-${run(26 * M, deployBot, B.running1, P.flutterShop, PL.shopAndroid, 142, 'token-demo-svc-001')}
+${run(26 * M, deployBot, B.running1, P.flutterShop, PL.shopAndroid, 147, 'token-demo-svc-001')}
 ${4 * D + 2 * H}|${admin}|api_token_created|api_token|token-demo-svc-001|{"name":"GitHub Actions","role":"developer","prefix":"oore_gha7c02f","service_account":"${deployBot}"}
 ${4 * D + 3 * H}|${admin}|service_account_created|user|${deployBot}|{"name":"deploy-bot","role":"developer"}
-${run(22 * M, developer, B.running2, P.nativePayments, PL.paymentsAll, 47, 'token-demo-003')}
+${run(22 * M, developer, B.running2, P.nativePayments, PL.paymentsAll, 49, 'token-demo-003')}
 ${48 * M}|${admin}|artifact_install_link_generated|artifact_download_token|tok-demo-install-482|{"artifact_id":"art-002","platform":"android","token_prefix":"bbd83621","expires_at":${ago(-7 * D)}}
 ${login(52 * M, admin, EA)}
 ${clean(70 * M, 0, 1)}

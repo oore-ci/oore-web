@@ -1,12 +1,14 @@
-// A list of builds: what is moving, then what finished, a page at a time.
+// A list of builds on one sheet, a day at a time and a page at a time.
 import type { Build } from '@oore/client/models'
 import { listBuildsOptions } from '@oore/client/solid-query'
 import { useQueries } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { isGoing, movingFirst } from '../data/builds'
+import { byDay, isGoing } from '../data/builds'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
-import { Empty, Section } from '../kit'
+import { ranLine } from '../data/strips'
+import { dayTitle, nowSeconds } from '../data/time'
+import { Empty, Group, Section } from '../kit'
 import { BuildRow } from './build-row'
 import { usePagedList } from './screen-helpers'
 import { ShowMoreRow } from './show-more'
@@ -20,6 +22,10 @@ export interface BuildFilter {
   pipeline_id?: string
   branch?: string
   actor?: string
+  trigger?: string
+  q?: string
+  created_after?: number
+  created_before?: number
 }
 
 export function BuildList(props: {
@@ -28,6 +34,10 @@ export function BuildList(props: {
   nothing: string
   /** False where every build is the same app's. */
   app?: boolean
+  /** False where every build is the same pipeline's. */
+  pipeline?: boolean
+  /** The board above already shows what is moving. */
+  ended?: boolean
 }) {
   // Another filter is another list: it starts at its first page again.
   const { pages, more } = usePagedList(() => JSON.stringify(props.filter))
@@ -51,25 +61,34 @@ export function BuildList(props: {
   const total = () => asked[0]?.data?.total ?? 0
   const loadingMore = () =>
     asked.some((page, index) => index > 0 && page.isPending)
-  const moving = createMemo(() => movingFirst(builds()))
-  const finished = createMemo(() => builds().filter((build) => !isGoing(build)))
+  // The day a build came in, not the one it ended: the list is in that order.
+  const days = createMemo(() =>
+    byDay(props.ended ? builds().filter((build) => !isGoing(build)) : builds()),
+  )
 
   return (
     <Show when={builds().length > 0} fallback={<Empty title={props.nothing} />}>
-      <Show when={moving().length > 0}>
-        <Section title="In progress" count={moving().length}>
-          <For each={moving()} keyed={(build) => build.id}>
-            {(build) => <BuildRow build={build()} app={props.app} />}
-          </For>
-        </Section>
-      </Show>
-      <Show when={finished().length > 0}>
-        <Section title="Finished">
-          <For each={finished()} keyed={(build) => build.id}>
-            {(build) => <BuildRow build={build()} app={props.app} />}
-          </For>
-        </Section>
-      </Show>
+      <Section>
+        <For each={days()} keyed={(day) => day.start}>
+          {(day) => (
+            <Group
+              title={dayTitle(day().start, nowSeconds())}
+              meta={ranLine(day().builds)}
+            >
+              <For each={day().builds} keyed={(build) => build.id}>
+                {(build) => (
+                  <BuildRow
+                    build={build()}
+                    app={props.app}
+                    pipeline={props.pipeline}
+                    known={builds()}
+                  />
+                )}
+              </For>
+            </Group>
+          )}
+        </For>
+      </Section>
       <ShowMoreRow
         shown={builds().length}
         total={total()}

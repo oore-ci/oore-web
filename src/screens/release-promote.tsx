@@ -3,6 +3,7 @@
 import type { Release } from '@oore/client/models'
 import { For, Show } from 'solid-js'
 import { links } from '../data/links'
+import { usePeople } from '../data/people'
 import { manages, seesEveryApp } from '../data/permissions'
 import {
   useAppRole,
@@ -16,6 +17,7 @@ import {
   promotionSource,
   promotionTargets,
 } from '../data/promotions'
+import { usePromotionReadiness } from '../data/readiness'
 import { versionLabel } from '../data/releases'
 import { session } from '../data/session'
 import { since } from '../data/time'
@@ -28,11 +30,13 @@ import {
   useOverlays,
   type Act,
 } from '../kit'
+import { Findings } from './readiness'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 export function usePromotion(release: () => Release) {
   const overlays = useOverlays()
   const runner = useActionRunner()
+  const people = usePeople()
   const projectId = () => release().project_id
   const tracks = useTracks(projectId)
   const role = useAppRole(projectId)
@@ -47,7 +51,12 @@ export function usePromotion(release: () => Release) {
   const targets = () => {
     const from = source()
     return from && asks()
-      ? promotionTargets(tracks.environments(), from, owns())
+      ? promotionTargets(
+          tracks.environments(),
+          from,
+          owns(),
+          release().build_id,
+        )
       : []
   }
   const sheet = useSheetDraft<{ picked: string; reason: string }>(
@@ -56,6 +65,13 @@ export function usePromotion(release: () => Release) {
   const target = () =>
     targets().find((track) => track.id === sheet.draft()?.picked) ??
     targets()[0]
+  const ready = usePromotionReadiness(() => {
+    const to = sheet.isOpen() ? target() : undefined
+    const buildId = release().build_id
+    return to && buildId
+      ? { projectId: projectId(), environmentId: to.id, buildId }
+      : undefined
+  })
   const start = () => sheet.open({ picked: targets()[0]?.id ?? '', reason: '' })
   const promote = async () => {
     const to = target()
@@ -82,9 +98,12 @@ export function usePromotion(release: () => Release) {
       done: approve ? 'Approved' : 'Rejected',
       failed: 'Could not decide the promotion',
     })
-  const rows = () => promotionsOf(tracks.promotions(), release().id)
+  const rows = () =>
+    promotionsOf(tracks.promotions(), release().id, people.named)
 
   return {
+    /** Whether the person looking builds this app. */
+    writes: asks,
     /** "Promote to Beta", when this release can take a step forward. */
     act: (): Act | undefined => {
       const next = targets()[0]
@@ -162,6 +181,16 @@ export function usePromotion(release: () => Release) {
           value={sheet.draft()?.reason ?? ''}
           onChange={sheet.field('reason')}
         />
+        <Show
+          when={ready.items()}
+          fallback={
+            <Show when={ready.asking()}>
+              <Row state="run" title="Asking the store" />
+            </Show>
+          }
+        >
+          {(items) => <Findings title="What the store says" items={items()} />}
+        </Show>
       </Sheet>
     ),
   }

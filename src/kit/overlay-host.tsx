@@ -11,13 +11,22 @@ import {
 } from '@ui-sdk/solid/alert-dialog'
 import { createOverlays, OverlayHost } from '@ui-sdk/solid/overlays'
 import { createToaster, Toast, ToastTitle } from '@ui-sdk/solid/toast'
-import { onSettled } from 'solid-js'
+import { useLocation } from '@solidjs/router'
+import { createEffect, onSettled } from 'solid-js'
 import type { Overlays } from './overlays'
 
 export default function Host(props: { onReady: (api: Overlays) => void }) {
   const overlays = createOverlays()
   const toast = createToaster({ overlays })
   const confirm = createConfirm({ overlays })
+  // A question about one page never stays up over another.
+  const location = useLocation()
+  createEffect(
+    () => location.pathname,
+    () => {
+      confirm.controller.close()
+    },
+  )
   onSettled(() => {
     props.onReady({
       notify: (line) => void toast(line),

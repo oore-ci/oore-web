@@ -7,30 +7,35 @@ import type {
   Project,
   PipelineWorkflowSummary,
 } from '@oore/client/models'
+import { exportPipelineYaml } from '@oore/client/operations'
 import {
   getPipelineOptions,
   getProjectOptions,
   listBuildsOptions,
   listPipelineWorkflowsOptions,
 } from '@oore/client/solid-query'
-import { useNavigate, useParams } from '@solidjs/router'
+import { useNavigate, useParams, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, lazy, Show } from 'solid-js'
+import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
+import { isGoing } from '../data/builds'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
+import { copyText } from '../data/files'
+import { usePublishReadiness } from '../data/readiness'
 import { links } from '../data/links'
 import { buildsIn, can } from '../data/permissions'
 import {
   changes,
   editOf,
-  START_EVENTS,
   usePipelineActions,
   type PipelineEdit,
 } from '../data/pipeline-actions'
 import { workflowLine } from '../data/pipeline-setup'
-import { sendsEvents, trouble } from '../data/pipelines'
+import { ownBuild, trouble } from '../data/pipelines'
 import { session } from '../data/session'
+import { typicalRun } from '../data/pace'
+import { span } from '../data/time'
 import {
   Field,
   Page,
@@ -40,13 +45,24 @@ import {
   Tabs,
   useOverlays,
   type Act,
+  type Fact,
   type MenuItem,
   type Tab,
 } from '../kit'
 import { BuildRow } from './build-row'
+import { InstallLinks } from './install-links'
+import { PipelineDevices } from './pipeline-devices'
+import { PipelineRules } from './pipeline-rules'
 import { PipelineSetup } from './pipeline-setup'
+import { Findings } from './readiness'
 import { RunBuild } from './run-build'
-import { useActionRunner, useSheetDraft, useTabParam } from './screen-helpers'
+import { RunsSection } from './runs-section'
+import {
+  pinItem,
+  useActionRunner,
+  useSheetDraft,
+  useTabParam,
+} from './screen-helpers'
 
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
@@ -55,12 +71,44 @@ const Secrets = lazy(() =>
   import('./secrets').then((module) => ({ default: module.Secrets })),
 )
 
-const RECENT = 5
+const RECENT = 8
+const KNOWN = 30
+/** Runs drawn beside the pipeline. */
+const RUNS = 20
+
+function Setup(props: {
+  pipeline: Pipeline
+  project: Project
+  edits: boolean
+}) {
+  const ready = usePublishReadiness(
+    () => props.pipeline.id,
+    () => props.edits,
+  )
+  return (
+    <>
+      <PipelineSetup
+        pipeline={props.pipeline}
+        project={props.project}
+        edits={props.edits}
+      />
+      <PipelineRules
+        pipeline={props.pipeline}
+        project={props.project}
+        edits={props.edits}
+      />
+      <Findings title="What the stores say" items={ready()} />
+      <Show when={props.edits}>
+        <PipelineDevices pipeline={props.pipeline} />
+        <InstallLinks pipeline={props.pipeline} />
+      </Show>
+    </>
+  )
+}
 
 function Overview(props: {
   pipeline: Pipeline
   project: Project
-  edits: boolean
   workflows: Array<PipelineWorkflowSummary>
   recentBuilds: Array<Build>
 }) {
@@ -76,11 +124,23 @@ function Overview(props: {
 
   return (
     <>
-      <PipelineSetup
-        pipeline={props.pipeline}
-        project={props.project}
-        edits={props.edits}
-      />
+      <Show when={props.recentBuilds.length > 0}>
+        <Section title="Recent builds" all={allBuilds()}>
+          <For
+            each={props.recentBuilds.slice(0, RECENT)}
+            keyed={(build) => build.id}
+          >
+            {(build) => (
+              <BuildRow
+                build={build()}
+                app={false}
+                pipeline={false}
+                known={props.recentBuilds}
+              />
+            )}
+          </For>
+        </Section>
+      </Show>
       <Show when={workflows().length > 0}>
         <Section title="Workflows">
           <For each={workflows()} keyed={(workflow) => workflow.name}>
@@ -91,18 +151,10 @@ function Overview(props: {
                   state={line().bad ? 'bad' : undefined}
                   title={workflow().name}
                   meta={line().text}
-                >
-                  {workflow().triggers.join(', ')}
-                </Row>
+                  end={{ text: workflow().triggers.join(', ') }}
+                />
               )
             }}
-          </For>
-        </Section>
-      </Show>
-      <Show when={props.recentBuilds.length > 0}>
-        <Section title="Recent builds" all={allBuilds()}>
-          <For each={props.recentBuilds} keyed={(build) => build.id}>
-            {(build) => <BuildRow build={build()} app={false} />}
           </For>
         </Section>
       </Show>
@@ -110,7 +162,7 @@ function Overview(props: {
   )
 }
 
-const TABS = ['overview', 'builds', 'secrets'] as const
+const TABS = ['overview', 'builds', 'setup', 'secrets'] as const
 
 function PipelinePage(props: {
   detail: PipelineDetailResponse
@@ -125,7 +177,13 @@ function PipelinePage(props: {
   const pipeline = () => props.detail.pipeline
   const actions = usePipelineActions(() => pipeline().id)
 
-  const [running, setRunning] = createSignal(false)
+  // The command bar opens this page with the sheet asked for.
+  const [search, setSearch] = useSearchParams()
+  const [running, setRunning] = createSignal(() => search.run === '1')
+  const stopRunning = () => {
+    onFlush(() => setRunning(false))
+    if (search.run) setSearch({ run: undefined }, { replace: true })
+  }
   const sheet = useSheetDraft<PipelineEdit>(actions.update)
   const [tab, setTab] = useTabParam(TABS, 'overview')
   const edits = () =>
@@ -149,6 +207,7 @@ function PipelinePage(props: {
   const save = async () => {
     const now = sheet.draft()
     if (!now) return
+    if (now.name.trim() === '') return sheet.refuse('name', 'Name the pipeline')
     await sheet.submit(
       () => actions.update.mutate(changes(pipeline(), now)),
       () => overlays.notify('Saved'),
@@ -169,19 +228,71 @@ function PipelinePage(props: {
       { done: `Deleted ${name}`, failed: 'Could not delete the pipeline' },
     )
   }
+  const pinning = () =>
+    pinItem({
+      title: pipeline().name,
+      of: props.project.name,
+      href: links.pipeline(props.project.id, pipeline().id),
+    })
+  const facts = (): Array<Fact> => {
+    const builds = props.recentBuilds
+    const good = builds.find((build) => build.status === 'succeeded')
+    const typical = good && typicalRun(good, builds)
+    const ended = builds.filter(
+      (build) => !isGoing(build) && build.status !== 'canceled',
+    )
+    const passed = ended.filter((build) => build.status === 'succeeded')
+    return [
+      { label: 'Usually', value: typical && span(typical) },
+      {
+        label: 'Passed',
+        value: ended.length > 0 && `${passed.length} of ${ended.length}`,
+      },
+      { label: 'Builds', value: props.detail.build_count },
+    ].flatMap((fact) =>
+      fact.value ? [{ label: fact.label, value: fact.value }] : [],
+    )
+  }
+  /** The settings as a file to commit, so the repository says how it builds. */
+  const copyFile = async () => {
+    const made = await runner.run(
+      () =>
+        exportPipelineYaml({
+          client: client(),
+          body: {
+            execution_config: pipeline().execution_config,
+            trigger_config: pipeline().trigger_config,
+          },
+        }),
+      { failed: 'Could not write the file' },
+    )
+    if (!made) return
+    const copied = made.yaml ? await copyText(made.yaml) : false
+    overlays.notify(
+      made.yaml
+        ? copied
+          ? `Copied. Commit it as ${pipeline().config_path}`
+          : 'Could not copy the file'
+        : (made.errors[0] ?? 'Could not write the file'),
+    )
+  }
   const menu = (): Array<MenuItem> =>
     edits()
       ? [
+          pinning(),
           {
             title: 'Edit',
             onAct: () => sheet.open(editOf(pipeline())),
           },
+          ...(ownBuild(pipeline())
+            ? [{ title: 'Copy as a file', onAct: () => void copyFile() }]
+            : []),
           pipeline().enabled
             ? { title: 'Turn off', onAct: () => void turn(false) }
             : { title: 'Turn on', onAct: () => void turn(true) },
           { title: 'Delete pipeline', onAct: () => void remove() },
         ]
-      : []
+      : [pinning()]
 
   const tabs = (): [Tab, Tab, ...Array<Tab>] => [
     {
@@ -191,7 +302,6 @@ function PipelinePage(props: {
         <Overview
           pipeline={pipeline()}
           project={props.project}
-          edits={edits()}
           workflows={props.workflows}
           recentBuilds={props.recentBuilds}
         />
@@ -206,7 +316,15 @@ function PipelinePage(props: {
           filter={{ pipeline_id: pipeline().id }}
           nothing="No builds yet"
           app={false}
+          pipeline={false}
         />
+      ),
+    },
+    {
+      id: 'setup',
+      title: 'Setup',
+      body: () => (
+        <Setup pipeline={pipeline()} project={props.project} edits={edits()} />
       ),
     },
     ...(edits()
@@ -224,10 +342,17 @@ function PipelinePage(props: {
     <Page
       title={pipeline().name}
       crumbs={[
-        { title: 'Apps', href: links.apps() },
-        { title: props.project.name, href: links.app(props.project.id) },
+        {
+          title: props.project.name,
+          href: links.app(props.project.id),
+          app: { id: props.project.id, name: props.project.name },
+        },
+        { title: pipeline().name },
       ]}
       state={state()}
+      about="Pipeline"
+      facts={facts()}
+      side={<RunsSection runs={props.recentBuilds} most={RUNS} />}
       action={action()}
       menu={menu()}
     >
@@ -237,7 +362,7 @@ function PipelinePage(props: {
         project={props.project}
         pipelines={[pipeline()]}
         pipelineId={pipeline().id}
-        onClose={() => setRunning(false)}
+        onClose={stopRunning}
       />
       <Sheet
         open={sheet.isOpen()}
@@ -252,6 +377,7 @@ function PipelinePage(props: {
           kind="text"
           label="Name"
           value={sheet.draft()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Field
@@ -266,21 +392,6 @@ function PipelinePage(props: {
           value={sheet.draft()?.workflow ?? ''}
           onChange={sheet.field('workflow')}
         />
-        <Show when={sendsEvents(props.project)}>
-          <Field
-            kind="checks"
-            label="Starts on"
-            value={sheet.draft()?.events ?? []}
-            options={START_EVENTS}
-            onChange={sheet.field('events')}
-          />
-          <Field
-            kind="code"
-            label="Branches"
-            value={sheet.draft()?.branches ?? ''}
-            onChange={sheet.field('branches')}
-          />
-        </Show>
         <Field
           kind="number"
           label="Stop after"
@@ -322,7 +433,7 @@ function Loaded(props: { projectId: string; pipelineId: string }) {
     optional(
       listBuildsOptions({
         client: client(),
-        query: { pipeline_id: props.pipelineId, limit: RECENT },
+        query: { pipeline_id: props.pipelineId, limit: KNOWN },
       }),
     ),
   )

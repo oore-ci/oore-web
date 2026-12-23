@@ -102,8 +102,7 @@ function freeDisk(runner: Pick<Runner, 'metrics'>): string | undefined {
 /** What is wrong with a runner that is up, most pressing first. */
 export function runnerTrouble(runner: Runner): string | undefined {
   if (!online(runner)) return undefined
-  if (runner.disk_pressure)
-    return `Disk is low: ${freeDisk(runner) ?? 'check it'}`
+  if (runner.disk_pressure) return 'Disk is low'
   const missing = toolTroubles(runner).filter(
     (check) => check.status === 'missing',
   )
@@ -140,6 +139,24 @@ export function runnerStatus(runner: Runner, nowSeconds: number): string {
   }
 }
 
+/** Every machine by name: the question the sidebar and Runners share. */
+export const ALL_RUNNERS = {
+  limit: 200,
+  sort: 'name',
+  direction: 'asc',
+} as const
+
+/** One word on a machine, where a word is all there is room for. */
+export function standsAt(runner: Runner): string {
+  if (online(runner) && runner.disk_pressure === 'critical') return 'Disk low'
+  return {
+    online: 'Free',
+    busy: 'Building',
+    draining: 'Finishing',
+    offline: 'Offline',
+  }[runner.status]
+}
+
 /** "CPU 42% · Memory 59% · 412.00 GB free", while the runner is up. */
 export function load(runner: Runner): string | undefined {
   const metrics = runner.metrics
@@ -157,6 +174,49 @@ export function load(runner: Runner): string | undefined {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+export interface Load {
+  label: string
+  /** 0 to 1. */
+  share: number
+  text: string
+  end?: string
+  bad: boolean
+}
+
+/** Past this much of a disk in use, builds start to fail for want of room. */
+const CROWDED = 0.9
+
+/** How full the runner is, while it is up: what a Meter draws. */
+export function loads(runner: Runner): Array<Load> {
+  const metrics = runner.metrics
+  if (!metrics || !online(runner)) return []
+  const memory = metrics.memory_used_bytes / (metrics.memory_total_bytes || 1)
+  const disk =
+    1 - metrics.disk_free_bytes / (metrics.disk_total_bytes || Infinity)
+  return [
+    {
+      label: 'CPU',
+      share: metrics.cpu_percent / 100,
+      text: `${Math.round(metrics.cpu_percent)}%`,
+      bad: false,
+    },
+    {
+      label: 'Memory',
+      share: memory,
+      text: `${Math.round(memory * 100)}%`,
+      end: `of ${fileSize(metrics.memory_total_bytes)}`,
+      bad: false,
+    },
+    {
+      label: 'Disk',
+      share: disk,
+      text: `${Math.round(disk * 100)}%`,
+      end: freeDisk(runner),
+      bad: Boolean(runner.disk_pressure) || disk > CROWDED,
+    },
+  ]
 }
 
 function builds(count: number): string {

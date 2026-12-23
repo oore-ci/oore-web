@@ -1,0 +1,165 @@
+// The path an app's builds take to everyone: its steps in order, who lets a
+// release through each one, and how fast it opens to people there.
+import type {
+  ProjectEnvironment,
+  ReleasePolicy,
+  ReleaseStore,
+} from '@oore/client/models'
+import { percent, trackTitle } from './releases'
+
+const PERCENT = 100
+const USUAL_HOURS = 24
+
+export const STORES = [
+  { id: 'google_play', title: 'Google Play' },
+  { id: 'app_store', title: 'App Store' },
+] satisfies Array<{ id: ReleaseStore; title: string }>
+
+export const PLAY_TRACKS = [
+  { id: 'internal', title: 'Internal testing' },
+  { id: 'closed', title: 'Closed testing' },
+  { id: 'open', title: 'Open testing' },
+  { id: 'production', title: 'Production' },
+]
+/** The App Store itself; any other track is a TestFlight group's name. */
+export const APP_STORE = 'app_store'
+export const APPLE_TRACKS = [
+  { id: 'testflight', title: 'TestFlight group' },
+  { id: APP_STORE, title: 'App Store' },
+]
+
+export interface StepEdit {
+  /** Absent while the step is new. */
+  id: string | undefined
+  name: string
+  store: ReleaseStore
+  /** One of the store's own tracks, or 'testflight'. */
+  track: string
+  /** The TestFlight group, or a Play track with a name of its own. */
+  group: string
+  approval: boolean
+  /** "5, 20, 50, 100". */
+  shares: string
+  hours: number
+  /** In percent; 0 for no limit. */
+  crashes: number
+  review: boolean
+}
+
+export const newStep = (): StepEdit => ({
+  id: undefined,
+  name: '',
+  store: 'google_play',
+  track: 'internal',
+  group: '',
+  approval: false,
+  shares: '100',
+  hours: USUAL_HOURS,
+  crashes: 0,
+  review: true,
+})
+
+const isApple = (store: ReleaseStore) => store === 'app_store'
+
+export function stepEdit(step: ProjectEnvironment): StepEdit {
+  const known = PLAY_TRACKS.some((track) => track.id === step.track)
+  const group =
+    isApple(step.store) && step.track !== APP_STORE ? step.track : ''
+  const {
+    steps,
+    interval_hours: hours,
+    crash_rate_threshold: crashes,
+  } = step.rollout_policy
+  return {
+    id: step.id,
+    name: step.name,
+    store: step.store,
+    track: isApple(step.store)
+      ? step.track === APP_STORE
+        ? APP_STORE
+        : 'testflight'
+      : known
+        ? step.track
+        : 'closed',
+    group: group || (known || isApple(step.store) ? '' : step.track),
+    approval: step.approval_required,
+    shares: (steps ?? [1]).map((share) => round(share * PERCENT)).join(', '),
+    hours: hours ?? USUAL_HOURS,
+    crashes: round((crashes ?? 0) * PERCENT),
+    review: step.submit_for_review ?? false,
+  }
+}
+
+const round = (value: number) => Math.round(value * 100) / 100
+
+/** The shares of a rollout as fractions, or nothing when they do not climb. */
+export function sharesOf(text: string): Array<number> | undefined {
+  const shares = text
+    .split(/[,\s]+/)
+    .filter(Boolean)
+    .map((share) => Number(share.replace('%', '')))
+  const climbs = shares.every(
+    (share, index) => share > (shares[index - 1] ?? 0) && share <= PERCENT,
+  )
+  if (shares.length === 0 || !climbs) return undefined
+  const whole = shares.at(-1) === PERCENT ? shares : [...shares, PERCENT]
+  return whole.map((share) => share / PERCENT)
+}
+
+/** Opens to a share of its people at a time. Testers all get it at once. */
+export const isStaged = (edit: Pick<StepEdit, 'store' | 'track'>): boolean =>
+  isApple(edit.store)
+    ? edit.track === APP_STORE
+    : edit.track === 'production' || edit.track === 'open'
+
+type Wrong = [key: keyof StepEdit, says: string]
+
+export function stepError(edit: StepEdit): Wrong | undefined {
+  if (edit.name.trim() === '') return ['name', 'Name the step']
+  if (isApple(edit.store) && edit.track !== APP_STORE && !edit.group.trim()) {
+    return ['group', 'Add the TestFlight group']
+  }
+  return isStaged(edit) && !sharesOf(edit.shares)
+    ? ['shares', 'Use rising shares, such as 5, 20, 100']
+    : undefined
+}
+
+export function policy(edit: StepEdit): ReleasePolicy {
+  if (!isStaged(edit)) return { steps: [1] }
+  return {
+    steps: sharesOf(edit.shares) ?? [1],
+    interval_hours: Math.max(1, edit.hours),
+    crash_rate_threshold: edit.crashes > 0 ? edit.crashes / PERCENT : undefined,
+  }
+}
+
+export const trackOf = (edit: StepEdit) => edit.group.trim() || edit.track
+
+/** "Beta testers" is "beta-testers" to the daemon. */
+export function keyOf(name: string, taken: ReadonlyArray<string>): string {
+  const plain =
+    name
+      .toLowerCase()
+      .replaceAll(/[^a-z0-9]+/g, '-')
+      .replaceAll(/^[^a-z]+|-+$/g, '') || 'step'
+  let key = plain
+  for (let n = 2; taken.includes(key); n += 1) key = `${plain}-${n}`
+  return key
+}
+
+/** "Google Play, open testing · needs approval · 50%, 100% every 12h". */
+export function stepLine(step: ProjectEnvironment): string {
+  const steps = step.rollout_policy.steps ?? [1]
+  const crashes = step.rollout_policy.crash_rate_threshold
+  const edit = stepEdit(step)
+  return [
+    trackTitle(step),
+    step.approval_required && 'needs approval',
+    isStaged(edit) &&
+      steps.length > 1 &&
+      `${steps.map(percent).join(', ')} every ${step.rollout_policy.interval_hours ?? USUAL_HOURS}h`,
+    crashes && `stops at ${percent(crashes)} crashes`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}

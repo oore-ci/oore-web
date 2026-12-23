@@ -127,6 +127,22 @@ export const aiHandlers = [
     }),
   ),
 
+  demoApi.testAiSettings(
+    instanceOnly('instance_settings:write', 900, () => {
+      const { api_key_last4, model, has_api_key, provider } =
+        demoState.aiSettings
+      if (provider === 'anthropic' && !has_api_key) {
+        return json({ ok: false, code: 'ai_auth_failed' })
+      }
+      // A key that ends in "0000" is one the provider does not know.
+      return json(
+        api_key_last4 === '0000'
+          ? { ok: false, code: 'ai_auth_failed' }
+          : { ok: true, model },
+      )
+    }),
+  ),
+
   demoApi.getBuildExplanation(async ({ params }) => {
     await demoDelay(100)
     const exp = demoState.buildExplanations[String(params.build_id)]

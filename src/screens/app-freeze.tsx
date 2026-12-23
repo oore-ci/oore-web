@@ -1,6 +1,7 @@
 // Holding an app's releases back: the line that says they are held, and
 // the two menu items that freeze and lift.
 import { Show } from 'solid-js'
+import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
 import { useFreeze, useFreezeActions } from '../data/promotion-actions'
 import { freezeLine, mayLift } from '../data/promotions'
@@ -13,6 +14,7 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
   const overlays = useOverlays()
   const run = useActionRunner()
   const held = useFreeze(projectId)
+  const people = usePeople()
   const actions = useFreezeActions()
   const everyApp = () => seesEveryApp(session().role)
   const sheet = useSheetDraft<{
@@ -49,7 +51,10 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
     state: () => {
       const freeze = held()
       return freeze
-        ? { is: 'need' as const, ...freezeLine(freeze, nowSeconds()) }
+        ? {
+            is: 'need' as const,
+            ...freezeLine(freeze, nowSeconds(), people.named),
+          }
         : undefined
     },
     menu: (): Array<MenuItem> => {

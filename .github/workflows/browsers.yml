@@ -1,0 +1,51 @@
+# Takes Chrome, Safari's WebKit and Firefox through every page of the demo at
+# every size, then does what people do most.
+name: Browsers
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tools/browsers/**'
+      - 'package.json'
+      - '.github/workflows/browsers.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: ${{ matrix.kind }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [chromium, webkit, firefox]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright-core install --with-deps "$KIND"
+        env:
+          KIND: ${{ matrix.kind }}
+      - run: VITE_DEMO_MODE=true bun run vite build --outDir "$RUNNER_TEMP/demo"
+      - run: node tools/browsers/browsers.ts "$RUNNER_TEMP/demo" "$KIND" "$RUNNER_TEMP/pictures"
+        env:
+          KIND: ${{ matrix.kind }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.kind }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 14

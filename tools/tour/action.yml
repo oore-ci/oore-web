@@ -1,0 +1,11 @@
+# Only an action is handed the token that uploads artifacts, and the upload
+# action takes one file at a time. This one uploads a folder, file by file.
+name: Upload pictures
+description: Uploads each picture as an artifact that opens in the browser
+inputs:
+  folder:
+    description: Where the pictures are
+    required: true
+runs:
+  using: node24
+  main: upload.js

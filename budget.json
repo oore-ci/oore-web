@@ -1,6 +1,6 @@
 {
   "runtime": [
-    "@fontsource-variable/dm-sans",
+    "@fontsource-variable/inter",
     "@fontsource-variable/jetbrains-mono",
     "@oore/client",
     "@solidjs/router",
@@ -12,6 +12,6 @@
     "uqr",
     "valibot"
   ],
-  "entryGzipKb": 104,
-  "stylesheetGzipKb": 9
+  "entryGzipKb": 84,
+  "stylesheetGzipKb": 14
 }

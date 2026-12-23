@@ -4,13 +4,18 @@ import {
   crashLine,
   destination,
   historyTitle,
+  liveReleases,
+  movingReleases,
   nextStep,
   offered,
+  releaseLine,
+  releaseSays,
   releaseState,
   rolloutError,
   schedule,
   standing,
   stateLabel,
+  stopsOf,
   storeSaid,
   trackTitle,
   versionLabel,
@@ -76,13 +81,14 @@ describe('releases in words', () => {
     expect(releaseState(release({}))).toBe('run')
   })
 
-  test('the first action that moves the release on leads', () => {
+  test('what moves a release on leads, and what halts it is beside', () => {
     expect(
       offered(release({ allowed_actions: ['halt', 'pause', 'raise'] })),
-    ).toEqual({ lead: 'raise', rest: ['pause', 'halt'] })
+    ).toEqual({ lead: 'raise', stop: 'halt', rest: ['pause'] })
     expect(offered(release({ allowed_actions: ['halt'] }))).toEqual({
       lead: undefined,
-      rest: ['halt'],
+      stop: 'halt',
+      rest: [],
     })
   })
 
@@ -159,5 +165,115 @@ describe('releases in words', () => {
     expect(
       storeSaid(release({ state: 'complete', state_reason: 'Done' })),
     ).toEqual([])
+  })
+})
+
+describe('releases of every app', () => {
+  const NOW = 1_800_000_000
+  const of = (over) =>
+    release({
+      project_id: 'p',
+      project_name: 'Shop',
+      store: 'google_play',
+      track: 'production',
+      state: 'complete',
+      health: 'unknown',
+      rollout_fraction: 1,
+      created_at: NOW - 100,
+      updated_at: NOW - 100,
+      ...over,
+    })
+
+  test('what is stopped leads, then the furthest along', () => {
+    const moving = movingReleases([
+      of({ id: 'done' }),
+      of({ id: 'fifth', state: 'rolling', rollout_fraction: 0.2 }),
+      of({ id: 'half', state: 'rolling', rollout_fraction: 0.5 }),
+      of({ id: 'halted', state: 'halted', rollout_fraction: 0.1 }),
+    ])
+    expect(moving.map((each) => each.id)).toEqual(['halted', 'half', 'fifth'])
+  })
+
+  test('live is the newest finished release of a track', () => {
+    const live = liveReleases([
+      of({ id: 'old', updated_at: NOW - 900 }),
+      of({ id: 'new' }),
+      of({ id: 'beta', track: 'beta', updated_at: NOW - 500 }),
+      of({ id: 'rolling', state: 'rolling' }),
+    ])
+    expect(live.map((each) => each.id)).toEqual(['new', 'beta'])
+  })
+
+  test('a rollout draws its share; a stopped one says so too', () => {
+    const rolling = releaseLine(
+      of({ state: 'rolling', rollout_fraction: 0.2 }),
+      NOW,
+    )
+    expect(rolling).toMatchObject({ share: 0.2, bad: false, said: undefined })
+    const halted = releaseLine(
+      of({ state: 'halted', rollout_fraction: 0.5 }),
+      NOW,
+    )
+    expect(halted).toMatchObject({ share: 0.5, bad: true, said: 'Halted' })
+    expect(releaseLine(of({ state: 'in_review' }), NOW).share).toBeUndefined()
+  })
+
+  test('a release reads as a sentence', () => {
+    expect(
+      releaseSays(of({ state: 'rolling', rollout_fraction: 0.2 }), NOW).title,
+    ).toBe('2.5.0 is with 20% of users')
+    expect(
+      releaseSays(
+        of({
+          state: 'halted',
+          rollout_fraction: 0.5,
+          crash_rate: 0.024,
+          crash_rate_threshold: 0.02,
+          track: 'open',
+        }),
+        NOW,
+      ),
+    ).toEqual({
+      title: '2.5.0 stopped at 50%',
+      meta: 'Open testing, crash rate 2.4%',
+    })
+    // Held by a person, not by its crashes.
+    expect(
+      releaseSays(
+        of({
+          state: 'halted',
+          crash_rate: 0.004,
+          crash_rate_threshold: 0.02,
+          track: 'open',
+        }),
+        NOW,
+      ).meta,
+    ).toBe('Open testing, until somebody resumes it')
+    expect(releaseSays(of({}), NOW).title).toBe('2.5.0 is live')
+    const apple = (store_status) =>
+      releaseSays(
+        of({ store: 'app_store', state: 'in_review', store_status }),
+        NOW,
+      ).title
+    expect(apple('IN_REVIEW')).toBe('2.5.0 is in review')
+    expect(apple('WAITING_FOR_REVIEW')).toBe('2.5.0 waits for review')
+    expect(apple('PREPARE_FOR_SUBMISSION')).toBe('2.5.0 is not submitted yet')
+  })
+
+  test('a rollout has a stop for each step, and stands on one', () => {
+    const stops = stopsOf(
+      of({
+        state: 'rolling',
+        rollout_fraction: 0.2,
+        policy: { steps: [0.05, 0.2, 0.5, 1], interval_hours: 24 },
+      }),
+      NOW,
+    )
+    expect(stops.map((stop) => stop.is)).toEqual([
+      'done',
+      'now',
+      'next',
+      'next',
+    ])
   })
 })

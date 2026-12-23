@@ -120,6 +120,7 @@ export type DemoScenario =
   | 'blocked'
   | 'degraded'
   | 'empty'
+  | 'quiet'
   | 'setup'
 export interface DemoPersona {
   userId: string
@@ -1080,6 +1081,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     playConfigs,
     playChecks,
     releaseFreezes: new Map<string, ReleaseFreeze>(),
+    keptBuilds: new Set<string>(),
     appStoreConnectKeys: [
       {
         id: DEMO_SHARED_KEY_ID,
@@ -1112,6 +1114,24 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     }
     if (blocked) blocked.runner_policy_block_reason = 'repository_unavailable'
   }
+  if (scenario === 'quiet') {
+    // One app on a day when nothing is stuck: what a small team sees.
+    const [app] = state.projects
+    const mine = (item: { project_id: string }) => item.project_id === app.id
+    state.projects = [app]
+    state.pipelines = state.pipelines.filter(mine)
+    state.builds = state.builds.filter(
+      (b) =>
+        mine(b) &&
+        (b.status === 'succeeded' || (b.status === 'running' && !b.approval)),
+    )
+    state.releases = state.releases.filter(
+      (r) => mine(r) && (r.state === 'complete' || r.state === 'rolling'),
+    )
+    state.approvalRequests = []
+    state.buildFeedback = {}
+    for (const r of state.runners) r.status = 'online'
+  }
   if (empty) state.preferences.runtime_mode = 'local'
   return state
 }
@@ -1127,7 +1147,11 @@ export function resetDemoState(
 
 export function readDemoScenario(search: string): DemoScenario {
   const c = new URLSearchParams(search).get('demoScenario')
-  return c === 'blocked' || c === 'degraded' || c === 'empty' || c === 'setup'
+  return c === 'blocked' ||
+    c === 'degraded' ||
+    c === 'empty' ||
+    c === 'quiet' ||
+    c === 'setup'
     ? c
     : 'operating'
 }

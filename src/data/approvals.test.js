@@ -49,6 +49,17 @@ describe('a call that waits for a person', () => {
       ),
     ).toBe('Denied by dana@example.com 2h ago')
     expect(
+      settled(
+        request({
+          status: 'approved',
+          decided_at: NOW - 7200,
+          decided_by_email: 'dana@example.com',
+        }),
+        NOW,
+        () => 'Dana',
+      ),
+    ).toBe('by Dana 2h ago')
+    expect(
       decided(request({ status: 'expired', expires_at: NOW - 86_400 }), NOW),
     ).toBe('Expired 1d ago')
   })

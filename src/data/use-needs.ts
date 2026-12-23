@@ -1,5 +1,5 @@
-// Asks the daemon everything "Needs you" is made of. Home lists the answer
-// and the shell puts a dot on the Home link when it is not empty.
+// Asks the daemon everything "Needs you" is made of. The inbox lists the answer
+// and the shell puts a dot on the Inbox link when it is not empty.
 import type { OoreClient } from '@oore/client/client'
 import { listSigningIdentities } from '@oore/client/operations'
 import {
@@ -18,6 +18,8 @@ import { createMemo } from 'solid-js'
 import { answer } from './answer'
 import { cache, optional, scoped, when } from './cache'
 import { client } from './client'
+import { dismissed } from './dismissed'
+import { inLanes } from './lanes'
 import {
   agentNeeds,
   approvalNeeds,
@@ -25,11 +27,14 @@ import {
   blockedNeeds,
   failingNeeds,
   feedbackNeeds,
+  healthNeeds,
   incidentNeed,
   noRunnerNeed,
   ranked,
+  releaseNeeds,
   signingNeeds,
   testflightNeeds,
+  unread,
   type Need,
 } from './needs'
 import { can, seesEveryApp } from './permissions'
@@ -37,6 +42,7 @@ import { session } from './session'
 import { signingExpiries } from './signing-expiry'
 import { testflightExpiries } from './testflight-expiry'
 import { nowSeconds } from './time'
+import { useVitals } from './use-vitals'
 
 /** A streak can be older than any shorter window would show. */
 const INSIGHTS_DAYS = 90
@@ -64,7 +70,17 @@ async function signingOf(
   }
 }
 
-/** What Home itself lists. "Needs you" reads the same answers. */
+/** What is about to expire moves by the day. */
+const SIGNING_STALE_MS = 60 * 60_000
+
+/** Every release the person can see, for a page that can do without. */
+export function useEveryRelease() {
+  return useQuery(() =>
+    optional(listReleasesOptions({ client: client(), query: { limit: 200 } })),
+  )
+}
+
+/** What the inbox itself lists. "Needs you" reads the same answers. */
 export function homeQueries(includeRunners = true) {
   const role = () => session().role
   const seesRunners = () => includeRunners && can(role(), 'runners:read')
@@ -116,9 +132,7 @@ export function useNeeds(
     ),
   )
   const inbox = useQuery(() => optional(getInboxOptions({ client: client() })))
-  const releases = useQuery(() =>
-    optional(listReleasesOptions({ client: client(), query: { limit: 200 } })),
-  )
+  const releases = useEveryRelease()
   const agents = useQuery(() =>
     optional(
       listApprovalRequestsOptions({
@@ -135,6 +149,7 @@ export function useNeeds(
       }),
     ),
   )
+  const vitals = useVitals()
   // Signing reminders look across every app, so only people who can see
   // every app's signing get them. It is one question whose inputs never
   // change: a question keyed on the list of apps starts over whenever an
@@ -154,36 +169,43 @@ export function useNeeds(
           queryKey: apps.queryKey,
           queryFn: apps.queryFn,
         })
-        const found = await Promise.all(
-          every.map((project) => signingOf(api, project.id, signal)),
+        const found = await inLanes(every, (project) =>
+          signingOf(api, project.id, signal),
         )
         return found.flat()
       },
+      staleTime: SIGNING_STALE_MS,
     }
   })
 
   return createMemo(() => {
-    const now = nowSeconds()
     // Expiry moves by the day; the hour keeps the list still between ticks.
-    const hour = Math.floor(now / HOUR) * HOUR
+    const hour = Math.floor(nowSeconds() / HOUR) * HOUR
     const everyApp = answer(projects)?.projects ?? []
     const names = new Map(everyApp.map((project) => [project.id, project.name]))
-    const identities = answer(signing, seesSigning()) ?? []
-    return ranked([
+    // A question per app is the slowest answer here, so the rest does not
+    // wait for it: what is about to expire joins the list as it lands.
+    const identities =
+      seesSigning() && signing.isSuccess ? (answer(signing) ?? []) : []
+    const found = ranked([
       ...(answer(runners, seesRunners())?.online_total === 0
         ? [noRunnerNeed()]
         : []),
-      ...blockedNeeds(blockedBuilds(answer(builds)?.builds ?? []), now),
+      ...blockedNeeds(blockedBuilds(answer(builds)?.builds ?? [])),
       ...(answer(incidents, repairs())?.incidents ?? []).map(incidentNeed),
-      ...failingNeeds(answer(insights)?.failing_pipelines ?? [], now),
+      ...failingNeeds(answer(insights)?.failing_pipelines ?? []),
+      ...releaseNeeds(answer(releases)?.releases ?? [], nowSeconds()),
+      // The stores' numbers join it as they land too.
+      ...healthNeeds(vitals.isSuccess ? (answer(vitals)?.apps ?? []) : []),
       ...signingNeeds(signingExpiries(identities, hour), names, hour),
       ...testflightNeeds(
         testflightExpiries(answer(releases)?.releases ?? [], hour),
         hour,
       ),
-      ...approvalNeeds(answer(inbox)?.items ?? [], now),
-      ...agentNeeds(answer(agents)?.approval_requests ?? [], now),
-      ...feedbackNeeds(answer(feedback)?.feedback ?? [], now),
+      ...approvalNeeds(answer(inbox)?.items ?? []),
+      ...agentNeeds(answer(agents)?.approval_requests ?? []),
+      ...feedbackNeeds(answer(feedback)?.feedback ?? []),
     ])
+    return unread(found, dismissed())
   })
 }

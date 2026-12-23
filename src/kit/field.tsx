@@ -14,6 +14,7 @@ import {
   PasswordInputControl,
 } from '@ui-sdk/solid/password-input'
 import { Switch, SwitchThumb } from '@ui-sdk/solid/switch'
+import { Textarea } from '@ui-sdk/solid/textarea'
 import type { JSX } from '@solidjs/web'
 import { lazy, Loading, Show } from 'solid-js'
 
@@ -28,7 +29,8 @@ interface Common {
 }
 
 interface TextField extends Common {
-  kind: 'text' | 'code'
+  /** `long` takes more than one line. */
+  kind: 'text' | 'code' | 'long'
   value: string
   placeholder?: string
   onChange: (value: string) => void
@@ -40,6 +42,8 @@ interface SecretField extends Common {
   /** A value is already stored; it is never sent back to the browser. */
   stored?: boolean
   onChange: (value: string) => void
+  /** Enter answers a page that asks only this. */
+  onEnter?: () => void
 }
 
 export interface NumberField extends Common {
@@ -121,6 +125,18 @@ function TextBox(props: { field: TextField }) {
   )
 }
 
+function LongBox(props: { field: TextField }) {
+  return (
+    <Textarea
+      class="in w long"
+      rows={5}
+      placeholder={props.field.placeholder}
+      value={props.field.value}
+      onValueChange={(next) => props.field.onChange(next)}
+    />
+  )
+}
+
 function SecretBox(props: { field: SecretField }) {
   return (
     <PasswordInput
@@ -132,6 +148,9 @@ function SecretBox(props: { field: SecretField }) {
       <PasswordInputControl
         class="in w mono"
         placeholder={props.field.stored ? '••••••••' : undefined}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') props.field.onEnter?.()
+        }}
       />
     </PasswordInput>
   )
@@ -153,6 +172,8 @@ function control(field: FieldProps): JSX.Element {
     case 'text':
     case 'code':
       return <TextBox field={field} />
+    case 'long':
+      return <LongBox field={field} />
     case 'secret':
       return <SecretBox field={field} />
     case 'number':

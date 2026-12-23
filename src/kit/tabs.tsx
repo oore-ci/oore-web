@@ -1,8 +1,8 @@
-// Kit: Tabs. At most four, one level deep. The tab line carries only words
+// Kit: Tabs. At most five, one level deep. The tab line carries only words
 // and a count.
 import { Tabs as Root, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
 import type { JSX } from '@solidjs/web'
-import { createSignal, For, Loading, Show, untrack } from 'solid-js'
+import { createSignal, For, Loading, onSettled, Show, untrack } from 'solid-js'
 
 export interface Tab {
   id: string
@@ -11,7 +11,7 @@ export interface Tab {
   body: () => JSX.Element
 }
 
-const MOST = 4
+const MOST = 5
 
 export function Tabs(props: {
   label: string
@@ -22,6 +22,13 @@ export function Tabs(props: {
 }) {
   const shown = () => props.tabs.slice(0, MOST)
   const [active, setActive] = createSignal(() => props.value)
+  let list: HTMLDivElement | undefined
+  // On a narrow phone the open tab may be past the edge.
+  onSettled(() => {
+    list
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
   return (
     <Root
       defaultValue={props.value === undefined ? props.tabs[0].id : undefined}
@@ -33,7 +40,12 @@ export function Tabs(props: {
         props.onChange?.(id)
       }}
     >
-      <TabsList aria-label={props.label}>
+      <TabsList
+        aria-label={props.label}
+        ref={(element) => {
+          list = element
+        }}
+      >
         <For each={shown()} keyed={(tab) => tab.id}>
           {(tab) => (
             <TabsTab value={tab().id}>

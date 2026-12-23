@@ -85,6 +85,11 @@ export function AddPipeline(props: {
   }))
   const run = useRunBuild()
 
+  const [missing, setMissing] = createSignal<string>()
+  createEffect(request, () => {
+    setMissing(undefined)
+  })
+
   const resetDraft = () => {
     add.reset()
     run.reset()
@@ -102,7 +107,10 @@ export function AddPipeline(props: {
 
   const done = async () => {
     const body = request()
-    if (!body) return
+    if (!body) {
+      setMissing(name().trim() === '' ? 'Name the pipeline' : 'Add the file')
+      return
+    }
     const runsNow = offer()?.runsNow ?? false
     let pipelineId: string
     try {
@@ -139,9 +147,10 @@ export function AddPipeline(props: {
       verb={offer()?.runsNow ? 'Add and run build' : 'Add pipeline'}
       pending={add.isPending || run.isPending}
       error={
-        add.isError
+        missing() ??
+        (add.isError
           ? refusal(add.error, 'Could not add the pipeline')
-          : undefined
+          : undefined)
       }
       onClose={() => {
         resetDraft()

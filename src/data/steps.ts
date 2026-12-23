@@ -4,6 +4,7 @@
 import type { BuildLogChunk, StepResult } from '@oore/client/models'
 import * as v from 'valibot'
 import type { LogLine, StateName, Step } from '../kit'
+import type { UsualStep } from './pace'
 
 /** Names for the build steps that can be retried on their own. */
 const RETRY_LABELS = new Map([
@@ -190,19 +191,24 @@ const SECOND = 1000
 
 /**
  * The steps on the build's time axis. A step without a recorded time starts
- * where the one before it ended; one that is running lasts until now.
+ * where the one before it ended; one that is running lasts until now. The
+ * steps in `usual` that have not begun follow, for as long as they usually
+ * take.
  */
 export function timeline(
   steps: ReadonlyArray<StepLog>,
   startedAt: number | undefined,
   nowSeconds: number,
+  usual: ReadonlyArray<UsualStep> = [],
+  /** Steps that have not run yet follow the one that runs. */
+  going = true,
 ): Array<Step> {
   const origin =
     startedAt ??
     steps.find((step) => step.result)?.result?.started_at ??
     nowSeconds
   let end = 0
-  return steps.map((step) => {
+  const begun = steps.map((step) => {
     const start = step.result
       ? Math.max(0, (step.result.started_at - origin) * SECOND)
       : end
@@ -212,14 +218,62 @@ export function timeline(
         ? Math.max(0, (nowSeconds - origin) * SECOND - start)
         : 0
     end = Math.max(end, start + duration)
+    const usually = usual.find((each) => each.name === step.name)?.duration
     return {
       id: step.name,
       title: step.title,
       state: stepState(step.status),
       start,
       duration,
+      usual: usually,
     }
   })
+  // The one that runs has its usual length ahead of it, or is over it.
+  const running = steps.findIndex((step) => step.status === 'running')
+  const now = usual.find((step) => step.name === steps[running]?.name)
+  if (now) end = Math.max(end, begun[running].start + now.duration)
+  const names = usual.map((step) => step.name)
+  const ahead = (going ? usual : [])
+    .filter((step) => !steps.some((each) => each.name === step.name))
+    .map((step): Step => {
+      const start = end
+      end += step.duration
+      return {
+        id: step.name,
+        title: stepTitle(step.name, names),
+        state: 'wait',
+        start,
+        duration: step.duration,
+      }
+    })
+  return [...begun, ...ahead]
+}
+
+/**
+ * The step whose log says why a build stopped: the one it failed at, or the
+ * last one that wrote anything when that one wrote nothing.
+ */
+export function leadStep(steps: ReadonlyArray<StepLog>): StepLog | undefined {
+  return (
+    steps.findLast((step) => failed(step) && step.lines.length > 0) ??
+    steps.findLast((step) => step.lines.length > 0)
+  )
+}
+
+/** Why the build stopped, in one line, whatever little it left behind. */
+export function leadCause(
+  steps: ReadonlyArray<StepLog>,
+  hint: string | undefined,
+): string | undefined {
+  if (hint) return hint
+  const at = steps.findLast(failed)
+  if (!at) return undefined
+  if (at.lines.length > 0) return failureLine(at)
+  const how = at.status === 'timed_out' ? 'ran out of time' : 'stopped'
+  const code = at.result?.exit_code
+  return code
+    ? `${at.title} ${how} with exit code ${code} and wrote nothing`
+    : `${at.title} ${how} and wrote nothing`
 }
 
 // oxlint-disable-next-line no-control-regex
@@ -236,6 +290,16 @@ const ERROR_PATTERNS = [
   /^(?:error|fatal|failure|exception|panic)(?:\b|:)/i,
   /(?:^|\s)(?:error|fatal|exception|panic):\s/i,
   /\b(?:build failed|failed with|execution failed|uncaught exception)\b/i,
+  // A store that turned an upload down.
+  /^\[oore-publish\] .*\b(?:refused|rejected|failed)\b/i,
+]
+
+/** Lines that say that it failed, not why: the line before says more. */
+const EMPTY_ERRORS = [
+  /^failure: build failed with an exception/i,
+  /^build failed\b/i,
+  /^execution failed for task/i,
+  /^encountered error while/i,
 ]
 
 /** Does this line read as an error, by what tools usually print? */
@@ -301,8 +365,13 @@ export function failureLine(step: StepLog): string | undefined {
   const explaining = said.filter(
     (chunk) => !textOf(chunk).startsWith('[oore-device]'),
   )
+  const errors = said.filter((candidate) => isErrorLine(textOf(candidate)))
   const chunk =
-    said.findLast((candidate) => isErrorLine(textOf(candidate))) ??
+    errors.findLast(
+      (candidate) =>
+        !EMPTY_ERRORS.some((empty) => empty.test(textOf(candidate))),
+    ) ??
+    errors.at(-1) ??
     explaining.at(-1) ??
     said.at(-1)
   return chunk ? textOf(chunk).replace(OORE_PREFIX, '').trim() : undefined

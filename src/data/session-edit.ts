@@ -19,6 +19,12 @@ import {
 } from './session'
 
 /** Every Oore this browser has been pointed at, the one in use first. */
+/** `randomUUID` is missing on a plain http address, where Oore often runs. */
+const newId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+
 export function savedInstances(): Array<Instance> {
   try {
     const active = session().instance.id
@@ -48,7 +54,7 @@ function saveChoice(target: { id: string } | { baseUrl: string }): boolean {
     const url = target.baseUrl.trim().replace(/\/+$/, '')
     id = Object.values(instances).find((saved) => saved.url === url)?.id
     if (!id) {
-      id = crypto.randomUUID()
+      id = newId()
       instances[id] = { id, label: new URL(url).host, url, addedAt: Date.now() }
     }
   }
@@ -136,7 +142,12 @@ export function startSession(answer: SignedIn, way: SignInWay): boolean {
   const restored = restoreSession()
   // Storage is blocked when nothing was read back.
   if (restored.token !== answer.session_token) {
-    holdSession({ instance, token: answer.session_token, role })
+    holdSession({
+      instance,
+      token: answer.session_token,
+      role,
+      userId: user_id,
+    })
   }
   return true
 }

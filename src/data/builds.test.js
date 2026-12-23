@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  buildName,
+  byDay,
+  filesStay,
   inProgress,
   listState,
   outcome,
@@ -55,14 +58,14 @@ test('the workload line leaves out what is zero', () => {
       { running: 2, waiting: 4, awaiting_approval: 0 },
       { online_total: 2, total: 4, runners: [] },
     ),
-    '2 running · 4 queued · 2 of 4 runners online',
+    '2 building · 4 waiting · 2 of 4 runners online',
   )
   assert.equal(
     workload(
       { running: 0, waiting: 0, awaiting_approval: 1 },
       { online_total: 1, total: 1, runners: [] },
     ),
-    '1 waiting for approval · 1 of 1 runner online',
+    '1 for approval · 1 of 1 runner online',
   )
   assert.equal(
     workload({ running: 0, waiting: 0, awaiting_approval: 0 }, undefined),
@@ -149,4 +152,41 @@ test('a finished row ends with how it went', () => {
     { bad: undefined, rest: '17m 00s · 4m ago' },
   )
   assert.equal(listState(build({ approval: { state: 'pending' } })), 'need')
+})
+
+test('a list names a build by its commit, or by its pipeline', () => {
+  const context = { pipeline_name: 'Android Release' }
+  assert.equal(
+    buildName(build({ commit_title: 'Add Hindi', context })),
+    'Add Hindi',
+  )
+  assert.equal(buildName(build({ context })), 'Android Release')
+})
+
+test('a list of builds is split into days, in its own order', () => {
+  const noon = new Date(2026, 11, 22, 12).getTime() / 1000
+  const days = byDay([
+    build({ id: 'c', created_at: noon }),
+    build({ id: 'b', created_at: noon - 3600 }),
+    build({ id: 'a', created_at: noon - 86_400 }),
+  ])
+  assert.deepEqual(
+    days.map((day) => day.builds.map((each) => each.id)),
+    [['c', 'b'], ['a']],
+  )
+})
+
+test('files say how long they stay', () => {
+  const kept = { kept: false, kept_by_release: false, kept_by_status: false }
+  assert.equal(filesStay(undefined, NOW), undefined)
+  assert.equal(filesStay({ ...kept, kept: true }, NOW), 'For good')
+  assert.equal(
+    filesStay({ ...kept, kept_by_release: true }, NOW),
+    'While released',
+  )
+  assert.match(
+    filesStay({ ...kept, expires_at: NOW + 30 * 86_400 }, NOW),
+    /^Until /,
+  )
+  assert.equal(filesStay(kept, NOW), undefined)
 })

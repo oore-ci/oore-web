@@ -127,11 +127,10 @@ export function FailedTests(props: { results: BuildTestResultsResponse }) {
                 <>
                   <Mono>{test().file}</Mono>
                   {test().said ? `\n${test().said}` : ''}
+                  {test().aside ? `\n${test().aside}` : ''}
                 </>
               }
-            >
-              {test().aside}
-            </Row>
+            />
           )}
         </For>
       </Section>

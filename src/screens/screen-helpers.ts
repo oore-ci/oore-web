@@ -3,8 +3,11 @@
 import type { Artifact } from '@oore/client/models'
 import { createSignal } from 'solid-js'
 import { downloadAddress, installAddress } from '../data/build-actions'
+import { saveFrom } from '../data/files'
+import type { KeptPlace } from '../data/kept-places'
+import { isPinned, PIN, pin, UNPIN, unpin } from '../data/pins'
 import { refusal } from '../data/refusal'
-import { useOverlays } from '../kit'
+import { useOverlays, type MenuItem } from '../kit'
 
 export {
   usePagedList,
@@ -57,6 +60,13 @@ export function useActionRunner() {
   return { run, confirmAndRun }
 }
 
+/** The menu item that keeps a page in the sidebar, or lets go of it. */
+export function pinItem(place: KeptPlace): MenuItem {
+  return isPinned(place.href)
+    ? { title: UNPIN, onAct: () => unpin(place.href) }
+    : { title: PIN, onAct: () => pin(place) }
+}
+
 /** Opens artifact install or download URLs with per-artifact pending state. */
 export function useArtifactOpen() {
   const overlays = useOverlays()
@@ -64,11 +74,8 @@ export function useArtifactOpen() {
   const open = async (file: Artifact, how: 'install' | 'download') => {
     setOpeningId(file.id)
     try {
-      location.assign(
-        await (how === 'install'
-          ? installAddress(file.id)
-          : downloadAddress(file.id)),
-      )
+      if (how === 'install') location.assign(await installAddress(file.id))
+      else saveFrom(file.name, await downloadAddress(file.id))
     } catch (cause) {
       overlays.notify(refusal(cause, `Could not ${how} ${file.name}`))
     } finally {

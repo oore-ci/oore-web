@@ -1,61 +1,65 @@
 // One release: where it stands in its store, what comes next, what the
 // store said, and everything that happened to it.
-import type { ReleaseAction, ReleaseDetailResponse } from '@oore/client/models'
+import type { ReleaseDetailResponse } from '@oore/client/models'
 import { getReleaseOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { For, Show } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
-import { useReleaseAction } from '../data/release-actions'
+import { usePeople } from '../data/people'
 import {
-  ACTIONS,
-  crashLine,
-  destination,
   historyTitle,
   nextStep,
-  offered,
-  percent,
-  releaseState,
-  rolloutError,
+  placeOf,
+  releaseSays,
   schedule,
-  stateLabel,
+  stopsOf,
   storeSaid,
   versionLabel,
-  type ActionCopy,
 } from '../data/releases'
-import { nowSeconds, since } from '../data/time'
+import { testflightEnds } from '../data/testflight-expiry'
+import { ago, moment, nowSeconds, since } from '../data/time'
 import {
-  Field,
   Log,
   Page,
   Row,
   Section,
-  Sheet,
-  useOverlays,
+  Track,
   type Act,
   type Crumb,
   type Fact,
   type MenuItem,
 } from '../kit'
+import { HealthBeside } from './app-health'
+import { CrashMeter } from './crash-meter'
 import { DetailRoute } from './detail-route'
+import { useReleaseActs } from './release-acts'
+import { Person } from './person'
+import { ReleaseNotes } from './release-notes'
 import { usePromotion } from './release-promote'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 function ReleasePage(props: { detail: ReleaseDetailResponse }) {
-  const overlays = useOverlays()
-  const runner = useActionRunner()
   const release = () => props.detail.release
-  const send = useReleaseAction(() => release().id)
-  /** The share typed into the rollout sheet, in percent. */
-  const rolloutSheet = useSheetDraft<{ share: number; tried: boolean }>(send)
+  const acts = useReleaseActs()
+  const people = usePeople()
+  const who = (email: string | null | undefined) =>
+    email ? people.named(email) : 'Oore'
 
   const crumbs = (): Array<Crumb> => [
-    { title: 'Apps', href: links.apps() },
     {
       title: release().project_name ?? 'App',
+      href: links.app(release().project_id),
+      app: {
+        id: release().project_id,
+        name: release().project_name ?? 'App',
+      },
+    },
+    {
+      title: placeOf(release()),
       href: links.appReleases(release().project_id),
     },
+    { title: versionLabel(release()) },
   ]
   const console = () =>
     release().store === 'app_store' ? 'App Store Connect' : 'Play Console'
@@ -66,14 +70,12 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
       now.state === 'paused' ||
       now.state === 'halted'
     const build = now.build_id ? links.build(now.build_id) : undefined
-    const crashes = crashLine(now)
     const plan = schedule(now)
-    const frozen = promotion.frozen()
+    const ends = testflightEnds(now)
     return [
-      ...(staged
-        ? [{ label: 'Rollout', value: percent(now.rollout_fraction) }]
-        : []),
-      ...(crashes ? [{ label: 'Crash rate', value: crashes }] : []),
+      { label: 'Version', value: versionLabel(now) },
+      { label: 'Goes to', value: placeOf(now) },
+      { label: 'Sent', value: ago(nowSeconds() - now.created_at) },
       ...(staged && plan ? [{ label: 'Schedule', value: plan }] : []),
       ...(build
         ? [
@@ -84,9 +86,21 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
           ]
         : []),
       ...(now.approved_by_email
-        ? [{ label: 'Approved by', value: now.approved_by_email }]
+        ? [
+            {
+              label: 'Approved by',
+              value: <Person email={now.approved_by_email} />,
+            },
+          ]
         : []),
-      ...(frozen ? [{ label: 'Frozen', value: frozen }] : []),
+      ...(ends
+        ? [
+            {
+              label: ends > nowSeconds() ? 'Expires' : 'Expired',
+              value: moment(ends, nowSeconds()),
+            },
+          ]
+        : []),
       ...(now.console_url
         ? [
             {
@@ -102,75 +116,23 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     ]
   }
 
-  const choose = async (action: ReleaseAction) => {
-    const copy: ActionCopy = ACTIONS[action]
-    if (action === 'raise') {
-      rolloutSheet.open({
-        share: Math.round(
-          (release().next_fraction ?? release().rollout_fraction) * 100,
-        ),
-        tried: false,
-      })
-      return
-    }
-    const messages = {
-      done: copy.done,
-      failed: `Could not ${copy.verb.toLowerCase()}`,
-    }
-    if (copy.ask) {
-      await runner.confirmAndRun(
-        {
-          title: copy.ask.title,
-          consequence: copy.ask.consequence(release()),
-          verb: copy.verb,
-        },
-        () => send.mutate({ action }),
-        messages,
-      )
-      return
-    }
-    await runner.run(() => send.mutate({ action }), messages)
-  }
-  const wrongShare = () =>
-    rolloutError(
-      rolloutSheet.draft()?.share ?? Number.NaN,
-      release().rollout_fraction,
-    )
-  const raise = async () => {
-    rolloutSheet.patch({ tried: true })
-    const typed = rolloutSheet.draft()?.share
-    if (typed === undefined || wrongShare()) return
-    await rolloutSheet.submit(
-      () => send.mutate({ action: 'raise', fraction: typed / 100 }),
-      () => overlays.notify(ACTIONS.raise.done),
-    )
-  }
-
-  const can = () => offered(release())
   const promotion = usePromotion(release)
   // A release with nothing of its own to do leads with its promotion.
-  const action = (): Act | undefined => {
-    const lead = can().lead
-    return lead
-      ? {
-          verb: ACTIONS[lead].verb,
-          pending: send.isPending,
-          onAct: () => void choose(lead),
-        }
-      : promotion.act()
-  }
+  const action = (): Act | undefined => acts.lead(release()) ?? promotion.act()
   const menu = (): Array<MenuItem> => {
-    const promote = can().lead ? promotion.act() : undefined
+    const promote = acts.lead(release()) ? promotion.act() : undefined
     return [
       ...(promote?.onAct
         ? [{ title: promote.verb, onAct: promote.onAct }]
         : []),
-      ...can().rest.map((other) => ({
-        title: ACTIONS[other].verb,
-        onAct: () => void choose(other),
-      })),
+      ...acts.rest(release()),
     ]
   }
+  const held = () => {
+    const why = promotion.frozen()
+    return why ? { is: 'need' as const, text: `Frozen: ${why}` } : undefined
+  }
+  const stops = createMemo(() => stopsOf(release(), nowSeconds()))
   const said = () =>
     storeSaid(release()).map((text, index) => ({
       n: index + 1,
@@ -180,57 +142,62 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
 
   return (
     <Page
-      title={versionLabel(release())}
+      title={releaseSays(release(), nowSeconds()).title}
+      name={versionLabel(release())}
       crumbs={crumbs()}
-      meta={destination(release())}
-      state={{
-        is: releaseState(release()),
-        text: stateLabel(release()),
-        meta: nextStep(release(), nowSeconds()),
-      }}
+      state={held()}
+      why={nextStep(release(), nowSeconds())}
+      about="Release"
+      side={
+        <>
+          <Show when={release().crash_rate != null}>
+            <Section title="Crashes">
+              <CrashMeter release={release()} />
+            </Section>
+          </Show>
+          <HealthBeside
+            projectId={release().project_id}
+            store={release().store}
+          />
+        </>
+      }
       facts={facts()}
       action={action()}
+      other={acts.stop(release())}
       menu={menu()}
     >
+      <Track label="On its way" stops={stops()} />
       <Show when={said().length > 0}>
         <Log of={release().id} title={console()} state="bad" lines={said()} />
       </Show>
       <promotion.Rows />
+      <Show when={release().version_name}>
+        {(version) => (
+          <ReleaseNotes
+            projectId={release().project_id}
+            version={version()}
+            edits={promotion.writes()}
+          />
+        )}
+      </Show>
       <Show when={props.detail.history.length > 0}>
         <Section title="History">
           <For each={props.detail.history} keyed={(entry) => entry.id}>
             {(entry) => (
               <Row
+                face={who(entry().actor_email)}
                 title={historyTitle(entry())}
-                meta={[entry().actor_email, entry().reason]
+                meta={[who(entry().actor_email), entry().reason]
                   .filter(Boolean)
                   .join(' · ')}
-              >
-                {since(entry().at)}
-              </Row>
+                when={since(entry().at)}
+              />
             )}
           </For>
         </Section>
       </Show>
       <promotion.Sheet />
-      <Sheet
-        open={rolloutSheet.isOpen()}
-        title={`Roll out ${versionLabel(release())}`}
-        verb="Update rollout"
-        pending={send.isPending}
-        error={rolloutSheet.error(send, 'Could not update')}
-        onClose={rolloutSheet.close}
-        onDone={() => void raise()}
-      >
-        <Field
-          kind="number"
-          label="Roll out to"
-          unit="%"
-          value={rolloutSheet.draft()?.share ?? 0}
-          error={rolloutSheet.draft()?.tried ? wrongShare() : undefined}
-          onChange={rolloutSheet.field('share')}
-        />
-      </Sheet>
+      <acts.Sheet />
     </Page>
   )
 }

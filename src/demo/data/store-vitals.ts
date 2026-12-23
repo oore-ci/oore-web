@@ -119,14 +119,13 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
     app_identifier: 'build.oore.demo.payments',
     vitals: [],
     issues: [],
-    error:
-      'Google Play refused the request: the service account needs View app information for this app.',
+    error: 'Google Play refused: the service account may not view this app.',
     refreshed_at: null,
   },
   {
     project_id: PROJECT_IDS.nativePayments,
-    store: 'google_play',
-    app_identifier: 'build.oore.demo.payments.merchant',
+    store: 'app_store',
+    app_identifier: 'build.oore.demo.payments',
     vitals: [],
     issues: [],
     error: null,

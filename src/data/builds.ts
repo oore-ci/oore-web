@@ -1,17 +1,18 @@
 import type {
   Build,
+  BuildRetention,
   BuildQueueEstimate,
   BuildQueueSnapshot,
   BuildStatus,
   ListRunnersResponse,
   RunnerPolicyBlockReason,
 } from '@oore/client/models'
-import type { StateName } from '../kit'
+import type { App, StateName } from '../kit'
 // The file itself, not the kit's index: this module also runs in tests,
 // where nothing draws.
 import { took } from '../kit/took'
 import { stepTitle, type StepLog } from './steps'
-import { ago, span } from './time'
+import { ago, moment, span } from './time'
 
 /** How a build's status reads as the one state glyph. */
 export function buildState(status: BuildStatus): StateName {
@@ -67,25 +68,28 @@ export function progress(build: Build, nowSeconds: number): string {
   return `Queued ${span(nowSeconds - build.queued_at)}`
 }
 
-/** What a build is, in the words its author gave it. */
-export function buildTitle(build: Build): string {
-  return `#${build.build_number} ${build.commit_title ?? build.context?.pipeline_name ?? build.trigger_type}`
-}
+/** What a build changes, in the words its author gave it. */
+export const buildName = (build: Build): string =>
+  build.commit_title ?? build.context?.pipeline_name ?? build.trigger_type
+
+/** The same with its number: "#147 Cache product images offline". */
+export const buildTitle = (build: Build): string =>
+  `#${build.build_number} ${buildName(build)}`
 
 /**
- * The line under "Home": what the instance is doing right now. Parts with
- * nothing to say are left out, and so is the whole line.
+ * The line under a list of builds: what the instance is doing right now.
+ * Parts with nothing to say are left out, and so is the whole line.
  */
 export function workload(
   queue: BuildQueueSnapshot | undefined,
   runners: ListRunnersResponse | undefined,
+  rolling = 0,
 ): string | undefined {
   const parts = [
-    queue?.running ? `${queue.running} running` : '',
-    queue?.waiting ? `${queue.waiting} queued` : '',
-    queue?.awaiting_approval
-      ? `${queue.awaiting_approval} waiting for approval`
-      : '',
+    queue?.running ? `${queue.running} building` : '',
+    queue?.waiting ? `${queue.waiting} waiting` : '',
+    queue?.awaiting_approval ? `${queue.awaiting_approval} for approval` : '',
+    rolling ? `${rolling} rolling out` : '',
     runners?.total
       ? `${runners.online_total} of ${runners.total} ${runners.total === 1 ? 'runner' : 'runners'} online`
       : '',
@@ -171,7 +175,7 @@ export function verdict(
     case 'succeeded':
       return {
         is,
-        text: 'Succeeded',
+        text: 'Passed',
         meta: ran ? `in ${ran} · ${when}` : when,
       }
     case 'failed':
@@ -186,14 +190,29 @@ export function verdict(
     case 'canceled':
       return {
         is,
-        text: build.superseded_by
-          ? `Replaced by #${build.superseded_by.build_number}`
-          : 'Canceled',
+        text: canceledAs(build),
         meta: when,
       }
     default:
       return { is, text: 'Expired', meta: when }
   }
+}
+
+/** Why it was canceled, when it was not simply stopped by hand. */
+function canceledAs(build: Build): string {
+  if (build.approval?.state === 'rejected') return 'Rejected'
+  return build.superseded_by
+    ? `Replaced by #${build.superseded_by.build_number}`
+    : 'Canceled'
+}
+
+/** "Ran longer than 30m 00s", for a build its pipeline's limit stopped. */
+export function ranOver(build: Build): string | undefined {
+  if (build.status !== 'timed_out') return undefined
+  const limit = Number(build.config_snapshot.timeout_secs)
+  return limit > 0
+    ? `Ran longer than ${took(limit * SECOND)}`
+    : 'Ran longer than its pipeline allows'
 }
 
 /** Running builds, then the queue in the order it will run. */
@@ -255,16 +274,56 @@ export function outcome(build: Build, nowSeconds: number): Outcome {
     case 'canceled':
       return {
         bad: undefined,
-        rest: build.superseded_by
-          ? `Replaced by #${build.superseded_by.build_number} · ${when}`
-          : `Canceled · ${when}`,
+        rest: `${canceledAs(build)} · ${when}`,
       }
     default:
       return { bad: 'Expired', rest: when }
   }
 }
 
+/** Who a build is about: who wrote the commit, or who pressed the button. */
+export function personOf(build: Build): string | undefined {
+  return build.commit_author ?? build.trigger_actor ?? undefined
+}
+
+/** The app a build is of, for its cover. */
+export function appOf(build: Build): App {
+  return { id: build.project_id, name: build.context?.project_name ?? 'App' }
+}
+
 /** Trigger names as the daemon writes them, in words: "tag push". */
 export function inWords(value: string): string {
   return value.replace(/[_-]+/g, ' ')
+}
+
+export interface BuildDay {
+  /** When the day began, in the reader's own time zone. */
+  start: number
+  builds: Array<Build>
+}
+
+/** A list of builds split into days, in the order it came. */
+export function byDay(builds: ReadonlyArray<Build>): Array<BuildDay> {
+  const days: Array<BuildDay> = []
+  for (const build of builds) {
+    const start = new Date(build.created_at * 1000).setHours(0, 0, 0, 0) / 1000
+    const day = days.at(-1)
+    if (day?.start === start) day.builds.push(build)
+    else days.push({ start, builds: [build] })
+  }
+  return days
+}
+
+/** How long the build's files are kept: "Until 21 Jan", "For good". */
+export function filesStay(
+  retention: BuildRetention | null | undefined,
+  nowSeconds: number,
+): string | undefined {
+  if (!retention) return undefined
+  if (retention.kept) return 'For good'
+  if (retention.kept_by_release) return 'While released'
+  if (retention.kept_by_status) return 'By policy'
+  return retention.expires_at
+    ? `Until ${moment(retention.expires_at, nowSeconds)}`
+    : undefined
 }

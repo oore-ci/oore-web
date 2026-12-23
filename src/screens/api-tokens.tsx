@@ -11,6 +11,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
+import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
 import { nowSeconds } from '../data/time'
@@ -22,6 +23,7 @@ import {
   newToken,
   sortedTokens,
   tokenBody,
+  tokenLife,
   tokenLine,
   tokenRoles,
   tokenStanding,
@@ -29,7 +31,7 @@ import {
   type TokenEdit,
 } from '../data/tokens'
 import { isService, userName } from '../data/users'
-import { Copy, Field, Menu, Page, Row, Section, Sheet } from '../kit'
+import { Copy, Field, Menu, Meter, Page, Row, Section, Sheet } from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 const MOST = 100
@@ -39,6 +41,7 @@ const ASKING = ABILITIES.filter(({ id }) => canAskFirst(id))
 export default function ApiTokens() {
   const runner = useActionRunner()
   const actions = useTokenActions()
+  const people = usePeople()
   const own = () => session().role
   const admin = () => seesEveryApp(own())
   const listed = useQuery(() =>
@@ -79,6 +82,7 @@ export default function ApiTokens() {
   const create = async () => {
     const now = edit()
     if (!now) return
+    if (now.name.trim() === '') return sheet.refuse('name', 'Name the token')
     await sheet.submit(
       () => actions.create.mutate(tokenBody(now, nowSeconds())),
       (token) => setMade({ name: token.name, value: token.token }),
@@ -115,8 +119,24 @@ export default function ApiTokens() {
       <Section title="Tokens" count={working().length}>
         <For each={working()} keyed={(token) => token.id}>
           {(token) => (
-            <Row title={token().name} meta={tokenLine(token())}>
-              {tokenStanding(token(), nowSeconds())}
+            <Row
+              face={people.named(token().created_by_email)}
+              title={token().name}
+              meta={tokenLine(token(), people.named)}
+              drawing={
+                <Show when={tokenLife(token(), nowSeconds())}>
+                  {(life) => (
+                    <Meter
+                      label="Expires in"
+                      share={life().share}
+                      text={life().left}
+                      bad={life().soon}
+                    />
+                  )}
+                </Show>
+              }
+              end={{ text: tokenStanding(token(), nowSeconds()) }}
+            >
               <Menu
                 label={`Actions for ${token().name}`}
                 items={[{ title: 'Revoke', onAct: () => void revoke(token()) }]}
@@ -129,9 +149,12 @@ export default function ApiTokens() {
         <Section title="Ended" count={ended().length}>
           <For each={ended()} keyed={(token) => token.id}>
             {(token) => (
-              <Row title={token().name} meta={tokenLine(token())}>
-                {tokenStanding(token(), nowSeconds())}
-              </Row>
+              <Row
+                face={people.named(token().created_by_email)}
+                title={token().name}
+                meta={tokenLine(token(), people.named)}
+                end={{ text: tokenStanding(token(), nowSeconds()) }}
+              />
             )}
           </For>
         </Section>
@@ -149,6 +172,7 @@ export default function ApiTokens() {
           kind="text"
           label="Name"
           value={edit()?.name ?? ''}
+          error={sheet.wrong('name')}
           onChange={sheet.field('name')}
         />
         <Show when={services().length > 0}>

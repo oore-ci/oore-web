@@ -9,8 +9,11 @@ import * as v from 'valibot'
  */
 export type Device = 'iphone' | 'webview' | 'android' | 'other'
 
-export function installDevice(userAgent: string): Device {
-  if (/iPhone|iPod/i.test(userAgent)) {
+/** An iPad calls itself a Mac; only its screen takes fingers. */
+export function installDevice(userAgent: string, touches = 0): Device {
+  const ipad =
+    /iPad/i.test(userAgent) || (/Macintosh/i.test(userAgent) && touches > 1)
+  if (ipad || /iPhone|iPod/i.test(userAgent)) {
     // Real browsers carry a Safari token; a bare embedded one drops it.
     const embedded =
       !/Safari\//i.test(userAgent) ||
@@ -21,6 +24,14 @@ export function installDevice(userAgent: string): Device {
   }
   return /Android/i.test(userAgent) ? 'android' : 'other'
 }
+
+/** The device this page is open on. */
+export const thisDevice = (): Device =>
+  installDevice(navigator.userAgent, navigator.maxTouchPoints)
+
+/** "This iPhone". An iPad may call itself a Mac. */
+export const thisAppleDevice = (): string =>
+  /iPhone|iPod/i.test(navigator.userAgent) ? 'This iPhone' : 'This iPad'
 
 const filled = v.pipe(v.string(), v.trim(), v.minLength(1))
 

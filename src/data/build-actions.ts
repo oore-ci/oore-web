@@ -5,9 +5,11 @@ import {
   cancelBuild,
   createArtifactInstallLink,
   generateDownloadLink,
+  keepBuild,
   rejectBuild,
   rerunBuild,
   retryBuildStep,
+  unkeepBuild,
 } from '@oore/client/operations'
 import { client } from './client'
 import { mutateAction } from './refresh'
@@ -20,6 +22,11 @@ export function useBuildActions(buildId: () => string) {
   return {
     approve: act(() =>
       approveBuild({ client: client(), path: path(), body: {} }),
+    ),
+    keep: act((on: boolean) =>
+      on
+        ? keepBuild({ client: client(), path: path() })
+        : unkeepBuild({ client: client(), path: path() }),
     ),
     cancel: act(() => cancelBuild({ client: client(), path: path() })),
     reject: act((reason: string) =>

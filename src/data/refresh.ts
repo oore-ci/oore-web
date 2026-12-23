@@ -32,6 +32,22 @@ export function mutateAction<Sent, Made>(
   }))
 }
 
+/**
+ * For taking a thing away. What depends on it is asked for again after the
+ * page that shows it has had a chance to leave, and nobody waits for that.
+ */
+export function mutateRemoval<Sent, Made>(
+  send: (sent: Sent) => Promise<Made>,
+  ...stale: Array<string>
+) {
+  return useMutation(() => ({
+    mutationFn: send,
+    onSuccess: () => {
+      setTimeout(() => void refresh(...stale))
+    },
+  }))
+}
+
 export function mutateActionSettled<Sent, Made>(
   send: (sent: Sent) => Promise<Made>,
   ...stale: Array<string>

@@ -13,19 +13,21 @@ import {
   Empty,
   Field,
   Log,
+  Meter,
   Mono,
   Page,
   Row,
   Section,
   Sheet,
   Steps,
+  Strip,
   Table,
   Tabs,
   took,
   useOverlays,
   type Column,
 } from '../kit'
-import { sampleLines, sampleSteps } from './kit-sample'
+import { sampleLines, sampleMarks, sampleSteps } from './kit-sample'
 
 const SECOND = 1000
 
@@ -197,23 +199,36 @@ function Fields(props: {
 }
 
 function Timeline() {
+  const [open, setOpen] = createSignal<string | undefined>('build')
   return (
-    <Steps of="sample" steps={sampleSteps}>
-      {(step) => (
-        <Log
-          of={step().id}
-          title={step().title}
-          state={step().state}
-          took={took(step().duration)}
-          cause={
-            step().state === 'bad'
-              ? 'Unresolved reference: shareSheet'
-              : undefined
-          }
-          lines={sampleLines}
-        />
-      )}
-    </Steps>
+    <>
+      <Steps steps={sampleSteps} open={open()} onOpen={setOpen}>
+        {(step) => (
+          <Log
+            of={step().id}
+            title={step().title}
+            state={step().state}
+            cause={
+              step().state === 'bad'
+                ? 'Unresolved reference: shareSheet'
+                : undefined
+            }
+            lines={sampleLines}
+          />
+        )}
+      </Steps>
+      <Section title="Drawn">
+        <Row title="Strip" meta="One mark a build, one link">
+          <Strip label="Last 4 builds, 1 failed" marks={sampleMarks} />
+        </Row>
+        <Row title="Meter" meta="A share of everyone">
+          <Meter label="Rolled out" share={0.2} text="20%" />
+        </Row>
+        <Row title="Meter, stopped" meta="A share that is stuck">
+          <Meter label="Rolled out" share={0.5} text="50%" bad />
+        </Row>
+      </Section>
+    </>
   )
 }
 
@@ -245,7 +260,7 @@ export default function Kit() {
     <Page
       title="Kit"
       crumbs={[{ title: 'Oore', href: '/' }, { title: 'Kit' }]}
-      meta="15 parts · one stylesheet"
+      meta="17 parts · one stylesheet"
       state={{ is: 'run', text: 'Step 1 of 8', meta: 'App skeleton' }}
       facts={[
         { label: 'Runtime', value: 'Solid 2.0' },

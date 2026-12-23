@@ -14,7 +14,7 @@ import { useAppDecision } from '../data/grant-actions'
 import { askedFor, outcome, safeReturn } from '../data/grants'
 import { can } from '../data/permissions'
 import { session } from '../data/session'
-import { since } from '../data/time'
+import { ago, nowSeconds } from '../data/time'
 import { Empty, Mono, Page, Row, type StateName } from '../kit'
 import { GrantReview, grantSaid } from './grant-screen'
 
@@ -147,7 +147,9 @@ function Review(props: {
           <Row title="Asked from">
             {props.request.requester_ip ?? 'Unknown address'}
           </Row>
-          <Row title="Asked">{since(props.request.created_at)} ago</Row>
+          <Row title="Asked">
+            {ago(nowSeconds() - props.request.created_at)}
+          </Row>
         </>
       }
       onApprove={(body) => send({ body })}

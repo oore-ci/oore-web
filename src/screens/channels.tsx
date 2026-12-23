@@ -46,7 +46,6 @@ export default function Channels() {
         >
           {(channel) => (
             <Row
-              state={channel().enabled ? 'none' : 'skip'}
               title={channel().name}
               meta={channelLine(channel(), appName(channel().project_id))}
               href={links.channel(channel().id)}
