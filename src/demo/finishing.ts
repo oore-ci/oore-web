@@ -129,7 +129,7 @@ export function moveFinishing(now: number, opened?: string): void {
       checksum: 'b1946ac92492',
       metadata: {
         buildType: 'debug',
-        android_app: { version_name: '1.8.2', version_code: '90' },
+        android_app: { version_name: '1.8.2', version_code: '91' },
       },
       state: 'available',
       created_at: now,
