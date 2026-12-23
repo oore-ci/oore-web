@@ -3,17 +3,11 @@
 // one and by asking every few seconds when it does not.
 import type { OoreClient } from '@oore/client/client'
 import { streamBuildLogEvents } from '@oore/client/logs'
-import type { BuildLogChunk, BuildLogsResponse } from '@oore/client/models'
+import type { BuildLogChunk } from '@oore/client/models'
 import { getBuildLogs } from '@oore/client/operations'
 import { getBuildLogsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  snapshot,
-  untrack,
-} from 'solid-js'
+import { createEffect, createMemo, createSignal, untrack } from 'solid-js'
 import { scoped, when } from './cache'
 import { client } from './client'
 import { createLogFrameBatcher, mergeBuildLogChunks } from './log-merge'
@@ -24,12 +18,15 @@ const POLL_MS = 2500
 const POLL_BACKFILL = 50
 const PAGE = 5000
 
-/** Every line of a build's log, a page at a time. */
+/**
+ * Every line of a build's log, a page at a time. They come behind a
+ * function, so that the cache does not watch thousands of them one by one.
+ */
 async function wholeLog(
   api: OoreClient,
   buildId: string,
   signal: AbortSignal,
-): Promise<BuildLogsResponse> {
+): Promise<{ lines: () => Array<BuildLogChunk> }> {
   const logs: Array<BuildLogChunk> = []
   let after = -1
   for (;;) {
@@ -42,7 +39,7 @@ async function wholeLog(
     })
     logs.push(...page.logs)
     after = page.logs.at(-1)?.sequence ?? after
-    if (page.logs.length < PAGE) return { logs, total: page.total }
+    if (page.logs.length < PAGE) return { lines: () => logs }
   }
 }
 
@@ -203,16 +200,9 @@ export function useBuildLog(
     }
   })
 
-  // A finished log does not change, so its thousands of lines are handed over
-  // as they are, without each of them being watched.
-  const kept = createMemo(() =>
-    !going() && whole.isSuccess ? snapshot(whole.data.logs) : undefined,
-  )
-
   return {
     lines: () => {
-      const all = kept()
-      if (all) return all
+      if (!going() && whole.isSuccess) return whole.data.lines()
       const live = followed()
       return live.of === buildId() ? live.lines : []
     },
