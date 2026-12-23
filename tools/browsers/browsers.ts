@@ -11,6 +11,7 @@ import {
   webkit,
   type Browser,
   type Page,
+  type Request,
 } from 'playwright-core'
 import { serve } from '../tour/serve.ts'
 import { PAGES, SIZES } from './pages.ts'
@@ -88,7 +89,13 @@ async function heard(page: Page, what: string, go: () => Promise<void>) {
   const onConsole = (message: { type: () => string; text: () => string }) => {
     if (stands && message.type() === 'error') says(message.text())
   }
+  const onLost = (request: Request) => {
+    if (stands && request.resourceType() === 'script') {
+      says(`${request.url()} did not arrive, ${request.failure()?.errorText}`)
+    }
+  }
   page.once('domcontentloaded', onStands)
+  page.on('requestfailed', onLost)
   page.on('pageerror', onError)
   page.on('console', onConsole)
   try {
@@ -97,6 +104,7 @@ async function heard(page: Page, what: string, go: () => Promise<void>) {
     says(error instanceof Error ? error.message.split('\n')[0] : 'failed')
   }
   page.off('domcontentloaded', onStands)
+  page.off('requestfailed', onLost)
   page.off('pageerror', onError)
   page.off('console', onConsole)
 }

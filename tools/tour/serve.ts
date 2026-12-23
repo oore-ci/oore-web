@@ -28,8 +28,15 @@ export async function serve(dist: string) {
     )
     response.end(await readFile(file))
   })
+  // Node hangs up after five idle seconds. WebKit may be asking for the next
+  // file on that very line, and calls it a script that failed.
+  server.keepAliveTimeout = 0
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   const at = server.address()
   if (at === null || !(at instanceof Object)) throw new Error('No port')
-  return { base: `http://localhost:${at.port}`, stop: () => server.close() }
+  const stop = () => {
+    server.close()
+    server.closeAllConnections()
+  }
+  return { base: `http://localhost:${at.port}`, stop }
 }

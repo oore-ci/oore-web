@@ -20,6 +20,7 @@ export const PAGES = [
   '/builds/build-demo-007',
   '/builds/build-demo-010',
   '/releases',
+  '/releases/rel-demo-001',
   '/approvals',
   '/insights',
   '/insights?tab=trends',
@@ -36,6 +37,7 @@ export const PAGES = [
   '/settings/testers',
   '/settings/updates',
   '/settings/users',
+  '/settings/users/usr-demo-dev-003',
   '/nowhere',
 ]
 
