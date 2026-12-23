@@ -168,10 +168,10 @@ export function useNeeds(
 }
 
 /**
- * Signing is a question per app. A few apps answer soon, and the list waits
- * for them; hundreds take their time, and it is drawn without.
+ * Signing is a question per app. Up to this many answer soon, and the list
+ * waits for them; hundreds take their time, and it is drawn without.
  */
-const FEW_APPS = 12
+const SOON_APPS = 50
 const PATIENCE_MS = 3000
 const SHORT_PATIENCE_MS = 700
 
@@ -195,9 +195,9 @@ export function useNeedList(
     },
   )
 
-  const few = createMemo(() => (asOne(projects)?.total ?? 0) <= FEW_APPS)
+  const soon = createMemo(() => (asOne(projects)?.total ?? 0) <= SOON_APPS)
   const patience = createMemo(() => {
-    const most = few() ? PATIENCE_MS : SHORT_PATIENCE_MS
+    const most = soon() ? PATIENCE_MS : SHORT_PATIENCE_MS
     return new Promise<true>((done) => {
       setTimeout(() => done(true), most)
     })

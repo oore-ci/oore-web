@@ -24,7 +24,8 @@ const NEEDS = 6
 const FEW = 3
 const MOVING = 6
 const FINISHED = 6
-const RELEASES = 8
+/** Four stand beside the builds; the rest would leave a hole there. */
+const RELEASES = 4
 
 // A tester has their own page: what to install, not what to fix.
 const TesterHome = lazy(() => import('./tester-home'))
@@ -101,18 +102,16 @@ type Glance = ReturnType<typeof useGlance>
 
 function Builds(props: { glance: Glance }) {
   const all = { title: 'View all', href: links.builds() }
+  const moving = () => props.glance.moving()
   return (
     <>
-      <Show when={props.glance.moving().length > 0}>
+      <Show when={moving().length > 0}>
         <Section
           title="In progress"
-          count={props.glance.moving().length}
-          all={all}
+          count={moving().length}
+          all={moving().length > MOVING ? all : undefined}
         >
-          <For
-            each={props.glance.moving().slice(0, MOVING)}
-            keyed={(build) => build.id}
-          >
+          <For each={moving().slice(0, MOVING)} keyed={(build) => build.id}>
             {(build) => <BuildRow build={build()} />}
           </For>
         </Section>
@@ -137,7 +136,7 @@ function Releases(props: { glance: Glance }) {
   const all = () => props.glance.kept()
   const rest = (): Act | undefined =>
     all().length > RELEASES
-      ? { verb: `All ${all().length}`, href: links.releases() }
+      ? { verb: `${all().length - RELEASES} more`, href: links.releases() }
       : undefined
   return (
     <>

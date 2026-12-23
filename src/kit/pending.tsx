@@ -1,3 +1,5 @@
+import { Show } from 'solid-js'
+
 /** Settings that are filled in, and lists that are tables. */
 const FORMS = /^\/(?:account|settings\/(?:general|artifacts|updates))$/
 const TABLES = /^\/(?:apps|builds|settings\/.*)$/
@@ -9,7 +11,13 @@ const TABLES = /^\/(?:apps|builds|settings\/.*)$/
 export function Pending(props: { path?: string }) {
   const kind = () => {
     const path = props.path ?? ''
-    return FORMS.test(path) ? 'form' : TABLES.test(path) ? 'table' : 'cards'
+    return path === '/'
+      ? 'home'
+      : FORMS.test(path)
+        ? 'form'
+        : TABLES.test(path)
+          ? 'table'
+          : 'cards'
   }
   return (
     <div class="page" aria-busy="true">
@@ -19,6 +27,12 @@ export function Pending(props: { path?: string }) {
         <i />
         <i />
         <i />
+        <Show when={kind() === 'home'}>
+          <i />
+          <i />
+          <i />
+          <i />
+        </Show>
       </div>
     </div>
   )
