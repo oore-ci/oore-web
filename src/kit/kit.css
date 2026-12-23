@@ -1792,18 +1792,19 @@
   .lines2 .badge {
     margin-block: 1px;
   }
-  .list {
-    container: list / inline-size;
-  }
   /* Its number takes as much room in every row, so the drawings line up. */
   .lines2.drawn {
-    grid-template-columns: 76px auto;
+    grid-template-columns: 76px minmax(0, 140px);
     align-items: center;
     & > :only-of-type {
       grid-row: span 2;
     }
     & > .marks {
       grid-area: 1 / 2 / span 2;
+    }
+    /* With less room its days stand closer; none is cut off. */
+    & svg {
+      width: 100%;
     }
   }
   .lines2 > .ph {
@@ -1813,6 +1814,12 @@
     grid-column: span 2;
     & + .cell {
       display: none;
+    }
+  }
+  /* The iPhone's second column is not there to be spoken for. */
+  @container list (width < 800px) {
+    .tbl .cell:has(> .across):has(+ .x4) {
+      grid-column: auto;
     }
   }
   @container list (width < 848px) {
