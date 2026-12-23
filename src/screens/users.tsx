@@ -31,6 +31,7 @@ import { useEveryUser } from '../data/use-every-user'
 import {
   Badge,
   Chip,
+  Coming,
   Copy,
   Field,
   Lines,
@@ -104,7 +105,7 @@ export default function Users() {
           : (reach(
               user,
               memberships.isSuccess ? answer(memberships) : undefined,
-            ) ?? <Lines quiet>Loading</Lines>),
+            ) ?? <Coming />),
     },
     {
       title: 'Status',
