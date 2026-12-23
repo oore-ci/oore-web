@@ -182,7 +182,11 @@ export const TASKS: Array<Task> = [
       await page.goForward()
       await page.waitForURL('**/builds/build-**')
       await standsAt(page, 60)
-      await page.getByRole('tab').nth(1).click()
+      // The tabs may be below the fold, and a click would scroll to them.
+      await page
+        .getByRole('tab')
+        .nth(1)
+        .evaluate((tab: HTMLElement) => tab.click())
       await page.waitForURL('**tab=**')
       if ((await scrolled(page)) !== 60) throw new Error('A tab moved the page')
     },
