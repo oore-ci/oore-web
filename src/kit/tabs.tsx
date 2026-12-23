@@ -40,11 +40,14 @@ export function Tabs(props: {
   const [active, setActive] = createSignal(() => props.value)
   const keeper = useContext(Unsaving)
   let list: HTMLDivElement | undefined
-  // On a narrow phone the open tab may be past the edge.
+  // On a narrow phone the open tab may be past the edge. The page itself does
+  // not move.
   onSettled(() => {
-    list
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const on = list?.querySelector('[aria-selected="true"]')
+    if (!list || !on) return
+    const past =
+      on.getBoundingClientRect().right - list.getBoundingClientRect().right
+    if (past > 0) list.scrollLeft += past
   })
   const open = (id: string) => {
     // Over a shorter tab the line of tabs stays where it was pressed.
