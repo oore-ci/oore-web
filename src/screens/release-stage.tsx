@@ -6,7 +6,7 @@ import { links } from '../data/links'
 import {
   cardNote,
   destination,
-  isStaged,
+  reaches,
   releaseDial,
   standsSince,
   stateLabel,
@@ -23,7 +23,8 @@ export function ReleaseStage(props: {
   app?: boolean
   acts?: ReturnType<typeof useReleaseActs>
 }) {
-  const staged = () => isStaged(props.release)
+  // A draft has no share yet, so its steps are drawn in place of one.
+  const staged = () => reaches(props.release)
   const stops = createMemo(() => stopsOf(props.release, nowSeconds()))
   const where = () => destination(props.release)
   const version = () => versionLabel(props.release)

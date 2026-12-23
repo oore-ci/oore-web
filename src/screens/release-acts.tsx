@@ -9,6 +9,7 @@ import {
   failedSays,
   heldBack,
   offered,
+  pageOffers,
   questionOf,
   rowOffers,
   verbOf,
@@ -95,12 +96,12 @@ export function useReleaseActs() {
     },
     /** What stands beside it: what stops it, or the second choice. */
     beside: (release: Release): Act | undefined => {
-      const { beside } = offered(release)
+      const { beside } = pageOffers(release, narrow())
       return beside ? act(release, beside) : undefined
     },
     /** Everything else the daemon allows. */
     rest: (release: Release): Array<MenuItem> =>
-      items(release, offered(release).rest),
+      items(release, pageOffers(release, narrow()).rest),
     /** At most two buttons, for a row, and what is left for its menu. */
     row: (release: Release) => {
       const { buttons, rest } = rowOffers(release, narrow())

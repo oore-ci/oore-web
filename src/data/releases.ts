@@ -655,7 +655,7 @@ export function shortDestination(r: Pick<Release, 'store' | 'track'>): string {
 }
 
 /** Whether its share is the share of people who can get it now. */
-const reaches = (r: Release): boolean =>
+export const reaches = (r: Release): boolean =>
   isStaged(r) &&
   !isDraft(r) &&
   !(r.state === 'halted' && r.store === 'app_store')
@@ -803,9 +803,12 @@ const HOUR = 3600
 
 /** A release's way to everyone, a stop for each step it takes. */
 export function stopsOf(r: Release, now: number): Array<Stop> {
-  const held = r.state === 'halted' || r.state === 'paused'
+  const held =
+    r.state === 'halted' || r.state === 'paused' || r.awaiting_approval === true
   const since = held ? '' : span(now - r.updated_at)
-  if (held || r.state === 'rolling') {
+  // What was taken off sale was live, and has no share.
+  const removed = r.state === 'halted' && r.store === 'app_store'
+  if (isStaged(r) && !removed) {
     const shares = [
       ...new Set([...(r.policy.steps ?? []), r.rollout_fraction, 1]),
     ].toSorted((a, b) => a - b)
@@ -823,7 +826,7 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
                 ? 'held'
                 : 'now',
           note: held
-            ? STATE[r.state]
+            ? stateLabel(r)
             : since === 'now'
               ? 'Just now'
               : `For ${since}`,
@@ -846,10 +849,11 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
       ? names.length
       : r.state === 'uploading' || r.state === 'failed'
         ? 0
-        : r.state === 'approved'
+        : r.state === 'approved' || removed
           ? 2
           : 1
   const bad = releaseState(r) === 'bad'
+  const waits = held || isPulled(r)
   return names.map((title, index) =>
     index < at
       ? { title, is: 'done' }
@@ -857,8 +861,8 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
         ? { title, is: 'next' }
         : {
             title,
-            is: bad ? 'stop' : 'now',
-            note: bad ? stateLabel(r) : since,
+            is: bad ? 'stop' : waits ? 'held' : 'now',
+            note: bad || waits ? stateLabel(r) : since,
           },
   )
 }

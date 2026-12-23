@@ -6,6 +6,7 @@ import {
   heldBack,
   nameAct,
   offered,
+  pageOffers,
   questionOf,
   rolloutError,
   rowOffers,
@@ -69,6 +70,12 @@ describe('what may be done now', () => {
       rest: [],
     })
     expect(verbOf(rejected, 'open_store')).toBe('Open App Store Connect')
+    expect(pageOffers(rejected).beside).toBe('resubmit')
+    expect(pageOffers(rejected, true)).toEqual({
+      lead: 'open_store',
+      beside: undefined,
+      rest: ['resubmit'],
+    })
     expect(rowOffers(rejected)).toEqual({
       buttons: ['open_store'],
       rest: ['resubmit'],

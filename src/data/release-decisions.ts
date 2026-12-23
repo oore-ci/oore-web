@@ -142,6 +142,17 @@ export const heldBack = (
     : undefined
 
 /**
+ * The same for its own page. The way to the store is a long button, so on a
+ * phone what stands beside it waits in the menu.
+ */
+export function pageOffers(r: Release, narrow = false) {
+  const { lead, beside, rest } = offered(r)
+  return narrow && beside && lead === 'open_store'
+    ? { lead, beside: undefined, rest: [beside, ...rest] }
+    : { lead, beside, rest }
+}
+
+/**
  * The buttons a row has room for: at most two, the way forward last. On a
  * phone it is one, and a rollout keeps the one that stops it.
  */

@@ -267,6 +267,25 @@ describe('every state a release can be in', () => {
       ...over,
     })
 
+  test('its way says where it stopped, and never a share nobody has', () => {
+    const at = (r) =>
+      stopsOf(r, NOW)
+        .filter((stop) => stop.is === 'held' || stop.is === 'stop')
+        .map(({ title, is, note }) => [title, is, note])
+    expect(at(apple({ state: 'halted' }))).toEqual([
+      ['Live', 'stop', 'Removed from sale'],
+    ])
+    expect(
+      at(apple({ state: 'rejected', store_status: 'DEVELOPER_REJECTED' })),
+    ).toEqual([['Reviewed', 'held', 'Pulled from review']])
+    expect(at(release({ state: 'paused', rollout_fraction: 0 }))).toEqual([
+      ['0%', 'held', 'Draft'],
+    ])
+    expect(at(release({ awaiting_approval: true }))).toEqual([
+      ['5%', 'held', 'Waiting for approval'],
+    ])
+  })
+
   test('Apple files several things under one state; each has its name', () => {
     const said = (over) => [
       stateLabel(apple(over), NOW),

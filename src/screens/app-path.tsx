@@ -110,7 +110,6 @@ export function AppPath(props: {
         >
           {(step, index) => (
             <Row
-              tag={String(index() + 1)}
               title={step().name}
               meta={stepLine(step())}
               end={props.taken.has(step().id) ? undefined : { text: 'Empty' }}

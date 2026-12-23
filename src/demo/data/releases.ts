@@ -250,6 +250,14 @@ relh-demo-004|${H * 15}|rolling|rolling|0.05|0.2
 relh-demo-003|${D + H * 15}|rolling|rolling|0.01|0.05
 relh-demo-002|${D * 2}|rolling|in_review|0|0.01
 relh-demo-001|${D * 2 + H}|uploading||||1|Spring checkout release`),
+  [R.shopBeta]: hist(`
+relh-demo-014|${H * 6}|halted|rolling||||crash rate 2.40% reached the 2.00% threshold
+relh-demo-013|${D * 4 - H}|rolling|in_review|0|0.5
+relh-demo-012|${D * 4}|uploading||||1`),
+  [R.paymentsAppStore]: hist(`
+relh-demo-017|${H * 6}|rejected|in_review||||Guideline 2.1 - Performance - App Completeness
+relh-demo-016|${D * 2 - H}|in_review|processing
+relh-demo-015|${D * 2}|processing||||1|Uploaded to App Store Connect; waiting for Apple to process the build`),
   [R.adminInternal]: hist(`
 relh-demo-006|${H * 3}|paused|rolling|||1|Waiting on QA sign-off
 relh-demo-005|${D}|uploading||||1`),
