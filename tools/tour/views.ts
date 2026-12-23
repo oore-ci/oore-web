@@ -95,7 +95,8 @@ export const VIEWS: Array<View> = [
       await click('Filters')(page)
       await page.getByRole('combobox', { name: 'App', exact: true }).fill('ti')
     },
-    shows: '[role=option]',
+    // What does not match stays in the list, hidden.
+    shows: '[role=option]:visible',
   },
   {
     name: 'Releases',
@@ -129,9 +130,7 @@ export const VIEWS: Array<View> = [
     note: 'The crash rate against its limit, the next steps, and what follows',
     path: `${FLUTTER_SHOP}?tab=releases`,
     act: async (page) => {
-      const raise = page.getByRole('button', { name: 'Raise to 50%' })
-      // A phone keeps it in the row's menu.
-      if (await raise.count()) await raise.first().click()
+      await page.getByRole('button', { name: 'Raise to 50%' }).first().click()
     },
     shows: '[role=dialog]',
   },

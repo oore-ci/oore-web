@@ -15,10 +15,10 @@ import {
 } from 'playwright-core'
 import { serve } from '../tour/serve.ts'
 import { PAGES, SIZES } from './pages.ts'
+import { done, settled, watch } from './settled.ts'
 import { TASKS } from './tasks.ts'
 
 const KINDS = { chromium, firefox, webkit }
-const REST_MS = 500
 /** Windows open at a time. A CI machine is slower with more. */
 const LANES = 3
 const WAIT_MS = 8000
@@ -63,10 +63,11 @@ async function signedIn(browser: Browser, base: string, size: Size) {
   const context = await browser.newContext({ viewport: size })
   context.setDefaultTimeout(WAIT_MS)
   const page = await context.newPage()
+  await watch(page)
   await page.goto(`${base}/login`)
   await page.getByRole('button', { name: 'Sign in' }).first().click()
   await page.waitForURL((url) => url.pathname !== '/login')
-  await settled(page)
+  await done(page)
   return page
 }
 
@@ -107,17 +108,6 @@ async function heard(page: Page, what: string, go: () => Promise<void>) {
   page.off('console', onConsole)
 }
 
-/**
- * A page fetches the code of the next one while it rests. Leaving before
- * that lands is an error to WebKit and Firefox, and it is ours, not the
- * page's.
- */
-async function settled(page: Page) {
-  await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(REST_MS)
-  await page.waitForLoadState('networkidle')
-}
-
 /** Firefox gives up a visit when the page before it still had one. */
 async function visit(page: Page, address: string) {
   await page.goto(address).catch(() => page.goto(address))
@@ -138,6 +128,7 @@ async function look(browser: Browser, base: string, size: Size) {
         const name = `${size.width}${path.replaceAll(/\W+/g, '-')}.png`
         await page.screenshot({ path: join(pictures, name) })
       }
+      await done(page)
     })
   }
   await page.context().close()
@@ -150,7 +141,7 @@ async function perform(browser: Browser, base: string, size: Size) {
     await heard(page, what, async () => {
       await visit(page, base + task.path)
       await task.act(page)
-      await settled(page)
+      await done(page)
     })
   }
   await page.context().close()

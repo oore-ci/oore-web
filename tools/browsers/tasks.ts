@@ -1,6 +1,7 @@
 // What people do most, done with a pointer and a keyboard. Each task starts
 // at an address and ends with something on screen that proves it worked.
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
+import { done, reload } from './settled.ts'
 
 export interface Task {
   name: string
@@ -32,6 +33,16 @@ const scrollTo = async (page: Page, top: number) => {
   await page.waitForTimeout(100)
 }
 
+/** How far under the head of its log line `n` stands on screen. */
+const placeIn = (view: Locator, n: string) =>
+  view.evaluate((element, line) => {
+    const found = element.querySelector(`.ln[data-n="${line}"]`)
+    if (!found) throw new Error(`Line ${line} is not drawn`)
+    return (
+      found.getBoundingClientRect().top - element.getBoundingClientRect().top
+    )
+  }, n)
+
 /** Waits until the line the address names can be seen in its log. */
 const lineInSight = (page: Page, line: number) =>
   page.waitForFunction((n) => {
@@ -56,7 +67,7 @@ export const TASKS: Array<Task> = [
     act: async (page) => {
       await page.getByPlaceholder('Search the audit log').fill('release')
       await page.waitForURL('**q=release')
-      await page.reload()
+      await reload(page)
       await page.getByText('Payment gateway migration').first().waitFor()
       await page.getByPlaceholder('Search the audit log').fill('zzzz')
       await page.getByText('Nothing matches').waitFor()
@@ -248,7 +259,7 @@ export const TASKS: Array<Task> = [
       await page.goBack()
       await page.waitForURL('**/builds')
       await standsAt(page, 240)
-      await page.reload()
+      await reload(page)
       await standsAt(page, 240)
       await page.goForward()
       await page.waitForURL('**/builds/build-**')
@@ -316,7 +327,7 @@ export const TASKS: Array<Task> = [
       await page.getByRole('button', { name: 'Shut sidebar' }).click()
       await page.locator('.app.shut').waitFor()
       await fills(wide.width)
-      await page.reload()
+      await reload(page)
       await page.locator('.app.shut .side').waitFor()
       const main = page.getByRole('navigation', { name: 'Main' })
       await main.getByRole('link', { name: 'Builds' }).click()
@@ -400,8 +411,15 @@ export const TASKS: Array<Task> = [
     name: 'Go back from a page with something typed in a sheet',
     path: '/settings/sources',
     act: async (page) => {
-      const main = page.getByRole('navigation', { name: 'Settings' })
-      await main.getByRole('link', { name: 'Notifications' }).click()
+      const more = page.getByRole('button', { name: 'More', exact: true })
+      // A phone has its places at the foot, and the rest of them in a menu.
+      if (await more.isVisible()) {
+        await more.click()
+        await page.getByRole('menuitem', { name: 'Notifications' }).click()
+      } else {
+        const main = page.getByRole('navigation', { name: 'Settings' })
+        await main.getByRole('link', { name: 'Notifications' }).click()
+      }
       await button(page, 'Add channel').click()
       const sheet = page.getByRole('dialog', { name: 'Add channel' })
       const name = sheet.getByRole('textbox', { name: 'Name' })
@@ -440,7 +458,7 @@ export const TASKS: Array<Task> = [
       // Pressed again, it goes back to the line it names.
       await button(page, 'Open the log').click()
       await lineInSight(page, 9086)
-      await page.reload()
+      await reload(page)
       await lineInSight(page, 9086)
     },
   },
@@ -464,19 +482,74 @@ export const TASKS: Array<Task> = [
       await view.hover()
       await page.mouse.wheel(0, -900)
       await button(page, 'Latest').waitFor()
+      // Safari and Firefox glide there.
+      await view.evaluate(async (element) => {
+        for (let still = 0, was = -1; still < 12; still += 1) {
+          if (element.scrollTop !== was) still = 0
+          was = element.scrollTop
+          await new Promise(requestAnimationFrame)
+        }
+      })
       const before = await lines()
-      const top = await view.evaluate((element) => element.scrollTop)
+      const read = await view.evaluate((element) => {
+        const { top } = element.getBoundingClientRect()
+        const line = [...element.querySelectorAll<HTMLElement>('.ln')].find(
+          (each) => each.getBoundingClientRect().top >= top,
+        )
+        return line?.dataset.n ?? ''
+      })
+      const at = await placeIn(view, read)
       await page.waitForFunction((was) => {
         const at = document.querySelector(
           '.lines [data-slot="scroll-area-viewport"]',
         )
         return at !== null && at.scrollHeight - at.clientHeight > was
       }, before)
-      if ((await view.evaluate((element) => element.scrollTop)) !== top) {
-        throw new Error('A new line moved what was being read')
+      const now = await placeIn(view, read)
+      if (Math.abs(now - at) > 1) {
+        throw new Error(`A new line moved line ${read} by ${now - at} pixels`)
       }
       await button(page, 'Latest').click()
       await button(page, 'Latest').waitFor({ state: 'hidden' })
+    },
+  },
+  {
+    name: 'Open the log before it is here, and land on the line that failed',
+    path: '/builds/build-demo-history-4-03',
+    act: async (page) => {
+      await reload(page)
+      // At once, from inside the page: the button is there before the log.
+      await page.waitForFunction(() => {
+        const open = [...document.querySelectorAll('button')].find(
+          (each) => each.textContent === 'Open the log',
+        )
+        open?.click()
+        return open !== undefined
+      })
+      await page.waitForURL('**line=9086')
+      await lineInSight(page, 9086)
+    },
+  },
+  {
+    name: 'Leave a page while its code is still on its way',
+    path: '/apps',
+    act: async (page) => {
+      // Safari and Firefox say that what a page still fetches has failed as
+      // soon as it is left. That must not bring the old page back.
+      await done(page)
+      await page.evaluate(() => {
+        sessionStorage.removeItem('oore_load_failure_reload_at')
+        addEventListener('beforeunload', () =>
+          dispatchEvent(new Event('vite:preloadError')),
+        )
+        location.href = '/releases'
+      })
+      await page.waitForURL('**/releases')
+      await page.getByRole('heading', { name: 'Releases' }).first().waitFor()
+      const reloaded = await page.evaluate(() =>
+        sessionStorage.getItem('oore_load_failure_reload_at'),
+      )
+      if (reloaded) throw new Error('The page that was left came back')
     },
   },
   {
