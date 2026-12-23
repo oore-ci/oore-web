@@ -116,16 +116,6 @@ export function exactly(epochSeconds: number): string {
   return whole.format(epochSeconds * 1000)
 }
 
-/** "Today", "Yesterday", "Mon 21 Dec": the day a list is split by. */
-export function dayTitle(epochSeconds: number, atSeconds: number): string {
-  const day = new Date(epochSeconds * 1000).toDateString()
-  if (day === new Date(atSeconds * 1000).toDateString()) return 'Today'
-  if (day === new Date((atSeconds - DAY) * 1000).toDateString()) {
-    return 'Yesterday'
-  }
-  return dayName(epochSeconds)
-}
-
 /**
  * When something `seconds` back was: "just now", "5m ago", its date once a
  * month has passed, or "14:05" for a reader who asked for clock times.

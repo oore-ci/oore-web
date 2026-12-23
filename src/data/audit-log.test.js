@@ -3,7 +3,6 @@ import { describe, expect, test } from 'bun:test'
 import {
   auditSince,
   activityLine,
-  auditSentence,
   describeAuditEntry,
   groupAuditEntries,
   parseAuditDetails,
@@ -165,15 +164,6 @@ describe('groupAuditEntries', () => {
 })
 
 describe('the audit log page', () => {
-  test('a sentence as plain words', () => {
-    expect(
-      auditSentence({
-        actor: 'Alex Chen',
-        say: [{ text: 'created ' }, { text: 'FlutterShop', strong: true }],
-      }),
-    ).toBe('Alex Chen created FlutterShop')
-  })
-
   test('activity in one line', () => {
     expect(activityLine({ total: 214, actors: 6, problems: 3 }, 30)).toBe(
       '214 events · 6 people · 3 problems in 30 days',

@@ -684,10 +684,6 @@ export function auditMarks(
   }))
 }
 
-export const auditSentence = (
-  d: Pick<AuditDescription, 'actor' | 'say'>,
-): string => `${d.actor} ${d.say.map((p) => p.text).join('')}`
-
 export function activityLine(
   activity: { actors: number; problems: number; total: number } | undefined,
   days: number,

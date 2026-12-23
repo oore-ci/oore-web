@@ -73,10 +73,6 @@ export function progress(build: Build, nowSeconds: number): string {
 export const buildName = (build: Build): string =>
   build.commit_title ?? build.context?.pipeline_name ?? build.trigger_type
 
-/** The same with its number: "#147 Cache product images offline". */
-export const buildTitle = (build: Build): string =>
-  `#${build.build_number} ${buildName(build)}`
-
 /**
  * The line under a list of builds: what the instance is doing right now.
  * Parts with nothing to say are left out, and so is the whole line.
@@ -297,24 +293,6 @@ export function appOf(build: Build): App {
 /** Trigger names as the daemon writes them, in words: "tag push". */
 export function inWords(value: string): string {
   return value.replace(/[_-]+/g, ' ')
-}
-
-export interface BuildDay {
-  /** When the day began, in the reader's own time zone. */
-  start: number
-  builds: Array<Build>
-}
-
-/** A list of builds split into days, in the order it came. */
-export function byDay(builds: ReadonlyArray<Build>): Array<BuildDay> {
-  const days: Array<BuildDay> = []
-  for (const build of builds) {
-    const start = new Date(build.created_at * 1000).setHours(0, 0, 0, 0) / 1000
-    const day = days.at(-1)
-    if (day?.start === start) day.builds.push(build)
-    else days.push({ start, builds: [build] })
-  }
-  return days
 }
 
 /** How long the build's files are kept: "Until 21 Jan", "For good". */

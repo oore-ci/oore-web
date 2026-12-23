@@ -4,7 +4,6 @@ import type {
   ApprovalRequest,
   ApprovalRequestStatus,
 } from '@oore/client/models'
-import * as v from 'valibot'
 import { ago, span } from './time'
 import { abilityTitle } from './tokens'
 import { byEmail, type Named } from './users'
@@ -100,22 +99,6 @@ export function sends(request: Pick<ApprovalRequest, 'request_body'>) {
   return body === null || body === undefined
     ? []
     : lines(JSON.stringify(body, null, 2))
-}
-
-const plainValue = v.union([v.string(), v.number(), v.boolean()])
-const sentSchema = v.record(v.string(), v.unknown())
-
-const said = (key: string) => key.replaceAll('_', ' ')
-
-/** What the call would send in a line: "fraction 0.5 · reason Steady". */
-export function sendsLine(request: Pick<ApprovalRequest, 'request_body'>) {
-  const body = v.safeParse(sentSchema, request.request_body)
-  if (!body.success) return undefined
-  const parts = Object.entries(body.output).flatMap(([key, value]) => {
-    const one = v.safeParse(plainValue, value)
-    return one.success ? [`${said(key)} ${one.output}`] : []
-  })
-  return parts.length > 0 ? parts.join(' · ') : undefined
 }
 
 /** What the call answered once it ran, as the lines of a log. */

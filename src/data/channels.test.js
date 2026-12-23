@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
   channelError,
-  channelLine,
   createBody,
   deliveryLine,
   editChannel,
@@ -12,13 +11,9 @@ import {
 } from './channels'
 
 describe('notification channels', () => {
-  test('a row says the kind, the events and the app', () => {
-    expect(channelLine({ channel_type: 'slack', events: [] }, undefined)).toBe(
-      'Slack · Every event',
-    )
-    expect(
-      channelLine({ channel_type: 'email', events: ['failed'] }, 'Shop'),
-    ).toBe('Email · Build failed · Shop')
+  test('a row says which events', () => {
+    expect(eventsLine({ events: [] })).toBe('Every event')
+    expect(eventsLine({ events: ['failed'] })).toBe('Build failed')
     expect(eventsLine({ events: ['failed', 'succeeded'] })).toBe('2 events')
   })
 

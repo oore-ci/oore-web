@@ -84,16 +84,6 @@ export function target(
   return channel.url_host ?? undefined
 }
 
-/** "Slack · Every event · FlutterShop". */
-export function channelLine(
-  channel: Pick<NotificationChannel, 'channel_type' | 'events'>,
-  app: string | undefined,
-): string {
-  return [kindTitle(channel.channel_type), eventsLine(channel), app]
-    .filter(Boolean)
-    .join(' · ')
-}
-
 /** The form for a channel. Secrets start empty and are sent only if typed. */
 export interface ChannelEdit {
   /** The channel being changed; absent for a new one. */
