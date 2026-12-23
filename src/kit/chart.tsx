@@ -1,18 +1,8 @@
 // Kit: Chart. Days beside each other, each as tall as what happened in it:
 // a tall Strip with its scale, its colours in words and its ends named.
 import { For } from 'solid-js'
+import { scale } from './chart-scale'
 import { Strip, type Mark } from './strip'
-
-const LINES = 3
-
-/** The next round number a scale of three lines can end on. */
-export function scaleTop(most: number): number {
-  const steps = [1, 2, 5]
-  for (let ten = 1; ; ten *= 10) {
-    const step = steps.find((each) => each * ten * LINES >= most)
-    if (step) return step * ten * LINES
-  }
-}
 
 export function Chart(props: {
   /** What it adds up to: "143 builds, 12 failed". */
@@ -24,11 +14,13 @@ export function Chart(props: {
   /** What the first and the last mark are called. */
   ends: readonly [string, string]
 }) {
-  const lines = () =>
-    Array.from(
-      { length: LINES + 1 },
-      (_, index) => (props.top / LINES) * (LINES - index),
+  const lines = () => {
+    const { lines: count } = scale(props.top)
+    return Array.from(
+      { length: count + 1 },
+      (_, index) => (props.top / count) * (count - index),
     )
+  }
   return (
     <div class="chart">
       <div class="keys">
