@@ -3204,6 +3204,10 @@
     .row:has(> .lead .st):not(.set, .lined) > :is(.r, .x):not(:empty) {
       padding-left: 0;
     }
+    /* A state stays at the end of its row, and the words give way. */
+    .row:has(> .r.over) > .cell {
+      min-width: 140px;
+    }
     /* Its numbers and its buttons share the line under its words. */
     .row.lined > .cell {
       flex-basis: calc(100% - 38px);

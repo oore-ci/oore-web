@@ -105,9 +105,13 @@ people to learn the product again has to be worth more than that.
   is over, and its end stays on the page of who watched it, said once.
 - A `Log` keeps its step and lines in the address, and follows what is written
   until its reader scrolls up.
-- A second line is a phrase with commas: "#147 Android Release, 5m left".
 - What is on its way keeps the room it will need: a bar in a cell, lines of
   text in a card (`Coming`).
+- A second line is the place, then the fact, with a dot between: "App Store ·
+  fix it in App Store Connect". A title is one sentence with its app first and
+  no colon: "InternalAdmin is over the crash limit".
+- Nothing there is said in bare words, with at most one button and no box. A
+  thing that does not exist is the title itself: "App not found".
 - What did not load is said in words, with `Try again`: an unknown is never
   drawn as none, and never as fine (`data/answer.ts`).
 - Home, the bell and the wall show one list (`data/needs.ts`), most harm
@@ -155,8 +159,11 @@ people to learn the product again has to be worth more than that.
   long ago for a month, then its date, with a year where it is not this one.
   It is on the 24 hour clock, and hovering gives the exact time and its zone.
 - A store release is red when it is stopped or refused, amber when a person
-  holds it, green when it is live (`kit/track.tsx`). What is stopped is drawn
-  hollow, so that it reads without its colour.
+  holds it, green when it is live (`kit/track.tsx`). On its own page its steps
+  are named, and the one where it stopped is hollow. In a list only a share of
+  people has a bar, always filled: red when halted, grey when paused. A review
+  is its badge and a sentence. Over its limit, a rollout that goes on is red
+  in its crash rate alone.
 - What the store refused leads with the way to the store. The same build again
   is the second choice. What stops a rollout is never the orange button.
 - Raising and halting name the store and track, the share, the time it stood there and the crash
