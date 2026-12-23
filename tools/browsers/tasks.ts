@@ -186,6 +186,29 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Go from the app over a limit to its health',
+    path: '/insights?tab=stores',
+    act: async (page) => {
+      await page.locator('.tbl a.t').first().click()
+      await page.waitForURL('**/apps/proj-demo-002?tab=health')
+      await page.getByText('Limit 1.09%').first().waitFor()
+    },
+  },
+  {
+    name: "Read a day's builds with the keyboard and open them",
+    path: '/insights',
+    act: async (page) => {
+      await page.locator('.chart a').focus()
+      await page.keyboard.press('ArrowLeft')
+      await page
+        .locator('.chart .said', { hasText: /\d+ builds?/ })
+        .first()
+        .waitFor()
+      await page.keyboard.press('Enter')
+      await page.waitForURL('**/builds?from=*')
+    },
+  },
+  {
     name: 'Open a page at its top, and go back to where the last one was',
     path: '/builds',
     act: async (page) => {

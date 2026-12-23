@@ -1,11 +1,18 @@
 // Asking for what the stores measure, and for the stores to be read again.
-import { refreshStoreVitals, syncStoreReleases } from '@oore/client/operations'
+import {
+  getStoreVitals,
+  refreshStoreVitals,
+  syncStoreReleases,
+} from '@oore/client/operations'
 import { getStoreVitalsOptions } from '@oore/client/solid-query'
+import type { StoreVitalsResponse } from '@oore/client/models'
 import { useMutation, useQuery } from '@tanstack/solid-query'
 import type { Beside } from './as-of'
 import { optional } from './cache'
 import { client } from './client'
+import { readSaid, vitalsOf } from './health'
 import { refresh } from './refresh'
+import { nowSeconds } from './time'
 
 /** The stores are read by the hour; asking more often says nothing new. */
 const STALE_MS = 10 * 60_000
@@ -18,17 +25,32 @@ export function useVitals(meta?: Beside) {
   }))
 }
 
-/** Reads the stores now: their numbers, and the releases that stand there. */
+/**
+ * Reads the stores now: their numbers, and the releases that stand there.
+ * Answers with what was read, in words.
+ */
 export function useCheckStores() {
   return useMutation(() => {
     const api = client()
     return {
       mutationFn: async (projectId: string | undefined) => {
-        await refreshStoreVitals({ client: api })
-        return syncStoreReleases({
-          client: api,
-          body: { project_id: projectId },
-        })
+        const own = (answered: StoreVitalsResponse) =>
+          projectId ? vitalsOf(answered.apps, projectId) : answered.apps
+        const before = own(await getStoreVitals({ client: api }))
+        const [read, synced] = await Promise.all([
+          refreshStoreVitals({ client: api }),
+          syncStoreReleases({ client: api, body: { project_id: projectId } }),
+        ])
+        const after = own(read)
+        if (after.length > 0) {
+          return readSaid(before, after, synced.errors, nowSeconds())
+        }
+        return (
+          synced.errors[0] ??
+          (synced.apps > 0
+            ? 'Releases are up to date'
+            : 'No store is connected')
+        )
       },
       onSuccess: () => refresh('Releases'),
     }

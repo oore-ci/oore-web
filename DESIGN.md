@@ -69,7 +69,9 @@ people to learn the product again has to be worth more than that.
 10. A drawing is data: a build's steps on their own time, a run of builds, a
     release's way to everyone, a value against its limit. Each mark links to
     what it stands for where it can, and has the same fact in text. Only
-    `Chart` has a scale. No gradients. Motion answers a hand or shows what
+    `Chart` has a scale. A value measured against a limit is grey, drawn from
+    nothing up with the limit as a line, on one scale wherever two of them can
+    be compared; only the number over its limit is red. No gradients. Motion answers a hand or shows what
     runs, and nothing else: a press, a thing opening from where it was
     pressed, a run and its end. It uses the three times and one curve in
     `kit.css`, moves only `translate`, `scale` and `opacity`, and can be
@@ -131,6 +133,10 @@ people to learn the product again has to be worth more than that.
   under them. A table keeps its name, its state and little else.
 - A code is drawn only where a phone can open it: `PhoneCode`. After Install
   the row says what the phone does next (`data/phone-code.ts`).
+- A number that is not there says why: too few users, not read yet, or the
+  store's own refusal. One kept from before a failed read says how old it is.
+  Two periods are compared only with ten builds in each, and a list that stops
+  short says so.
 - People are named, never shown by email, wherever the names may be read
   (`src/data/people.ts`). Who may not do a thing does not see its button, and
   a page that is not for a role says so in one line (`shell/failed.tsx`).

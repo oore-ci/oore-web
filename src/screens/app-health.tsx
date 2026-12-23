@@ -5,10 +5,15 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import {
   issuesOf,
+  limitLine,
+  oldNumbers,
+  phoneName,
   readings,
   storeName,
+  unmeasured,
   vitalsOf,
   type Issue,
+  type Reading,
 } from '../data/health'
 import { links } from '../data/links'
 import { ago, nowSeconds } from '../data/time'
@@ -36,51 +41,94 @@ export function useStoreCheck(projectId: () => string | undefined) {
     pending: check.isPending,
     onAct: () =>
       void runner.run(() => check.mutate(projectId()), {
-        describe: (said) => said.errors[0] ?? 'The stores were read just now',
+        describe: (said) => said,
         failed: 'Could not read the stores',
       }),
   })
 }
 
-function Store(props: { app: StoreAppVitals; action?: Act }) {
+/** Nobody knows how the apps do: the answer did not come. */
+export function Unread(props: { onRetry: () => void }) {
+  return (
+    <Empty
+      title="Store health did not load"
+      action={{ verb: 'Try again', onAct: () => props.onRetry() }}
+    />
+  )
+}
+
+/** "Limit 1.09%", "79% of limit 0.47%", "2.4.0, was 700 ms in 2.3.0". */
+function beside(reading: Reading): string | undefined {
+  if (reading.limit) {
+    return reading.over || !limitLine(reading)
+      ? `Limit ${reading.limit}`
+      : `${limitLine(reading)} ${reading.limit}`
+  }
+  const { version, before } = reading
+  return before ? `${version}, was ${before.text} in ${before.at}` : version
+}
+
+function Store(props: {
+  app: StoreAppVitals
+  /** The app has two packages in this store. */
+  several: boolean
+  action?: Act
+}) {
   const measured = createMemo(() => readings(props.app))
-  const read = () => {
+  const title = () => {
+    const phone = phoneName(props.app)
+    return props.several ? `${phone}, ${props.app.app_identifier}` : phone
+  }
+  const span = () => {
     const at = props.app.refreshed_at
-    return at ? `Read ${ago(nowSeconds() - at)}` : undefined
+    return [
+      measured().length > 0 &&
+        (props.app.store === 'app_store' ? 'By version' : '28 days'),
+      at && !props.app.error && `Read ${ago(nowSeconds() - at)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
   }
   return (
-    <Section title={storeName(props.app)} aside={read()} action={props.action}>
-      <Show
-        when={measured().length > 0}
-        fallback={
+    <Section title={title()} aside={span()} action={props.action}>
+      <Show when={props.app.error}>
+        {(why) => (
           <Row
-            state={props.app.error ? 'bad' : 'none'}
-            title={
-              props.app.error ? 'The store did not answer' : 'No numbers yet'
-            }
-            meta={props.app.error ?? <Mono>{props.app.app_identifier}</Mono>}
+            wrap
+            title={why()}
+            meta={oldNumbers(props.app, nowSeconds())}
+            badge={{ is: 'bad', text: 'Not readable' }}
           />
+        )}
+      </Show>
+      <For
+        each={measured()}
+        keyed={(reading) => reading.kind}
+        fallback={
+          <Show when={!props.app.error}>
+            <Row
+              title={unmeasured(props.app)}
+              meta={<Mono>{props.app.app_identifier}</Mono>}
+            />
+          </Show>
         }
       >
-        <For each={measured()} keyed={(reading) => reading.kind}>
-          {(reading) => (
-            <Row
-              state={reading().over ? 'bad' : 'ok'}
-              title={reading().title}
-              meta={
-                reading().limit ? `Limit ${reading().limit}` : reading().moved
-              }
-              drawing={
-                <Strip
-                  label={`${reading().title}, ${reading().moved}`}
-                  marks={reading().marks}
-                />
-              }
-              number={reading().text}
-            />
-          )}
-        </For>
-      </Show>
+        {(reading) => (
+          <Row
+            title={reading().title}
+            meta={beside(reading())}
+            drawing={
+              <Strip
+                label={reading().range}
+                marks={reading().marks}
+                limit={reading().limitAt}
+              />
+            }
+            number={reading().text}
+            over={reading().over}
+          />
+        )}
+      </For>
     </Section>
   )
 }
@@ -160,7 +208,12 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
                   : undefined
               }
               title={issue().anr ? `ANR: ${issue().cause}` : issue().cause}
-              meta={<Mono>{issue().location}</Mono>}
+              meta={
+                <>
+                  <Show when={props.apps}>{issue().app.project_name} · </Show>
+                  <Mono>{issue().location}</Mono>
+                </>
+              }
               press={{
                 verb: 'Details',
                 onAct: () => setOpened(issue()),
@@ -176,31 +229,54 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
   )
 }
 
-export function AppHealth(props: { projectId: string }) {
+export function AppHealth(props: {
+  projectId: string
+  /** May connect the app to a store. */
+  connects: boolean
+}) {
   const vitals = useVitals()
   const apps = createMemo(() =>
     vitalsOf(answer(vitals)?.apps ?? [], props.projectId),
   )
+  const failed = createMemo(() => vitals.data === null)
+  const several = (store: StoreAppVitals['store']) =>
+    vitalsOf(apps(), props.projectId, store).length > 1
   const check = useStoreCheck(() => props.projectId)
   return (
     <Show
-      when={apps().length > 0}
-      fallback={
-        <Empty
-          title="No store is connected"
-          action={{
-            verb: 'Connect a store',
-            href: links.appStores(props.projectId),
-          }}
-        />
-      }
+      when={!failed()}
+      fallback={<Unread onRetry={() => void vitals.refetch()} />}
     >
-      <For each={apps()} keyed={(app) => `${app.store} ${app.app_identifier}`}>
-        {(app, index) => (
-          <Store app={app()} action={index() === 0 ? check() : undefined} />
-        )}
-      </For>
-      <Issues issues={issuesOf(apps(), nowSeconds())} />
+      <Show
+        when={apps().length > 0}
+        fallback={
+          <Empty
+            title="No store is connected"
+            action={
+              props.connects
+                ? {
+                    verb: 'Connect a store',
+                    href: links.appStores(props.projectId),
+                  }
+                : undefined
+            }
+          />
+        }
+      >
+        <For
+          each={apps()}
+          keyed={(app) => `${app.store} ${app.app_identifier}`}
+        >
+          {(app, index) => (
+            <Store
+              app={app()}
+              several={several(app().store)}
+              action={index() === 0 ? check() : undefined}
+            />
+          )}
+        </For>
+        <Issues issues={issuesOf(apps(), nowSeconds())} />
+      </Show>
     </Show>
   )
 }
@@ -230,30 +306,39 @@ export function HealthBeside(props: {
           keyed={(app) => `${app.store} ${app.app_identifier}`}
         >
           {(app) => (
-            <For each={readings(app())} keyed={(reading) => reading.kind}>
-              {(reading) => (
-                <Show
-                  when={reading().limit}
-                  fallback={
-                    <Row
-                      title={reading().title}
-                      end={{ text: reading().text }}
-                    />
-                  }
-                >
-                  {(limit) => (
-                    <Meter
-                      label={reading().title}
-                      share={reading().share}
-                      text={reading().text}
-                      limit={reading().limitAt}
-                      end={`limit ${limit()}`}
-                      bad={reading().over}
-                    />
-                  )}
-                </Show>
-              )}
-            </For>
+            <>
+              <Show when={app().error}>
+                <Row
+                  title={storeName(app())}
+                  meta={oldNumbers(app(), nowSeconds())}
+                  badge={{ is: 'bad', text: 'Not readable' }}
+                />
+              </Show>
+              <For each={readings(app())} keyed={(reading) => reading.kind}>
+                {(reading) => (
+                  <Show
+                    when={reading().limit}
+                    fallback={
+                      <Row
+                        title={reading().title}
+                        end={{ text: reading().text }}
+                      />
+                    }
+                  >
+                    {(limit) => (
+                      <Meter
+                        label={reading().title}
+                        share={reading().share}
+                        text={reading().text}
+                        limit={reading().limitAt}
+                        end={`limit ${limit()}`}
+                        bad={reading().over}
+                      />
+                    )}
+                  </Show>
+                )}
+              </For>
+            </>
           )}
         </For>
       </Section>

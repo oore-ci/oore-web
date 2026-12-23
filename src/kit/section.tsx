@@ -133,6 +133,8 @@ export function Row(props: {
   drawing?: JSX.Element
   /** A number worth reading from across the desk: "20%". */
   number?: string
+  /** The number is past what it may be. */
+  over?: boolean
   /** How it went, in red when it went wrong. */
   end?: { text: string; bad?: boolean }
   /** How long ago, always last before a button. */
@@ -243,7 +245,7 @@ export function Row(props: {
           <span class="drawing">{drawing()}</span>
         </Show>
         <Show when={props.number}>
-          <span class="num">{props.number}</span>
+          <span class={['num', { bad: props.over }]}>{props.number}</span>
         </Show>
         <Show when={props.end}>
           {(end) => (

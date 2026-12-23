@@ -820,8 +820,14 @@
     white-space: nowrap;
   }
   .row .num {
-    color: var(--ink);
     font-weight: 500;
+    &:not(.bad) {
+      color: var(--ink);
+    }
+  }
+  .drawing + .num {
+    min-width: 54px;
+    text-align: right;
   }
   .row .tag {
     min-width: 34px;
@@ -1467,8 +1473,15 @@
   .marks path.run {
     stroke: var(--run);
   }
-  .marks path.skip {
+  .marks path:is(.skip, .plain) {
     stroke: var(--off);
+  }
+  .marks.measured path {
+    stroke-width: 3px;
+  }
+  .marks path.limit {
+    stroke: var(--ink);
+    stroke-width: 1px;
   }
   .marks path.at {
     stroke: color-mix(in srgb, currentColor 10%, transparent);
@@ -1573,6 +1586,10 @@
     height: 100%;
     border-radius: 4px;
     background: var(--pri);
+  }
+  /* Against a limit it is a measured value, not the way forward. */
+  .meter .limited [data-slot='meter-indicator'] {
+    background: var(--off);
   }
   .meter.bad [data-slot='meter-indicator'] {
     background: var(--bad);
@@ -1774,6 +1791,42 @@
   }
   .lines2 .badge {
     margin-block: 1px;
+  }
+  .list {
+    container: list / inline-size;
+  }
+  /* Its number takes as much room in every row, so the drawings line up. */
+  .lines2.drawn {
+    grid-template-columns: 76px auto;
+    align-items: center;
+    & > :only-of-type {
+      grid-row: span 2;
+    }
+    & > .marks {
+      grid-area: 1 / 2 / span 2;
+    }
+  }
+  .lines2 > .ph {
+    display: none;
+  }
+  .tbl .cell:has(> .across) {
+    grid-column: span 2;
+    & + .cell {
+      display: none;
+    }
+  }
+  @container list (width < 848px) {
+    .tbl .lines2.drawn {
+      grid-template-columns: auto;
+      & > .marks {
+        display: none;
+      }
+    }
+  }
+  @container list (width < 640px) {
+    .lines2 > .ph {
+      display: block;
+    }
   }
 
   /* ---- Tabs */
@@ -2989,6 +3042,10 @@
     }
     .drawing .meter {
       width: min(260px, 60vw);
+    }
+    /* The day that is read out takes the place of the first and the last. */
+    .chart:has(.at) .ends {
+      display: none;
     }
     .values > div {
       grid-template-columns: 100px minmax(0, 1fr);

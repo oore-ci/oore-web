@@ -314,7 +314,7 @@ function AppPage(props: { data: AppData }) {
     {
       id: 'health',
       title: 'Health',
-      body: () => <AppHealth projectId={project().id} />,
+      body: () => <AppHealth projectId={project().id} connects={owns()} />,
     },
     ...(owns()
       ? [

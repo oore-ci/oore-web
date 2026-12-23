@@ -32,14 +32,47 @@ export function Chip(props: { bad?: boolean; children: JSX.Element }) {
 }
 
 /** Two lines in one cell: what it is, and what else is known. */
-export function Lines(props: { sub?: JSX.Element; children: JSX.Element }) {
+export function Lines(props: {
+  sub?: JSX.Element
+  /** A Strip beside both lines. */
+  drawing?: JSX.Element
+  /** What the other columns say, a line each, where a phone has no room for them. */
+  phone?: ReadonlyArray<ReadonlyArray<{ text: string; bad: boolean }>>
+  /** It speaks for the next column too, which stays empty. */
+  across?: boolean
+  /** There is no value; it says why. */
+  quiet?: boolean
+  children: JSX.Element
+}) {
   const sub = children(() => props.sub)
+  const drawing = children(() => props.drawing)
+  const drawn = () => drawing.toArray().some(Boolean)
   return (
-    <span class="lines2">
+    <span
+      class={[
+        'lines2',
+        { across: props.across, m: props.quiet, drawn: drawn() },
+      ]}
+    >
       <span>{props.children}</span>
       <Show when={sub.toArray().some(Boolean)}>
         <span class="m">{sub()}</span>
       </Show>
+      <For each={props.phone} keyed={false}>
+        {(line) => (
+          <span class="m ph">
+            <For each={line()} keyed={false}>
+              {(part, index) => (
+                <>
+                  {index > 0 ? ' · ' : ''}
+                  <span class={{ bad: part().bad }}>{part().text}</span>
+                </>
+              )}
+            </For>
+          </span>
+        )}
+      </For>
+      {drawing()}
     </span>
   )
 }

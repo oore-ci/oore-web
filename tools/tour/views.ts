@@ -163,8 +163,21 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Insights, stores',
-    note: 'Crashes and ANRs of every app, across Google Play and the App Store',
+    note: 'One row an app: over a limit or not readable first, each limit drawn',
     path: '/insights?tab=stores',
+    shows: 'text=Crashes and ANRs',
+  },
+  {
+    name: 'Insights, stores of 300 apps',
+    note: 'The same table, searched, narrowed and 50 rows at a time',
+    path: '/insights?tab=stores&demoScenario=portfolio',
+    shows: 'text=Over a limit',
+  },
+  {
+    name: 'Insights, stores on a phone',
+    note: 'A line for each store under the name of the app',
+    path: '/insights?tab=stores',
+    size: 'phone',
     shows: 'text=Crashes and ANRs',
   },
   {
