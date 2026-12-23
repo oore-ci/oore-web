@@ -73,7 +73,18 @@
       // deploy removed. Reload once to pick up the new files, and say what
       // happened if that does not help. A page that is open is not given up
       // for a server that is away: it reloads only once the server answers.
+      // A page being left has its downloads cut short, which Safari and Firefox
+      // report as failures too. Reloading then would undo the move, so it waits
+      // and only happens when the page turns out to stay.
+      var ooreLeavingAt = -Infinity
+      addEventListener('beforeunload', function () {
+        ooreLeavingAt = performance.now()
+      })
       function ooreRecoverFromLoadFailure() {
+        if (performance.now() - ooreLeavingAt < 10000) {
+          setTimeout(ooreRecoverFromLoadFailure, 10000)
+          return
+        }
         var open = document.getElementById('app')
         if (!open || !open.firstChild) {
           ooreReloadOnce()

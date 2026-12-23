@@ -191,7 +191,8 @@ Here, with one browser: `node tools/browsers/browsers.ts <demo build> chromium`,
 with `CHROME` naming the program.
 
 Safari is asked for no script ahead of time (`vite.config.ts`): it keeps a
-preload that was cut short as a failure until it is closed.
+preload that was cut short as a failure until it is closed. A page being left
+does not reload itself for what was cut short (`index.html`).
 
 Chunks have no names, only a hash: their names alone cost a first paint more
 than a kilobyte. `bunx vite build --sourcemap` says what is in one.
