@@ -28,8 +28,8 @@ export function useReleaseActs() {
   const freeze = useFreezes()
   const narrow = useNarrow()
   const send = useReleaseAction()
-  /** The release that is being changed; the others keep their buttons. */
-  const [sending, setSending] = createSignal<string>()
+  /** The releases that are being changed; the others keep their buttons. */
+  const [sending, setSending] = createSignal<ReadonlyArray<string>>([])
   const [raising, setRaising] = createSignal<Release>()
   /** The sheet stays once it was opened, so that it can slide away. */
   const asked = createMemo((was) => Boolean(was) || raising() !== undefined)
@@ -37,13 +37,13 @@ export function useReleaseActs() {
   // The change is over once the lists were read again, so the button waits
   // until the row beside it says the new state.
   const tell = async (release: Release, action: ReleaseAction) => {
-    setSending(release.id)
+    setSending((ids) => [...ids, release.id])
     // Drawn before the request starts: it holds what is written after it.
     flush()
     try {
       return await send.mutate({ id: release.id, action })
     } finally {
-      setSending(undefined)
+      setSending((ids) => ids.filter((id) => id !== release.id))
     }
   }
   const choose = async (release: Release, offer: Offer) => {
@@ -73,7 +73,7 @@ export function useReleaseActs() {
   const act = (release: Release, offer: Offer): Act => ({
     verb: verbOf(release, offer),
     plain: offer === 'halt',
-    pending: offer !== 'open_store' && sending() === release.id,
+    pending: offer !== 'open_store' && sending().includes(release.id),
     onAct: () => void choose(release, offer),
   })
   const items = (
