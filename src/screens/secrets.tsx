@@ -51,7 +51,7 @@ export function Secrets(props: {
               name: draft.name.trim(),
               value: draft.value,
             }),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${name} ${draft.editing ? 'replaced' : 'added'}`),
     )
   }
   const remove = (secret: string) =>

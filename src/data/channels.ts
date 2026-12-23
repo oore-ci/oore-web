@@ -9,6 +9,7 @@ import type {
   UpdateNotificationChannelRequest,
 } from '@oore/client/models'
 import { ago } from './time'
+import type { Wrong } from './wrong'
 
 export const KINDS: Array<{ id: NotificationChannelType; title: string }> = [
   { id: 'slack', title: 'Slack' },
@@ -166,24 +167,25 @@ function addresses(text: string): Array<string> {
 /** What stops a channel from being saved, or nothing. */
 export function channelError(
   edit: ChannelEdit,
-): [key: keyof ChannelEdit, says: string] | undefined {
+): Wrong<ChannelEdit> | undefined {
   if (edit.name.trim() === '') return ['name', 'Name the channel']
   if (edit.sends === 'some' && edit.events.length === 0) {
     return ['events', 'Choose at least one event']
   }
   if (edit.kind === 'email') {
-    if (edit.host.trim() === '') return ['host', 'Add the SMTP host']
-    if (edit.from.trim() === '') return ['from', 'Add the from address']
+    if (edit.host.trim() === '') return ['host', 'Type the SMTP host']
+    if (edit.from.trim() === '')
+      return ['from', 'Type the address it comes from']
     if (addresses(edit.recipients).length === 0)
-      return ['recipients', 'Add a recipient']
+      return ['recipients', 'Type who gets it']
     return undefined
   }
   // A stored URL stays unless a new one is typed.
   const url = edit.url.trim()
-  if (url === '') return edit.id ? undefined : ['url', 'Add the URL']
+  if (url === '') return edit.id ? undefined : ['url', 'Paste the URL']
   return URL.canParse(url) && /^https?:/i.test(url)
     ? undefined
-    : ['url', 'The URL must start with https://']
+    : ['url', 'Start it with https://']
 }
 
 function chosen(edit: ChannelEdit): Array<string> {

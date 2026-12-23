@@ -73,7 +73,7 @@ export function ChannelSheet(props: {
     try {
       await actions.save.mutate(now)
       close()
-      overlays.notify(`Saved ${now.name.trim()}`)
+      overlays.notify(`${now.name.trim()} ${now.id ? 'saved' : 'added'}`)
     } catch {
       // The sheet stays open and says so.
     }

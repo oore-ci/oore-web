@@ -36,7 +36,7 @@ export function PipelineBuilds(props: {
     if (!now) return
     await sheet.submit(
       () => actions.update.mutate(buildChanges(props.pipeline, now)),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${props.pipeline.name} saved`),
     )
   }
 

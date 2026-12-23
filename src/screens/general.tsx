@@ -104,7 +104,7 @@ function GeneralPage(props: {
         })
         discard()
       },
-      { done: 'Saved', failed: 'Could not save' },
+      { done: 'General settings saved', failed: 'Could not save' },
     )
   }
 
@@ -116,7 +116,7 @@ function GeneralPage(props: {
     if (netSheet.stopped(networkError(edit))) return
     await netSheet.submit(
       () => actions.network.mutate(edit),
-      () => overlays.notify('Saved'),
+      () => overlays.notify('Address saved'),
     )
   }
   const saveSignIn = async () => {
@@ -125,7 +125,7 @@ function GeneralPage(props: {
     if (signInSheet.stopped(signInError(edit))) return
     await signInSheet.submit(
       () => actions.signIn.mutate({ preferences: props.preferences, edit }),
-      () => overlays.notify('Saved'),
+      () => overlays.notify('Sign-in saved'),
     )
   }
   const openNetwork = () => netSheet.open(networkEdit(props.network))
@@ -243,7 +243,7 @@ function GeneralPage(props: {
           action={
             props.ai?.enabled && unsaved(before(), now()).ai === 0
               ? {
-                  verb: 'Test',
+                  verb: 'Test the AI',
                   pending: actions.testAi.isPending,
                   onAct: () => void checkAi(),
                 }

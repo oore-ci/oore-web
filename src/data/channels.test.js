@@ -37,13 +37,16 @@ describe('notification channels', () => {
     expect(channelError(slack)).toEqual(['name', 'Name the channel'])
     expect(channelError({ ...slack, name: 'Team' })).toEqual([
       'url',
-      'Add the URL',
+      'Paste the URL',
     ])
     expect(
       channelError({ ...slack, name: 'Team', url: 'https://x', sends: 'some' }),
     ).toEqual(['events', 'Choose at least one event'])
     const email = { ...newChannel('email'), name: 'Mail', host: 'smtp.x' }
-    expect(channelError(email)).toEqual(['from', 'Add the from address'])
+    expect(channelError(email)).toEqual([
+      'from',
+      'Type the address it comes from',
+    ])
     expect(
       channelError({ ...email, from: 'ci@x.dev', recipients: 'a@x.dev' }),
     ).toBe(undefined)

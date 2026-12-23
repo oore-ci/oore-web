@@ -70,7 +70,7 @@ describe('sources', () => {
   test('what connecting needs', () => {
     expect(sourceError(newSource('local_git'), false)).toEqual([
       'path',
-      'Add the folder path',
+      'Type the folder',
     ])
     expect(sourceError(newSource('github'), false)).toEqual([
       'kind',
@@ -78,10 +78,13 @@ describe('sources', () => {
     ])
     expect(sourceError(newSource('github'), true)).toBe(undefined)
     const gitlab = newSource('gitlab')
-    expect(sourceError(gitlab, true)).toEqual(['token', 'Add the access token'])
+    expect(sourceError(gitlab, true)).toEqual([
+      'token',
+      'Paste the access token',
+    ])
     expect(sourceError({ ...gitlab, host: 'gitlab' }, true)).toEqual([
       'host',
-      'Use a host like https://gitlab.com',
+      'Type a host like https://gitlab.com',
     ])
     expect(gitlabBody({ ...gitlab, token: ' glpat-1 ' })).toEqual({
       host_url: 'https://gitlab.com',

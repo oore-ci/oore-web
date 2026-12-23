@@ -284,8 +284,8 @@ export function Stores(props: { project: Project; actions: Actions }) {
       (took) =>
         overlays.notify(
           took === false
-            ? `Saved. The ${STORES[draft.store]} check failed`
-            : 'Saved',
+            ? `${STORES[draft.store]} saved. Its check failed`
+            : `${STORES[draft.store]} connected`,
         ),
     )
   }

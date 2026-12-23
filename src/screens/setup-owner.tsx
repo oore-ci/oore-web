@@ -48,6 +48,7 @@ export default function SetupOwner(props: {
               like="email"
               value={email()}
               onChange={setEmail}
+              onEnter={create}
             />
           </Section>
         </Page>

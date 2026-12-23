@@ -24,7 +24,7 @@ export function AppStorage(props: { projectId: string }) {
     if (!now) return
     await sheet.submit(
       () => save.mutate(keepBody(now)),
-      () => overlays.notify('Saved'),
+      () => overlays.notify('Storage settings saved'),
     )
   }
   return (

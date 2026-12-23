@@ -148,7 +148,7 @@ export default function Sources() {
         display_name: now.name.trim() || undefined,
       })
       sheet.close()
-      overlays.notify('Folder added')
+      overlays.notify(`${now.name.trim() || now.path.trim()} added`)
     } catch {
       // The sheet stays open and says so.
     }

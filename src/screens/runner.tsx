@@ -84,7 +84,7 @@ function RunnerPage(props: { runner: Runner }) {
           custom_labels: labelsFrom(now.labels),
           max_concurrent_builds: now.atOnce,
         }),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${now.name.trim()} saved`),
     )
   }
   const purge = () =>

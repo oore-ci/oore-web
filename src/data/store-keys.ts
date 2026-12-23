@@ -1,5 +1,6 @@
 // The keys Oore signs in to the stores with, shared by every app.
 import type { AppStoreConnectKeySummary } from '@oore/client/models'
+import type { Wrong } from './wrong'
 
 /**
  * Google Play's service account is the instance secret of this name, so an
@@ -49,17 +50,15 @@ export function freeSecret(taken: ReadonlyArray<string>): string {
 export function keyError(
   edit: Pick<KeyEdit, 'store' | 'id' | 'name' | 'keyId' | 'issuerId'>,
   picked: number,
-): [key: keyof KeyEdit, says: string] | undefined {
+): Wrong<KeyEdit> | undefined {
   if (edit.store === 'google_play') {
-    return picked === 0
-      ? ['files', 'Pick the service account .json']
-      : undefined
+    return picked === 0 ? ['files', 'Choose the .json file'] : undefined
   }
   if (edit.name.trim() === '') return ['name', 'Name the key']
-  if (edit.keyId.trim() === '') return ['keyId', 'Add the key ID']
-  if (edit.issuerId.trim() === '') return ['issuerId', 'Add the issuer ID']
+  if (edit.keyId.trim() === '') return ['keyId', 'Type the key ID']
+  if (edit.issuerId.trim() === '') return ['issuerId', 'Type the issuer ID']
   // A stored key keeps its file unless a new one is picked.
-  return picked === 0 && !edit.id ? ['files', 'Pick the .p8 file'] : undefined
+  return picked === 0 && !edit.id ? ['files', 'Choose the .p8 file'] : undefined
 }
 
 /** "T8K2L4M6NP · 2 pipelines". */

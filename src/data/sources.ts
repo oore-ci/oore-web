@@ -7,6 +7,7 @@ import type {
   ScmProvider,
 } from '@oore/client/models'
 import type { StateName } from '../kit'
+import type { Wrong } from './wrong'
 
 export const KINDS: Array<{ id: ScmProvider; title: string }> = [
   { id: 'github', title: 'GitHub' },
@@ -186,22 +187,23 @@ export function newSource(kind: ScmProvider): SourceEdit {
 export function sourceError(
   edit: SourceEdit,
   remote: boolean,
-): [key: keyof SourceEdit, says: string] | undefined {
+): Wrong<SourceEdit> | undefined {
   if (edit.kind === 'local_git') {
-    return edit.path.trim() === '' ? ['path', 'Add the folder path'] : undefined
+    return edit.path.trim() === '' ? ['path', 'Type the folder'] : undefined
   }
   if (!remote) return ['kind', 'Turn on external access in General first']
   if (edit.kind === 'github') return undefined
   if (!gitlabHost(edit.host))
-    return ['host', 'Use a host like https://gitlab.com']
+    return ['host', 'Type a host like https://gitlab.com']
   if (edit.signIn === 'personal_token') {
     return edit.token.trim() === ''
-      ? ['token', 'Add the access token']
+      ? ['token', 'Paste the access token']
       : undefined
   }
-  if (edit.clientId.trim() === '') return ['clientId', 'Add the application ID']
+  if (edit.clientId.trim() === '')
+    return ['clientId', 'Paste the application ID']
   return edit.clientSecret.trim() === ''
-    ? ['clientSecret', 'Add the secret']
+    ? ['clientSecret', 'Paste the secret']
     : undefined
 }
 

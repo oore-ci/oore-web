@@ -58,7 +58,7 @@ export default function TesterGroups() {
     if (taken) return sheet.refuse('name', 'Another group has this name')
     await sheet.submit(
       () => actions.save.mutate({ id: now.id, body: groupBody(now) }),
-      (saved) => overlays.notify(`Saved ${saved.name}`),
+      (saved) => overlays.notify(`${saved.name} ${now.id ? 'saved' : 'added'}`),
     )
   }
   const remove = (group: TesterGroup) =>

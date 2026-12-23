@@ -7,10 +7,10 @@ describe('store keys', () => {
     expect(keyError(edit, 0)).toEqual(['name', 'Name the key'])
     expect(keyError({ ...edit, name: 'Team' }, 0)).toEqual([
       'keyId',
-      'Add the key ID',
+      'Type the key ID',
     ])
     const full = { ...edit, name: 'Team', keyId: 'K1', issuerId: 'I1' }
-    expect(keyError(full, 0)).toEqual(['files', 'Pick the .p8 file'])
+    expect(keyError(full, 0)).toEqual(['files', 'Choose the .p8 file'])
     expect(keyError(full, 1)).toBe(undefined)
   })
 
@@ -28,7 +28,7 @@ describe('store keys', () => {
   test('Google Play needs only the file', () => {
     expect(keyError(newKey('google_play'), 0)).toEqual([
       'files',
-      'Pick the service account .json',
+      'Choose the .json file',
     ])
     expect(keyError(newKey('google_play'), 1)).toBe(undefined)
   })

@@ -57,7 +57,10 @@ export default function StoreKeys() {
     await sheet.submit(
       () =>
         actions.save.mutate({ edit: now, playStored: play() !== undefined }),
-      () => overlays.notify('Saved'),
+      () =>
+        overlays.notify(
+          `${now.store === 'google_play' ? 'Service account' : now.name.trim()} saved`,
+        ),
     )
   }
   const remove = async (key: AppStoreConnectKeySummary) => {
@@ -88,7 +91,10 @@ export default function StoreKeys() {
         verb: 'Delete account',
       },
       () => actions.removePlay.mutate(),
-      { done: 'Deleted', failed: 'Could not delete the account' },
+      {
+        done: 'Google Play account is deleted',
+        failed: 'Could not delete the account',
+      },
     )
 
   return (

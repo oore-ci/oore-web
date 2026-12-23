@@ -72,7 +72,7 @@ describe('general settings', () => {
     })
     expect(networkError({ ...edit, origins: ' ' })).toEqual([
       'origins',
-      'Add at least one allowed origin',
+      'Type at least one origin',
     ])
     expect(networkLine({ public_url: 'https://ci.acme.dev/' })).toBe(
       'ci.acme.dev',
@@ -93,7 +93,7 @@ describe('general settings', () => {
     const proxy = signInEdit('trusted_proxy', undefined, undefined)
     expect(signInError(proxy)).toEqual([
       'proxies',
-      'Add the proxy address range',
+      'Type the proxy address range',
     ])
     expect(
       proxyBody({ ...proxy, proxies: '10.0.0.0/8, 192.168.1.4/32' }),

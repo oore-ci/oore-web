@@ -40,6 +40,8 @@ interface TextField extends Common {
   /** What is typed, so a phone shows the right keys and offers the right one. */
   like?: 'email' | 'emails' | 'url'
   onChange: (value: string) => void
+  /** Enter answers a page that asks only this. */
+  onEnter?: () => void
 }
 
 interface SecretField extends Common {
@@ -140,6 +142,9 @@ function TextBox(props: { field: TextField }) {
       onValueChange={(next) => {
         typed(props.field.value, next)
         props.field.onChange(next)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') props.field.onEnter?.()
       }}
     />
   )

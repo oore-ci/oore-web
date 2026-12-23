@@ -10,7 +10,7 @@ import {
   getRetentionPolicyOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
@@ -28,7 +28,7 @@ import {
 } from '../data/storage'
 import { useSaveStorage } from '../data/storage-actions'
 import { nowSeconds } from '../data/time'
-import { Field, Page, Section, useOverlays } from '../kit'
+import { Field, Page, Section } from '../kit'
 import { useActionRunner, useUnsavedDraft } from './screen-helpers'
 
 function StoragePage(props: {
@@ -36,7 +36,6 @@ function StoragePage(props: {
   policy: RetentionPolicy
   lastCleanup: RetentionCleanupSummary | null | undefined
 }) {
-  const overlays = useOverlays()
   const runner = useActionRunner()
   const save = useSaveStorage()
   const before = createMemo(() => storageEdit(props.settings, props.policy))
@@ -45,10 +44,15 @@ function StoragePage(props: {
     const count = unsaved(before(), now())
     return count.location + count.cleanup
   }
+  const [asked, setAsked] = createSignal(false)
+  /** Said once somebody tried to save, and gone when it is put right. */
+  const wrong = (field: keyof StorageEdit) => {
+    const stops = asked() ? storageError(now(), props.settings) : undefined
+    return stops?.[0] === field ? stops[1] : undefined
+  }
   const send = () => {
-    const missing = storageError(now(), props.settings)
-    if (missing) {
-      overlays.notify(missing)
+    if (storageError(now(), props.settings)) {
+      setAsked(true)
       return undefined
     }
     return runner.run(
@@ -56,7 +60,7 @@ function StoragePage(props: {
         await save.mutate({ before: before(), now: now() })
         discard()
       },
-      { done: 'Saved', failed: 'Could not save' },
+      { done: 'Storage settings saved', failed: 'Could not save' },
     )
   }
 
@@ -94,6 +98,7 @@ function StoragePage(props: {
             kind="code"
             label="Bucket"
             value={now().bucket}
+            error={wrong('bucket')}
             onChange={set('bucket')}
           />
           <Field
@@ -106,6 +111,7 @@ function StoragePage(props: {
             kind="code"
             label="Endpoint"
             value={now().endpoint}
+            error={wrong('endpoint')}
             onChange={set('endpoint')}
           />
           <Field
@@ -113,6 +119,7 @@ function StoragePage(props: {
             label="Access key ID"
             stored={props.settings.has_access_key_id}
             value={now().accessKey}
+            error={wrong('accessKey')}
             onChange={set('accessKey')}
           />
           <Field
@@ -120,6 +127,7 @@ function StoragePage(props: {
             label="Secret access key"
             stored={props.settings.has_secret_access_key}
             value={now().secretKey}
+            error={wrong('secretKey')}
             onChange={set('secretKey')}
           />
         </Show>
