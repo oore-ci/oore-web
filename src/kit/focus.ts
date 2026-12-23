@@ -24,15 +24,15 @@ export function stayNear(): () => void {
         setTimeout(look, EVERY_MS)
       return
     }
+    const row = box.isConnected
+      ? box.children[Math.min(at, box.children.length - 1)]
+      : undefined
+    const next = row?.querySelector<HTMLElement>('a, button')
+    if (next) return next.focus({ preventScroll: true })
     // Where the whole list went with its last row, the page's title is left.
     const title = document.querySelector<HTMLElement>('h1')
-    if (title && !box.isConnected) title.tabIndex = -1
-    const next = box.isConnected
-      ? box.children[
-          Math.min(at, box.children.length - 1)
-        ]?.querySelector<HTMLElement>('a, button')
-      : title
-    next?.focus({ preventScroll: true })
+    if (title) title.tabIndex = -1
+    title?.focus({ preventScroll: true })
   }
   return () => void requestAnimationFrame(look)
 }

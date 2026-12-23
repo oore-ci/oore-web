@@ -16,7 +16,7 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { nowSeconds, since } from '../data/time'
-import { Button, Empty, Page, Row, Section } from '../kit'
+import { Button, Empty, Page, Row, Section, stayNear } from '../kit'
 import { useDecision } from './approval-decision'
 
 const MOST = 100
@@ -32,6 +32,11 @@ export default function Approvals() {
   const past = createMemo(() => all().filter((each) => !isWaiting(each)))
   const decision = useDecision()
   const people = usePeople()
+  const settle = async (request: ApprovalRequest, approve: boolean) => {
+    const stay = stayNear()
+    await decision.settle(request, approve)
+    stay()
+  }
   return (
     <Page title="Approvals">
       <Show
@@ -42,7 +47,7 @@ export default function Approvals() {
           <For
             each={waiting()}
             keyed={(request) => request.id}
-            fallback={<Empty title="Nothing is waiting for you" />}
+            fallback={<Empty title="Nothing waits for approval" />}
           >
             {(request) => {
               const pending = () => decision.deciding() === request().id
@@ -55,14 +60,13 @@ export default function Approvals() {
                   <Show when={request().can_decide}>
                     <Button
                       pending={pending()}
-                      onClick={() => void decision.settle(request(), false)}
+                      onClick={() => void settle(request(), false)}
                     >
                       Deny
                     </Button>
                     <Button
-                      primary
                       pending={pending()}
-                      onClick={() => void decision.settle(request(), true)}
+                      onClick={() => void settle(request(), true)}
                     >
                       Approve
                     </Button>
