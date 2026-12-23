@@ -1,7 +1,12 @@
 // A pipeline's setup, a row each: its file, what starts it, how it signs
 // and where it publishes. People who can edit the pipeline change the last
 // four from here.
-import type { Pipeline, Project } from '@oore/client/models'
+import type {
+  Pipeline,
+  Project,
+  SigningIdentity,
+  SigningIdentityKind,
+} from '@oore/client/models'
 import {
   getPipelineAndroidSigningOptions,
   getPipelineAppStorePublishOptions,
@@ -12,7 +17,7 @@ import {
   listSigningIdentitiesOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, Match, Show, Switch } from 'solid-js'
+import { createMemo, createSignal, Match, Show, Switch } from 'solid-js'
 import { answer } from '../data/answer'
 import {
   type AppleSigning,
@@ -36,6 +41,7 @@ import { nowSeconds } from '../data/time'
 import { Button, Field, Mono, Row, Section, Sheet, useOverlays } from '../kit'
 import { PipelineBuilds } from './pipeline-builds'
 import { useSheetDraft } from './screen-helpers'
+import { SigningSheet } from './signing-sheet'
 
 type Part = 'android' | 'appStore' | 'ios' | 'play'
 
@@ -67,6 +73,8 @@ function SetupRow(props: {
   known: boolean
   /** Opens the sheet that changes it. Absent for people who cannot. */
   onChange: (() => void) | undefined
+  /** What the button says, where there is nothing yet to change. */
+  verb?: string
 }) {
   return (
     <Show when={props.known && (props.onChange || props.line)}>
@@ -76,7 +84,9 @@ function SetupRow(props: {
         meta={props.line?.text ?? 'Off'}
       >
         <Show when={props.onChange}>
-          {(change) => <Button onClick={() => change()()}>Change</Button>}
+          {(change) => (
+            <Button onClick={() => change()()}>{props.verb ?? 'Change'}</Button>
+          )}
         </Show>
       </Row>
     </Show>
@@ -313,7 +323,7 @@ export function PipelineSetup(props: {
     }
     await sheet.submit(
       () => send(now),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${TITLES[now.part]} saved`),
     )
   }
   const saving = () =>
@@ -350,7 +360,39 @@ export function PipelineSetup(props: {
     sheet.patch({ apple: { ...current, ...next } })
   }
 
-  const change = (which: Part) => (props.edits ? () => open(which) : undefined)
+  /** Which kind of signing is being added, straight from its row. */
+  const [adding, setAdding] = createSignal<SigningIdentityKind>()
+  const [isAdding, setIsAdding] = createSignal(false)
+  const add = (kind: SigningIdentityKind) => {
+    setAdding(kind)
+    setIsAdding(true)
+  }
+  /** Nothing to choose from yet, so the row adds the first one. */
+  const adds = (which: 'android' | 'ios') =>
+    library.isSuccess &&
+    lineOf[which]() === undefined &&
+    (which === 'ios'
+      ? identities('ios_distribution').length === 0 && !keyOfApple()
+      : identities('android_keystore').length === 0)
+  const change = (which: Part) => {
+    if (!props.edits) return undefined
+    if (which === 'ios' && adds('ios')) {
+      return () => add('ios_distribution')
+    }
+    if (which === 'android' && adds('android')) {
+      return () => add('android_keystore')
+    }
+    return () => open(which)
+  }
+  const verb = (which: 'android' | 'ios') =>
+    adds(which) ? 'Add signing' : undefined
+  /** What was just added is what this pipeline signs with. */
+  const signWith = async (identity: SigningIdentity) => {
+    const use = { enabled: true, identity_id: identity.id }
+    if (identity.kind === 'ios_distribution') {
+      await actions.setIos.mutate({ mode: 'manual', ...use })
+    } else await actions.setAndroid.mutate({ release: use })
+  }
 
   return (
     <Section title="Setup">
@@ -371,12 +413,14 @@ export function PipelineSetup(props: {
         line={lineOf.ios()}
         known={Boolean(iosNow())}
         onChange={change('ios')}
+        verb={verb('ios')}
       />
       <SetupRow
         title={TITLES.android}
         line={lineOf.android()}
         known={Boolean(androidNow())}
         onChange={change('android')}
+        verb={verb('android')}
       />
       <SetupRow
         title={TITLES.appStore}
@@ -520,6 +564,14 @@ export function PipelineSetup(props: {
           </Match>
         </Switch>
       </Sheet>
+      <SigningSheet
+        open={isAdding()}
+        project={props.project}
+        replaces={undefined}
+        only={adding()}
+        onSaved={signWith}
+        onClose={() => setIsAdding(false)}
+      />
     </Section>
   )
 }

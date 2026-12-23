@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import {
   addAppRefusal,
   addsFromFolder,
+  appMissing,
   appRequest,
   askedToAdd,
   folderName,
@@ -39,6 +40,20 @@ test('the request names a folder or a repository, never both', () => {
   })
   expect(appRequest({ ...asked, path: ' ' })).toBeUndefined()
   expect(appRequest({ ...asked, name: '' })).toBeUndefined()
+})
+
+test('what is missing is said at its own field', () => {
+  const asked = {
+    folder: true,
+    path: '/Users/you/code/my_app',
+    repositoryId: '',
+    name: 'My app',
+    branch: '',
+  }
+  expect(appMissing(asked)).toBeUndefined()
+  expect(appMissing({ ...asked, path: '' })?.[0]).toBe('path')
+  expect(appMissing({ ...asked, folder: false })?.[0]).toBe('repository')
+  expect(appMissing({ ...asked, name: ' ' })?.[0]).toBe('name')
 })
 
 test("a refused path reads as the form's field", () => {

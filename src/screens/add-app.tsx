@@ -13,7 +13,7 @@ import {
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useAddApp } from '../data/use-add-app'
-import { Field, Sheet } from '../kit'
+import { Button, Field, Row, Sheet } from '../kit'
 
 const MATCHES = 20
 
@@ -33,8 +33,10 @@ export function AddApp(props: {
   const [typedName, setTypedName] = createSignal<string>()
   const [typedBranch, setTypedBranch] = createSignal<string>()
   const [missing, setMissing] = createSignal<ReturnType<typeof appMissing>>()
-  const wrong = (key: 'name' | 'path' | 'repositoryId') =>
-    missing()?.[0] === key ? missing()?.[1] : undefined
+  const wrong = (field: 'path' | 'repository' | 'name') =>
+    missing()?.[0] === field ? missing()?.[1] : undefined
+  // Asked now and then: the repository knows its own.
+  const [more, setMore] = createSignal(false)
 
   const resetDraft = () => {
     add.reset()
@@ -42,6 +44,8 @@ export function AddApp(props: {
     setPath(props.path ?? '')
     setTypedName(undefined)
     setTypedBranch(undefined)
+    setMissing(undefined)
+    setMore(false)
   }
   createEffect(
     () => props.open,
@@ -100,7 +104,7 @@ export function AddApp(props: {
     try {
       const made = await add.mutate(body)
       onFlush(() => props.onClose())
-      navigate(links.app(made.project.id) ?? links.home())
+      navigate(links.addPipeline(made.project.id))
     } catch {
       // The sheet stays open and says so.
     }
@@ -127,18 +131,18 @@ export function AddApp(props: {
             label="Repository"
             value={repositoryId()}
             none="No repositories"
+            error={wrong('repository')}
             find={find}
-            error={wrong('repositoryId')}
             onChange={setRepositoryId}
           />
         }
       >
         <Field
           kind="code"
-          label="Path"
+          label="Folder on this Mac"
           value={path()}
-          placeholder="/Users/you/code/my_app"
           error={wrong('path')}
+          placeholder="/Users/you/code/my_app"
           onChange={setPath}
         />
       </Show>
@@ -149,12 +153,26 @@ export function AddApp(props: {
         error={wrong('name')}
         onChange={setTypedName}
       />
-      <Field
-        kind="code"
-        label="Default branch"
-        value={branch()}
-        onChange={setTypedBranch}
-      />
+      <Show
+        when={more()}
+        fallback={
+          <Row
+            title={
+              <Button quiet onClick={() => setMore(true)}>
+                More options
+              </Button>
+            }
+          />
+        }
+      >
+        <Field
+          kind="code"
+          label="Default branch"
+          value={branch()}
+          placeholder="main"
+          onChange={setTypedBranch}
+        />
+      </Show>
     </Sheet>
   )
 }

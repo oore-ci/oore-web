@@ -117,7 +117,7 @@ export function AddPipeline(props: {
       )
       return
     }
-    const runsNow = offer()?.runsNow ?? false
+    const { runsNow = false, signsFirst = false } = offer() ?? {}
     let pipelineId: string
     try {
       pipelineId = (await add.mutate(body)).pipeline.id
@@ -125,7 +125,9 @@ export function AddPipeline(props: {
       // The sheet stays open and says so.
       return
     }
-    const made = links.pipeline(props.project.id, pipelineId)
+    const made = signsFirst
+      ? links.pipelineSetup(props.project.id, pipelineId)
+      : links.pipeline(props.project.id, pipelineId)
     if (!runsNow) {
       onFlush(() => props.onClose())
       navigate(made)
@@ -179,7 +181,9 @@ export function AddPipeline(props: {
             label="File"
             value={typedPath()}
             placeholder=".oore/release.yaml"
-            error={missing() === 'file' ? 'Add the file' : undefined}
+            error={
+              missing() === 'file' ? 'Type the path of the file' : undefined
+            }
             onChange={setTypedPath}
           />
         </Show>

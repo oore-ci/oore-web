@@ -48,6 +48,7 @@ export function RunBuild(props: {
     setWrong(undefined)
     setPickedPipeline(undefined)
     setTypedBranch(undefined)
+    setNoBranch(undefined)
     setPickedWorkflow(undefined)
   }
   createEffect(
@@ -61,7 +62,10 @@ export function RunBuild(props: {
     const wanted = pickedPipeline() ?? props.pipelineId
     return choices().find((choice) => choice.id === wanted) ?? choices()[0]
   }
-  const branch = () => typedBranch() ?? props.project.default_branch ?? ''
+  /** What an empty box builds, and the box says so. */
+  const usual = () => props.project.default_branch ?? undefined
+  const branch = () => typedBranch() ?? usual() ?? ''
+  const [noBranch, setNoBranch] = createSignal<string>()
 
   // Asked once per pipeline, however often the page's answers refresh.
   const asksFor = createMemo(() => {
@@ -100,6 +104,10 @@ export function RunBuild(props: {
   const start = async () => {
     const chosen = pipeline()
     if (!chosen) return
+    if (branch().trim() === '' && !usual()) {
+      setNoBranch('Type a branch')
+      return
+    }
     const refused = commitError(commit())
     setWrong(refused)
     if (refused) return
@@ -107,7 +115,7 @@ export function RunBuild(props: {
       const made = await run.mutate({
         projectId: props.project.id,
         pipelineId: chosen.id,
-        branch: branch(),
+        branch: branch().trim() || (usual() ?? ''),
         workflow: workflow(),
         commit: commit(),
         platforms: offered()
@@ -117,7 +125,9 @@ export function RunBuild(props: {
         notes: notes(),
       })
       onFlush(() => props.onClose())
-      overlays.notify(`Queued as #${made.build.build_number}`)
+      overlays.notify(
+        `${props.project.name} #${made.build.build_number} queued`,
+      )
       navigate(links.build(made.build.id))
     } catch {
       // The sheet stays open and says so.
@@ -157,7 +167,12 @@ export function RunBuild(props: {
         kind="code"
         label="Branch"
         value={branch()}
-        onChange={setTypedBranch}
+        placeholder={usual()}
+        error={noBranch()}
+        onChange={(next) => {
+          setTypedBranch(next)
+          setNoBranch(undefined)
+        }}
       />
       <Show when={workflow()}>
         {(chosen) => (

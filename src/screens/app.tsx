@@ -117,7 +117,15 @@ function Overview(props: {
   detail: ProjectDetailResponse
   recent: Array<Build>
   releases: Array<Release>
+  /** What comes next while there is nothing to show: a pipeline, a build. */
+  next: Act | undefined
 }) {
+  const nothing = () => {
+    if (props.detail.pipeline_count === 0) return 'No pipelines yet'
+    return props.detail.build_count === 0
+      ? 'No builds yet'
+      : 'Builds did not load'
+  }
   const project = () => props.detail.project
   const everyNeed = useNeeds()
   const needs = () =>
@@ -151,7 +159,7 @@ function Overview(props: {
       </Show>
       <Show
         when={props.recent.length > 0}
-        fallback={<Empty title="No builds yet" />}
+        fallback={<Empty title={nothing()} action={props.next} />}
       >
         <Section
           title="Recent activity"
@@ -214,7 +222,14 @@ function AppPage(props: { data: AppData }) {
   const owns = () =>
     seesEveryApp(session().role) || manages(detail().current_user_role)
   const [covering, setCovering] = createSignal(false)
-  const [addingPipeline, setAddingPipeline] = createSignal(false)
+  // A new app opens with this sheet, on the way to its first build.
+  const [addingPipeline, setAddingPipeline] = createSignal(
+    () => search.add === 'pipeline',
+  )
+  const stopAdding = () => {
+    onFlush(() => setAddingPipeline(false))
+    if (search.add) setSearch({ add: undefined }, { replace: true })
+  }
   const freeze = useAppFreeze(() => project().id, owns)
   const follow = () => {
     const on = !project().is_favorite
@@ -249,6 +264,10 @@ function AppPage(props: { data: AppData }) {
           },
         }
       : undefined
+  const next = () => {
+    if (detail().pipeline_count === 0) return adds()
+    return detail().build_count === 0 ? action() : undefined
+  }
   const tabs = (): [Tab, Tab, ...Array<Tab>] => [
     {
       id: 'overview',
@@ -258,6 +277,7 @@ function AppPage(props: { data: AppData }) {
           detail={detail()}
           recent={props.data.recent()}
           releases={props.data.releases()}
+          next={next()}
         />
       ),
     },
@@ -335,7 +355,7 @@ function AppPage(props: { data: AppData }) {
       <AddPipeline
         open={addingPipeline()}
         project={project()}
-        onClose={() => setAddingPipeline(false)}
+        onClose={stopAdding}
       />
       <freeze.Sheet />
       <AppCover

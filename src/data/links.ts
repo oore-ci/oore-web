@@ -23,6 +23,11 @@ export const links = {
   apps: (): string => '/apps',
   /** The app with its Run build sheet open. */
   run: (projectId: string): string => `/apps/${projectId}?run=1`,
+  /** The app with its Add pipeline sheet open. */
+  addPipeline: (projectId: string): string => `/apps/${projectId}?add=pipeline`,
+  /** What a pipeline signs with and where it sends its builds. */
+  pipelineSetup: (projectId: string, pipelineId: string): string =>
+    `/apps/${projectId}/pipelines/${pipelineId}?tab=setup`,
   runPipeline: (projectId: string, pipelineId: string): string =>
     `/apps/${projectId}/pipelines/${pipelineId}?run=1`,
   appBuilds: (projectId: string): string => `/apps/${projectId}?tab=builds`,
