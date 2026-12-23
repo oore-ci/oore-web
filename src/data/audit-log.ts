@@ -6,6 +6,26 @@ import type { Mark } from '../kit'
 import { fileSize as formatFileSize } from './files'
 import { dateName } from './time'
 
+/** How far back the log is read. The first is how it opens. */
+export const AUDIT_PERIODS = [
+  { id: 'all', title: 'Any time' },
+  { id: '1', title: 'Today' },
+  { id: '7', title: 'Last 7 days' },
+  { id: '30', title: 'Last 30 days' },
+] as const
+
+/** The first second of the period, which starts with a whole day here. */
+export function auditSince(
+  period: string | undefined,
+  now = new Date(),
+): number | undefined {
+  const days = Number(period)
+  if (!AUDIT_PERIODS.some(({ id }) => id === period) || !days) return undefined
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  from.setDate(from.getDate() - days + 1)
+  return from.getTime() / 1000
+}
+
 /** One piece of an audit sentence. `strong` marks a name. */
 export interface AuditPart {
   strong?: boolean

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  auditSince,
   activityLine,
   auditSentence,
   describeAuditEntry,
@@ -184,4 +185,14 @@ describe('the audit log page', () => {
       undefined,
     )
   })
+})
+
+test('a period starts with a whole day', () => {
+  const now = new Date(2026, 0, 3, 14, 5)
+  const at = (...day) => new Date(...day).getTime() / 1000
+  expect(auditSince('1', now)).toBe(at(2026, 0, 3))
+  expect(auditSince('7', now)).toBe(at(2025, 11, 28))
+  expect(auditSince('all', now)).toBeUndefined()
+  expect(auditSince('9', now)).toBeUndefined()
+  expect(auditSince(undefined, now)).toBeUndefined()
 })

@@ -25,6 +25,7 @@ const PARTS = [
   'Page',
   'Row',
   'Runs', // a line of its own for a Strip
+  'Search',
   'Section',
   'Sheet',
   'Stage', // a release in a list: its state, its bar, what is next
