@@ -287,6 +287,7 @@ export default function ApiTokens() {
             options={(answer(apps)?.projects ?? []).map((app) => ({
               id: app.id,
               title: app.name,
+              app: true,
             }))}
             onChange={sheet.field('apps')}
           />

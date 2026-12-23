@@ -148,7 +148,10 @@ const byName = (named: ReadonlyArray<Named>) =>
 export const EVERY_APP = 'every'
 
 export function appChoices(apps: ReadonlyArray<Named>) {
-  return [{ id: EVERY_APP, title: 'Every app' }, ...byName(apps)]
+  return [
+    { id: EVERY_APP, title: 'Every app' },
+    ...byName(apps).map((app) => ({ ...app, app: true })),
+  ]
 }
 
 export function pipelineChoices(pipelines: ReadonlyArray<Named>) {

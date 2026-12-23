@@ -20,7 +20,9 @@ function byLastBuild(a: Project, b: Project): number {
 
 /** Apps to pick from: the ones built lately are the ones people mean. */
 export const appChoices = (projects: ReadonlyArray<Project>) =>
-  projects.toSorted(byLastBuild).map((app) => ({ id: app.id, title: app.name }))
+  projects
+    .toSorted(byLastBuild)
+    .map((app) => ({ id: app.id, title: app.name, app: true }))
 
 /** Apps with the pinned ones first, then the one built last. */
 export function appLines(

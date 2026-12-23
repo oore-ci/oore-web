@@ -7,18 +7,17 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
   createConfirm,
-  type ConfirmOptions,
 } from '@ui-sdk/solid/alert-dialog'
 import { createOverlays, OverlayHost } from '@ui-sdk/solid/overlays'
 import { createToaster, Toast, ToastTitle } from '@ui-sdk/solid/toast'
 import { useLocation } from '@solidjs/router'
 import { createEffect, onSettled } from 'solid-js'
-import type { Overlays } from './overlays'
+import type { Ask, Overlays } from './overlays'
 
 export default function Host(props: { onReady: (api: Overlays) => void }) {
   const overlays = createOverlays()
   const toast = createToaster({ overlays })
-  const confirm = createConfirm({ overlays })
+  const confirm = createConfirm<Ask>({ overlays })
   // A question about one page never stays up over another.
   const location = useLocation()
   createEffect(
@@ -30,13 +29,7 @@ export default function Host(props: { onReady: (api: Overlays) => void }) {
   onSettled(() => {
     props.onReady({
       notify: (line) => void toast(line),
-      confirm: (ask) =>
-        confirm({
-          title: ask.title,
-          description: ask.consequence,
-          confirmLabel: ask.verb,
-          cancelLabel: ask.keep ?? 'Cancel',
-        }),
+      confirm: (ask) => confirm(ask),
     })
   })
   return (
@@ -53,19 +46,22 @@ export default function Host(props: { onReady: (api: Overlays) => void }) {
       />
       <AlertDialog controller={confirm.controller}>
         <AlertDialogBackdrop />
-        <AlertDialogContent<ConfirmOptions>>
+        <AlertDialogContent<Ask>>
           {(state) => (
             <>
               <AlertDialogTitle>{state.payload?.title}</AlertDialogTitle>
               <AlertDialogDescription>
-                {state.payload?.description}
+                {state.payload?.consequence}
               </AlertDialogDescription>
               <div class="acts">
                 <AlertDialogClose class="btn">
-                  {state.payload?.cancelLabel}
+                  {state.payload?.keep ?? 'Cancel'}
                 </AlertDialogClose>
-                <AlertDialogClose class="btn pri" value="confirm">
-                  {state.payload?.confirmLabel}
+                <AlertDialogClose
+                  class={['btn pri', { danger: state.payload?.danger }]}
+                  value="confirm"
+                >
+                  {state.payload?.verb}
                 </AlertDialogClose>
               </div>
             </>
