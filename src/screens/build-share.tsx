@@ -23,12 +23,12 @@ import {
   Copy,
   Empty,
   Field,
-  Qr,
   Row,
   Section,
   Sheet,
   useOverlays,
 } from '../kit'
+import { PhoneCode } from './phone-code'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 /** Who has the build, for the column beside it, and the sheet that sends it. */
@@ -214,9 +214,7 @@ export function ShareLink(props: {
         {(link) => (
           <>
             <Row title={<Copy value={link()} label="Link" />} />
-            <Row
-              title={<Qr value={link()} label="Opens the link on a phone" />}
-            />
+            <PhoneCode value={link()} label="Opens the link on a phone" />
           </>
         )}
       </Show>

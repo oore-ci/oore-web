@@ -36,6 +36,7 @@ export const links = {
   approvals: (): string => '/approvals',
   approval: (approvalId: string): string => `/approvals/${approvalId}`,
   insights: (): string => '/insights',
+  general: (): string => '/settings/general',
   runners: (): string => '/settings/runners',
   runner: (runnerId: string): string => `/settings/runners/${runnerId}`,
   users: (): string => '/settings/users',
