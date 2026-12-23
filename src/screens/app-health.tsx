@@ -100,6 +100,7 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
       title={shown()?.anr ? 'ANR' : 'Crash'}
       verb={shown()?.url ? 'Open in Play Console' : 'Close'}
       reads={!shown()?.url}
+      leave="Close"
       onClose={() => props.onClose()}
       onDone={open}
     >

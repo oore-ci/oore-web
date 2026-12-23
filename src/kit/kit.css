@@ -2544,8 +2544,14 @@
     }
   }
   /* Past this a row's end is out of sight of its start, so the page stops. */
-  @media (width >= 2080px) {
-    .app:not(.wall) .stage > .page,
+  @media (width >= 2400px) {
+    .app:not(.wall) .stage > .page {
+      max-width: 1840px;
+      border-right: 1px solid var(--line);
+    }
+  }
+  /* Beside a list there is less left over to give away. */
+  @media (width >= 2880px) {
     .detail > .page {
       max-width: 1840px;
       border-right: 1px solid var(--line);

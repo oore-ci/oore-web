@@ -21,8 +21,8 @@ what is selected.
 Every column starts with a 46 pixel bar on one line across the window. Under
 1280 pixels the facts move into the detail, under its first words. Under 1024
 the sidebar is icons. Under 800 there is one column and a tab bar, and what
-is open covers the list. From 2080 the page stops at 1840, so a row's end
-stays near its start.
+is open covers the list. On very wide windows the page stops at
+1840, so a row's end stays near its start.
 
 A list never stands beside a blank: where the address names nothing, the
 first row opens. On a phone the list is the page.

@@ -13,6 +13,8 @@ export function Sheet(props: {
   pending?: boolean
   /** Nothing is saved here, so one button closes it. */
   reads?: boolean
+  /** The way out, when there is nothing here to cancel. */
+  leave?: string
   /** Why the daemon refused the whole form. */
   error?: string
   onClose: () => void
@@ -29,6 +31,7 @@ export function Sheet(props: {
           verb={props.verb}
           pending={props.pending}
           reads={props.reads}
+          leave={props.leave}
           error={props.error}
           onClose={() => props.onClose()}
           onDone={() => props.onDone()}
