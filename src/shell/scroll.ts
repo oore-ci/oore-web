@@ -42,11 +42,17 @@ function keepPlaces() {
   let wanted: number | undefined
   let path = location.pathname
   let shown = address()
+  /** The number of its entry, for when the history has moved on. */
+  let place = entry()
 
   const now = () => stage()?.scrollTop ?? 0
   const note = () => {
     // Between a page and its entry in the history, neither is the other's.
     if (wanted === undefined && address() === shown) kept[entry()] = now()
+  }
+  /** The last scroll may not have been heard yet when its page is left. */
+  const leave = () => {
+    if (wanted === undefined) kept[place] = now()
   }
 
   const goBackTo = (top: number) => {
@@ -84,9 +90,10 @@ function keepPlaces() {
     if (next.path !== path && panel) panel.scrollTop = 0
     path = next.path
     shown = next.path + next.search
-    const top = back ? kept[entry()] : undefined
     // The router may write a new entry only after its page is drawn.
-    if (top === undefined) kept[entry() + Number(address() !== shown)] = now()
+    place = entry() + Number(address() !== shown)
+    const top = back ? kept[place] : undefined
+    if (top === undefined) kept[place] = now()
     else goBackTo(top)
   }
 
@@ -122,7 +129,7 @@ function keepPlaces() {
     load instanceof PerformanceNavigationTiming && load.type !== 'navigate'
   if (again && top && !stage()?.scrollTop) goBackTo(top)
   else note()
-  return { land, stop: () => quit.abort() }
+  return { land, leave, stop: () => quit.abort() }
 }
 
 export function useScroll(): void {
@@ -131,6 +138,7 @@ export function useScroll(): void {
   // Back and Forward leave by a number of entries, a link to an address.
   let back = false
   useBeforeLeave((leaving) => {
+    places?.leave()
     back = Number.isInteger(leaving.to)
   })
   onSettled(() => {
