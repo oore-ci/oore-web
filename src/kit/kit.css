@@ -1207,6 +1207,7 @@
   }
   .callout > :not(.st, b) {
     grid-column: 2;
+    white-space: pre-line;
   }
   .callout pre {
     margin: 0;
@@ -1323,7 +1324,7 @@
   .step.bad .lane i {
     background: var(--bad);
   }
-  .step.run .lane i {
+  :is(.step.run, .callout) .lane i {
     background: var(--run);
   }
   .step:is(.skip, .wait) .lane i {
@@ -1889,8 +1890,7 @@
     background: var(--log);
   }
   .lines [data-slot='scroll-area'] {
-    position: absolute;
-    inset: 0;
+    height: 100%;
   }
   /* A few lines take the room they need; what follows comes right after. */
   .log.brief {
@@ -1900,9 +1900,6 @@
   :is(.bench, .box) > .log {
     border: 0;
     border-radius: 0;
-  }
-  .log.brief [data-slot='scroll-area'] {
-    position: static;
   }
   .lines [data-slot='scroll-area-viewport'] {
     height: 100%;
@@ -1982,7 +1979,7 @@
     box-shadow: inset 2px 0 0 var(--bad);
   }
   /* Only the first line of an error is marked; its trace is only red. */
-  .ln.err + .ln.err {
+  .ln.err + .ln.err:not(.at) {
     background: none;
     box-shadow: none;
   }
@@ -2915,12 +2912,20 @@
       height: auto;
     }
     .log-head {
-      overflow-x: auto;
-      scrollbar-width: none;
+      flex-wrap: wrap;
+      padding-block: 9px;
     }
     .log-head b {
-      flex: 0 0 auto;
       max-width: 45vw;
+    }
+    .log-head .acts {
+      flex: 1 1 auto;
+      min-width: 0;
+      justify-content: flex-end;
+    }
+    .search {
+      flex: 1;
+      min-width: 60px;
     }
     .track {
       grid-auto-flow: row;

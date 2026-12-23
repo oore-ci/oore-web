@@ -2,6 +2,7 @@
 import { Button as Fold } from '@ui-sdk/solid/button'
 import { Input } from '@ui-sdk/solid/input'
 import {
+  createScrollAreaController,
   ScrollArea,
   ScrollAreaContent,
   ScrollAreaScrollbar,
@@ -20,6 +21,7 @@ import {
 } from 'solid-js'
 import { copyText } from '../data/files'
 import { Button } from './button'
+import { Icon } from './icon'
 import { useOverlays } from './overlays'
 import { State, type StateName } from './state'
 import { Toggle } from './toggle'
@@ -46,8 +48,38 @@ const BLOCK = 200
 const BRIEF = 12
 /** How far outside the visible part a block is already drawn. */
 const AHEAD = '600px'
-/** A line's height in pixels, as the stylesheet draws it. */
+/** A line's height and a letter's width in pixels, as the sheet draws them. */
 const LINE = 20
+const LETTER = 7.2
+/** What a line leaves empty at its end. */
+const EDGE = 16
+/** Frames a line that is far away may take to be drawn. */
+const PATIENCE = 30
+const WRAP_KEY = 'oore_log_wrap'
+
+/** Lines somebody points at: in the address, or with the pointer. */
+export interface LogMark {
+  line: number
+  /** The last one, when there is more than one. */
+  to?: number
+}
+
+function keptWrap(): boolean {
+  try {
+    return localStorage.getItem(WRAP_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+function keepWrap(on: boolean): void {
+  try {
+    if (on) localStorage.removeItem(WRAP_KEY)
+    else localStorage.setItem(WRAP_KEY, 'off')
+  } catch {
+    // Storage is blocked: the choice lasts until the page closes.
+  }
+}
 
 function sameBlock(
   prior: Array<LogLine> | undefined,
@@ -117,8 +149,11 @@ function Text(props: { text: string; find: string }) {
 function Block(props: {
   lines: Array<LogLine>
   find: string
-  at?: number
+  marks: (n: number) => boolean
+  /** Rows it takes while it is not drawn. */
+  rows: number
   lineHref?: (n: number) => string
+  onPick: (event: MouseEvent, n: number) => void
   observe: (
     element: HTMLDivElement,
     onNear: (near: boolean) => void,
@@ -131,12 +166,12 @@ function Block(props: {
     return props.observe(element, setNear)
   })
   return (
-    <div class="blk" style={{ '--lines': props.lines.length }} ref={setPlace}>
+    <div class="blk" style={{ '--lines': props.rows }} ref={setPlace}>
       <Show when={near()}>
         <For each={props.lines} keyed={(line) => line.n}>
           {(line) => (
             <div
-              class={['ln', line().kind, { at: line().n === props.at }]}
+              class={['ln', line().kind, { at: props.marks(line().n) }]}
               data-n={line().n}
             >
               <Show when={props.lineHref} fallback={<i>{line().n}</i>}>
@@ -147,6 +182,7 @@ function Block(props: {
                     replace
                     noscroll
                     tabindex="-1"
+                    onClick={(event) => props.onPick(event, line().n)}
                     aria-label={`Link to line ${line().n}`}
                   >
                     {line().n}
@@ -163,6 +199,16 @@ function Block(props: {
   )
 }
 
+/** The lines of a run of errors, or of what is looked for, one stop each. */
+function stopsOf(lines: Array<LogLine>, needle: string): Array<number> {
+  return lines.flatMap((line, index) => {
+    const here = needle
+      ? line.text.toLowerCase().includes(needle)
+      : line.kind === 'err' && lines[index - 1]?.kind !== 'err'
+    return here ? [line.n] : []
+  })
+}
+
 export function Log(props: {
   /** What the log belongs to. View state resets when it changes. */
   of: string
@@ -171,24 +217,39 @@ export function Log(props: {
   /** The line that explains a failure, lifted above the log. */
   cause?: string
   lines: Array<LogLine>
+  /** Its lines are still on their way. */
+  loading?: boolean
   live?: boolean
-  /** The line the address names: marked, and scrolled to at first. */
-  at?: number
+  /** The lines the address names. A new object goes there again. */
+  at?: LogMark
   /** Where a line's own number leads, for a log that can be linked into. */
   lineHref?: (n: number) => string
+  /** Puts lines in the address, as following a line's number does. */
+  onMark?: (mark: LogMark) => void
+  /** Somebody reads back in a live log, or has returned to its end. */
+  onHold?: (held: boolean) => void
+  /** Goes to where the build writes now, when that is not here. */
+  onLatest?: () => void
   onDownload?: () => void
 }) {
   // Local view state resets itself when another log is shown: these are
   // signals derived from `of`, which only a change of its value resets: a
   // build that runs hands over a new object every second.
   const of = createMemo(() => props.of)
+  const lines = createMemo(() => props.lines)
   const [find, setFind] = createSignal(() => (of(), ''))
   const [unfolded, setUnfolded] = createSignal(() => (of(), false))
-  const [stamps, setStamps] = createSignal(false)
-  // A phone shows a third of a line; there a log starts wrapped.
-  const [wrap, setWrap] = createSignal(
-    untrack(() => matchMedia('(width < 800px)').matches),
+  /** The line somebody stepped to, until the address names another. */
+  const [stepped, setStepped] = createSignal<number | undefined>(
+    () => (of(), props.at, undefined),
   )
+  const [stamps, setStamps] = createSignal(false)
+  const [wrap, putWrap] = createSignal(untrack(keptWrap))
+  const setWrap = (on: boolean) => {
+    keepWrap(on)
+    putWrap(on)
+  }
+  const controller = createScrollAreaController()
 
   let watcher: IntersectionObserver | undefined
   const listeners = new WeakMap<Element, (near: boolean) => void>()
@@ -214,133 +275,228 @@ export function Log(props: {
       watcher?.unobserve(element)
     }
   }
-  onSettled(() => () => {
-    watcher?.disconnect()
-    watcher = undefined
+
+  let frame: HTMLDivElement | undefined
+  let input: HTMLInputElement | undefined
+  const [width, setWidth] = createSignal(0)
+  onSettled(() => {
+    const sizes = new ResizeObserver(([entry]) => {
+      setWidth(Math.round(entry.contentRect.width))
+    })
+    if (frame) sizes.observe(frame)
+    // The browser finds only what is drawn, and most of a long log is not.
+    const seek = (event: KeyboardEvent) => {
+      const asks =
+        event.key.toLowerCase() === 'f' && (event.metaKey || event.ctrlKey)
+      if (!asks || event.shiftKey || event.altKey || !input) return
+      // Pressed again in the box, the browser's own search opens.
+      if (document.activeElement === input) return
+      if (document.querySelector('[role="dialog"]')) return
+      event.preventDefault()
+      input.focus()
+      input.select()
+    }
+    document.addEventListener('keydown', seek)
+    return () => {
+      document.removeEventListener('keydown', seek)
+      sizes.disconnect()
+      watcher?.disconnect()
+      watcher = undefined
+    }
   })
 
-  const brief = () => !props.live && props.lines.length <= BRIEF
+  const brief = () => !props.live && !props.loading && lines().length <= BRIEF
+  const wraps = () => wrap() || brief()
   const needle = createMemo(() => find().trim().toLowerCase())
   // Not every source records when a line was written.
-  let timedState = { of: '', seen: 0, found: false }
-  const timed = createMemo(() => {
-    if (timedState.of !== props.of || props.lines.length < timedState.seen) {
-      timedState = { of: props.of, seen: 0, found: false }
-    }
-    for (
-      let i = timedState.seen;
-      !timedState.found && i < props.lines.length;
-      i += 1
-    ) {
-      if (props.lines[i].at) timedState.found = true
-    }
-    timedState.seen = props.lines.length
-    return timedState.found
-  })
+  const timed = createMemo(() => lines().some((line) => line.at))
 
-  let errorState = { of: '', seen: 0, index: -1 }
-  const firstError = createMemo(() => {
-    if (errorState.of !== props.of || props.lines.length < errorState.seen) {
-      errorState = { of: props.of, seen: 0, index: -1 }
-    }
-    for (
-      let i = errorState.seen;
-      errorState.index === -1 && i < props.lines.length;
-      i += 1
-    ) {
-      if (props.lines[i].kind === 'err') errorState.index = i
-    }
-    errorState.seen = props.lines.length
-    return errorState.index
-  })
-  const folded = createMemo(() =>
-    !unfolded() &&
-    !needle() &&
-    firstError() > CONTEXT * 2 &&
+  // What was read as it was written does not fold away once it is over.
+  const watched = createMemo((prev?: { of: string; live: boolean }) => ({
+    of: of(),
+    live:
+      props.live === true ||
+      (prev !== undefined && prev.of === of() && prev.live),
+  }))
+  const folded = createMemo(() => {
+    if (unfolded() || needle() || watched().live) return 0
+    const first = lines().findIndex((line) => line.kind === 'err')
     // A linked line above the first error must not be folded away.
-    (props.at === undefined || props.at > firstError() - CONTEXT)
-      ? firstError() - CONTEXT
-      : 0,
-  )
-  const shown = createMemo(() => {
-    const query = needle()
-    if (query) {
-      return props.lines.filter((line) =>
-        line.text.toLowerCase().includes(query),
-      )
-    }
-    return folded() ? props.lines.slice(folded()) : props.lines
+    return first > CONTEXT * 2 &&
+      (props.at === undefined || props.at.line > first - CONTEXT)
+      ? first - CONTEXT
+      : 0
   })
+  const shown = createMemo(() => (folded() ? lines().slice(folded()) : lines()))
   const blocks = createMemo<Array<Array<LogLine>>>((prev) => {
-    const lines = shown()
-    return Array.from({ length: Math.ceil(lines.length / BLOCK) }, (_, at) => {
+    const all = shown()
+    return Array.from({ length: Math.ceil(all.length / BLOCK) }, (_, at) => {
       const start = at * BLOCK
       const prior = prev?.[at]
-      return prior && sameBlock(prior, lines, start)
+      return prior && sameBlock(prior, all, start)
         ? prior
-        : lines.slice(start, start + BLOCK)
+        : all.slice(start, start + BLOCK)
     })
   })
-  /** Where each run of error lines starts; a stack trace is one stop. */
-  const errors = createMemo(() =>
-    props.lines.flatMap((line, index) =>
-      line.kind === 'err' && props.lines[index - 1]?.kind !== 'err'
-        ? [line.n]
-        : [],
-    ),
-  )
-  let frame: HTMLDivElement | undefined
-  /**
-   * Brings a line into view. Lines far away are not drawn, so it first goes
-   * to where the line must be, and settles on it once it is there.
-   */
-  const show = (n: number, smooth = false) => {
-    const view = frame?.querySelector<HTMLElement>(
-      '[data-slot="scroll-area-viewport"]',
-    )
-    const index = untrack(shown).findIndex((line) => line.n === n)
-    if (!view || index === -1) return
-    const middle = view.clientHeight / 3
-    view.scrollTo({
-      top: index * LINE - middle,
-      behavior: smooth ? 'smooth' : 'instant',
-    })
-    if (smooth) return
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const line = view.querySelector<HTMLElement>(`[data-n="${n}"]`)
-        if (!line) return
-        view.scrollTop +=
-          line.getBoundingClientRect().top -
-          view.getBoundingClientRect().top -
-          middle
-      }),
-    )
-  }
-  createEffect(
-    () => (props.at !== undefined && shown().length > 0 ? props.at : undefined),
-    (n) => {
-      if (n !== undefined) show(n)
-    },
-  )
-  const [stop, setStop] = createSignal(() => (of(), 0))
-  const nextError = () => {
-    const stops = errors()
-    const next = (stop() + 1) % stops.length
-    setStop(next)
-    show(stops[next])
-  }
 
   /** Room for the longest line number. */
-  const digits = () => String(props.lines.at(-1)?.n ?? 0).length
-  const lineCount = () =>
-    props.lines.length === 1 ? '1 line' : `${props.lines.length} lines`
+  const digits = () => String(lines().at(-1)?.n ?? 0).length
+  /** Rows a block takes: more than its lines where long ones wrap. */
+  const rowsOf = (block: Array<LogLine>): number => {
+    const room = width() - EDGE - 38 - Math.max(digits(), 2) * LETTER
+    const letters = Math.floor(room / LETTER)
+    if (!wraps() || letters < 1) return block.length
+    let rows = 0
+    for (const line of block) {
+      rows += Math.max(1, Math.ceil(line.text.length / letters))
+    }
+    return rows
+  }
+
+  let going = 0
+  /**
+   * Brings a line into view. Lines far away are not drawn, so it goes to
+   * where the line must be, and settles on it once it is there. A line that
+   * can be seen already does not move under the eye.
+   */
+  const show = (n: number, then?: () => void) => {
+    going += 1
+    const trip = going
+    let frames = 0
+    const step = () => {
+      const view = frame?.querySelector<HTMLElement>(
+        '[data-slot="scroll-area-viewport"]',
+      )
+      const index = untrack(shown).findIndex((line) => line.n === n)
+      if (trip !== going || !view || index === -1) return
+      const line = view.querySelector<HTMLElement>(`[data-n="${n}"]`)
+      const block =
+        view.querySelectorAll<HTMLElement>('.blk')[Math.floor(index / BLOCK)]
+      const from = line ?? block
+      let still = false
+      if (from) {
+        const top = view.getBoundingClientRect().top
+        const at = from.getBoundingClientRect().top - top
+        const seen = at >= LINE && at <= view.clientHeight - LINE * 3
+        const was = view.scrollTop
+        if (!line || !seen) {
+          view.scrollTop +=
+            at + (line ? 0 : (index % BLOCK) * LINE) - view.clientHeight / 3
+        }
+        still = line !== null && view.scrollTop === was
+      }
+      frames += 1
+      if (still) then?.()
+      else if (frames < PATIENCE) requestAnimationFrame(step)
+    }
+    step()
+  }
+
+  let picked = false
+  let held = false
+  createEffect(
+    () => (lines().length > 0 ? props.at : undefined),
+    (at) => {
+      if (!at) return
+      // A line somebody just pointed at is where they look already.
+      if (picked) {
+        picked = false
+        return
+      }
+      show(at.line, () => {
+        frame?.closest('.log')?.scrollIntoView({ block: 'nearest' })
+      })
+    },
+  )
+  // Another log starts where it is worth reading: at its end while it is
+  // written, at its first line otherwise.
+  createEffect(
+    of,
+    () => {
+      going += 1
+      held = false
+      if (untrack(() => props.at)) return
+      if (untrack(() => props.live)) controller.scrollToEnd()
+      else controller.scrollToStart()
+    },
+    { defer: true },
+  )
+  const scrolled = () => {
+    if (!props.live || held !== controller.isSticking()) return
+    held = !held
+    props.onHold?.(held)
+  }
+
+  const stops = createMemo(() => stopsOf(lines(), needle()))
+  const marked = () => stepped() ?? props.at?.line
+  const isMarked = (n: number) => {
+    const own = stepped()
+    if (own !== undefined) return n === own
+    const { at } = props
+    return at !== undefined && n >= at.line && n <= (at.to ?? at.line)
+  }
+  const go = (by: 1 | -1) => {
+    const all = stops()
+    const now = marked()
+    const next =
+      by === 1
+        ? (all.find((n) => n > (now ?? 0)) ?? all[0])
+        : (all.findLast((n) => n < (now ?? Infinity)) ?? all.at(-1))
+    if (next === undefined) return
+    setStepped(next)
+    show(next)
+  }
+  const look = (words: string) => {
+    setFind(words)
+    // Everything stays in its place when the search is over.
+    setUnfolded(true)
+    const first = stopsOf(lines(), words.trim().toLowerCase())[0]
+    const looks = words.trim() !== ''
+    setStepped(looks ? first : undefined)
+    if (looks && first !== undefined) show(first)
+  }
+  const place = () => {
+    const count = stops().length
+    const at = stops().indexOf(marked() ?? 0) + 1
+    if (needle()) {
+      if (count === 0) return 'No match'
+      return at ? `${at} of ${count}` : `${count} found`
+    }
+    if (at) return `Error ${at} of ${count}`
+    return count === 1 ? '1 error' : `${count} errors`
+  }
+
+  const pick = (event: MouseEvent, n: number) => {
+    const from = marked()
+    if (event.shiftKey && props.onMark) {
+      event.preventDefault()
+      getSelection()?.removeAllRanges()
+      picked = true
+      props.onMark(
+        from === undefined || from === n
+          ? { line: n }
+          : { line: Math.min(from, n), to: Math.max(from, n) },
+      )
+      return
+    }
+    picked = !event.metaKey && !event.ctrlKey && n !== props.at?.line
+  }
+
+  const counted = (count: number) =>
+    count === 1 ? '1 line' : `${count.toLocaleString()} lines`
+  /** Several lines somebody picked, or none. */
+  const range = () => {
+    const { at } = props
+    return stepped() === undefined && at?.to !== undefined
+      ? lines().slice(at.line - 1, at.to)
+      : undefined
+  }
   const overlays = useOverlays()
   const copy = async () => {
-    const text = props.lines.map((line) => line.text).join('\n')
+    const all = range() ?? lines()
     overlays.notify(
-      (await copyText(text))
-        ? `${lineCount()} copied`
+      (await copyText(all.map((line) => line.text).join('\n')))
+        ? `${counted(all.length)} copied`
         : 'Could not copy the log',
     )
   }
@@ -353,11 +509,22 @@ export function Log(props: {
         </Show>
         <b>{props.title}</b>
         <span class="m">
-          {needle()
-            ? `${shown().length} of ${props.lines.length} lines`
-            : lineCount()}
+          {props.loading ? 'Loading' : counted(lines().length)}
         </span>
         <div class="acts">
+          <Show when={stops().length > 0 || needle()}>
+            <span class="m" role="status">
+              {place()}
+            </span>
+          </Show>
+          <Show when={!brief() && stops().length > 0}>
+            <Button quiet label="Previous" onClick={() => go(-1)}>
+              <Icon name="up" />
+            </Button>
+            <Button quiet label="Next" onClick={() => go(1)}>
+              <Icon name="down" />
+            </Button>
+          </Show>
           <Show when={!brief()}>
             <Input
               class="search"
@@ -365,13 +532,18 @@ export function Log(props: {
               aria-label="Find in log"
               placeholder="Find"
               value={find()}
-              onValueChange={setFind}
+              onValueChange={look}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') go(event.shiftKey ? -1 : 1)
+                if (event.key === 'Escape' && find()) {
+                  event.preventDefault()
+                  look('')
+                }
+              }}
+              ref={(element) => {
+                input = element
+              }}
             />
-          </Show>
-          <Show when={errors().length > 1 && !needle()}>
-            <Button quiet onClick={nextError}>
-              {`Error ${stop() + 1} of ${errors().length}`}
-            </Button>
           </Show>
           <Show when={timed()}>
             <Toggle pressed={stamps()} onChange={setStamps}>
@@ -383,9 +555,11 @@ export function Log(props: {
               Wrap
             </Toggle>
           </Show>
-          <Button quiet onClick={() => void copy()}>
-            Copy
-          </Button>
+          <Show when={lines().length > 0}>
+            <Button quiet onClick={() => void copy()}>
+              {range() ? `Copy ${counted(range()?.length ?? 0)}` : 'Copy'}
+            </Button>
+          </Show>
           <Show when={props.onDownload}>
             <Button quiet onClick={() => props.onDownload?.()}>
               Download
@@ -397,31 +571,43 @@ export function Log(props: {
         <div class="cause">{props.cause}</div>
       </Show>
       <div
-        class={['lines', { ts: stamps(), wrap: wrap() || brief() }]}
+        class={['lines', { ts: stamps(), wrap: wraps() }]}
         style={{ '--digits': digits() }}
         ref={(element) => {
           frame = element
         }}
       >
-        <ScrollArea stickToEnd={props.live} type="hover">
+        <ScrollArea
+          stickToEnd={props.live}
+          type="hover"
+          controller={controller}
+        >
           <ScrollAreaViewport
             role="region"
             aria-label={`Log of ${props.title}`}
             tabindex="0"
+            onScroll={scrolled}
           >
             <ScrollAreaContent>
+              <Show when={lines().length === 0 && !props.loading}>
+                <div class="empty">
+                  {props.live ? 'Nothing written yet' : 'Nothing was written'}
+                </div>
+              </Show>
               <Show when={folded()}>
                 <Fold class="fold" onClick={() => setUnfolded(true)}>
-                  {folded()} earlier lines
+                  {counted(folded()).replace(' ', ' earlier ')}
                 </Fold>
               </Show>
               <For each={blocks()} keyed={false}>
                 {(block) => (
                   <Block
                     lines={block()}
+                    rows={rowsOf(block())}
                     find={needle()}
-                    at={props.at}
+                    marks={isMarked}
                     lineHref={props.lineHref}
+                    onPick={pick}
                     observe={observe}
                   />
                 )}
@@ -431,10 +617,23 @@ export function Log(props: {
           <ScrollAreaScrollbar orientation="vertical">
             <ScrollAreaThumb />
           </ScrollAreaScrollbar>
-          <Show when={props.live}>
-            <ScrollAreaScrollToEnd class="btn tolatest">
+          <Show
+            when={props.onLatest}
+            fallback={
+              <Show when={props.live}>
+                <ScrollAreaScrollToEnd class="btn tolatest">
+                  Latest
+                </ScrollAreaScrollToEnd>
+              </Show>
+            }
+          >
+            <Fold
+              class="btn tolatest"
+              data-visible=""
+              onClick={() => props.onLatest?.()}
+            >
               Latest
-            </ScrollAreaScrollToEnd>
+            </Fold>
           </Show>
         </ScrollArea>
       </div>
