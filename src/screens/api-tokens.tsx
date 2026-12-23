@@ -1,15 +1,12 @@
 // API tokens: what tools and scripts sign in with. A new token's value is
 // shown once, right after it is made.
 import type { ApiTokenSummary } from '@oore/client/models'
-import {
-  listApiTokensOptions,
-  listUsersOptions,
-} from '@oore/client/solid-query'
+import { listApiTokensOptions } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, onSettled, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { optional, scoped, when } from '../data/cache'
+import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
@@ -27,6 +24,7 @@ import {
   sortedTokens,
   tokenBody,
   tokenLife,
+  tokenReach,
   tokenRole,
   tokenRoles,
   tokenWord,
@@ -34,6 +32,7 @@ import {
   type TokenEdit,
 } from '../data/tokens'
 import { useEveryApp } from '../data/use-every-app'
+import { useEveryUser } from '../data/use-every-user'
 import { isService, userName } from '../data/users'
 import {
   Badge,
@@ -69,14 +68,9 @@ export default function ApiTokens() {
   const everyApp = () =>
     (apps.isSuccess ? answer(apps) : undefined)?.projects ?? []
   // Only admins may list accounts, so only they offer a service account.
-  const accounts = useQuery(() =>
-    when(
-      optional(listUsersOptions({ client: client(), query: { limit: 200 } })),
-      admin(),
-    ),
-  )
+  const accounts = useEveryUser(admin)
   const services = createMemo(() =>
-    (answer(accounts, admin())?.users ?? []).filter(
+    ((accounts.isSuccess ? answer(accounts) : undefined)?.users ?? []).filter(
       (user) => isService(user) && user.status !== 'disabled',
     ),
   )
@@ -127,11 +121,6 @@ export default function ApiTokens() {
       },
     )
 
-  const appsOf = (token: ApiTokenSummary) =>
-    (token.project_ids ?? [])
-      .map((id) => everyApp().find((app) => app.id === id)?.name)
-      .filter(Boolean)
-      .join(', ') || 'All apps'
   const columns: [Column<ApiTokenSummary>, ...Array<Column<ApiTokenSummary>>] =
     [
       {
@@ -158,7 +147,13 @@ export default function ApiTokens() {
           <Lines sub={asksLine(token)}>{abilitiesLine(token)}</Lines>
         ),
       },
-      { title: 'Apps', cell: appsOf },
+      {
+        title: 'Apps',
+        cell: (token) => {
+          const reach = () => tokenReach(token, everyApp())
+          return <Lines sub={reach().names}>{reach().line}</Lines>
+        },
+      },
       {
         title: 'Last used',
         cell: (token) =>
@@ -220,7 +215,7 @@ export default function ApiTokens() {
             text: (token) =>
               `${token.name} ${people.named(token.created_by_email)}`,
           }}
-          total={tokens().length}
+          total={listed.data?.total}
         />
       </Show>
       <Sheet
