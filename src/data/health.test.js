@@ -8,9 +8,7 @@ import {
   readings,
   readSaid,
   unmeasured,
-  vitalsLine,
   vitalsOf,
-  vitalsTrouble,
 } from './health'
 
 const crash = { kind: 'crash_rate', unit: 'ratio', value: 0.0142, points: [] }
@@ -53,14 +51,8 @@ const app = {
 
 describe('what the stores measure', () => {
   test('is said with its limit, and what passed it', () => {
-    expect(vitalsLine(app)).toBe('Crashes 1.42% · Launch 640 ms')
     expect(overLine(app)).toBe('Crashes over the limit')
     expect(overNumbers(app)).toBe('Crashes 1.42%, limit 1.09%')
-    expect(vitalsTrouble({ vitals: [], error: 'Play refused the key' })).toBe(
-      'Play refused the key',
-    )
-    expect(vitalsTrouble({ vitals: [crash] })).toBeUndefined()
-    expect(vitalsLine({ vitals: [] })).toBeUndefined()
   })
 
   test('is drawn on one scale, from nothing to twice the limit', () => {

@@ -172,14 +172,6 @@ export function oldNumbers(
     : undefined
 }
 
-/** "Crashes 0.42% · ANRs 0.31%". */
-export function vitalsLine(app: StoreAppVitals): string | undefined {
-  const lines = readings(app).map(
-    (reading) => `${reading.title} ${reading.text}`,
-  )
-  return lines.length > 0 ? lines.join(' · ') : undefined
-}
-
 /** The numbers over their limit, named: "Crashes over the limit". */
 export function overLine(app: StoreAppVitals): string | undefined {
   const over = readings(app).filter((reading) => reading.over)
@@ -196,11 +188,6 @@ export function overNumbers(app: StoreAppVitals): string | undefined {
         .map(({ title, text, limit }) => `${title} ${text}, limit ${limit}`)
         .join(' · ')
     : undefined
-}
-
-/** What needs someone about a store's numbers: a refusal, or a limit passed. */
-export function vitalsTrouble(app: StoreAppVitals): string | undefined {
-  return app.error ?? overLine(app)
 }
 
 /** The numbers of one app, and of one store of it when that is asked. */

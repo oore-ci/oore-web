@@ -13,7 +13,7 @@ import type {
   StoreAppVitals,
 } from '@oore/client/models'
 import type { App } from '../kit'
-import { overLine, readings, storeName } from './health'
+import { overLine, overNumbers, storeName } from './health'
 import { links } from './links'
 import {
   crashLine,
@@ -468,12 +468,7 @@ export const healthNeeds = (apps: ReadonlyArray<StoreAppVitals>): Array<Need> =>
         is: 'bad' as const,
         title: `${app.project_name}: ${over}`,
         here: over,
-        meta: joinMeta(
-          storeName(app),
-          ...readings(app)
-            .filter((each) => each.over)
-            .map((each) => `${each.title} ${each.text}, limit ${each.limit}`),
-        ),
+        meta: joinMeta(storeName(app), overNumbers(app)),
         verb: 'Open',
         href: links.appHealth(app.project_id),
         app: appOf(app.project_id, app.project_name),

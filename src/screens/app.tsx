@@ -147,7 +147,7 @@ function Overview(props: {
           title="Releases"
           count={moving().length}
           tiled
-          action={{ ...check(), verb: 'Check now' }}
+          action={check()}
         >
           <For each={moving()} keyed={(release) => release.id}>
             {(release) => (
