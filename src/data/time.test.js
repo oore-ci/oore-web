@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test'
-import { setLook } from './look'
 import {
   ago,
   clockTime,
@@ -44,8 +43,6 @@ test('how long ago, until a month has passed; then its date', () => {
 })
 
 test('a reader who asked for clock times gets them', () => {
-  setLook({ times: 'clock' })
-  expect(ago(400 * DAY)).toBe(dateName(nowSeconds() - 400 * DAY))
-  expect(ago(3 * DAY)).toMatch(/\d\d:\d\d$/)
-  setLook({ times: 'relative' })
+  expect(ago(400 * DAY, 'clock')).toBe(dateName(nowSeconds() - 400 * DAY))
+  expect(ago(3 * DAY, 'clock')).toMatch(/\d\d:\d\d$/)
 })

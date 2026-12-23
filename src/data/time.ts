@@ -130,8 +130,8 @@ export function dayTitle(epochSeconds: number, atSeconds: number): string {
  * When something `seconds` back was: "just now", "5m ago", its date once a
  * month has passed, or "14:05" for a reader who asked for clock times.
  */
-export function ago(seconds: number): string {
-  if (look().times === 'clock' || seconds >= 30 * DAY) {
+export function ago(seconds: number, times = look().times): string {
+  if (times === 'clock' || seconds >= 30 * DAY) {
     const at = nowSeconds()
     return moment(at - seconds, at)
   }
