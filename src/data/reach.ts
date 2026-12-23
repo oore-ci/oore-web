@@ -19,7 +19,8 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let attempt = 0
 /** Which Oore the question is for; an answer about another one is dropped. */
 let round = 0
-let busy = false
+/** The round that is being asked for, while it is. */
+let busy: number | undefined
 let onBack: (() => void) | undefined
 
 async function answers(): Promise<boolean> {
@@ -47,15 +48,15 @@ function comeBack(): void {
 
 /** Asks the daemon whether it is there, and keeps asking while it is not. */
 export async function doubt(): Promise<void> {
-  if (busy || !untrack(session).token) return
+  if (busy === round || !untrack(session).token) return
   clearTimeout(timer)
-  busy = true
-  setAsking(true)
   const asked = round
+  busy = asked
+  setAsking(true)
   const there = await untrack(answers)
-  busy = false
-  setAsking(false)
   if (asked !== round) return
+  busy = undefined
+  setAsking(false)
   if (!there) {
     setAway(true)
     timer = setTimeout(() => void doubt(), waitBefore(attempt, document.hidden))
@@ -71,6 +72,7 @@ export function forgetReach(): void {
   round += 1
   attempt = 0
   clearTimeout(timer)
+  setAsking(false)
   setAway(false)
 }
 

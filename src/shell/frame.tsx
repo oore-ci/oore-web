@@ -75,8 +75,12 @@ export default function Frame() {
     }, AHEAD_MS)
     return () => clearTimeout(ahead)
   })
-  createEffect(
+  // A memo: the session is also written when it stays the same person's.
+  const signedInTo = createMemo(
     () => `${session().instance.id} ${session().token ?? ''}`,
+  )
+  createEffect(
+    signedInTo,
     () => forgetReach(),
     { defer: true },
   )
