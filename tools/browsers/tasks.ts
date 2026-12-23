@@ -390,6 +390,36 @@ export const TASKS: Array<Task> = [
       await page.keyboard.press('Escape')
       await ask.getByRole('button', { name: 'Discard' }).click()
       await sheet.waitFor({ state: 'detached' })
+      // The keyboard goes on from the button that opened it.
+      await page.waitForFunction(
+        () => document.activeElement?.textContent === 'New group',
+      )
+    },
+  },
+  {
+    name: 'Go back from a page with something typed in a sheet',
+    path: '/settings/sources',
+    act: async (page) => {
+      const main = page.getByRole('navigation', { name: 'Settings' })
+      await main.getByRole('link', { name: 'Notifications' }).click()
+      await button(page, 'Add channel').click()
+      const sheet = page.getByRole('dialog', { name: 'Add channel' })
+      const name = sheet.getByRole('textbox', { name: 'Name' })
+      await page.waitForFunction(
+        () => document.activeElement?.closest('[role="dialog"]') !== null,
+      )
+      await name.fill('Beta crew')
+      await sheet.getByRole('button', { name: 'Save' }).click()
+      // A refusal takes the cursor to its field.
+      await page.waitForFunction(() => {
+        const row = document.activeElement?.closest('.row')
+        return row?.querySelector('.err') != null
+      })
+      await page.goBack()
+      const ask = page.getByRole('alertdialog')
+      await ask.getByRole('button', { name: 'Keep editing' }).click()
+      await ask.waitFor({ state: 'detached' })
+      if ((await name.inputValue()) !== 'Beta crew') throw new Error('Lost')
     },
   },
   {

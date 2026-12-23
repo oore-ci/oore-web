@@ -69,11 +69,13 @@ export default function SheetDrawer(props: {
       sent = false
     },
   )
-  // The cursor starts in the first field, also when that one lands late.
+  // The cursor starts in the first field, also when that one lands late. The
+  // drawer goes first: it notes where the focus was, to give it back there.
   const aim = () => {
     let waits = true
-    setTimeout(() => (waits = false), ARRIVES_MS)
+    const patience = setTimeout(() => (waits = false), ARRIVES_MS)
     const reach = () => {
+      if (!waits) return
       const first = form?.querySelector<HTMLInputElement>(
         `.drawer-body :is(${CONTROL})`,
       )
@@ -83,26 +85,32 @@ export default function SheetDrawer(props: {
         first.focus({ preventScroll: true })
         if (first.value) first.select?.()
       }
-      if ((!form || free || at === first) && waits) {
+      if (!form || free || at === first) {
         requestAnimationFrame(reach)
       }
     }
-    reach()
+    requestAnimationFrame(reach)
+    return () => {
+      waits = false
+      clearTimeout(patience)
+    }
   }
-  createEffect(
-    () => props.open && here(),
-    (open) => {
-      if (!open) return undefined
-      sent = false
-      typed.forget()
-      if (!props.reads) aim()
-      const stay = (event: BeforeUnloadEvent) => {
-        if (holds() && !sent) event.preventDefault()
-      }
-      addEventListener('beforeunload', stay)
-      return () => removeEventListener('beforeunload', stay)
-    },
-  )
+  // A memo: `open` is often read off the draft, which changes as one types.
+  const opened = createMemo(() => props.open && here())
+  createEffect(opened, (open) => {
+    if (!open) return undefined
+    sent = false
+    typed.forget()
+    const rest = props.reads ? undefined : aim()
+    const stay = (event: BeforeUnloadEvent) => {
+      if (holds() && !sent) event.preventDefault()
+    }
+    addEventListener('beforeunload', stay)
+    return () => {
+      rest?.()
+      removeEventListener('beforeunload', stay)
+    }
+  })
   const side = createMemo(() => {
     void props.open
     return matchesSheet() ? 'bottom' : 'right'
@@ -115,7 +123,7 @@ export default function SheetDrawer(props: {
   }
   return (
     <Drawer
-      open={props.open && here()}
+      open={opened()}
       onOpenChange={(open, details) => {
         if (open) return
         if (!holds()) {
@@ -139,11 +147,14 @@ export default function SheetDrawer(props: {
             sent = true
             props.onDone()
             // A refusal stands at its field, and so does the cursor.
-            setTimeout(() =>
-              form
-                ?.querySelector<HTMLElement>(`.row:has(> .err) :is(${CONTROL})`)
-                ?.focus(),
-            )
+            setTimeout(() => {
+              const refused = form?.querySelector<HTMLElement>(
+                `.row:has(> .err) :is(${CONTROL})`,
+              )
+              if (!refused) return
+              sent = false
+              refused.focus()
+            })
           }}
         >
           <DrawerTitle>{props.title}</DrawerTitle>
