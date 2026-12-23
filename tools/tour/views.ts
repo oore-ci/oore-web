@@ -125,6 +125,17 @@ export const VIEWS: Array<View> = [
     shows: 'text=Add step',
   },
   {
+    name: 'Raise a release',
+    note: 'The crash rate against its limit, the next steps, and what follows',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    act: async (page) => {
+      const raise = page.getByRole('button', { name: 'Raise to 50%' })
+      // A phone keeps it in the row's menu.
+      if (await raise.count()) await raise.first().click()
+    },
+    shows: '[role=dialog]',
+  },
+  {
     name: 'App, health',
     note: 'Crashes, ANRs, hangs and launch time from both stores, and what crashes',
     path: `${FLUTTER_SHOP}?tab=health`,

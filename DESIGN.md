@@ -158,7 +158,13 @@ people to learn the product again has to be worth more than that.
   long ago for a month, then its date, with a year where it is not this one.
   It is on the 24 hour clock, and hovering gives the exact time and its zone.
 - A store release is red when it is stopped or refused, amber when a person
-  holds it, green when it is live (`kit/track.tsx`).
+  holds it, green when it is live (`kit/track.tsx`). What is stopped is drawn
+  hollow, so that it reads without its colour.
+- What the store refused leads with the way to the store. The same build again
+  is the second choice. What stops a rollout is never the orange button.
+- Raising and halting name the share, the time it stood there and the crash
+  rate against its limit. Their words are in `src/data/release-decisions.ts`,
+  and say only what `releases.rs` in the daemon does.
 
 ## Adding to the kit
 

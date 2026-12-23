@@ -151,6 +151,30 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Raise a release',
+    path: '/releases/rel-demo-001',
+    act: async (page) => {
+      await button(page, 'Raise to 50%').click()
+      const sheet = page.getByRole('dialog')
+      await sheet
+        .getByRole('button', { name: 'Raise to 50%', exact: true })
+        .click()
+      await page.getByRole('heading', { name: /with 50% of users/ }).waitFor()
+    },
+  },
+  {
+    name: 'Halt a release',
+    path: '/releases/rel-demo-001',
+    act: async (page) => {
+      await button(page, 'Halt').click()
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Halt', exact: true })
+        .click()
+      await page.getByRole('heading', { name: /stopped at 20%/ }).waitFor()
+    },
+  },
+  {
     name: 'Choose from a menu with the keyboard',
     path: '/settings/users',
     act: async (page) => {
