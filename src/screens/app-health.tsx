@@ -4,6 +4,7 @@ import type { StoreAppVitals } from '@oore/client/models'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import {
+  daysLine,
   issuesOf,
   limitLine,
   oldNumbers,
@@ -11,15 +12,18 @@ import {
   readings,
   storeName,
   unmeasured,
+  versionLines,
   vitalsOf,
   type Issue,
   type Reading,
+  type VersionLine,
 } from '../data/health'
 import { links } from '../data/links'
 import { ago, nowSeconds } from '../data/time'
 import { useCheckStores, useVitals } from '../data/use-vitals'
 import {
   Empty,
+  Lines,
   Meter,
   Mono,
   Place,
@@ -27,6 +31,7 @@ import {
   Section,
   Sheet,
   Strip,
+  Table,
   type Act,
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
@@ -58,15 +63,76 @@ export function Unread(props: { onRetry: () => void }) {
   )
 }
 
-/** "Limit 1.09%", "79% of limit 0.47%", "2.4.0, was 700 ms in 2.3.0". */
+/**
+ * "Was 0.52% · limit 1.09%", "Was 0.35% · 79% of limit 0.47%", "Over the 1.09%
+ * limit since 1 Dec · was 1.02%", "2.4.0, was 700 ms in 2.3.0".
+ */
 function beside(reading: Reading): string | undefined {
   if (reading.limit) {
-    return reading.over || !limitLine(reading)
-      ? `Limit ${reading.limit}`
-      : `${limitLine(reading)} ${reading.limit}`
+    const said = [
+      reading.overSince &&
+        `over the ${reading.limit} limit ${reading.overSince}`,
+      reading.was && `was ${reading.was}`,
+      !reading.overSince &&
+        (reading.over || !limitLine(reading)
+          ? `limit ${reading.limit}`
+          : `${limitLine(reading)} ${reading.limit}`),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    return `${said.charAt(0).toUpperCase()}${said.slice(1)}`
   }
   const { version, before } = reading
   return before ? `${version}, was ${before.text} in ${before.at}` : version
+}
+
+function Rate(props: { line: VersionLine; rate: string | undefined }) {
+  return (
+    <Lines quiet={!props.line.typical || !props.rate}>
+      {props.rate ?? 'Too few users'}
+    </Lines>
+  )
+}
+
+/** "Crashes 0.61% · ANRs 0.38%", for a phone. */
+const ratesLine = ({ crashes, anrs }: VersionLine): string =>
+  [crashes && `Crashes ${crashes}`, anrs && `ANRs ${anrs}`]
+    .filter(Boolean)
+    .join(' · ')
+
+/** Who has which version, and how that version does. Newest first. */
+function Versions(props: { lines: ReadonlyArray<VersionLine> }) {
+  return (
+    <Table
+      label="Versions"
+      items={props.lines}
+      id={(line) => String(line.code)}
+      columns={[
+        {
+          title: 'Version',
+          cell: (line) => (
+            <Lines phone={{ under: [ratesLine(line)] }}>{line.title}</Lines>
+          ),
+        },
+        {
+          title: 'People',
+          fit: true,
+          keep: true,
+          cell: (line) => line.people ?? 'Unknown',
+        },
+        {
+          title: 'Crashes',
+          fit: true,
+          cell: (line) => <Rate line={line} rate={line.crashes} />,
+        },
+        {
+          title: 'ANRs',
+          fit: true,
+          cell: (line) => <Rate line={line} rate={line.anrs} />,
+        },
+      ]}
+    />
+  )
 }
 
 function Store(props: {
@@ -76,61 +142,85 @@ function Store(props: {
   action?: Act
 }) {
   const measured = createMemo(() => readings(props.app))
-  const title = () => {
-    const phone = phoneName(props.app)
-    return props.several ? `${phone}, ${props.app.app_identifier}` : phone
+  const title = (of = '') => {
+    const said = `${phoneName(props.app)}${of}`
+    return props.several ? `${said}, ${props.app.app_identifier}` : said
   }
   const span = () => {
     const at = props.app.refreshed_at
     return [
       measured().length > 0 &&
-        (props.app.store === 'app_store' ? 'By version' : '28 days'),
+        (props.app.store === 'app_store'
+          ? 'By version'
+          : daysLine([props.app])),
       at && !props.app.error && `Read ${ago(nowSeconds() - at)}`,
     ]
       .filter(Boolean)
       .join(' · ')
   }
-  return (
-    <Section title={title()} aside={span()} action={props.action}>
-      <Show when={props.app.error}>
-        {(why) => (
-          <Row
-            wrap
-            title={why()}
-            meta={oldNumbers(props.app)}
-            badge={{ is: 'bad', text: 'Not readable' }}
-          />
-        )}
-      </Show>
-      <For
-        each={measured()}
-        keyed={(reading) => reading.kind}
-        fallback={
-          <Show when={!props.app.error}>
-            <Row
-              title={unmeasured(props.app)}
-              meta={<Mono>{props.app.app_identifier}</Mono>}
-            />
-          </Show>
+  const versions = createMemo(() => versionLines(props.app.versions))
+  const [every, setEvery] = createSignal(false)
+  const listed = () =>
+    every() ? versions() : versions().filter((line) => line.leads)
+  const rest = (): Act | undefined => {
+    const more = versions().length - listed().length
+    return more > 0
+      ? {
+          verb: more === 1 ? '1 older version' : `${more} older versions`,
+          onAct: () => {
+            setEvery(true)
+          },
         }
-      >
-        {(reading) => (
-          <Row
-            title={reading().title}
-            meta={beside(reading())}
-            drawing={
-              <Strip
-                label={reading().range}
-                marks={reading().marks}
-                limit={reading().limitAt}
+      : undefined
+  }
+  return (
+    <>
+      <Section title={title()} aside={span()} action={props.action}>
+        <Show when={props.app.error}>
+          {(why) => (
+            <Row
+              wrap
+              title={why()}
+              meta={oldNumbers(props.app)}
+              badge={{ is: 'bad', text: 'Not readable' }}
+            />
+          )}
+        </Show>
+        <For
+          each={measured()}
+          keyed={(reading) => reading.kind}
+          fallback={
+            <Show when={!props.app.error}>
+              <Row
+                title={unmeasured(props.app)}
+                meta={<Mono>{props.app.app_identifier}</Mono>}
               />
-            }
-            number={reading().text}
-            over={reading().over}
-          />
-        )}
-      </For>
-    </Section>
+            </Show>
+          }
+        >
+          {(reading) => (
+            <Row
+              title={reading().title}
+              meta={beside(reading())}
+              drawing={
+                <Strip
+                  label={reading().range}
+                  marks={reading().marks}
+                  limit={reading().limitAt}
+                />
+              }
+              number={reading().text}
+              over={reading().over}
+            />
+          )}
+        </For>
+      </Section>
+      <Show when={versions().length > 0}>
+        <Section title={title(' versions')} aside="7 days" rest={rest()}>
+          <Versions lines={listed()} />
+        </Section>
+      </Show>
+    </>
   )
 }
 
@@ -164,6 +254,11 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
             <Row title="Reached" end={{ text: issue().people }} />
             <Row title="Reported" end={{ text: issue().reports }} />
             <Row title="Last seen" end={{ text: issue().last ?? 'Unknown' }} />
+            <Show when={issue().versions}>
+              {(range) => (
+                <Row title="Versions, last 28 days" end={{ text: range() }} />
+              )}
+            </Show>
             <Row
               title="App"
               meta={<Mono>{issue().app.app_identifier}</Mono>}
@@ -211,7 +306,14 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
               title={issue().anr ? `ANR: ${issue().cause}` : issue().cause}
               meta={
                 <Place
-                  of={props.apps ? issue().app.project_name : undefined}
+                  of={
+                    [
+                      props.apps ? issue().app.project_name : undefined,
+                      issue().versions,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || undefined
+                  }
                   at={issue().location}
                 />
               }

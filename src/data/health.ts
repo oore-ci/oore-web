@@ -1,10 +1,13 @@
 // How an app does on people's phones, by what its stores measured: crashes
 // and ANRs against the line the store draws, and what causes them.
 import type {
+  StoreAppVersion,
   StoreAppVitals,
   StoreErrorIssue,
+  StoreVersionVitals,
   StoreVital,
   StoreVitalKind,
+  StoreVitalsRefresh,
 } from '@oore/client/models'
 import type { Mark } from '../kit'
 import { ago, dateName, LANGUAGE } from './time'
@@ -55,6 +58,10 @@ export interface Reading {
   version: string | undefined
   /** What it was before: the version before this one. */
   before: { text: string; at: string } | undefined
+  /** The rate of the 28 days before these, where the store has one. */
+  was: string | undefined
+  /** Since when it is over its limit: "since 30 Nov", "for over 8 weeks". */
+  overSince: string | undefined
   /** Its days, or its versions, oldest first. A day without data is a gap. */
   marks: Array<Mark>
   /** Its drawing in words: "Crashes from 0.31% to 0.42%". */
@@ -73,6 +80,36 @@ function pointName(label: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(label)
     ? storeDay.format(Date.parse(label))
     : label
+}
+
+const DAY_MS = 86_400_000
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS)
+
+/** Oore looks back 57 days, so what is that old began earlier. */
+const LOOKS_BACK = 56
+
+function overSince({ over_since: from, measured_through: to }: StoreVital) {
+  if (!from) return undefined
+  return to && daysBetween(from, to) >= LOOKS_BACK
+    ? 'for over 8 weeks'
+    : `since ${pointName(from)}`
+}
+
+/**
+ * What the 28 days of these apps are: "28 days to 21 Dec". Stores are read
+ * hours apart, so two apps can end on two days: "28 days to 20 – 21 Dec".
+ * Numbers a refusal left behind say how old they are themselves.
+ */
+export function daysLine(apps: ReadonlyArray<StoreAppVitals>): string {
+  const ends = apps
+    .filter((app) => app.store === 'google_play' && !app.error)
+    .flatMap((app) => app.vitals.flatMap((each) => each.measured_through ?? []))
+    .toSorted()
+  const [first, last] = [ends[0], ends.at(-1)]
+  return first && last
+    ? `28 days to ${storeDay.formatRange(Date.parse(first), Date.parse(last))}`
+    : '28 days'
 }
 
 interface Measured {
@@ -125,6 +162,8 @@ export function readings(
     const used = limit === undefined ? undefined : value / limit
     const known = measuredIn(vital)
     // The App Store measures a version, and its value is the newest one's.
+    const over = used !== undefined && used >= 1
+    const previous = vital.previous ?? undefined
     const [last, before] = app.store === 'app_store' ? known.toReversed() : []
     return [
       {
@@ -136,7 +175,9 @@ export function readings(
         used,
         share: used === undefined ? LIMIT_AT : Math.min(1, used * LIMIT_AT),
         limitAt: limit === undefined ? undefined : LIMIT_AT,
-        over: used !== undefined && used >= 1,
+        over,
+        was: previous === undefined ? undefined : amount(previous, unit),
+        overSince: over ? overSince(vital) : undefined,
         version: last?.label,
         before: before && {
           text: amount(before.value, unit),
@@ -155,6 +196,14 @@ export function limitLine(reading: Reading): string | undefined {
   return reading.over
     ? `limit ${reading.limit}`
     : `${Math.floor(reading.used * PERCENT)}% of limit`
+}
+
+/** The one thing worth saying under a number: since when it is over, its
+ * limit, else what it was. */
+export function underNumber(reading: Reading): string | undefined {
+  const limit = limitLine(reading)
+  if (limit) return reading.overSince ?? limit
+  return reading.version ?? (reading.was && `was ${reading.was}`)
 }
 
 /** Why a store that answered, or was not asked yet, has no number. */
@@ -178,13 +227,21 @@ export function overLine(app: StoreAppVitals): string | undefined {
     : undefined
 }
 
+/** "Crashes 1.22%, limit 1.09%, since 30 Nov". */
+export const overNumber = (reading: Reading): string =>
+  [
+    `${reading.title} ${reading.text}`,
+    `limit ${reading.limit}`,
+    reading.overSince,
+  ]
+    .filter(Boolean)
+    .join(', ')
+
 /** The same with the numbers: "Crashes 1.22%, limit 1.09%". */
 export function overNumbers(app: StoreAppVitals): string | undefined {
   const over = readings(app).filter((reading) => reading.over)
   return over.length > 0
-    ? over
-        .map(({ title, text, limit }) => `${title} ${text}, limit ${limit}`)
-        .join(' · ')
+    ? over.map((reading) => overNumber(reading)).join(' · ')
     : undefined
 }
 
@@ -210,6 +267,8 @@ export interface Issue {
   people: string
   reports: string
   last: string | undefined
+  /** The versions it was seen in lately: "2.4.0 to 2.5.0". */
+  versions: string | undefined
   url: string | undefined
   app: StoreAppVitals
 }
@@ -224,6 +283,28 @@ function shortCause(cause: string): string {
     : cause
 }
 
+/** "2.5.0", or "code 97" where nobody here built that version. */
+const shortVersion = (version: StoreAppVersion): string =>
+  version.version_name ?? `code ${version.version_code}`
+
+/** "2.4.0 to 2.5.0". Never "new": the store only looked at 28 days. */
+function versionRange({
+  first_version: first,
+  last_version: last,
+}: StoreErrorIssue): string | undefined {
+  if (!first || !last) {
+    const only = first ?? last
+    return only ? shortVersion(only) : undefined
+  }
+  if (first.version_code === last.version_code) return shortVersion(first)
+  // Two builds of one version are told apart by their numbers.
+  const [from, to] =
+    shortVersion(first) === shortVersion(last)
+      ? [first, last].map(versionName)
+      : [first, last].map(shortVersion)
+  return `${from} to ${to}`
+}
+
 function issue(app: StoreAppVitals, found: StoreErrorIssue, now: number) {
   return {
     key: `${app.store} ${app.app_identifier} ${found.kind} ${found.cause} ${found.location}`,
@@ -236,6 +317,7 @@ function issue(app: StoreAppVitals, found: StoreErrorIssue, now: number) {
     last: found.last_reported_at
       ? ago(now - found.last_reported_at)
       : undefined,
+    versions: versionRange(found),
     url: found.url ?? undefined,
     app,
   } satisfies Issue
@@ -284,4 +366,93 @@ export function readSaid(
   if (refused.length > 1) return `${count}, ${refused.length} not readable`
   const why = refused[0] ?? errors[0]
   return why ? `${count}. ${why}` : count
+}
+
+/** The same from a daemon that counts for itself. */
+export function readCounted(
+  { failed, read, total, waiting }: StoreVitalsRefresh,
+  after: ReadonlyArray<StoreAppVitals>,
+  errors: ReadonlyArray<string>,
+): string {
+  if (read === 0) return errors[0] ?? 'Still reading the stores'
+  const refused = after.flatMap((app) => (app.error ? [app.error] : []))
+  // Only one that was refused just now can be told by its words.
+  const why = failed === 0 ? errors[0] : failed === 1 && refused[0]
+  if (waiting === 0 && failed === 0) return why || 'Stores read'
+  const count = `Read ${read} of ${total}`
+  if (failed > 0 && (failed > 1 || refused.length !== 1))
+    return `${count}, ${failed} not readable`
+  return why ? `${count}. ${why}` : count
+}
+
+// ---- Versions of an app on Google Play.
+
+/** Under a tenth of the people a rate says little: early users are not typical. */
+const TYPICAL = 0.1
+/** A version almost nobody has is a line in a longer list. */
+const WORTH_A_ROW = 0.01
+
+/** "2.5.0 (145)", or "Code 145" when nobody here knows its name. */
+export const versionName = (version: StoreAppVersion): string =>
+  version.version_name
+    ? `${version.version_name} (${version.version_code})`
+    : `Code ${version.version_code}`
+
+/** One version, ready for its row. */
+export interface VersionLine {
+  code: number
+  title: string
+  name: string
+  /** "62%" of the people. */
+  people: string | undefined
+  crashes: string | undefined
+  anrs: string | undefined
+  /** Enough people have it for its rates to say something. */
+  typical: boolean
+  /** It has a row of its own from the start. */
+  leads: boolean
+}
+
+/** Shares are rounded by the store, so tenths of a percent would pretend. */
+const people = (share: number): string =>
+  share < WORTH_A_ROW ? 'Under 1%' : `${Math.round(share * PERCENT)}%`
+
+const rate = (value: number | null | undefined) =>
+  value === null || value === undefined ? undefined : amount(value, 'ratio')
+
+/** The versions people have, newest first. Nothing when the store told none. */
+export function versionLines(
+  versions: ReadonlyArray<StoreVersionVitals> | null | undefined,
+): Array<VersionLine> {
+  return (versions ?? [])
+    .toSorted((one, other) => other.version_code - one.version_code)
+    .map((version, at) => {
+      const share = version.share ?? undefined
+      return {
+        code: version.version_code,
+        title: versionName(version),
+        name: version.version_name ?? versionName(version),
+        people: share === undefined ? undefined : people(share),
+        crashes: rate(version.crash_rate),
+        anrs: rate(version.anr_rate),
+        typical: share === undefined || share >= TYPICAL,
+        leads: at === 0 || share === undefined || share >= WORTH_A_ROW,
+      }
+    })
+}
+
+/**
+ * This version and the one before it, when the store has a crash rate of
+ * both. The one before is the newest older one that enough people have; else
+ * the newest older one there is.
+ */
+export function versionBeside(
+  versions: ReadonlyArray<StoreVersionVitals> | null | undefined,
+  code: number | null | undefined,
+): [VersionLine, VersionLine] | undefined {
+  const known = versionLines(versions).filter((line) => line.crashes)
+  const own = known.find((line) => line.code === code)
+  const older = known.filter((line) => own && line.code < own.code)
+  const before = older.find((line) => line.typical) ?? older[0]
+  return own && before && [own, before]
 }

@@ -8,9 +8,10 @@ import { getStoreVitalsOptions } from '@oore/client/solid-query'
 import type { StoreVitalsResponse } from '@oore/client/models'
 import { useMutation, useQuery } from '@tanstack/solid-query'
 import type { Beside } from './as-of'
-import { isRefused, optional } from './cache'
+import { optional } from './cache'
 import { client } from './client'
-import { readSaid, vitalsOf } from './health'
+import { isRefused } from './either'
+import { readCounted, readSaid, vitalsOf } from './health'
 import { refresh } from './refresh'
 import { nowSeconds } from './time'
 
@@ -38,7 +39,10 @@ export function useCheckStores() {
           projectId ? vitalsOf(answered.apps, projectId) : answered.apps
         const before = own(await getStoreVitals({ client: api }))
         const [read, synced] = await Promise.all([
-          refreshStoreVitals({ client: api }),
+          refreshStoreVitals({
+            client: api,
+            body: { project_id: projectId },
+          }),
           // A viewer may have the numbers read again, but not the releases.
           syncStoreReleases({
             client: api,
@@ -50,6 +54,9 @@ export function useCheckStores() {
         ])
         const after = own(read)
         if (after.length > 0) {
+          // An older daemon reads every app and does not say how far it came.
+          if (read.refresh)
+            return readCounted(read.refresh, after, synced?.errors ?? [])
           return readSaid(before, after, synced?.errors ?? [], nowSeconds())
         }
         return (

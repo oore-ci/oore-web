@@ -4,7 +4,7 @@
 import type { Release } from '@oore/client/models'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { readings, vitalsOf } from '../data/health'
+import { readings, versionBeside, vitalsOf } from '../data/health'
 import { links } from '../data/links'
 import { crashShare, isStaged, percent } from '../data/releases'
 import { useVitals } from '../data/use-vitals'
@@ -46,19 +46,27 @@ const WHOLE = new Map([
 function PlayCrashes(props: { release: Release }) {
   const vitals = useVitals()
   // The page does not wait for what stands beside it.
-  const whole = createMemo(() =>
-    vitalsOf(
+  const app = createMemo(() => {
+    const all = vitalsOf(
       vitals.isSuccess ? (answer(vitals)?.apps ?? []) : [],
       props.release.project_id,
       'google_play',
     )
-      .slice(0, 1)
-      .flatMap(readings)
-      .filter((reading) => WHOLE.has(reading.kind)),
+    const id = props.release.package_name
+    return all.find((each) => each.app_identifier === id) ?? all[0]
+  })
+  const whole = createMemo(() => {
+    const known = app()
+    return known
+      ? readings(known).filter((reading) => WHOLE.has(reading.kind))
+      : []
+  })
+  const compared = createMemo(
+    () => versionBeside(app()?.versions, props.release.version_code) ?? [],
   )
   const own = () => isStaged(props.release) || props.release.crash_rate != null
   return (
-    <Show when={own() || whole().length > 0}>
+    <Show when={own() || whole().length > 0 || compared().length > 0}>
       <Section
         title="Crashes"
         all={{
@@ -78,6 +86,15 @@ function PlayCrashes(props: { release: Release }) {
               limit={reading().limitAt}
               end={reading().limit && `Google's limit ${reading().limit}`}
               bad={reading().over}
+            />
+          )}
+        </For>
+        <For each={compared()} keyed={(line) => line.code}>
+          {(line) => (
+            <Row
+              title={`${line().name}, 7 days`}
+              meta={line().people && `${line().people} of people`}
+              number={line().crashes}
             />
           )}
         </For>

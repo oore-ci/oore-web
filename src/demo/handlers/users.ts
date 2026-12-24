@@ -1,5 +1,6 @@
 import { demoApi } from './api'
 import * as z from 'zod'
+import type { User } from '@oore/client/models'
 import { ago } from '../seed'
 import { getDemoPersonaFromRequest } from '../personas'
 import { demoState } from '../state'
@@ -34,6 +35,23 @@ const requireAdmin = (request: Request): Response | null => {
       )
 }
 
+/** The apps somebody was let into, and what they can do there. */
+const appsOf = (user: User) =>
+  demoState.projects.flatMap((project) => {
+    const role = demoState.projectRoles[project.id]?.[user.id]
+    return role
+      ? [
+          {
+            project_id: project.id,
+            project_name: project.name,
+            role: user.role === 'qa_viewer' ? ('viewer' as const) : role,
+          },
+        ]
+      : []
+  })
+
+const opensAll = (user: User) => user.role === 'owner' || user.role === 'admin'
+
 export const userHandlers = [
   demoApi.listUsers(async ({ request }) => {
     await demoDelay(150)
@@ -62,7 +80,29 @@ export const userHandlers = [
       )
       .sort((a, b) => dir * sortVal(a).localeCompare(sortVal(b)))
     const page = paginate(users, sp, 20, 100)
-    return json({ users: page.items, total: page.total })
+    return json({
+      users: page.items.map((user) => ({
+        ...user,
+        project_count: opensAll(user)
+          ? demoState.projects.length
+          : appsOf(user).length,
+      })),
+      total: page.total,
+    })
+  }),
+
+  demoApi.listUserProjects(async ({ params, request }) => {
+    await demoDelay(150)
+    const forbidden = requireAdmin(request)
+    if (forbidden) return forbidden
+    const user = demoState.users.find((c) => c.id === params.user_id)
+    if (!user) return demoNotFound('User')
+    return json({
+      all_projects: opensAll(user),
+      projects: appsOf(user).toSorted((one, other) =>
+        one.project_name.localeCompare(other.project_name),
+      ),
+    })
   }),
 
   demoApi.inviteUser(

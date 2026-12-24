@@ -61,3 +61,25 @@ test('what users have comes before where the code is', () => {
     ),
   ).toBe('Live 2.5.0 · Android, iOS · acme/shop')
 })
+
+test('a newer daemon says itself how the last finished build ended', () => {
+  const summary = {
+    project_id: 'shop',
+    last_status: 'succeeded',
+    last_finished_at: 300,
+    totals: { success_rate: 0.8 },
+  }
+  const [line] = appLines(
+    [
+      app('shop', {
+        last_build_at: 500,
+        last_build_status: 'timed_out',
+        last_build_finished_at: 290,
+      }),
+    ],
+    [summary],
+    [{ project_id: 'shop', status: 'succeeded', finished_at: 310 }],
+  )
+  expect(line.last).toEqual({ status: 'timed_out', at: 290 })
+  expect(line.passed).toBe(0.8)
+})

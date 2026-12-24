@@ -494,3 +494,67 @@ test('what did not load is said first and not counted', () => {
   ])
   assert.equal(counted([...unknownNeed(['releases']), { key: 'a' }]), 1)
 })
+
+test('a daemon that names every failing pipeline leaves nothing open', () => {
+  const failing = (count) => ({
+    projects: [
+      {
+        project_id: 'left out',
+        project_name: 'Left out',
+        last_status: 'failed',
+        last_finished_at: NOW,
+      },
+    ],
+    failing_pipelines: Array.from({ length: count }, (_, at) => ({
+      project_id: `p${at}`,
+      project_name: `App ${at}`,
+      pipeline_name: 'CI',
+      current_streak: 2,
+      last_failed_build_id: `b${at}`,
+      last_failed_at: NOW - at,
+    })),
+  })
+  const keys = (count, most) =>
+    failingNeeds(failing(count), most).map((need) => need.key)
+  // Five from an older daemon may be the first five of many.
+  assert.equal(keys(5).at(-1), 'failing-more')
+  assert.ok(keys(5).includes('failing-left out'))
+  // Five from one that was asked for a hundred are all there are.
+  assert.equal(keys(5, 100).length, 5)
+  assert.equal(keys(100, 100).at(-1), 'failing-more')
+})
+
+test('what a pipeline signs with itself is replaced on that pipeline', () => {
+  const file = (over) => ({
+    key: 'k',
+    projectId: 'p1',
+    appName: 'Pay',
+    identityName: 'Release',
+    what: 'Distribution certificate',
+    expiresAt: NOW + 20 * DAY,
+    band: 'month',
+    ...over,
+  })
+  const found = signingNeeds(
+    [
+      file({}),
+      file({ pipelineId: 'l1' }),
+      file({ pipelineId: 'l1', what: 'Profile for com.pay' }),
+    ],
+    new Map(),
+    NOW,
+  )
+  assert.deepEqual(
+    found.map((need) => [need.title, need.href]),
+    [
+      [
+        'Pay distribution certificate expires in 20 days',
+        '/apps/p1?tab=settings',
+      ],
+      [
+        'Pay Release signing expires in 20 days',
+        '/apps/p1/pipelines/l1?tab=setup',
+      ],
+    ],
+  )
+})

@@ -164,6 +164,7 @@ function groupBy(
 export function demoBuildInsights({
   builds,
   days,
+  failingLimit = 5,
   history,
   now,
   offsetMinutes,
@@ -172,6 +173,8 @@ export function demoBuildInsights({
 }: {
   builds: Array<Build>
   days: number
+  /** How many failing pipelines are named. */
+  failingLimit?: number
   /** The pipelines that get older builds made up for them. */
   history: Array<Pipeline>
   now: number
@@ -298,7 +301,7 @@ export function demoBuildInsights({
         b.failures - a.failures ||
         b.last_failed_at - a.last_failed_at,
     )
-    .slice(0, 5)
+    .slice(0, failingLimit)
 
   const active = builds.filter((build) =>
     ['queued', 'scheduled', 'assigned', 'running'].includes(build.status),

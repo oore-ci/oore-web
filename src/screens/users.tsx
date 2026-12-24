@@ -4,12 +4,8 @@ import { createMemo, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
 import { links } from '../data/links'
-import {
-  needsApps,
-  reach,
-  useMembershipActions,
-  useMemberships,
-} from '../data/memberships'
+import { needsApps, reach, uncounted } from '../data/memberships'
+import { useMembershipActions, useMemberships } from '../data/use-memberships'
 import { useUserActions } from '../data/user-actions'
 import {
   emailsIn,
@@ -72,7 +68,7 @@ export default function Users() {
   const adding = sheet.draft
 
   const menu = useUserMenu(actions)
-  const memberships = useMemberships(() => true)
+  const memberships = useMemberships(() => everyone().some(uncounted))
   const everyApp = useEveryApp(sheet.isOpen)
   const columns: [Column<User>, ...Array<Column<User>>] = [
     {
@@ -100,7 +96,7 @@ export default function Users() {
       title: 'Apps',
       // Owners and admins are in all of them.
       cell: (user) =>
-        needsApps(user.role) && memberships.isError
+        uncounted(user) && memberships.isError
           ? 'Did not load'
           : (reach(
               user,

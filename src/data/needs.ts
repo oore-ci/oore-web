@@ -210,16 +210,21 @@ export function blockedNeeds(blocked: ReadonlyArray<Build>): Array<Need> {
   return found
 }
 
-/** What the daemon sends of `failing_pipelines` unless asked for more. */
+/** How many `failing_pipelines` an older daemon sends, whatever is asked. */
 const FAILING_SENT = 5
+/** How many are asked for, the most a newer one names. */
+export const FAILING_ASKED = 200
 
 /**
  * One item per app whose newest verdict, in some pipeline, is a failure. A
- * daemon that names five pipelines leaves the rest unsaid, so the apps whose
- * last build failed join them, and the list says when more may be missing.
+ * daemon that names only the first few leaves the rest unsaid, so the apps
+ * whose last build failed join them, and the list says that more may be
+ * missing.
  */
 export function failingNeeds(
   insights: Pick<BuildInsightsResponse, 'failing_pipelines' | 'projects'>,
+  /** How many the daemon names at most. */
+  most = FAILING_SENT,
 ): Array<Need> {
   const { failing_pipelines: pipelines, projects } = insights
   const named = [
@@ -249,7 +254,7 @@ export function failingNeeds(
   })
   // They come worst first, so a last one that passes again ends the list.
   const cut =
-    pipelines.length >= FAILING_SENT &&
+    pipelines.length >= most &&
     pipelines.every((each) => each.current_streak > 0)
   if (!cut) return named
   const known = new Set(pipelines.map((each) => each.project_id))
@@ -271,7 +276,7 @@ export function failingNeeds(
       harm: HARM.failing,
       is: 'need',
       title: 'Other builds may be failing',
-      meta: 'Oore names the first five pipelines',
+      meta: `Oore names the first ${most} pipelines`,
       verb: 'Open',
       href: links.failedBuilds(),
       cause: 'failing',
@@ -316,12 +321,12 @@ export function signingNeeds(
   return [
     ...groupBy(
       expiring,
-      (i) => `${i.projectId}:${i.identityName}:${i.band}`,
+      (i) => `${i.projectId}:${i.pipelineId ?? i.identityName}:${i.band}`,
     ).entries(),
   ].flatMap(([key, items]) => {
     const first = items[0]
     if (!first) return []
-    const app = projectNames.get(first.projectId) ?? 'An app'
+    const app = first.appName ?? projectNames.get(first.projectId) ?? 'An app'
     const when =
       first.band === 'expired' ? 'expired' : inDays(first.expiresAt, now)
     const profiles = items.filter((i) => i.what.startsWith('Profile')).length
@@ -352,7 +357,9 @@ export function signingNeeds(
               profiles > 1 && `${profiles} profiles`,
             ),
         verb: 'Replace',
-        href: links.appSigning(first.projectId),
+        href: first.pipelineId
+          ? links.pipelineSetup(first.projectId, first.pipelineId)
+          : links.appSigning(first.projectId),
         app: { id: first.projectId, name: app },
       } satisfies Need,
     ]

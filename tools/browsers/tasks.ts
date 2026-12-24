@@ -226,7 +226,7 @@ export const TASKS: Array<Task> = [
     act: async (page) => {
       await page.locator('.tbl a.t').first().click()
       await page.waitForURL('**/apps/proj-demo-002?tab=health')
-      await page.getByText('Limit 1.09%').first().waitFor()
+      await page.getByText('Over the 1.09% limit').first().waitFor()
     },
   },
   {

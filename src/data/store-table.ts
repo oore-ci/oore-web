@@ -3,10 +3,10 @@
 // what was never read are three different things, and each is said.
 import type { StoreAppVitals, StoreVitalKind } from '@oore/client/models'
 import {
-  limitLine,
   NEAR,
   oldNumbers,
   readings,
+  underNumber,
   unmeasured,
   type Reading,
 } from './health'
@@ -197,7 +197,7 @@ export function cellOf(
     return {
       is: 'number',
       reading,
-      sub: store.old ?? limitLine(reading) ?? reading.version,
+      sub: store.old ?? underNumber(reading),
       drawn: store.old === undefined ? reading.limitAt : undefined,
       refused: first && store.refusal !== undefined,
     }
