@@ -135,6 +135,47 @@ export const VIEWS: Array<View> = [
     shows: '[role=dialog]',
   },
   {
+    name: 'Release, who has it',
+    note: 'Devices, share and crash-free rate of this build, and its new crashes',
+    path: '/releases/rel-demo-001',
+    waits: 'Which version devices have',
+  },
+  {
+    name: 'Release on TestFlight',
+    note: 'What testers did with the build',
+    path: '/releases/rel-demo-007',
+    waits: 'Installed by',
+  },
+  {
+    name: 'Release on a phone, who has it',
+    note: 'The same, stacked',
+    path: '/releases/rel-demo-001',
+    size: 'phone',
+    waits: 'Which version devices have',
+  },
+  {
+    name: 'Build in use',
+    note: 'On how many phones the build is, beside it',
+    path: '/builds/build-demo-004',
+    waits: 'In use',
+  },
+  {
+    name: 'App, stores and Firebase',
+    note: 'Firebase has a row of its own below the stores',
+    path: `${FLUTTER_SHOP}?tab=stores`,
+    waits: 'App health',
+  },
+  {
+    name: 'Connect Firebase',
+    note: 'One service account and an app ID for each phone',
+    path: `${INTERNAL_ADMIN}?tab=stores`,
+    waits: 'App health',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Connect' }).last().click()
+      await page.getByText('Android app ID').waitFor()
+    },
+  },
+  {
     name: 'App, health',
     note: 'Crashes, ANRs, hangs and launch time from both stores, and what crashes',
     path: `${FLUTTER_SHOP}?tab=health`,

@@ -147,8 +147,8 @@ export const demoStoreApps: Array<DemoStoreApp> = [
     // 2.4.0 is on its way to everyone, 2.5.0 is with the testers.
     versions: versionShares(`
 145 2.5.0 0.004 - -
-141 2.4.0 0.21 0.0046 0.0036
-140 2.3.1 0.68 0.0039 0.0038
+141 2.4.0 0.09 0.0046 0.0036
+140 2.3.1 0.80 0.0039 0.0038
 136 2.3.0 0.07 0.0052 0.0041
 129 2.2.0 0.021 0.0061 0.0044
 118 2.1.0 0.008 0.0057 -

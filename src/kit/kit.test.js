@@ -27,6 +27,7 @@ const PARTS = [
   'Runs', // a line of its own for a Strip
   'Search',
   'Section',
+  'Shares', // which version people have, day by day
   'Sheet',
   'Stage', // a release in a list: its state, its bar, what is next
   'Stats', // a few numbers beside each other

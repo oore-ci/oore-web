@@ -35,6 +35,7 @@ import {
   type Act,
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
+import { AppVersions, ConnectFirebase, useCounted } from './version-use'
 
 const FIRST = 10
 
@@ -159,6 +160,10 @@ function Store(props: {
       .join(' · ')
   }
   const versions = createMemo(() => versionLines(props.app.versions))
+  const counted = useCounted(
+    () => props.app.project_id,
+    () => props.app.store,
+  )
   const [every, setEvery] = createSignal(false)
   const listed = () =>
     every() ? versions() : versions().filter((line) => line.leads)
@@ -215,7 +220,12 @@ function Store(props: {
           )}
         </For>
       </Section>
-      <Show when={versions().length > 0}>
+      <Show when={counted()}>
+        {(store) => (
+          <AppVersions store={store()} rated={props.app.versions ?? []} />
+        )}
+      </Show>
+      <Show when={versions().length > 0 && !counted()}>
         <Section title={title(' versions')} aside="7 days" rest={rest()}>
           <Versions lines={listed()} />
         </Section>
@@ -379,6 +389,9 @@ export function AppHealth(props: {
           )}
         </For>
         <Issues issues={issuesOf(apps(), nowSeconds())} />
+        <Show when={props.connects}>
+          <ConnectFirebase projectId={props.projectId} />
+        </Show>
       </Show>
     </Show>
   )

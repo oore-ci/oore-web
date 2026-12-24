@@ -1292,7 +1292,7 @@
   /* ---- Stats: a few numbers beside each other, each a card. */
   .stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 16px;
   }
   .stat {
@@ -1621,6 +1621,86 @@
   }
   .chart .said {
     text-align: center;
+  }
+
+  /* ---- Shares: what part of a whole each thing has, a line for each. */
+  .shares {
+    padding: 24px 16px 14px;
+    & .plot {
+      position: relative;
+      height: 168px;
+    }
+    & .rule {
+      position: absolute;
+      inset-inline: 0 132px;
+      height: 0;
+      line-height: 0;
+      border-top: 1px solid var(--line);
+      color: var(--mute);
+      font-size: 12px;
+    }
+    & .area {
+      position: absolute;
+      inset: 0 140px 0 44px;
+      border-radius: 4px;
+    }
+    & svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      fill: none;
+      stroke-width: 2px;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    & path {
+      vector-effect: non-scaling-stroke;
+      stroke: var(--off);
+    }
+    & path.own {
+      stroke: var(--glow);
+    }
+    & path.at {
+      stroke: var(--edge);
+      stroke-width: 1px;
+    }
+    & i {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      margin: -4px;
+      border-radius: 50%;
+      background: var(--off);
+      box-shadow: 0 0 0 2px var(--card);
+    }
+    & i.own {
+      background: var(--glow);
+    }
+    & .names {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 128px;
+      color: var(--mute);
+      font-size: 12px;
+      line-height: 16px;
+      white-space: nowrap;
+    }
+    & .names > span {
+      position: absolute;
+      left: 0;
+      margin-top: -8px;
+    }
+    & .names > .own {
+      color: var(--ink);
+      font-weight: 600;
+    }
+    & .said {
+      margin: 14px 140px 0 44px;
+      color: var(--mute);
+      font-size: 12px;
+      line-height: 16px;
+      text-align: center;
+    }
   }
 
   /* ---- Meter: a value against what it may be. */
@@ -3255,6 +3335,9 @@
     .stats {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
+      & .stat:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
     }
     .copy .mono {
       max-width: 60vw;

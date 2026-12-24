@@ -58,6 +58,9 @@ const AppHealth = lazy(() =>
 const Stores = lazy(() =>
   import('./app-stores').then((module) => ({ default: module.Stores })),
 )
+const Firebase = lazy(() =>
+  import('./app-firebase').then((module) => ({ default: module.Firebase })),
+)
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
 )
@@ -324,7 +327,12 @@ function AppPage(props: { data: AppData }) {
           {
             id: 'stores',
             title: 'Stores',
-            body: () => <Stores project={project()} actions={actions} />,
+            body: () => (
+              <>
+                <Stores project={project()} actions={actions} />
+                <Firebase projectId={project().id} />
+              </>
+            ),
           },
           {
             id: 'settings',

@@ -31,6 +31,7 @@ import { releaseFreezeHandlers } from './release-freezes'
 import { testerHandlers } from './testers'
 import { releaseNotesHandlers } from './release-notes'
 import { aiHandlers } from './ai'
+import { versionUseHandlers } from './version-use'
 
 export const allHandlers = [
   ...demoReadOnlyGuardHandlers,
@@ -38,6 +39,7 @@ export const allHandlers = [
   ...setupHandlers,
   ...authHandlers,
   ...userHandlers,
+  ...versionUseHandlers,
   ...projectHandlers,
   ...pipelineHandlers,
   // Before builds: /v1/builds/trends would match /v1/builds/{build_id}.

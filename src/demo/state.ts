@@ -17,6 +17,7 @@ import type {
   Pipeline,
   PipelineWorkflowSettings,
   Project,
+  ProjectFirebaseConnection,
   ProjectRole,
   ReleaseFreeze,
   RepositoryWorkflowPreview,
@@ -56,6 +57,7 @@ import {
   demoWorkflowSettings,
 } from './data/signing-identities'
 import { demoReleaseHistory, demoReleases } from './data/releases'
+import { demoFirebase } from './data/version-use'
 import {
   demoProjects,
   GITHUB_DEMO_AVATAR_URL,
@@ -1051,6 +1053,9 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     notificationPreferences: new Map<string, NotificationPreferences>(),
     appStoreConfigs,
     playConnections,
+    firebase: new Map<string, ProjectFirebaseConnection>(
+      empty ? [] : demoFirebase(),
+    ),
     appStoreConnections,
     secrets,
     playConfigs,

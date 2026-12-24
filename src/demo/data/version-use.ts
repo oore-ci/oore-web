@@ -1,0 +1,154 @@
+// What Crashlytics counts for the demo's apps, build by build.
+import type {
+  ProjectFirebaseConnection,
+  ProjectVersionUseResponse,
+  ReleaseStore,
+  StoreVersionUse,
+  VersionIssue,
+  VersionUse,
+} from '@oore/client/models'
+import { ago, PROJECT_IDS } from '../seed'
+
+const DAYS = 14
+const DAY_MS = 86_400_000
+const FIREBASE = 'https://console.firebase.google.com'
+
+const isoDay = (daysAgo: number) =>
+  new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10)
+
+/** "0.01 0.05": a share a day, ending today; shorter lists start late. */
+const shares = (spec: string): Array<number | null> => {
+  const known = spec.split(' ').map(Number)
+  return [...Array.from({ length: DAYS - known.length }, () => null), ...known]
+}
+
+/** "crash|StateError: No element|coupon_field.dart|9". */
+const issue = (spec: string): VersionIssue => {
+  const [kind, subtitle, title, devices, back] = spec.split('|')
+  return {
+    id: `${title} ${subtitle}`,
+    kind,
+    title,
+    subtitle,
+    regressed: back === 'back',
+    devices: Number(devices),
+    url: FIREBASE,
+  }
+}
+
+/** A line a version: name, build, devices, crash-free, share a day. */
+const versions = (
+  rows: string,
+  more: Record<string, Partial<VersionUse>>,
+): Array<VersionUse> =>
+  rows
+    .trim()
+    .split('\n')
+    .map((row, at) => {
+      const [version_name, build, devices, rate, days] = row.split('|')
+      return {
+        version_name,
+        build,
+        devices: Number(devices),
+        crash_free: Number(rate),
+        shares: shares(days),
+        new_issues: at < 3 ? [] : undefined,
+        ...more[build],
+      }
+    })
+
+const SHOP_ANDROID = versions(
+  `
+2.5.0|145|22|1|0.004
+2.4.0|141|1780|0.9914|0.01 0.05 0.19
+2.3.1|140|6940|0.9961|0.01 0.05 0.2 0.44 0.61 0.7 0.75 0.77 0.76 0.71
+2.3.0|136|910|0.9948|0.86 0.87 0.88 0.88 0.87 0.84 0.7 0.47 0.31 0.22 0.17 0.13 0.1 0.07
+2.2.0|129|260|0.9939|0.1 0.09 0.09 0.08 0.08 0.07 0.07 0.06 0.05 0.05 0.04 0.04 0.03 0.02
+`,
+  {
+    '141': {
+      compared: {
+        version_name: '2.3.1',
+        build: '140',
+        devices: 6510,
+        crash_free: 0.9961,
+      },
+      new_issues: [
+        'crash|StateError: No element|coupon_field.dart line 88|9',
+        'anr|Input dispatching timed out|CheckoutActivity.onResume|6',
+        'crash|PlatformException(sign_in_failed)|google_sign_in.dart line 41|4|back',
+      ].map(issue),
+    },
+  },
+)
+
+const SHOP_IPHONE = versions(
+  `
+2.4.0|141|1130|0.9982|0.02 0.06 0.11 0.17
+2.3.0|135|5210|0.9979|0.71 0.76 0.8 0.83 0.85 0.87 0.88 0.89 0.9 0.91 0.9 0.86 0.82 0.77
+2.2.0|128|340|0.9966|0.24 0.2 0.17 0.14 0.12 0.11 0.1 0.09 0.08 0.07 0.07 0.06 0.05 0.04
+`,
+  {
+    '141': {
+      compared: {
+        version_name: '2.3.0',
+        build: '135',
+        devices: 5080,
+        crash_free: 0.9979,
+      },
+      new_issues: ['crash|EXC_BAD_ACCESS|PaymentSheet.present|2'].map(issue),
+    },
+  },
+)
+
+const SHOP = new Map<ReleaseStore, Array<VersionUse>>([
+  ['google_play', SHOP_ANDROID],
+  ['app_store', SHOP_IPHONE],
+])
+
+export const demoFirebase = (): Array<[string, ProjectFirebaseConnection]> => [
+  [
+    PROJECT_IDS.flutterShop,
+    {
+      service_account_secret: 'PLAY_SERVICE_ACCOUNT',
+      service_account_secret_present: true,
+      apps: [
+        {
+          platform: 'android',
+          app_id: '1:412345678901:android:3f1c0a9be27d5846',
+          read_at: ago(4 * 60),
+        },
+        {
+          platform: 'ios',
+          app_id: '1:412345678901:ios:9d0b7e52c1a84f36',
+          read_at: ago(4 * 60),
+        },
+      ],
+      updated_at: ago(5 * 86_400),
+    },
+  ],
+]
+
+/** An app connected during the visit has not been read yet. */
+export function demoVersionUse(
+  projectId: string,
+  connection: ProjectFirebaseConnection | undefined,
+): ProjectVersionUseResponse {
+  const days = Array.from({ length: DAYS }, (_, at) => isoDay(DAYS - 1 - at))
+  return {
+    project_id: projectId,
+    connected: Boolean(connection),
+    stores: (connection?.apps ?? []).map((app): StoreVersionUse => {
+      const store = app.platform === 'ios' ? 'app_store' : 'google_play'
+      return {
+        store,
+        days,
+        versions:
+          projectId === PROJECT_IDS.flutterShop && app.read_at
+            ? (SHOP.get(store) ?? [])
+            : [],
+        read_at: app.read_at,
+      }
+    }),
+  }
+}
