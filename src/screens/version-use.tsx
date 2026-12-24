@@ -1,24 +1,32 @@
 // Who has a version and how it does for them, on a release, on a build and
 // on an app's Health tab.
-import type { Release, ReleaseStore } from '@oore/client/models'
+import type {
+  Release,
+  ReleaseStore,
+  StoreVersionUse,
+  StoreVersionVitals,
+  VersionUse,
+} from '@oore/client/models'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
+import { versionLines } from '../data/health'
 import { links } from '../data/links'
+import { useVersionUse } from '../data/use-version-use'
 import {
-  activeText,
+  buildKey,
   dayNames,
   devicesText,
-  eventLine,
+  latestShare,
   rateText,
+  readLine,
   shareText,
-  useAppUse,
-  useLines,
-  useOfRelease,
-  useStats,
-  type StoreUse,
-  type VersionUse,
+  testerStats,
+  shareLines,
+  storeOf,
+  ofRelease,
+  versionStats,
 } from '../data/version-use'
-import { Lines, Place, Row, Section, Shares, Stats, Table } from '../kit'
+import { Lines, Row, Section, Shares, Stats, Table } from '../kit'
 
 const PHONES = { google_play: 'Android', app_store: 'iPhone' } satisfies Record<
   ReleaseStore,
@@ -27,42 +35,53 @@ const PHONES = { google_play: 'Android', app_store: 'iPhone' } satisfies Record<
 
 /** The answer, once it is there: no page waits for it. */
 function useKnown(projectId: () => string) {
-  const asked = useAppUse(projectId)
+  const asked = useVersionUse(projectId)
   return () => (asked.isSuccess ? (answer(asked) ?? undefined) : undefined)
 }
 
-function Spread(props: { title: string; store: StoreUse; code?: number }) {
+function Spread(props: {
+  title: string
+  store: StoreVersionUse
+  own?: VersionUse
+}) {
+  const lines = createMemo(() => shareLines(props.store, props.own))
   return (
-    <Section title={props.title} aside="Devices active each day">
-      <Shares
-        label="Share of active devices"
-        days={dayNames(props.store)}
-        lines={useLines(props.store, props.code)}
-      />
-    </Section>
+    <Show when={lines().length > 0}>
+      <Section title={props.title} aside={readLine(props.store)}>
+        <Shares
+          label="Share of active devices"
+          days={dayNames(props.store)}
+          lines={lines()}
+        />
+      </Section>
+    </Show>
   )
 }
 
 function NewIssues(props: { of: VersionUse }) {
+  const issues = () => props.of.new_issues ?? []
   return (
-    <Show when={props.of.issues.length > 0}>
+    <Show when={issues().length > 0}>
       <Section
-        title={`New in ${props.of.name}`}
-        count={props.of.issues.length}
-        aside="Crashlytics"
+        title={`New in ${props.of.version_name}`}
+        count={issues().length}
+        aside="7 days"
       >
-        <For each={props.of.issues} keyed={(issue) => issue.id}>
+        <For each={issues()} keyed={(issue) => issue.id}>
           {(issue) => (
             <Row
-              title={issue().title}
-              meta={<Place at={issue().location} />}
-              href={issue().url}
+              title={issue().subtitle || issue().title}
+              meta={issue().subtitle ? issue().title : undefined}
+              href={issue().url ?? undefined}
               badge={
-                issue().signal === 'fresh'
-                  ? { is: 'bad', text: 'New' }
-                  : { is: 'need', text: 'Came back' }
+                issue().regressed
+                  ? { is: 'need', text: 'Came back' }
+                  : {
+                      is: 'bad',
+                      text: issue().kind === 'anr' ? 'ANR' : 'Crash',
+                    }
               }
-              end={{ text: devicesText(issue().devices) }}
+              end={{ text: devicesText(issue().devices ?? 0) }}
             />
           )}
         </For>
@@ -71,74 +90,35 @@ function NewIssues(props: { of: VersionUse }) {
   )
 }
 
-function Events(props: { of: VersionUse; before: string }) {
-  return (
-    <Section title="Key events" aside="Share of people, 7 days" bare>
-      <Table
-        label="Key events"
-        items={props.of.events}
-        id={(event) => event.name}
-        columns={[
-          { title: 'Event', cell: (event) => event.name },
-          {
-            title: 'Change',
-            fit: true,
-            keep: true,
-            cell: (event) => (
-              <Lines quiet={!eventLine(event).fell}>
-                {eventLine(event).fell ?? 'About the same'}
-              </Lines>
-            ),
-          },
-          {
-            title: props.of.name,
-            fit: true,
-            keep: true,
-            cell: (event) => eventLine(event).own,
-          },
-          {
-            title: props.before,
-            fit: true,
-            cell: (event) => eventLine(event).before,
-          },
-        ]}
-      />
-    </Section>
-  )
-}
-
 /** On a release: the three numbers, who has it, and what is new in it. */
 export function ReleaseUse(props: { release: Release }) {
   const app = useKnown(() => props.release.project_id)
-  const found = createMemo(() => useOfRelease(app(), props.release))
+  const found = createMemo(() => ofRelease(app(), props.release))
   return (
-    <Show when={found()}>
-      {(use) => (
-        <>
-          <Stats of={useStats(use().own, props.release)} />
-          <Show when={!use().own.testers && use().own.shares.at(-1)}>
-            <Spread
-              title="Which version devices have"
-              store={use().store}
-              code={use().own.code}
-            />
+    <>
+      <Show
+        when={props.release.testflight_usage}
+        fallback={
+          <Show when={found()}>
+            {(use) => (
+              <>
+                <Stats of={versionStats(use().own)} />
+                <Show when={latestShare(use().own)}>
+                  <Spread
+                    title="Which version devices have"
+                    store={use().store}
+                    own={use().own}
+                  />
+                </Show>
+              </>
+            )}
           </Show>
-          <Show when={app()?.firebase === false}>
-            <Section>
-              <Row
-                title="Firebase is not connected"
-                meta="It counts devices and crashes by version"
-                href={links.appStores(props.release.project_id)}
-              />
-            </Section>
-          </Show>
-          <NewIssues of={use().own} />
-          <Show when={use().own.events.length > 0 && use().before}>
-            {(before) => <Events of={use().own} before={before().name} />}
-          </Show>
-        </>
-      )}
-    </Show>
+        }
+      >
+        {(usage) => <Stats of={testerStats(usage())} />}
+      </Show>
+      <Show when={found()}>{(use) => <NewIssues of={use().own} />}</Show>
+    </>
   )
 }
 
@@ -151,16 +131,26 @@ export function BuildUse(props: {
   const rows = createMemo(() => {
     const seen = new Set<string>()
     return props.releases.flatMap((release) => {
-      const own = useOfRelease(app(), release)?.own
-      if (!own || seen.has(release.store)) return []
+      if (seen.has(release.store)) return []
+      const usage = release.testflight_usage
+      const own = ofRelease(app(), release)?.own
+      const says = usage
+        ? `${usage.installs} of ${usage.invites} testers`
+        : own?.devices != null && devicesText(own.devices)
+      if (!says) return []
       seen.add(release.store)
-      return [{ release, own }]
+      const rate = own?.crash_free
+      return [
+        {
+          release,
+          says,
+          under: usage
+            ? 'TestFlight'
+            : rate != null && `${rateText(rate)} crash-free, 7 days`,
+        },
+      ]
     })
   })
-  const says = (own: VersionUse) =>
-    own.testers
-      ? `${own.testers.installs} of ${own.testers.invited} testers`
-      : own.opened && `${activeText(own.opened)}, 7 days`
   return (
     <Show when={rows().length > 0}>
       <Section title="In use">
@@ -168,13 +158,9 @@ export function BuildUse(props: {
           {(row) => (
             <Row
               title={PHONES[row().release.store]}
-              meta={
-                row().own.crashFree
-                  ? `${rateText(row().own.crashFree?.value ?? 0)} crash-free`
-                  : undefined
-              }
+              meta={row().under || undefined}
               href={links.release(row().release.id)}
-              end={{ text: says(row().own) ?? 'Unknown' }}
+              end={{ text: row().says }}
             />
           )}
         </For>
@@ -183,62 +169,51 @@ export function BuildUse(props: {
   )
 }
 
-function UseTable(props: { store: StoreUse }) {
-  const android = () => props.store.store === 'google_play'
+function UseTable(props: {
+  store: StoreVersionUse
+  /** What Google Play says about each version: ANRs, which only it rates. */
+  rated: ReadonlyArray<StoreVersionVitals>
+}) {
+  const anrs = createMemo(
+    () =>
+      new Map(
+        versionLines(props.rated).map((line) => [String(line.code), line.anrs]),
+      ),
+  )
+  const today = (version: VersionUse) => {
+    const latest = latestShare(version)
+    return latest ? shareText(latest.share) : 'Unknown'
+  }
   return (
     <Table
       label="Versions"
-      items={props.store.versions.filter((each) => !each.testers)}
-      id={(version) => String(version.code)}
+      items={props.store.versions}
+      id={buildKey}
       columns={[
+        { title: 'Version', cell: (version) => buildKey(version) },
+        { title: 'Today', fit: true, keep: true, cell: today },
         {
-          title: 'Version',
-          cell: (version) => (
-            <Lines>{`${version.name} (${version.code})`}</Lines>
-          ),
-        },
-        {
-          title: 'Today',
+          title: 'Devices, 7 days',
           fit: true,
-          keep: true,
-          cell: (version) => shareText(version.shares.at(-1)) ?? 'None',
+          cell: (version) => version.devices?.toLocaleString('en') ?? 'Unknown',
         },
-        {
-          title: 'Active, 7 days',
-          fit: true,
-          cell: (version) =>
-            version.opened?.value.toLocaleString('en') ?? 'Unknown',
-        },
-        ...(android()
-          ? [
-              {
-                title: 'Installed',
-                fit: true,
-                cell: (version: VersionUse) => (
-                  <Lines quiet={!version.installed}>
-                    {version.installed?.value.toLocaleString('en') ?? 'Not yet'}
-                  </Lines>
-                ),
-              },
-            ]
-          : []),
         {
           title: 'Crash-free',
           fit: true,
           keep: true,
           cell: (version) =>
-            version.crashFree ? rateText(version.crashFree.value) : 'Unknown',
+            version.crash_free == null
+              ? 'Unknown'
+              : rateText(version.crash_free),
         },
-        ...(android()
+        ...(anrs().size > 0
           ? [
               {
                 title: 'ANRs',
                 fit: true,
                 cell: (version: VersionUse) => (
-                  <Lines quiet={!version.anrs}>
-                    {version.anrs
-                      ? rateText(version.anrs.value)
-                      : 'Too few users'}
+                  <Lines quiet={!anrs().get(version.build)}>
+                    {anrs().get(version.build) ?? 'Too few users'}
                   </Lines>
                 ),
               },
@@ -249,42 +224,45 @@ function UseTable(props: { store: StoreUse }) {
   )
 }
 
-/** On the Health tab: every version of each store, over time and now. */
-export function AppVersions(props: { projectId: string; store: ReleaseStore }) {
-  const app = useKnown(() => props.projectId)
-  const store = () => app()?.stores.find((each) => each.store === props.store)
+/** Whether Crashlytics says who has each version of an app on a store. */
+export function useCounted(
+  projectId: () => string,
+  store: () => ReleaseStore,
+): () => StoreVersionUse | undefined {
+  const app = useKnown(projectId)
+  return () => {
+    const found = storeOf(app(), store())
+    return found && found.versions.length > 0 ? found : undefined
+  }
+}
+
+/** On the Health tab: every version of a store, over time and now. */
+export function AppVersions(props: {
+  store: StoreVersionUse
+  rated: ReadonlyArray<StoreVersionVitals>
+}) {
   return (
-    <Show when={store()}>
-      {(use) => (
-        <>
-          <Spread title={`${PHONES[props.store]} versions`} store={use()} />
-          <UseTable store={use()} />
-        </>
-      )}
-    </Show>
+    <>
+      <Spread
+        title={`${PHONES[props.store.store]} versions`}
+        store={props.store}
+      />
+      <UseTable store={props.store} rated={props.rated} />
+    </>
   )
 }
 
-/** Who says what, and up to when. */
-export function UseSources(props: { projectId: string }) {
+/** On the Health tab of an app without Firebase: what it would add. */
+export function ConnectFirebase(props: { projectId: string }) {
   const app = useKnown(() => props.projectId)
   return (
-    <Show when={app()?.sources.length}>
-      <Section title="Where the numbers come from">
-        <For each={app()?.sources ?? []} keyed={(source) => source.id}>
-          {(source) => (
-            <Row
-              title={source().title}
-              meta={source().says}
-              badge={
-                source().wrong
-                  ? { is: 'wait', text: 'Not connected' }
-                  : undefined
-              }
-              at={source().through}
-            />
-          )}
-        </For>
+    <Show when={app()?.connected === false}>
+      <Section>
+        <Row
+          title="Connect Firebase"
+          meta="Devices and crashes by version"
+          href={links.appStores(props.projectId)}
+        />
       </Section>
     </Show>
   )

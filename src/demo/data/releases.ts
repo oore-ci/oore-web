@@ -66,6 +66,14 @@ const EXTRA = new Map<string, Partial<DemoRelease>>([
       policy: FULL_POLICY,
       environment_id: E.shopTestflight,
       environment_name: 'TestFlight',
+      testflight_usage: {
+        installs: 18,
+        invites: 25,
+        sessions: 214,
+        crashes: 1,
+        feedback: 3,
+        read_at: ago(60 * 22),
+      },
     },
   ],
   [

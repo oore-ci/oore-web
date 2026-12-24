@@ -418,6 +418,8 @@ project_member_removed|removed {user:removed_user_id} from {app}
 project_store_connected|connected {store} to {app}
 project_store_disconnected|disconnected {store} from {app}
 project_store_tested|tested the {store} connection of {app}|ok:Passed:Failed
+project_firebase_connected|connected Firebase to {app}
+project_firebase_disconnected|disconnected Firebase from {app}
 build_created|started {build}
 build_rerun|reran a build as {build}
 build_approval_requested|asked for approval to run {build}

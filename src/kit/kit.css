@@ -1292,7 +1292,7 @@
   /* ---- Stats: a few numbers beside each other, each a card. */
   .stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 16px;
   }
   .stat {
@@ -3335,6 +3335,9 @@
     .stats {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
+      & .stat:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
     }
     .copy .mono {
       max-width: 60vw;
