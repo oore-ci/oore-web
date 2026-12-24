@@ -2,7 +2,10 @@
 // does what people do most. It fails on an error in the console, on a page
 // wider than its window, and on a button nobody can reach.
 //
-//   node tools/browsers/browsers.ts <dist> <chromium|firefox|webkit> [pictures]
+//   node tools/browsers/browsers.ts <dist> <chromium|firefox|webkit> [pictures] [part/parts]
+//
+// With `2/3` it does the second of three parts, so that CI can run them side
+// by side.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -23,13 +26,15 @@ const KINDS = { chromium, firefox, webkit }
 const LANES = 3
 const WAIT_MS = 8000
 
-const [dist, kind, pictures] = process.argv.slice(2)
+const [dist, kind, pictures, share = '1/1'] = process.argv.slice(2)
+const [part, parts] = share.split('/').map(Number)
 if (
   !dist ||
-  !(kind === 'chromium' || kind === 'firefox' || kind === 'webkit')
+  !(kind === 'chromium' || kind === 'firefox' || kind === 'webkit') ||
+  !(part >= 1 && part <= parts)
 ) {
   console.error(
-    'node tools/browsers/browsers.ts <dist> <chromium|firefox|webkit> [pictures]',
+    'node tools/browsers/browsers.ts <dist> <chromium|firefox|webkit> [pictures] [part/parts]',
   )
   process.exit(1)
 }
@@ -157,7 +162,9 @@ const rounds = [
   ...SIZES.map((size) => () => look(browser, base, size)),
   () => perform(browser, base, { width: 1280, height: 720 }),
   () => perform(browser, base, { width: 390, height: 844 }),
-]
+].filter((_, at) => at % parts === part - 1)
+const count = rounds.length
+if (count === 0) throw new Error(`Nothing to do in part ${share}`)
 await Promise.all(
   Array.from({ length: LANES }, async () => {
     for (let next = rounds.shift(); next; next = rounds.shift()) await next()
@@ -168,6 +175,6 @@ stop()
 
 for (const it of wrong) console.error(it)
 console.log(
-  `${kind}: ${PAGES.length} pages at ${SIZES.length} sizes, ${TASKS.length} tasks on a desk and a phone, ${wrong.length} wrong`,
+  `${kind}, part ${share}: ${count} rounds of ${PAGES.length} pages or ${TASKS.length} tasks, ${wrong.length} wrong`,
 )
 if (wrong.length > 0) process.exit(1)
