@@ -35,6 +35,7 @@ import {
   type Act,
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
+import { AppVersions, UseSources } from './version-use'
 
 const FIRST = 10
 
@@ -215,7 +216,8 @@ function Store(props: {
           )}
         </For>
       </Section>
-      <Show when={versions().length > 0}>
+      <AppVersions projectId={props.app.project_id} store={props.app.store} />
+      <Show when={versions().length > 0 && props.app.error}>
         <Section title={title(' versions')} aside="7 days" rest={rest()}>
           <Versions lines={listed()} />
         </Section>
@@ -379,6 +381,7 @@ export function AppHealth(props: {
           )}
         </For>
         <Issues issues={issuesOf(apps(), nowSeconds())} />
+        <UseSources projectId={props.projectId} />
       </Show>
     </Show>
   )

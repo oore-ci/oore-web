@@ -6,6 +6,7 @@ import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { readings, versionBeside, vitalsOf } from '../data/health'
 import { links } from '../data/links'
+import { APP_STORE } from '../data/path'
 import { crashShare, isStaged, percent } from '../data/releases'
 import { useVitals } from '../data/use-vitals'
 import { Meter, Row, Section } from '../kit'
@@ -108,10 +109,13 @@ export function ReleaseHealth(props: { release: Release }) {
     <Show
       when={props.release.store === 'google_play'}
       fallback={
-        <HealthBeside
-          projectId={props.release.project_id}
-          store={props.release.store}
-        />
+        // Apple measures the App Store version, not a TestFlight build.
+        <Show when={props.release.track === APP_STORE}>
+          <HealthBeside
+            projectId={props.release.project_id}
+            store={props.release.store}
+          />
+        </Show>
       }
     >
       <PlayCrashes release={props.release} />

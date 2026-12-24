@@ -97,6 +97,7 @@ import { ShareLink, useTesters } from './build-share'
 import { FailedTests, Said, Why } from './build-why'
 import { DetailRoute } from './detail-route'
 import { InStores } from './in-stores'
+import { BuildUse } from './version-use'
 import { Findings } from './readiness'
 import { ReleaseNotes } from './release-notes'
 import { ReleaseStage } from './release-stage'
@@ -555,6 +556,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
               source(),
             )}
           />
+          <BuildUse projectId={projectId()} releases={sent()} />
           <testers.Beside />
         </>
       }

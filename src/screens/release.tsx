@@ -46,6 +46,7 @@ import { DetailRoute } from './detail-route'
 import { useReleaseActs } from './release-acts'
 import { Person } from './person'
 import { ReleaseNotes } from './release-notes'
+import { ReleaseUse } from './version-use'
 import { usePromotion } from './release-promote'
 
 /** The same as the app's own list asks for, so it is asked once. */
@@ -181,6 +182,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
       menu={menu()}
     >
       <Track label="On its way" stops={stops()} />
+      <ReleaseUse release={release()} />
       <Show when={said().length > 0}>
         <Log of={release().id} title={console()} state="bad" lines={said()} />
       </Show>

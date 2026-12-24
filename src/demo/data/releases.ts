@@ -15,6 +15,7 @@ export const RELEASE_IDS = {
   paymentsAppStore: 'rel-demo-010',
   paymentsTestflight: 'rel-demo-011',
   adminClosed: 'rel-demo-012',
+  shopAppStoreLive: 'rel-demo-013',
 } as const
 
 const DEFAULT_POLICY = {
@@ -111,6 +112,18 @@ const EXTRA = new Map<string, Partial<DemoRelease>>([
       environment_name: 'Internal',
     },
   ],
+  [
+    R.shopAppStoreLive,
+    {
+      rollout_fraction: 0.1,
+      next_fraction: 0.2,
+      next_step_at: ago(-H * 15),
+      policy: {
+        ...DEFAULT_POLICY,
+        steps: [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1],
+      },
+    },
+  ],
   [R.adminInternal, { rollout_fraction: 1, policy: FULL_POLICY }],
   [
     R.shopPrevious,
@@ -170,6 +183,7 @@ ${R.shopPrevious}|${P.flutterShop}|google_play|production|2.3.1|140|complete|${D
 ${R.adminProduction}|${P.internalAdmin}|google_play|production|1.8.1|88|rolling|${H * 20}|${H * 20}||
 ${R.paymentsAppStore}|${P.nativePayments}|app_store|app_store|3.2.0|44|rejected|${D * 2}|${H * 6}|${B.succeeded6}|44
 ${R.paymentsTestflight}|${P.nativePayments}|app_store|Beta|3.1.0|39|complete|${D * 84}|${D * 84 - H}||
+${R.shopAppStoreLive}|${P.flutterShop}|app_store|app_store|2.4.0|141|rolling|${D * 5}|${H * 9}|${B.succeeded1}|141
 ${R.adminClosed}|${P.internalAdmin}|google_play|closed|1.9.0|89|in_review|${H * 2}|${H * 2}|${B.succeeded2}|89
 `
   .trim()
