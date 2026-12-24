@@ -30,7 +30,7 @@ import {
   type Tab,
 } from '../kit'
 import { AddPipeline } from './add-pipeline'
-import { AppCover } from './app-cover'
+import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
 import { AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
@@ -222,7 +222,7 @@ function AppPage(props: { data: AppData }) {
       : undefined
 
   const actions = useAppActions(() => project().id)
-  const [covering, setCovering] = createSignal(false)
+  const logo = useAppLogo(() => ({ id: project().id, name: project().name }))
   // A new app opens with this sheet, on the way to its first build.
   const [addingPipeline, setAddingPipeline] = createSignal(
     () => search.add === 'pipeline',
@@ -250,12 +250,7 @@ function AppPage(props: { data: AppData }) {
       title: project().is_favorite ? 'Stop following' : 'Follow',
       onAct: () => void follow(),
     },
-    {
-      title: 'Change icon',
-      onAct: () => {
-        setCovering(true)
-      },
-    },
+    ...(owns(detail()) ? [{ title: 'Change logo', onAct: logo.open }] : []),
     ...freeze.menu(),
   ]
   const adds = (): Act | undefined =>
@@ -334,7 +329,7 @@ function AppPage(props: { data: AppData }) {
           {
             id: 'settings',
             title: 'Settings',
-            body: () => <AppSettings project={project()} />,
+            body: () => <AppSettings project={project()} logo={logo} />,
           },
         ]
       : []),
@@ -371,11 +366,7 @@ function AppPage(props: { data: AppData }) {
         onClose={stopAdding}
       />
       <freeze.Sheet />
-      <AppCover
-        app={{ id: project().id, name: project().name }}
-        open={covering()}
-        onClose={() => setCovering(false)}
-      />
+      <logo.Sheet />
     </Page>
   )
 }

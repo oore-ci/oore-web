@@ -410,6 +410,8 @@ project_created|created the app {app}
 project_updated|updated the app {app}
 update_project_retention|set cleanup rules for {app}
 delete_project_retention|removed the cleanup rules of {app}
+project_logo_updated|changed the logo of {app}
+project_logo_removed|removed the uploaded logo of {app}
 project_member_added|added {user:added_user_id} to {app}{asRole}
 project_member_role_updated|made {user:target_user_id} {role:new_role} in {app}
 project_member_removed|removed {user:removed_user_id} from {app}

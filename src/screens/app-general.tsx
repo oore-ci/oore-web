@@ -4,12 +4,18 @@ import type { Project } from '@oore/client/models'
 import { useNavigate } from '@solidjs/router'
 import type { useAppActions } from '../data/app-actions'
 import { links } from '../data/links'
+import { logoSaid } from '../data/logo-rules'
 import { Button, Field, Row, Section, useUnsaved } from '../kit'
+import type { useAppLogo } from './app-logo'
 import { useActionRunner, useUnsavedDraft } from './screen-helpers'
 
 type Actions = ReturnType<typeof useAppActions>
 
-export function AppGeneral(props: { project: Project; actions: Actions }) {
+export function AppGeneral(props: {
+  project: Project
+  actions: Actions
+  logo: ReturnType<typeof useAppLogo>
+}) {
   const runner = useActionRunner()
   const before = () => ({
     name: props.project.name,
@@ -55,6 +61,13 @@ export function AppGeneral(props: { project: Project; actions: Actions }) {
   }))
   return (
     <Section title="General">
+      <Row
+        app={{ id: props.project.id, name: props.project.name }}
+        title="Logo"
+        meta={logoSaid(props.logo.source())}
+      >
+        <Button onClick={props.logo.open}>Change logo</Button>
+      </Row>
       <Field
         kind="text"
         label="Name"

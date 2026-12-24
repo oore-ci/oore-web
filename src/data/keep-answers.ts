@@ -14,6 +14,7 @@ const KEPT = new Set([
   'listApprovalRequests',
   'listBuilds',
   'listOperatorIncidents',
+  'listProjectLogos',
   'listProjects',
   'listRecentFeedback',
   'listReleases',

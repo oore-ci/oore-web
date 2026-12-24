@@ -54,8 +54,11 @@ people to learn the product again has to be worth more than that.
    word on its own colour (`Badge`): green for done, blue for running, red for
    failed, amber for a person's turn, plain for the rest. A page has one
    orange button. A build that succeeded has none: its Re-run is plain, for
-   running it again is not the way forward. An app's own colour is on its icon and nowhere else. Every
-   colour is a token in `kit.css`; the kit test fails on any other.
+   running it again is not the way forward. An app wears its logo: the one a
+   person uploaded, else the icon in its repository, else the picture of the
+   repository or its owner. Without any, it is its first letters in grey,
+   never a colour picked for it. Every colour is a token in `kit.css`; the
+   kit test fails on any other.
 6. Text is 14 pixels on a 20 pixel line, its second line 12 on 16. A page's
    title is 24.
 7. At most three sections in a route or tab (`kit/max-sections`).
@@ -78,9 +81,10 @@ people to learn the product again has to be worth more than that.
     on arrival never move.
 12. A preference changes how much you see, never what is true. A person can
     set theme, accent, row height, time format, what the sidebar lists,
-    single-key shortcuts, pins and an app's icon. Nobody can hide "Needs
-    attention", recolour a state or reorder a screen. Preferences live in the
-    browser (`src/data/look.ts`, `src/data/pins.ts`, `src/data/covers.ts`).
+    single-key shortcuts and pins. Nobody can hide "Needs attention",
+    recolour a state or reorder a screen. Preferences live in the browser
+    (`src/data/look.ts`, `src/data/pins.ts`). An app's logo is not one: it is
+    kept on the server and is the same for everyone.
 13. Every action is in the command bar. It reads them from the open Page, so a
     screen does nothing for it. What starts elsewhere ("Invite user") is a
     verb in `shell/find-places.ts`. It never acts on a release itself. A key
