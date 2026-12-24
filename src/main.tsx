@@ -21,8 +21,6 @@ async function boot(): Promise<void> {
     takeSetupLink()
   }
   keepAnswers(cache)
-  // The icons this browser gave the apps are here before the lists are.
-  void import('./data/covers').then(({ readCovers }) => readCovers())
   // Before the router reads the address: a redirect made while the app
   // mounts would run outside any loading boundary.
   const instead = openingAddress(

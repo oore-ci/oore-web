@@ -4,6 +4,7 @@ import { ago } from '../seed'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { requireDemoInstancePermission } from '../authorization'
 import { demoRepositoryConfigFiles } from '../repository-config-files'
+import { demoLogo, removeDemoLogo, uploadDemoLogo } from '../data/logos'
 import { demoState, type DemoProject } from '../state'
 import { demoAppStorePublishEnabled, demoPipelineIosSigning } from './pipelines'
 import { demoPlayPublishEnabled } from './secrets'
@@ -27,6 +28,7 @@ import type {
   BuildPlatform,
   CreateProjectRequest,
   ProjectRole,
+  UpdateProjectLogoRequest,
   UpdateProjectMemberRequest,
   User,
 } from '@oore/client/models'
@@ -47,6 +49,9 @@ const createProjectRequestSchema = z.toZod<CreateProjectRequest>()(
     default_branch: z.string().nullish(),
     auto_add_pipelines: z.boolean().nullish(),
   }),
+)
+const projectLogoRequestSchema = z.toZod<UpdateProjectLogoRequest>()(
+  z.object({ image_base64: z.string() }),
 )
 const signingEnabledSchema = z.object({ enabled: z.boolean() })
 const LIVE_STATES = new Set(['rolling', 'complete'])
@@ -402,6 +407,32 @@ export const projectHandlers = [
         },
         persona.userId,
       )
+    }),
+  ),
+
+  demoApi.listProjectLogos(async ({ request }) => {
+    await demoDelay(120)
+    const persona = getDemoPersonaFromRequest(request)
+    return json({
+      logos: demoState.projects
+        .filter((app) => getDemoProjectRole(persona, app.id))
+        .flatMap((app) => demoLogo(app.id) ?? []),
+      pending: false,
+    })
+  }),
+
+  demoApi.setProjectLogo(
+    projectOnly('projects:write', 250, async ({ request }, projectId) => {
+      const body = await parseBody(request, projectLogoRequestSchema)
+      uploadDemoLogo(projectId, body.image_base64)
+      return json(demoLogo(projectId))
+    }),
+  ),
+
+  demoApi.removeProjectLogo(
+    projectOnly('projects:write', 150, (_, projectId) => {
+      removeDemoLogo(projectId)
+      return new Response(null, { status: 204 })
     }),
   ),
 

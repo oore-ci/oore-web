@@ -64,7 +64,7 @@ const VALUES = [
   'Values',
   'When',
 ]
-const HELPERS = ['Pending', 'coverLook', 'scaleTop', 'took']
+const HELPERS = ['Pending', 'scaleTop', 'took']
 
 test('the kit exports exactly its parts, values and helpers', () => {
   const exported = [...read('./index.ts').matchAll(/export \{([^}]*)\}/g)]

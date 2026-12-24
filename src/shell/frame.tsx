@@ -11,6 +11,7 @@ import {
 } from 'solid-js'
 import { asOfSeconds } from '../data/as-of'
 import { cache } from '../data/cache'
+import { useLogos } from '../data/logos'
 import { signInHref } from '../data/opening'
 import { asking, away, doubt, forgetReach, watchReach } from '../data/reach'
 import { session } from '../data/session'
@@ -66,6 +67,7 @@ export default function Frame() {
   useScroll()
   useArrival()
   useAge()
+  useLogos()
   onSettled(() => watchReach(() => overlays.notify('Oore is back')))
   // A toast and a question have to open while the server is away.
   onSettled(() => {

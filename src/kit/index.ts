@@ -6,7 +6,6 @@
 export { Callout, Columns, Stats, type Stat } from './layout'
 export { ActButton, Button, type Act } from './button'
 export type { App } from './cover'
-export { coverLook } from './cover-look'
 export { Badge, type StateName } from './state'
 export { Faces } from './face'
 export { Field, type FieldProps, type Option } from './field'

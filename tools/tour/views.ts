@@ -367,4 +367,11 @@ export const VIEWS: Array<View> = [
     note: 'No column that says the same on every row',
     path: '/builds?demoScenario=solo',
   },
+  {
+    name: 'Changing a logo',
+    note: 'Upload one, or go back to the one from the repository',
+    path: `${FLUTTER_SHOP}?tab=settings`,
+    act: click('Change logo'),
+    shows: '[role=dialog] >> text=Picture',
+  },
 ]
