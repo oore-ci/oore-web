@@ -23,7 +23,7 @@ import { TASKS } from './tasks.ts'
 
 const KINDS = { chromium, firefox, webkit }
 /** Windows open at a time. A CI machine is slower with more. */
-const LANES = 3
+const LANES = 6
 const WAIT_MS = 8000
 
 const [dist, kind, pictures, share = '1/1'] = process.argv.slice(2)
@@ -120,9 +120,14 @@ async function visit(page: Page, address: string) {
   await settled(page)
 }
 
-async function look(browser: Browser, base: string, size: Size) {
+async function look(
+  browser: Browser,
+  base: string,
+  size: Size,
+  pages: typeof PAGES,
+) {
   const page = await signedIn(browser, base, size)
-  for (const path of PAGES) {
+  for (const path of pages) {
     const what = `${size.width}x${size.height} ${path}`
     await heard(page, what, async () => {
       await visit(page, base + path)
@@ -139,9 +144,14 @@ async function look(browser: Browser, base: string, size: Size) {
   await page.context().close()
 }
 
-async function perform(browser: Browser, base: string, size: Size) {
+async function perform(
+  browser: Browser,
+  base: string,
+  size: Size,
+  tasks: typeof TASKS,
+) {
   const page = await signedIn(browser, base, size)
-  for (const task of TASKS) {
+  for (const task of tasks) {
     const what = `${size.width}x${size.height} ${task.name}`
     await heard(page, what, async () => {
       await visit(page, base + task.path)
@@ -158,11 +168,23 @@ const browser = await KINDS[kind].launch(
     ? { executablePath: process.env.CHROME }
     : {},
 )
-const rounds = [
-  ...SIZES.map((size) => () => look(browser, base, size)),
-  () => perform(browser, base, { width: 1280, height: 720 }),
-  () => perform(browser, base, { width: 390, height: 844 }),
-].filter((_, at) => at % parts === part - 1)
+const halves = <T>(all: Array<T>) => {
+  const middle = Math.ceil(all.length / 2)
+  return [all.slice(0, middle), all.slice(middle)]
+}
+const every = [
+  ...SIZES.flatMap((size) =>
+    halves(PAGES).map((pages) => () => look(browser, base, size, pages)),
+  ),
+  ...[
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+  ].flatMap((size) =>
+    halves(TASKS).map((tasks) => () => perform(browser, base, size, tasks)),
+  ),
+]
+const all = every.length
+const rounds = every.filter((_, at) => at % parts === part - 1)
 const count = rounds.length
 if (count === 0) throw new Error(`Nothing to do in part ${share}`)
 await Promise.all(
@@ -175,6 +197,6 @@ stop()
 
 for (const it of wrong) console.error(it)
 console.log(
-  `${kind}, part ${share}: ${count} rounds of ${PAGES.length} pages or ${TASKS.length} tasks, ${wrong.length} wrong`,
+  `${kind}, part ${share}: ${count} of the ${all} rounds, ${wrong.length} wrong`,
 )
 if (wrong.length > 0) process.exit(1)
