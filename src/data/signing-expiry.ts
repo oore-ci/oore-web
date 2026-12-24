@@ -1,4 +1,4 @@
-import type { SigningIdentity } from '@oore/client/models'
+import type { ExpiringSigning, SigningIdentity } from '@oore/client/models'
 
 const DAY = 86_400
 
@@ -16,32 +16,44 @@ export function expiryBand(
   return null
 }
 
-export interface SigningExpiry {
+/** The day one certificate or profile ends. */
+export interface SigningDate {
   key: string
   projectId: string
+  /** The app by name, where the daemon said it. */
+  appName?: string
+  /** The identity in the app's library that holds it, or the pipeline. */
   identityName: string
+  /** Set when a pipeline holds it. */
+  pipelineId?: string
   /** "Distribution certificate" or "Profile for com.example.app". */
   what: string
   expiresAt: number
+}
+
+export interface SigningExpiry extends SigningDate {
   band: ExpiryBand
 }
 
-/**
- * Certificates and provisioning profiles that expire within 30 days or
- * already have, soonest first.
- */
-export function signingExpiries(
+const CERTIFICATE = 'Distribution certificate'
+const profileFor = (bundleId: string) => `Profile for ${bundleId}`
+
+/** Every date in these signing identities. */
+export const datesOf = (
   identities: ReadonlyArray<SigningIdentity>,
-  nowSeconds: number,
-): Array<SigningExpiry> {
-  const found: Array<SigningExpiry> = []
-  for (const identity of identities) {
-    const dates = [
+): Array<SigningDate> =>
+  identities.flatMap((identity) => {
+    const shared = {
+      projectId: identity.project_id,
+      identityName: identity.name,
+    }
+    return [
       ...(identity.expires_at
         ? [
             {
+              ...shared,
               key: `${identity.id}:certificate`,
-              what: 'Distribution certificate',
+              what: CERTIFICATE,
               expiresAt: identity.expires_at,
             },
           ]
@@ -50,24 +62,45 @@ export function signingExpiries(
         profile.expires_at
           ? [
               {
+                ...shared,
                 key: `${identity.id}:profile:${profile.bundle_id}`,
-                what: `Profile for ${profile.bundle_id}`,
+                what: profileFor(profile.bundle_id),
                 expiresAt: profile.expires_at,
               },
             ]
           : [],
       ),
     ]
-    for (const date of dates) {
+  })
+
+/** The same from a daemon that looks through every app itself. */
+export const datesFrom = (
+  signing: ReadonlyArray<ExpiringSigning>,
+): Array<SigningDate> =>
+  signing.map((file) => ({
+    key: file.key,
+    projectId: file.project_id,
+    appName: file.project_name,
+    identityName: file.name,
+    pipelineId: file.pipeline_id ?? undefined,
+    what:
+      file.kind === 'profile' ? profileFor(file.bundle_id ?? '?') : CERTIFICATE,
+    expiresAt: file.expires_at,
+  }))
+
+/** What ends within 30 days or already has, soonest first. */
+export const expiringOf = (
+  dates: ReadonlyArray<SigningDate>,
+  nowSeconds: number,
+): Array<SigningExpiry> =>
+  dates
+    .flatMap((date) => {
       const band = expiryBand(date.expiresAt, nowSeconds)
-      if (!band) continue
-      found.push({
-        ...date,
-        band,
-        projectId: identity.project_id,
-        identityName: identity.name,
-      })
-    }
-  }
-  return found.sort((a, b) => a.expiresAt - b.expiresAt)
-}
+      return band ? [{ ...date, band }] : []
+    })
+    .toSorted((a, b) => a.expiresAt - b.expiresAt)
+
+export const signingExpiries = (
+  identities: ReadonlyArray<SigningIdentity>,
+  nowSeconds: number,
+): Array<SigningExpiry> => expiringOf(datesOf(identities), nowSeconds)

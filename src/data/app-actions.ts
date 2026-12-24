@@ -72,6 +72,7 @@ export function useAppActions(projectId: () => string) {
         }
       },
       'Project Members',
+      'Users',
     ),
     changeMember: mutateAction(
       (sent: { userId: string; role: ProjectRole }) =>
@@ -81,6 +82,7 @@ export function useAppActions(projectId: () => string) {
           body: { role: sent.role },
         }),
       'Project Members',
+      'Users',
     ),
     removeMember: mutateAction(
       (userId: string) =>
@@ -89,6 +91,7 @@ export function useAppActions(projectId: () => string) {
           path: { ...path(), user_id: userId },
         }),
       'Project Members',
+      'Users',
     ),
     setAppStore: mutateAction(
       (body: UpdateProjectAppStoreConnectionRequest) =>

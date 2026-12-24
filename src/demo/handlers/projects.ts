@@ -24,6 +24,7 @@ import {
 import { parseDemoJsonObject } from '../request'
 import type {
   AddProjectMemberRequest,
+  Build,
   BuildPlatform,
   CreateProjectRequest,
   ProjectRole,
@@ -78,12 +79,14 @@ function decorateProject<T extends DemoProject>(project: T, userId: string) {
     if (p.project_id === project.id)
       p.execution_config.platforms.forEach((pl) => platforms.add(pl))
   }
-  const lastBuild = demoState.builds
-    .filter((b) => b.project_id === project.id)
-    .reduce<number | undefined>(
-      (max, b) => Math.max(max ?? 0, b.created_at),
-      undefined,
-    )
+  let lastBuild: number | undefined
+  let lastFinished: Build | undefined
+  for (const b of demoState.builds) {
+    if (b.project_id !== project.id) continue
+    lastBuild = Math.max(lastBuild ?? 0, b.created_at)
+    if (b.finished_at && b.build_number > (lastFinished?.build_number ?? 0))
+      lastFinished = b
+  }
   const live = demoState.releases
     .filter(
       (r) =>
@@ -101,6 +104,8 @@ function decorateProject<T extends DemoProject>(project: T, userId: string) {
       platforms.has(pl),
     ),
     last_build_at: lastBuild,
+    last_build_status: lastFinished?.status,
+    last_build_finished_at: lastFinished?.finished_at ?? undefined,
     live_version: live?.version_name ?? undefined,
   }
 }

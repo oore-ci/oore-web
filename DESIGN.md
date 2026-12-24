@@ -139,6 +139,11 @@ people to learn the product again has to be worth more than that.
   store's own refusal. One kept from before a failed read says how old it is.
   Two periods are compared only with ten builds in each, and a list that stops
   short says so.
+- A version is judged by its own row: its share of people, and 7 days of
+  crashes and ANRs. One that under 10% of people have is grey, and no version
+  is red: the limit is Google's for the whole app over 28 days.
+- What an older daemon does not send is not drawn, and what it cannot be asked
+  is asked the old way (`src/data/either.ts`), with the same answer.
 - People are named, never shown by email (`src/data/people.ts`). Who may not
   look a name up reads one made of the address, not the address.
 - A list is every item or says how many it leaves out. All apps come from

@@ -37,8 +37,9 @@ export const aboutApp = (project: Project): string =>
     .join(' · ')
 
 /**
- * Apps with the followed ones first, then the one built last. The daemon's
- * summary names only the busiest apps, so `builds` speaks for the others.
+ * Apps with the followed ones first, then the one built last. A newer daemon
+ * says how each one's last build ended. An older one has a summary that names
+ * only the busiest apps, so `builds` speaks for the others.
  */
 export function appLines(
   projects: ReadonlyArray<Project>,
@@ -58,10 +59,12 @@ export function appLines(
     .map((project) => {
       const its = known.get(project.id)
       const seen = newest.get(project.id)
+      const { last_build_status: status, last_build_finished_at: at } = project
+      const told = status && at ? { status, at } : undefined
       const last = its && { status: its.last_status, at: its.last_finished_at }
       return {
         project,
-        last: seen && seen.at > (last?.at ?? 0) ? seen : last,
+        last: told ?? (seen && seen.at > (last?.at ?? 0) ? seen : last),
         passed: its?.totals.success_rate ?? undefined,
       }
     })

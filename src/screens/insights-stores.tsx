@@ -7,7 +7,7 @@ import { createMemo, For, Show, untrack } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
-import { issuesOf } from '../data/health'
+import { daysLine, issuesOf } from '../data/health'
 import { links } from '../data/links'
 import { can } from '../data/permissions'
 import { session } from '../data/session'
@@ -187,7 +187,9 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
     <>
       <Section
         title="Stores"
-        aside={rows().some((row) => row.play) ? '28 days' : undefined}
+        aside={
+          rows().some((row) => row.play) ? daysLine(props.apps) : undefined
+        }
         action={check()}
         bare
       >

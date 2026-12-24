@@ -1,5 +1,7 @@
 import type {
   StoreAppVitals,
+  StoreVersionVitals,
+  StoreVital,
   StoreVitalPoint,
   StoreVitalsResponse,
 } from '@oore/client/models'
@@ -30,32 +32,86 @@ const avg = (pts: Array<StoreVitalPoint>) => {
   return vals.reduce((s, v) => s + v, 0) / vals.length
 }
 
-export const playVitals = (
+interface Lately {
+  /** The rate of the 28 days before, as a part of this one. */
+  was?: [crashes: number, anrs: number]
+  /** People on a day. */
+  people?: number
+  /** For how many days a rate over its limit has been so. */
+  overFor?: number
+}
+
+export function playVitals(
   c: Array<StoreVitalPoint>,
   a: Array<StoreVitalPoint>,
-) => [
-  {
-    kind: 'crash_rate' as const,
-    value: avg(c),
-    unit: 'ratio',
-    threshold: 0.0109,
-    points: c,
-  },
-  {
-    kind: 'anr_rate' as const,
-    value: avg(a),
-    unit: 'ratio',
-    threshold: 0.0047,
-    points: a,
-  },
-]
+  { was = [1.1, 1.05], people = 5400, overFor = 21 }: Lately = {},
+): Array<StoreVital> {
+  const vital = (
+    kind: 'crash_rate' | 'anr_rate',
+    threshold: number,
+    points: Array<StoreVitalPoint>,
+    before: number,
+  ): StoreVital => {
+    const value = avg(points)
+    return {
+      kind,
+      value,
+      unit: 'ratio',
+      threshold,
+      points: points.map((point, at) => ({
+        ...point,
+        users:
+          point.value == null
+            ? undefined
+            : Math.round((people * (100 + ((at * 7) % 13))) / 1000) * 10,
+      })),
+      // It went over its limit within these 28 days, so it was under before.
+      previous:
+        value >= threshold
+          ? Math.min(value * before, threshold * 0.96)
+          : value * before,
+      measured_through: points.at(-1)?.label,
+      over_since:
+        value >= threshold ? points.at(-1 - overFor)?.label : undefined,
+    }
+  }
+  return [
+    vital('crash_rate', 0.0109, c, was[0]),
+    vital('anr_rate', 0.0047, a, was[1]),
+  ]
+}
+
+/** "145 2.5.0 0.004 - -": code, name, share, crash and ANR rate, each line. */
+export const versionShares = (
+  spec: string,
+  people = 5400,
+): Array<StoreVersionVitals> =>
+  spec
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [code, name, share, crashes, anrs] = line.trim().split(' ')
+      return {
+        version_code: Number(code),
+        version_name: name === '-' ? undefined : name,
+        share: Number(share),
+        users: Math.round((Number(share) * people) / 10) * 10,
+        crash_rate: crashes === '-' ? undefined : Number(crashes),
+        anr_rate: anrs === '-' ? undefined : Number(anrs),
+      }
+    })
 
 const issues = (spec: string): StoreAppVitals['issues'] =>
   spec
     .trim()
     .split('\n')
     .map((line) => {
-      const [kind, cause, location, reports, users, sec] = line.split('|')
+      const [kind, cause, location, reports, users, sec, first, last] =
+        line.split('|')
+      const version = (told: string) => {
+        const [code, name] = told.split(' ')
+        return { version_code: Number(code), version_name: name }
+      }
       return {
         kind: kind === 'anr' ? 'anr' : 'crash',
         cause,
@@ -63,6 +119,8 @@ const issues = (spec: string): StoreAppVitals['issues'] =>
         reports: Number(reports),
         users: Number(users),
         last_reported_at: ago(Number(sec)),
+        first_version: version(first),
+        last_version: version(last),
         url: PLAY_URL,
       }
     })
@@ -84,11 +142,21 @@ export const demoStoreApps: Array<DemoStoreApp> = [
     vitals: playVitals(
       dailyRates(0.0042, 0.0008, 1, 11),
       dailyRates(0.0037, 0.0005, 4, 11),
+      { was: [1.19, 0.95] },
     ),
+    // 2.4.0 is on its way to everyone, 2.5.0 is with the testers.
+    versions: versionShares(`
+145 2.5.0 0.004 - -
+141 2.4.0 0.21 0.0046 0.0036
+140 2.3.1 0.68 0.0039 0.0038
+136 2.3.0 0.07 0.0052 0.0041
+129 2.2.0 0.021 0.0061 0.0044
+118 2.1.0 0.008 0.0057 -
+97 - 0.003 - -`),
     issues: issues(`
-crash|java.lang.IllegalStateException|io.flutter.embedding.engine.FlutterJNI.ensureAttachedToNative|1284|412|3600
-anr|Input dispatching timed out|com.acme.shop.checkout.PaymentSheet.onCreate|640|388|7200
-crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStream|211|97|14400`),
+crash|java.lang.IllegalStateException|io.flutter.embedding.engine.FlutterJNI.ensureAttachedToNative|1284|412|3600|129 2.2.0|141 2.4.0
+anr|Input dispatching timed out|com.acme.shop.checkout.PaymentSheet.onCreate|640|388|7200|140 2.3.1|141 2.4.0
+crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStream|211|97|14400|97|140 2.3.1`),
     refreshed_at: ago(7200),
   },
   {
@@ -119,9 +187,18 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
     vitals: playVitals(
       dailyRates(0.0121, 0.0015, 2),
       dailyRates(0.0021, 0.0004, 7),
+      { was: [0.83, 1.2], people: 640 },
+    ),
+    versions: versionShares(
+      `
+89 1.8.2 0.03 0.0098 0.0019
+88 1.8.1 0.09 0.0131 0.002
+86 1.8.0 0.81 0.0126 0.0021
+80 1.7.4 0.06 0.0083 -`,
+      640,
     ),
     issues: issues(
-      `crash|kotlin.UninitializedPropertyAccessException|com.acme.admin.session.SessionStore.token|96|41|1800`,
+      `crash|kotlin.UninitializedPropertyAccessException|com.acme.admin.session.SessionStore.token|96|41|1800|86 1.8.0|88 1.8.1`,
     ),
     refreshed_at: ago(18000),
   },

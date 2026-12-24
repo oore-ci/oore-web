@@ -11,15 +11,11 @@ import {
   type QueryKey,
   type SkipToken,
 } from '@tanstack/solid-query'
+import { isRefused } from './either'
 import { neverHold } from './never-hold'
 import { endSession, session } from './session'
 
 const UNAUTHORIZED = 401
-
-/** The daemon answered and said no, which asking again does not change. */
-export function isRefused(cause: unknown): boolean {
-  return isOoreApiError(cause) && cause.status >= 400 && cause.status < 500
-}
 
 /** Ends the session when the daemon rejects the token a request carried. */
 function reportApiError(cause: unknown): void {

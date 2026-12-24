@@ -7,7 +7,7 @@ import * as v from 'valibot'
 import { keptKey, session, signInOf } from './session'
 
 /** Takes a request per app, and moves by the day: its own pace will do. */
-const SLOW = new Set(['signingEverywhere'])
+const SLOW = new Set(['expiringEverywhere'])
 /** An older answer says too little about now to be worth drawing. */
 const OLDEST_MS = 10 * 60_000
 const answerSchema = v.object({

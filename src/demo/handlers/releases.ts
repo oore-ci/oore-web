@@ -22,6 +22,8 @@ const releaseActionBodySchema = z.looseObject({
   fraction: z.number().nullish(),
 })
 
+const refreshBodySchema = z.looseObject({ project_id: z.string().nullish() })
+
 /** Store entries one press of Check now reads. */
 const MOST_READ = 20
 
@@ -247,16 +249,33 @@ export const releaseHandlers = [
     const seen = demoState.projects.filter((p) =>
       getDemoProjectRole(persona, p.id),
     )
+    const asked = refreshBodySchema.safeParse(
+      await request.json().catch(() => null),
+    ).data?.project_id
+    if (asked && !seen.some((project) => project.id === asked))
+      return demoNotFound('Project')
     // Like the daemon: the ones read longest ago, so many at a time. What a
     // store refuses keeps the time of its last numbers.
-    const due = demoState.storeVitals
-      .filter((app) => seen.some((project) => project.id === app.project_id))
+    const all = demoState.storeVitals.filter(
+      (app) =>
+        (!asked || app.project_id === asked) &&
+        seen.some((project) => project.id === app.project_id),
+    )
+    const due = all
       .toSorted((a, b) => (a.refreshed_at ?? 0) - (b.refreshed_at ?? 0))
       .slice(0, MOST_READ)
     for (const app of due) {
       if (!app.error) app.refreshed_at = Math.floor(Date.now() / 1000)
     }
-    return json(demoStoreVitals(seen, demoState.storeVitals))
+    return json({
+      ...demoStoreVitals(seen, demoState.storeVitals),
+      refresh: {
+        total: all.length,
+        read: due.length,
+        failed: due.filter((app) => app.error).length,
+        waiting: all.length - due.length,
+      },
+    })
   }),
 
   demoApi.syncStoreReleases(async ({ request }) => {

@@ -724,7 +724,7 @@
   .box > .row:not(.set) + .row,
   .box > .row + .row:not(.set),
   .group > .row + .row,
-  .box > :is(.values, .runs, .track, .log, .group) + .row,
+  .box > :is(.values, .runs, .track, .log, .group, .meter) + .row,
   .box > .row + :is(.values, .runs, .track, .group) {
     border-top: 1px solid var(--line);
   }
@@ -1792,12 +1792,12 @@
       display: none;
     }
   }
-  .box > .tbl {
+  /* A card never holds another card. */
+  .box > .list > .tbl {
     border: 0;
     border-radius: 0;
   }
-  .box > .row + .tbl,
-  .box > .marks + .tbl {
+  .box > :is(.row, .marks) + .list {
     border-top: 1px solid var(--line);
   }
   .tbl [role='rowgroup'],
@@ -1883,7 +1883,7 @@
   }
   /* Its number takes as much room in every row, so the drawings line up. */
   .lines2.drawn {
-    grid-template-columns: 76px minmax(0, 140px);
+    grid-template-columns: 92px minmax(0, 140px);
     align-items: center;
     & > :only-of-type {
       grid-row: span 2;

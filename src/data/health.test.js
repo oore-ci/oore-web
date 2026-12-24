@@ -1,13 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  daysLine,
   issuesOf,
   limitLine,
   oldNumbers,
   overLine,
   overNumbers,
+  readCounted,
   readings,
   readSaid,
+  underNumber,
   unmeasured,
+  versionBeside,
+  versionLines,
   vitalsOf,
 } from './health'
 
@@ -160,5 +165,153 @@ describe('what the stores measure', () => {
     expect(vitalsOf([app], 'shop')).toHaveLength(1)
     expect(vitalsOf([app], 'shop', 'app_store')).toHaveLength(0)
     expect(vitalsOf([app], 'other')).toHaveLength(0)
+  })
+})
+
+describe('what a newer daemon adds', () => {
+  const rated = (over) => ({
+    ...crash,
+    value: 0.0043,
+    threshold: 0.0109,
+    previous: 0.0051,
+    measured_through: '2026-12-21',
+    ...over,
+  })
+  const under = (over) => underNumber(readings({ vitals: [rated(over)] })[0])
+
+  test('one fact stands under a number, the limit before what it was', () => {
+    expect(under({})).toBe('was 0.51%')
+    expect(under({ value: 0.009 })).toBe('82% of limit')
+    expect(under({ value: 0.0122, over_since: '2026-11-30' })).toBe(
+      'since 30 Nov',
+    )
+    // Oore looks back 57 days, so it may have begun long before.
+    expect(under({ value: 0.0122, over_since: '2026-10-26' })).toBe(
+      'for over 8 weeks',
+    )
+    expect(under({ value: 0.0108, over_since: '2026-11-30' })).toBe(
+      '99% of limit',
+    )
+  })
+
+  test('nothing is said that an older daemon left out', () => {
+    const [reading] = readings({ vitals: [{ ...crash, threshold: 0.0109 }] })
+    expect(reading.was).toBeUndefined()
+    expect(underNumber(reading)).toBe('limit 1.09%')
+    expect(underNumber({ ...reading, used: 0.1, over: false })).toBeUndefined()
+    expect(daysLine([{ ...app, vitals: [crash] }])).toBe('28 days')
+    expect(versionLines(undefined)).toEqual([])
+    expect(versionBeside(undefined, 145)).toBeUndefined()
+    expect(issuesOf([app], 1000)[0].versions).toBeUndefined()
+  })
+
+  test('the days are named, also when two apps end on two of them', () => {
+    const until = (measured_through, over) => ({
+      ...app,
+      vitals: [rated({ measured_through })],
+      ...over,
+    })
+    const refused = until('2026-12-01', { error: 'refused' })
+    expect(daysLine([until('2026-12-21'), refused])).toBe('28 days to 21 Dec')
+    expect(daysLine([until('2026-12-21'), until('2026-12-20')])).toMatch(
+      /^28 days to .*20.*21/,
+    )
+  })
+
+  const versions = [
+    {
+      version_code: 140,
+      version_name: '2.3.1',
+      crash_rate: 0.0039,
+      share: 0.7,
+    },
+    { version_code: 145, version_name: '2.5.0', share: 0.004 },
+    {
+      version_code: 141,
+      version_name: '2.4.0',
+      crash_rate: 0.0046,
+      share: 0.2,
+    },
+    { version_code: 143, crash_rate: 0.02, share: 0.03 },
+    { version_code: 90, crash_rate: 0.01, share: 0.002 },
+  ]
+
+  test('versions stand newest first, and few people make no verdict', () => {
+    expect(
+      versionLines(versions).map((line) => [
+        line.title,
+        line.people,
+        line.crashes,
+        line.typical,
+        line.leads,
+      ]),
+    ).toEqual([
+      ['2.5.0 (145)', 'Under 1%', undefined, false, true],
+      ['Code 143', '3%', '2.00%', false, true],
+      ['2.4.0 (141)', '20%', '0.46%', true, true],
+      ['2.3.1 (140)', '70%', '0.39%', true, true],
+      ['Code 90', 'Under 1%', '1.00%', false, false],
+    ])
+  })
+
+  test('a version is compared with the one before it that people have', () => {
+    const names = (code) =>
+      versionBeside(versions, code)?.map((line) => line.name)
+    expect(names(141)).toEqual(['2.4.0', '2.3.1'])
+    // Past the 3% on 143, to what most people had.
+    expect(names(144)).toBeUndefined()
+    expect(names(143)).toEqual(['Code 143', '2.4.0'])
+    // Too few older users still beat saying nothing.
+    expect(names(140)).toEqual(['2.3.1', 'Code 90'])
+    // Not when one of the two is not known.
+    expect(names(145)).toBeUndefined()
+    expect(names(90)).toBeUndefined()
+    expect(names(null)).toBeUndefined()
+  })
+
+  test('a crash names its first and last version', () => {
+    const range = (first_version, last_version) =>
+      issuesOf(
+        [
+          {
+            ...app,
+            issues: [{ ...app.issues[0], first_version, last_version }],
+          },
+        ],
+        0,
+      )[0].versions
+    const at = (version_code, version_name) => ({ version_code, version_name })
+    expect(range(at(141, '2.4.0'), at(145, '2.5.0'))).toBe('2.4.0 to 2.5.0')
+    expect(range(at(145, '2.5.0'), at(145, '2.5.0'))).toBe('2.5.0')
+    expect(range(at(144, '2.5.0'), at(145, '2.5.0'))).toBe(
+      '2.5.0 (144) to 2.5.0 (145)',
+    )
+    expect(range(at(97), at(145, '2.5.0'))).toBe('code 97 to 2.5.0')
+    expect(range(undefined, at(145, '2.5.0'))).toBe('2.5.0')
+  })
+
+  test('Check now says what the daemon counted', () => {
+    const count = (total, read, failed) => ({
+      total,
+      read,
+      failed,
+      waiting: total - read,
+    })
+    const refused = { ...app, error: 'Google Play refused' }
+    expect(readCounted(count(120, 20, 0), [app], [])).toBe('Read 20 of 120')
+    expect(readCounted(count(2, 2, 0), [app], [])).toBe('Stores read')
+    expect(readCounted(count(2, 2, 0), [app], ['Apple said no'])).toBe(
+      'Apple said no',
+    )
+    expect(readCounted(count(2, 2, 1), [app, refused], [])).toBe(
+      'Read 2 of 2. Google Play refused',
+    )
+    // Which of the two was refused just now is not known.
+    expect(readCounted(count(9, 9, 1), [refused, refused], [])).toBe(
+      'Read 9 of 9, 1 not readable',
+    )
+    expect(readCounted(count(9, 0, 0), [app], [])).toBe(
+      'Still reading the stores',
+    )
   })
 })
