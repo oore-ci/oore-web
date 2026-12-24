@@ -16,11 +16,8 @@ export default function NotFound() {
   })
   return (
     <Show when={!moved()}>
-      <Page title="Not found">
-        <Empty
-          title="Nothing lives at this address"
-          action={{ verb: 'Home', href: '/' }}
-        />
+      <Page title="Page not found">
+        <Empty action={{ verb: 'Go home', href: '/' }} />
       </Page>
     </Show>
   )

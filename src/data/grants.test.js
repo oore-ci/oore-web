@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import {
   askedFor,
+  codeError,
   deviceCode,
   grantBody,
   grantChoices,
@@ -58,6 +59,12 @@ test('a device code is eight letters with a dash', () => {
   expect(deviceCode('bcdfghjkxyz')).toBe('BCDF-GHJK')
   expect(isDeviceCode('BCDF-GHJK')).toBe(true)
   expect(isDeviceCode('BCDF-GH')).toBe(false)
+})
+
+test('a code that cannot be one is told what to do', () => {
+  expect(codeError('BCDF-GHJK')).toBeUndefined()
+  expect(codeError('BCDF')).toBe('Type all 8 letters')
+  expect(codeError('BCDF-1234')).toBe('The code has letters only')
 })
 
 test('a request has ended once it no longer waits', () => {

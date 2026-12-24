@@ -1,20 +1,17 @@
 // API tokens: what tools and scripts sign in with. A new token's value is
 // shown once, right after it is made.
 import type { ApiTokenSummary } from '@oore/client/models'
-import {
-  listApiTokensOptions,
-  listProjectsOptions,
-  listUsersOptions,
-} from '@oore/client/solid-query'
+import { listApiTokensOptions } from '@oore/client/solid-query'
+import { useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, Show } from 'solid-js'
+import { createMemo, createSignal, onSettled, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { optional, scoped, when } from '../data/cache'
+import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
-import { nowSeconds, since } from '../data/time'
+import { nowSeconds } from '../data/time'
 import { useTokenActions } from '../data/token-actions'
 import {
   ABILITIES,
@@ -23,15 +20,19 @@ import {
   canAskFirst,
   EXPIRIES,
   newToken,
+  runnerToken,
   sortedTokens,
   tokenBody,
   tokenLife,
+  tokenReach,
   tokenRole,
   tokenRoles,
   tokenWord,
   works,
   type TokenEdit,
 } from '../data/tokens'
+import { useEveryApp } from '../data/use-every-app'
+import { useEveryUser } from '../data/use-every-user'
 import { isService, userName } from '../data/users'
 import {
   Badge,
@@ -46,8 +47,9 @@ import {
   Sheet,
   Table,
   type Column,
+  When,
 } from '../kit'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 
 const MOST = 100
 /** Reading is what every token can do, so it never asks first. */
@@ -62,18 +64,13 @@ export default function ApiTokens() {
   const listed = useQuery(() =>
     scoped(listApiTokensOptions({ client: client(), query: { limit: MOST } })),
   )
-  const apps = useQuery(() =>
-    optional(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-  )
+  const apps = useEveryApp()
+  const everyApp = () =>
+    (apps.isSuccess ? answer(apps) : undefined)?.projects ?? []
   // Only admins may list accounts, so only they offer a service account.
-  const accounts = useQuery(() =>
-    when(
-      optional(listUsersOptions({ client: client(), query: { limit: 200 } })),
-      admin(),
-    ),
-  )
+  const accounts = useEveryUser(admin)
   const services = createMemo(() =>
-    (answer(accounts, admin())?.users ?? []).filter(
+    ((accounts.isSuccess ? answer(accounts) : undefined)?.users ?? []).filter(
       (user) => isService(user) && user.status !== 'disabled',
     ),
   )
@@ -92,6 +89,14 @@ export default function ApiTokens() {
 
   const open = () =>
     sheet.open(newToken(own() === 'qa_viewer' ? 'qa_viewer' : 'developer'))
+  // Runners sends people here for the token its setup asks for.
+  const [search, setSearch] = useSearchParams<{ for?: string }>()
+  onSettled(() => {
+    if (search.for !== 'runner' || !admin()) return
+    sheet.open(runnerToken())
+    setSearch({ for: undefined }, { replace: true })
+  })
+  useAskedToAdd(open)
   const create = async () => {
     const now = edit()
     if (!now) return
@@ -107,6 +112,7 @@ export default function ApiTokens() {
         title: `Revoke ${token.name}?`,
         consequence: 'Anything using it loses access at once.',
         verb: 'Revoke',
+        danger: true,
       },
       () => actions.revoke.mutate(token.id),
       {
@@ -115,18 +121,23 @@ export default function ApiTokens() {
       },
     )
 
-  const appsOf = (token: ApiTokenSummary) =>
-    (token.project_ids ?? [])
-      .map((id) => answer(apps)?.projects.find((app) => app.id === id)?.name)
-      .filter(Boolean)
-      .join(', ') || 'All apps'
   const columns: [Column<ApiTokenSummary>, ...Array<Column<ApiTokenSummary>>] =
     [
       {
         title: 'Name',
         grow: 2,
         cell: (token) => (
-          <Lines sub={<Mono>{token.prefix}</Mono>}>{token.name}</Lines>
+          <Lines
+            sub={<Mono>{token.prefix}</Mono>}
+            phone={{
+              under: [
+                people.named(token.created_by_email),
+                abilitiesLine(token),
+              ],
+            }}
+          >
+            {token.name}
+          </Lines>
         ),
         sort: (a, b) => a.name.localeCompare(b.name),
       },
@@ -146,11 +157,17 @@ export default function ApiTokens() {
           <Lines sub={asksLine(token)}>{abilitiesLine(token)}</Lines>
         ),
       },
-      { title: 'Apps', cell: appsOf },
+      {
+        title: 'Apps',
+        cell: (token) => {
+          const reach = () => tokenReach(token, everyApp())
+          return <Lines sub={reach().names}>{reach().line}</Lines>
+        },
+      },
       {
         title: 'Last used',
         cell: (token) =>
-          token.last_used_at ? since(token.last_used_at) : 'Never',
+          token.last_used_at ? <When at={token.last_used_at} /> : 'Never',
         sort: (a, b) => (a.last_used_at ?? 0) - (b.last_used_at ?? 0),
       },
       {
@@ -197,6 +214,7 @@ export default function ApiTokens() {
           columns={columns}
           items={tokens()}
           id={(token) => token.id}
+          called={(token) => token.name}
           menu={(token) =>
             works(token)
               ? [{ title: 'Revoke', onAct: () => void revoke(token) }]
@@ -207,7 +225,7 @@ export default function ApiTokens() {
             text: (token) =>
               `${token.name} ${people.named(token.created_by_email)}`,
           }}
-          total={tokens().length}
+          total={listed.data?.total}
         />
       </Show>
       <Sheet
@@ -279,14 +297,15 @@ export default function ApiTokens() {
             onChange={sheet.field('asks')}
           />
         </Show>
-        <Show when={(answer(apps)?.projects ?? []).length > 1}>
+        <Show when={everyApp().length > 1}>
           <Field
             kind="checks"
             label="Only these apps"
             value={edit()?.apps ?? []}
-            options={(answer(apps)?.projects ?? []).map((app) => ({
+            options={everyApp().map((app) => ({
               id: app.id,
               title: app.name,
+              app: true,
             }))}
             onChange={sheet.field('apps')}
           />

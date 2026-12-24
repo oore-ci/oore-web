@@ -1,16 +1,12 @@
 // One account: what it may do here, and the apps it is in.
 import type { ProjectRole, User } from '@oore/client/models'
-import {
-  listAuditLogsOptions,
-  listProjectsOptions,
-  listUsersOptions,
-} from '@oore/client/solid-query'
+import { listAuditLogsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
 import { APP_ROLES, roleTitle, rolesFor } from '../data/app-actions'
-import { optional, scoped } from '../data/cache'
+import { optional } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import {
@@ -21,6 +17,8 @@ import {
   type Membership,
 } from '../data/memberships'
 import { ago, nowSeconds, since } from '../data/time'
+import { useEveryApp } from '../data/use-every-app'
+import { useEveryUser } from '../data/use-every-user'
 import { useUserActions } from '../data/user-actions'
 import {
   isService,
@@ -46,14 +44,10 @@ import { DetailRoute } from './detail-route'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 import { useUserMenu } from './user-acts'
 
-const MOST = 200
-const MOST_APPS = 100
 const DEEDS = 8
 
 function useUser(id: string) {
-  const listed = useQuery(() =>
-    scoped(listUsersOptions({ client: client(), query: { limit: MOST } })),
-  )
+  const listed = useEveryUser()
   return {
     get data() {
       return listed.data?.users.find((user) => user.id === id)
@@ -98,18 +92,18 @@ function UserPage(props: { user: User }) {
   const actions = useMembershipActions()
   const member = () => needsApps(user().role)
   const asked = useMemberships(member)
-  const everyApp = useQuery(() =>
-    scoped(
-      listProjectsOptions({ client: client(), query: { limit: MOST_APPS } }),
-    ),
-  )
+  const everyApp = useEveryApp()
+  // It is a question per app, so the person is drawn before it is answered.
+  const known = () => asked.isSuccess
   const mine = createMemo(() =>
-    appsOf(answer(asked, member()) ?? [], user().id),
+    appsOf((known() ? answer(asked) : undefined) ?? [], user().id),
   )
   const others = createMemo(() => {
     const has = new Set(mine().map((membership) => membership.app.id))
     return appChoices(
-      (answer(everyApp)?.projects ?? []).filter((app) => !has.has(app.id)),
+      (
+        (everyApp.isSuccess ? answer(everyApp) : undefined)?.projects ?? []
+      ).filter((app) => !has.has(app.id)),
     )
   })
   const sheet = useSheetDraft<{ apps: Array<string>; role: ProjectRole }>(
@@ -120,6 +114,7 @@ function UserPage(props: { user: User }) {
     member() && user().status !== 'disabled'
       ? {
           verb: 'Add to apps',
+          pending: asked.isPending,
           onAct: () =>
             sheet.open({
               apps: [],
@@ -133,7 +128,7 @@ function UserPage(props: { user: User }) {
     const now = sheet.draft()
     if (!now) return
     if (now.apps.length === 0) {
-      sheet.setMissing('Pick an app')
+      sheet.refuse('apps', 'Pick an app')
       return
     }
     await sheet.submit(() =>
@@ -159,6 +154,7 @@ function UserPage(props: { user: User }) {
         title: `Remove from ${at.app.name}?`,
         consequence: `${userName(user())} loses access to ${at.app.name}.`,
         verb: 'Remove',
+        danger: true,
       },
       () => actions.remove.mutate({ userId: user().id, appId: at.app.id }),
       { failed: 'Could not remove them' },
@@ -194,7 +190,10 @@ function UserPage(props: { user: User }) {
       action={add()}
       menu={accountMenu(user())}
     >
-      <Section title="Apps" count={member() ? mine().length : undefined}>
+      <Section
+        title="Apps"
+        count={member() && known() ? mine().length : undefined}
+      >
         <Show
           when={member()}
           fallback={<Empty title={`${userRole(user())}s are in every app`} />}
@@ -202,7 +201,27 @@ function UserPage(props: { user: User }) {
           <For
             each={mine()}
             keyed={(at) => at.app.id}
-            fallback={<Empty title="Not in any app yet" action={add()} />}
+            fallback={
+              <Show
+                when={known()}
+                fallback={
+                  <Empty
+                    title={asked.isError ? 'Apps did not load' : 'Loading apps'}
+                    action={
+                      asked.isError
+                        ? {
+                            verb: 'Try again',
+                            pending: asked.isFetching,
+                            onAct: () => void asked.refetch(),
+                          }
+                        : undefined
+                    }
+                  />
+                }
+              >
+                <Empty title="Not in any app yet" />
+              </Show>
+            }
           >
             {(at) => (
               <Row
@@ -242,6 +261,7 @@ function UserPage(props: { user: User }) {
           label="Apps"
           value={sheet.draft()?.apps ?? []}
           options={others()}
+          error={sheet.wrong('apps')}
           onChange={sheet.field('apps')}
         />
       </Sheet>

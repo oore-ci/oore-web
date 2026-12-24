@@ -1,22 +1,30 @@
 // Notification channels: where Oore posts what happened.
 import type { NotificationChannel } from '@oore/client/models'
-import {
-  listNotificationChannelsOptions,
-  listProjectsOptions,
-} from '@oore/client/solid-query'
+import { listNotificationChannelsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { optional, scoped } from '../data/cache'
+import { scoped } from '../data/cache'
 import { eventTitle, kindTitle, newChannel } from '../data/channels'
 import { client } from '../data/client'
 import { links } from '../data/links'
-import { since } from '../data/time'
-import { Badge, Chip, Empty, Lines, Page, Table, type Column } from '../kit'
+import { useEveryApp } from '../data/use-every-app'
+import {
+  Badge,
+  Chip,
+  Empty,
+  Lines,
+  Page,
+  Table,
+  type Column,
+  When,
+} from '../kit'
 import { ChannelSheet, useChannelSheet } from './channel-sheet'
+import { useAskedToAdd } from './screen-helpers'
 
 export default function Channels() {
   const sheet = useChannelSheet()
+  useAskedToAdd(() => sheet.open(newChannel('slack')))
   const listed = useQuery(() =>
     scoped(
       listNotificationChannelsOptions({
@@ -25,11 +33,11 @@ export default function Channels() {
       }),
     ),
   )
-  const apps = useQuery(() =>
-    optional(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-  )
+  const apps = useEveryApp()
   const appName = (id: string | null | undefined) =>
-    answer(apps)?.projects.find((app) => app.id === id)?.name
+    (apps.isSuccess ? answer(apps) : undefined)?.projects.find(
+      (app) => app.id === id,
+    )?.name
   const channels = () => listed.data?.channels ?? []
   const columns: [
     Column<NotificationChannel>,
@@ -64,7 +72,7 @@ export default function Channels() {
     },
     {
       title: 'Updated',
-      cell: (channel) => since(channel.updated_at),
+      cell: (channel) => <When at={channel.updated_at} />,
       sort: (a, b) => a.updated_at - b.updated_at,
     },
   ]
@@ -93,7 +101,7 @@ export default function Channels() {
             text: (channel) =>
               `${channel.name} ${kindTitle(channel.channel_type)}`,
           }}
-          total={channels().length}
+          total={listed.data?.total}
         />
       </Show>
       <ChannelSheet sheet={sheet} />

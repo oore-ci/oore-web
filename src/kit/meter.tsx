@@ -13,7 +13,7 @@ export function Meter(props: {
   text: string
   /** Where it may not go past, 0 to 1, drawn as a tick. */
   limit?: number
-  /** What the end of the line says: "limit 2%", "1 skipped". */
+  /** What the end of the line says, or what the limit is called: "limit 2%", "1 skipped". */
   end?: string
   /** It is past its limit. */
   bad?: boolean
@@ -39,8 +39,10 @@ export function Meter(props: {
       <span class="meter-say">
         <span>
           {props.label} <b>{props.text}</b>
+          {/* The tick is not at the end of the line, so neither is its name. */}
+          {props.limit !== undefined && props.end && `, ${props.end}`}
         </span>
-        <Show when={props.end}>
+        <Show when={props.limit === undefined && props.end}>
           <span>{props.end}</span>
         </Show>
       </span>

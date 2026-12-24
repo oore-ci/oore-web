@@ -1,43 +1,55 @@
 // One release: where it stands in its store, what comes next, what the
 // store said, and everything that happened to it.
 import type { ReleaseDetailResponse } from '@oore/client/models'
-import { getReleaseOptions } from '@oore/client/solid-query'
+import {
+  getReleaseOptions,
+  listReleasesOptions,
+} from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { scoped } from '../data/cache'
+import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import {
+  appOf,
+  historyReason,
   historyTitle,
-  nextStep,
+  moveLine,
+  nameOf,
+  nextInLine,
+  percent,
   placeOf,
   releaseSays,
+  replacedBy,
   schedule,
   stopsOf,
   storeSaid,
   versionLabel,
 } from '../data/releases'
 import { testflightEnds } from '../data/testflight-expiry'
-import { ago, moment, nowSeconds, since } from '../data/time'
+import { moment, nowSeconds } from '../data/time'
 import {
   Log,
   Page,
   Row,
   Section,
   Track,
+  When,
   type Act,
   type Crumb,
   type Fact,
   type MenuItem,
 } from '../kit'
-import { HealthBeside } from './app-health'
-import { CrashMeter } from './crash-meter'
+import { ReleaseHealth } from './release-crashes'
 import { DetailRoute } from './detail-route'
 import { useReleaseActs } from './release-acts'
 import { Person } from './person'
 import { ReleaseNotes } from './release-notes'
 import { usePromotion } from './release-promote'
+
+/** The same as the app's own list asks for, so it is asked once. */
+const MOST = 200
 
 function ReleasePage(props: { detail: ReleaseDetailResponse }) {
   const release = () => props.detail.release
@@ -48,10 +60,6 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
 
   const crumbs = (): Array<Crumb> => [
     { title: 'Releases', href: links.releases() },
-    {
-      title: release().project_name ?? 'App',
-      href: links.appReleases(release().project_id),
-    },
   ]
   const console = () =>
     release().store === 'app_store' ? 'App Store Connect' : 'Play Console'
@@ -67,7 +75,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     return [
       { label: 'Version', value: versionLabel(now) },
       { label: 'Goes to', value: placeOf(now) },
-      { label: 'Sent', value: ago(nowSeconds() - now.created_at) },
+      { label: 'Sent', value: <When at={now.created_at} /> },
       ...(staged && plan ? [{ label: 'Schedule', value: plan }] : []),
       ...(build
         ? [
@@ -108,6 +116,17 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     ]
   }
 
+  // One that everybody had until a newer one came is no longer live.
+  const others = useQuery(() =>
+    optional(
+      listReleasesOptions({
+        client: client(),
+        query: { project_id: release().project_id, limit: MOST },
+      }),
+    ),
+  )
+  const all = () => (others.isSuccess ? (others.data?.releases ?? []) : [])
+  const newer = createMemo(() => replacedBy(release(), all()))
   const promotion = usePromotion(release)
   // A release with nothing of its own to do leads with its promotion.
   const action = (): Act | undefined => acts.lead(release()) ?? promotion.act()
@@ -124,6 +143,20 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     const why = promotion.frozen()
     return why ? { is: 'need' as const, text: `Frozen: ${why}` } : undefined
   }
+  const title = () => {
+    if (newer()) return `${nameOf(release())} was replaced`
+    const says = releaseSays(release(), nowSeconds()).title
+    const app = release().project_name
+    return app ? `${app} ${says}` : says
+  }
+  const why = () => {
+    const next = newer()
+    if (next) return `${versionLabel(next)} took its place`
+    const coming = nextInLine(release(), all())
+    return coming
+      ? `${versionLabel(coming)} is with ${percent(coming.rollout_fraction)} of users`
+      : moveLine(release(), nowSeconds(), acts.frozen(release()))
+  }
   const stops = createMemo(() => stopsOf(release(), nowSeconds()))
   const said = () =>
     storeSaid(release()).map((text, index) => ({
@@ -134,28 +167,17 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
 
   return (
     <Page
-      title={releaseSays(release(), nowSeconds()).title}
-      name={versionLabel(release())}
+      title={title()}
+      name={release().version_name ?? versionLabel(release())}
       crumbs={crumbs()}
+      app={appOf(release())}
       state={held()}
-      why={nextStep(release(), nowSeconds())}
+      why={why()}
       about="Release"
-      side={
-        <>
-          <Show when={release().crash_rate != null}>
-            <Section title="Crashes">
-              <CrashMeter release={release()} />
-            </Section>
-          </Show>
-          <HealthBeside
-            projectId={release().project_id}
-            store={release().store}
-          />
-        </>
-      }
+      side={<ReleaseHealth release={release()} />}
       facts={facts()}
       action={action()}
-      other={acts.stop(release())}
+      other={acts.beside(release())}
       menu={menu()}
     >
       <Track label="On its way" stops={stops()} />
@@ -179,10 +201,10 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
               <Row
                 face={who(entry().actor_email)}
                 title={historyTitle(entry())}
-                meta={[who(entry().actor_email), entry().reason]
+                meta={[who(entry().actor_email), historyReason(entry())]
                   .filter(Boolean)
                   .join(' · ')}
-                when={since(entry().at)}
+                at={entry().at}
               />
             )}
           </For>

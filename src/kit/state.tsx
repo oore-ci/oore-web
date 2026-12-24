@@ -91,11 +91,24 @@ export function State(props: {
       ? `${word}, ${percent(share())}`
       : word
   })
+  /** It ran while this was on screen, and has just come out well. */
+  const ends = createMemo((prev?: { was: StateName; now: boolean }) => ({
+    was: props.is,
+    now:
+      prev !== undefined &&
+      (prev.was === props.is
+        ? prev.now
+        : prev.was === 'run' && props.is === 'ok'),
+  }))
   const arc = () =>
     props.share === undefined ? UNKNOWN : Math.max(LEAST, share())
   return (
     <svg
-      class={['st', TONE[props.is], { turns: props.is === 'run' }]}
+      class={[
+        'st',
+        TONE[props.is],
+        { turns: props.is === 'run', ends: ends().now },
+      ]}
       viewBox="0 0 24 24"
       role="img"
       aria-label={label()}

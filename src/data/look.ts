@@ -21,8 +21,9 @@ const lookSchema = v.object({
   /** What the sidebar also lists, for people who want it there. */
   apps: v.fallback(v.boolean(), false),
   machines: v.fallback(v.boolean(), false),
-  /** The sidebar is folded away. */
+  /** The sidebar is shut to icons, in a wide window and in a small one. */
   shut: v.fallback(v.boolean(), false),
+  slim: v.fallback(v.boolean(), true),
   /** Its settings are folded under their name. */
   folded: v.fallback(v.boolean(), false),
   /** This browser says when a build you started ends. */
@@ -89,6 +90,8 @@ export function setLook(change: Partial<Look>): void {
 
 function paint(next: Theme): void {
   const root = document.documentElement
+  root.dataset.still = ''
+  setTimeout(() => delete root.dataset.still, 50)
   if (next === 'system') delete root.dataset.theme
   else root.dataset.theme = next
   // The browser's own bar follows the page, not the system.

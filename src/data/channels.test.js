@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
   channelError,
-  channelLine,
   createBody,
   deliveryLine,
   editChannel,
@@ -12,13 +11,9 @@ import {
 } from './channels'
 
 describe('notification channels', () => {
-  test('a row says the kind, the events and the app', () => {
-    expect(channelLine({ channel_type: 'slack', events: [] }, undefined)).toBe(
-      'Slack · Every event',
-    )
-    expect(
-      channelLine({ channel_type: 'email', events: ['failed'] }, 'Shop'),
-    ).toBe('Email · Build failed · Shop')
+  test('a row says which events', () => {
+    expect(eventsLine({ events: [] })).toBe('Every event')
+    expect(eventsLine({ events: ['failed'] })).toBe('Build failed')
     expect(eventsLine({ events: ['failed', 'succeeded'] })).toBe('2 events')
   })
 
@@ -34,13 +29,19 @@ describe('notification channels', () => {
 
   test('what a new channel needs', () => {
     const slack = newChannel('slack')
-    expect(channelError(slack)).toBe('Name the channel')
-    expect(channelError({ ...slack, name: 'Team' })).toBe('Add the URL')
+    expect(channelError(slack)).toEqual(['name', 'Name the channel'])
+    expect(channelError({ ...slack, name: 'Team' })).toEqual([
+      'url',
+      'Paste the URL',
+    ])
     expect(
       channelError({ ...slack, name: 'Team', url: 'https://x', sends: 'some' }),
-    ).toBe('Choose at least one event')
+    ).toEqual(['events', 'Choose at least one event'])
     const email = { ...newChannel('email'), name: 'Mail', host: 'smtp.x' }
-    expect(channelError(email)).toBe('Add the from address')
+    expect(channelError(email)).toEqual([
+      'from',
+      'Type the address it comes from',
+    ])
     expect(
       channelError({ ...email, from: 'ci@x.dev', recipients: 'a@x.dev' }),
     ).toBe(undefined)

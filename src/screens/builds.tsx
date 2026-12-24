@@ -3,6 +3,7 @@ import { createMemo, Show } from 'solid-js'
 import { openRun } from '../data/find-open'
 import { can, isTester } from '../data/permissions'
 import { session } from '../data/session'
+import { useOneApp } from '../data/use-every-app'
 import { ActButton, Page, Views, type Act } from '../kit'
 import { BuildList, type BuildFilter } from './build-list'
 import { useBuildsFilter } from './builds-filter'
@@ -24,6 +25,7 @@ const SHOWS = ['all', 'failed', 'mine'] as const
 
 export default function Builds() {
   const narrowed = useBuildsFilter()
+  const oneApp = useOneApp()
   const tester = () => isTester(session().role)
   const [show, setShow] = useTabParam(SHOWS, 'all', 'show')
   const query = createMemo((): BuildFilter => ({
@@ -44,7 +46,8 @@ export default function Builds() {
     >
       <BuildList
         filter={query()}
-        nothing={NOTHING[show()]}
+        app={!oneApp()}
+        nothing={narrowed.line() ? 'Nothing matches' : NOTHING[show()]}
         words={narrowed.words()}
         onWords={narrowed.look}
         tools={

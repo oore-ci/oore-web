@@ -5,9 +5,11 @@ import type { JSX } from '@solidjs/web'
 import { children, Show } from 'solid-js'
 import { ActButton, Button, type Act } from './button'
 import { Cover, type App } from './cover'
+import { stayNear } from './focus'
 import { Icon } from './icon'
 import { Badge, State, type StateName } from './state'
 import { Face } from './face'
+import { When } from './when'
 
 export function Section(props: {
   /** Absent where the page's own title already says it. */
@@ -29,6 +31,17 @@ export function Section(props: {
   bare?: boolean
   children: JSX.Element
 }) {
+  /** "5 more" goes when it is pressed; the first of the five has the focus. */
+  const reveal = (act: Act): Act => ({
+    ...act,
+    onAct:
+      act.onAct &&
+      (() => {
+        const stay = stayNear()
+        act.onAct?.()
+        stay()
+      }),
+  })
   return (
     <section class={['part', { tiled: props.tiled, danger: props.danger }]}>
       <Show when={props.title}>
@@ -61,7 +74,7 @@ export function Section(props: {
           <Show when={props.rest}>
             {(rest) => (
               <div class="part-foot">
-                <ActButton act={rest()} quiet />
+                <ActButton act={reveal(rest())} quiet />
               </div>
             )}
           </Show>
@@ -82,7 +95,7 @@ export function Group(props: {
   return (
     <div class="group" role="group" aria-label={props.title}>
       <div class="group-head">
-        <h3>{props.title}</h3>
+        <h2>{props.title}</h2>
         <Show when={props.meta}>
           <span>{props.meta}</span>
         </Show>
@@ -110,6 +123,11 @@ export function Row(props: {
   href?: string
   /** What pressing the title does, where it leads nowhere: "Download". */
   press?: Act
+  /**
+   * It stands in a list of the same: its numbers and its buttons line up with
+   * the rows around it, and on a phone they share the line under its words.
+   */
+  lined?: boolean
   /** For sentences to read: the text wraps, and the meta sits under it. */
   wrap?: boolean
   /** How it stands, in a word on its colour, at the end of the row. */
@@ -120,10 +138,14 @@ export function Row(props: {
   drawing?: JSX.Element
   /** A number worth reading from across the desk: "20%". */
   number?: string
+  /** The number is past what it may be. */
+  over?: boolean
   /** How it went, in red when it went wrong. */
   end?: { text: string; bad?: boolean }
   /** How long ago, always last before a button. */
   when?: string
+  /** The same, in seconds since the epoch: hovering gives the exact time. */
+  at?: number
   children?: JSX.Element
 }) {
   const led = () =>
@@ -151,6 +173,7 @@ export function Row(props: {
         'row',
         {
           wrap: props.wrap,
+          lined: props.lined,
           said: props.by !== undefined,
         },
       ]}
@@ -228,7 +251,7 @@ export function Row(props: {
           <span class="drawing">{drawing()}</span>
         </Show>
         <Show when={props.number}>
-          <span class="num">{props.number}</span>
+          <span class={['num', { bad: props.over }]}>{props.number}</span>
         </Show>
         <Show when={props.end}>
           {(end) => (
@@ -237,6 +260,13 @@ export function Row(props: {
         </Show>
         <Show when={props.when}>
           <span class="when">{props.when}</span>
+        </Show>
+        <Show when={props.at}>
+          {(at) => (
+            <span class="when">
+              <When at={at()} />
+            </span>
+          )}
         </Show>
       </div>
       <div class="x">{props.children}</div>
@@ -250,10 +280,16 @@ export function Runs(props: { children: JSX.Element }) {
 }
 
 /** The one line a page or section shows when it has nothing to list. */
-export function Empty(props: { title: string; action?: Act }) {
+export function Empty(props: {
+  /** Absent where the page's own title already says it. */
+  title?: string
+  action?: Act
+}) {
   return (
     <div class="empty">
-      <span>{props.title}</span>
+      <Show when={props.title}>
+        <span>{props.title}</span>
+      </Show>
       <Show when={props.action}>
         {(action) => <ActButton act={action()} />}
       </Show>

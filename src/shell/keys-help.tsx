@@ -23,8 +23,10 @@ export default function KeysHelp(props: {
   onOpenChange: (open: boolean) => void
 }) {
   const find = useShortcutHint('mod+k')
+  const newTab = useShortcutHint('mod+enter')
   const moves = () => [
     { keys: `/ ${find.text()}`, title: 'Find or do anything' },
+    { keys: newTab.text(), title: 'Open what was found in a new tab' },
     ...MOVES,
     ...lettersFor(session().role).map((letter) => ({
       keys: `g ${letter.key}`,

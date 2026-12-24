@@ -5,7 +5,8 @@ import { For, Show } from 'solid-js'
 import { latestLinkRow, platformName } from '../data/sharing'
 import { useLatestLinks } from '../data/sharing-actions'
 import { nowSeconds } from '../data/time'
-import { Copy, Empty, Field, Menu, Qr, Row, Section, Sheet } from '../kit'
+import { Copy, Empty, Field, Menu, Row, Section, Sheet } from '../kit'
+import { PhoneCode } from './phone-code'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 export function InstallLinks(props: { pipeline: Pipeline }) {
@@ -106,9 +107,7 @@ export function InstallLinks(props: { pipeline: Pipeline }) {
           {(link) => (
             <>
               <Row title={<Copy value={link()} label="Link" />} />
-              <Row
-                title={<Qr value={link()} label="Opens the link on a phone" />}
-              />
+              <PhoneCode value={link()} label="Opens the link on a phone" />
             </>
           )}
         </Show>

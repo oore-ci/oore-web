@@ -16,6 +16,9 @@ export const links = {
   },
   build: (buildId: string): string => `/builds/${buildId}`,
   builds: (): string => '/builds',
+  failedBuilds: (): string => '/builds?show=failed',
+  buildsLike: (words: string): string =>
+    `/builds?q=${encodeURIComponent(words)}`,
   buildsBetween: (from: number, to: number): string =>
     `/builds?from=${from}&to=${to}`,
   releases: (): string => '/releases',
@@ -23,12 +26,18 @@ export const links = {
   apps: (): string => '/apps',
   /** The app with its Run build sheet open. */
   run: (projectId: string): string => `/apps/${projectId}?run=1`,
+  /** The app with its Add pipeline sheet open. */
+  addPipeline: (projectId: string): string => `/apps/${projectId}?add=pipeline`,
+  /** What a pipeline signs with and where it sends its builds. */
+  pipelineSetup: (projectId: string, pipelineId: string): string =>
+    `/apps/${projectId}/pipelines/${pipelineId}?tab=setup`,
   runPipeline: (projectId: string, pipelineId: string): string =>
     `/apps/${projectId}/pipelines/${pipelineId}?run=1`,
   appBuilds: (projectId: string): string => `/apps/${projectId}?tab=builds`,
   pipeline: (projectId: string, pipelineId: string): string =>
     `/apps/${projectId}/pipelines/${pipelineId}`,
   appSigning: (projectId: string): string => `/apps/${projectId}?tab=settings`,
+  newRunnerToken: (): string => '/settings/api-tokens?for=runner',
   appStores: (projectId: string): string => `/apps/${projectId}?tab=stores`,
   appHealth: (projectId: string): string => `/apps/${projectId}?tab=health`,
   appReleases: (projectId: string): string => `/apps/${projectId}?tab=releases`,
@@ -36,6 +45,10 @@ export const links = {
   approvals: (): string => '/approvals',
   approval: (approvalId: string): string => `/approvals/${approvalId}`,
   insights: (): string => '/insights',
+  storesOver: (): string => '/insights?tab=stores&show=over',
+  storesUnreadable: (): string => '/insights?tab=stores&show=unreadable',
+  secrets: (): string => '/settings/secrets',
+  general: (): string => '/settings/general',
   runners: (): string => '/settings/runners',
   runner: (runnerId: string): string => `/settings/runners/${runnerId}`,
   users: (): string => '/settings/users',

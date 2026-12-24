@@ -1,15 +1,17 @@
-// An app as a list shows it: the project, how its last build ended, and
-// how many of them succeed.
+// An app as a list shows it: the project, how its last build ended and when,
+// and how many of them succeed.
 import type {
+  Build,
   BuildStatus,
   Project,
   ProjectBuildInsights,
 } from '@oore/client/models'
+import { platformName } from './pipelines'
 
 export interface AppLine {
   project: Project
-  /** How its newest finished build ended. Absent before the first one. */
-  status: BuildStatus | undefined
+  /** Its newest finished build. Absent where it has none that is known. */
+  last: { status: BuildStatus; at: number } | undefined
   /** The share of its finished builds that succeeded, 0 to 1. */
   passed: number | undefined
 }
@@ -20,14 +22,34 @@ function byLastBuild(a: Project, b: Project): number {
 
 /** Apps to pick from: the ones built lately are the ones people mean. */
 export const appChoices = (projects: ReadonlyArray<Project>) =>
-  projects.toSorted(byLastBuild).map((app) => ({ id: app.id, title: app.name }))
+  projects
+    .toSorted(byLastBuild)
+    .map((app) => ({ id: app.id, title: app.name, app: true }))
 
-/** Apps with the pinned ones first, then the one built last. */
+/** "Live 2.5.0 · Android, iOS · acme/shop": what is worth most comes first. */
+export const aboutApp = (project: Project): string =>
+  [
+    project.live_version && `Live ${project.live_version}`,
+    project.platforms.map(platformName).join(', '),
+    project.repository_full_name,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+/**
+ * Apps with the followed ones first, then the one built last. The daemon's
+ * summary names only the busiest apps, so `builds` speaks for the others.
+ */
 export function appLines(
   projects: ReadonlyArray<Project>,
   ended: ReadonlyArray<ProjectBuildInsights>,
+  builds: ReadonlyArray<Build> = [],
 ): Array<AppLine> {
   const known = new Map(ended.map((app) => [app.project_id, app]))
+  const newest = new Map<string, NonNullable<AppLine['last']>>()
+  for (const { finished_at: at, project_id: id, status } of builds) {
+    if (at && at > (newest.get(id)?.at ?? 0)) newest.set(id, { status, at })
+  }
   return projects
     .toSorted(
       (a, b) =>
@@ -35,9 +57,11 @@ export function appLines(
     )
     .map((project) => {
       const its = known.get(project.id)
+      const seen = newest.get(project.id)
+      const last = its && { status: its.last_status, at: its.last_finished_at }
       return {
         project,
-        status: its?.last_status,
+        last: seen && seen.at > (last?.at ?? 0) ? seen : last,
         passed: its?.totals.success_rate ?? undefined,
       }
     })

@@ -40,7 +40,7 @@ function runMark(build: Build, longest: number, now: number): Mark {
       return {
         is: 'ok',
         size,
-        title: `${name} passed${lasted && ` in ${lasted}`} · ${when}`,
+        title: `${name} succeeded${lasted && ` in ${lasted}`} · ${when}`,
         href,
       }
     case 'bad':
@@ -168,13 +168,17 @@ export function periodMarks(
     const all = ended(day)
     const date = dayName(day.day_start)
     if (all === 0) return { is: 'none', size: 0, title: `${date} · no builds` }
-    const said = counted(all, 'build')
+    const said = [
+      counted(all, 'build'),
+      day.failed > 0 && `${day.failed} failed`,
+      day.other > 0 && `${day.other} canceled`,
+    ].filter(Boolean)
     return {
       is: 'ok',
       size: all / top,
       bad: day.failed / all,
       off: day.other / all,
-      title: `${date} · ${day.failed ? `${said}, ${day.failed} failed` : said}`,
+      title: `${date} · ${said.join(', ')}`,
       href: links.buildsBetween(day.day_start, day.day_start + DAY),
     }
   })

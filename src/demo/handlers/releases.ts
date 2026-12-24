@@ -22,6 +22,9 @@ const releaseActionBodySchema = z.looseObject({
   fraction: z.number().nullish(),
 })
 
+/** Store entries one press of Check now reads. */
+const MOST_READ = 20
+
 const ALL_RELEASE_ACTIONS: Array<ReleaseAction> = [
   'approve',
   'raise',
@@ -68,7 +71,10 @@ function stateActions(r: DemoRelease): Array<ReleaseAction> {
             r.auto_rollout ? 'detach_schedule' : 'attach_schedule',
           ]
     case 'paused':
-      return apple ? ['resume', 'complete'] : ['resume', 'halt', 'complete']
+      // Google Play has no way to halt a draft.
+      return apple || r.rollout_fraction === 0
+        ? ['resume', 'complete']
+        : ['resume', 'halt', 'complete']
     case 'halted':
       return ['resume']
     case 'blocked':
@@ -78,7 +84,7 @@ function stateActions(r: DemoRelease): Array<ReleaseAction> {
     case 'approved':
       return ['release_now', 'retry', 'pull_from_review']
     case 'rejected':
-      return ['resubmit']
+      return apple ? ['resubmit'] : []
     case 'uploading':
     case 'processing':
       return apple ? ['retry'] : []
@@ -121,7 +127,11 @@ function applyAction(
     case 'pause':
       return { state: 'paused', fraction: f }
     case 'resume':
-      return { state: 'rolling', fraction: f }
+      // A draft starts with the first step.
+      return {
+        state: 'rolling',
+        fraction: f === 0 ? (r.policy.steps?.[0] ?? 1) : f,
+      }
     case 'halt':
       return { state: 'halted', fraction: f }
     case 'complete':
@@ -129,8 +139,9 @@ function applyAction(
       return { state: 'complete', fraction: 1 }
     case 'resubmit':
       return { state: 'in_review', fraction: 0 }
+    // The daemon files what a person took back under rejected, as Apple does.
     case 'pull_from_review':
-      return { state: 'blocked', fraction: 0 }
+      return { state: 'rejected', fraction: 0 }
     case 'mark_sent_for_review':
       return f >= 1
         ? { state: 'complete', fraction: 1 }
@@ -219,10 +230,13 @@ const ACTION_ROUTES = [
 export const releaseHandlers = [
   demoApi.getStoreVitals(async ({ request }) => {
     await demoDelay(150)
+    if (demoState.scenario === 'degraded')
+      return demoError('The store numbers are not there', 'store_error', 500)
     const persona = getDemoPersonaFromRequest(request)
     return json(
       demoStoreVitals(
         demoState.projects.filter((p) => getDemoProjectRole(persona, p.id)),
+        demoState.storeVitals,
       ),
     )
   }),
@@ -230,18 +244,34 @@ export const releaseHandlers = [
   demoApi.refreshStoreVitals(async ({ request }) => {
     await demoDelay(900)
     const persona = getDemoPersonaFromRequest(request)
-    const { apps } = demoStoreVitals(
-      demoState.projects.filter((p) => getDemoProjectRole(persona, p.id)),
+    const seen = demoState.projects.filter((p) =>
+      getDemoProjectRole(persona, p.id),
     )
-    return json({
-      apps: apps.map((app) =>
-        app.refreshed_at ? { ...app, refreshed_at: ago(0) } : app,
-      ),
-    })
+    // Like the daemon: the ones read longest ago, so many at a time. What a
+    // store refuses keeps the time of its last numbers.
+    const due = demoState.storeVitals
+      .filter((app) => seen.some((project) => project.id === app.project_id))
+      .toSorted((a, b) => (a.refreshed_at ?? 0) - (b.refreshed_at ?? 0))
+      .slice(0, MOST_READ)
+    for (const app of due) {
+      if (!app.error) app.refreshed_at = Math.floor(Date.now() / 1000)
+    }
+    return json(demoStoreVitals(seen, demoState.storeVitals))
   }),
 
-  demoApi.syncStoreReleases(async () => {
+  demoApi.syncStoreReleases(async ({ request }) => {
     await demoDelay(900)
+    const persona = getDemoPersonaFromRequest(request)
+    const manages = demoState.projects.some(
+      ({ id }) => getDemoProjectRole(persona, id) === 'maintainer',
+    )
+    if (!manages) {
+      return demoError(
+        "You can't manage releases in that project",
+        'forbidden',
+        403,
+      )
+    }
     return json({ adopted: 0, apps: 3, errors: [] })
   }),
 
@@ -262,7 +292,7 @@ export const releaseHandlers = [
           (!origin || r.origin === origin) &&
           (!states?.length || states.includes(r.state)),
       )
-      .sort((a, b) => b.updated_at - a.updated_at)
+      .sort((a, b) => b.created_at - a.created_at)
     const page = paginate(releases, sp)
     return json({
       releases: page.items.map((r) => withReleaseContext(r, persona)),

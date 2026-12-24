@@ -1,7 +1,12 @@
 // A pipeline's setup, a row each: its file, what starts it, how it signs
 // and where it publishes. People who can edit the pipeline change the last
 // four from here.
-import type { Pipeline, Project } from '@oore/client/models'
+import type {
+  Pipeline,
+  Project,
+  SigningIdentity,
+  SigningIdentityKind,
+} from '@oore/client/models'
 import {
   getPipelineAndroidSigningOptions,
   getPipelineAppStorePublishOptions,
@@ -11,8 +16,9 @@ import {
   listPipelineSecretsOptions,
   listSigningIdentitiesOptions,
 } from '@oore/client/solid-query'
+import { useNavigate } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, Match, Show, Switch } from 'solid-js'
+import { createMemo, createSignal, Match, Show, Switch } from 'solid-js'
 import { answer } from '../data/answer'
 import {
   type AppleSigning,
@@ -31,11 +37,14 @@ import {
   playLine,
   type SetupLine,
 } from '../data/pipeline-setup'
+import { links } from '../data/links'
 import { ownBuild } from '../data/pipelines'
+import { refusal } from '../data/refusal'
 import { nowSeconds } from '../data/time'
 import { Button, Field, Mono, Row, Section, Sheet, useOverlays } from '../kit'
 import { PipelineBuilds } from './pipeline-builds'
 import { useSheetDraft } from './screen-helpers'
+import { SigningSheet } from './signing-sheet'
 
 type Part = 'android' | 'appStore' | 'ios' | 'play'
 
@@ -67,6 +76,8 @@ function SetupRow(props: {
   known: boolean
   /** Opens the sheet that changes it. Absent for people who cannot. */
   onChange: (() => void) | undefined
+  /** What the button says, where there is nothing yet to change. */
+  verb?: string
 }) {
   return (
     <Show when={props.known && (props.onChange || props.line)}>
@@ -76,7 +87,9 @@ function SetupRow(props: {
         meta={props.line?.text ?? 'Off'}
       >
         <Show when={props.onChange}>
-          {(change) => <Button onClick={() => change()()}>Change</Button>}
+          {(change) => (
+            <Button onClick={() => change()()}>{props.verb ?? 'Change'}</Button>
+          )}
         </Show>
       </Row>
     </Show>
@@ -118,7 +131,7 @@ export function PipelineSetup(props: {
       optional(
         getPipelineIosSigningOptions({ client: client(), path: path() }),
       ),
-      builds('ios'),
+      props.edits && builds('ios'),
     ),
   )
   const android = useQuery(() =>
@@ -126,7 +139,7 @@ export function PipelineSetup(props: {
       optional(
         getPipelineAndroidSigningOptions({ client: client(), path: path() }),
       ),
-      builds('android'),
+      props.edits && builds('android'),
     ),
   )
   const appStore = useQuery(() =>
@@ -174,8 +187,8 @@ export function PipelineSetup(props: {
     ),
   )
 
-  const iosNow = () => answer(ios, builds('ios'))
-  const androidNow = () => answer(android, builds('android'))
+  const iosNow = () => answer(ios, props.edits && builds('ios'))
+  const androidNow = () => answer(android, props.edits && builds('android'))
   const appStoreNow = () => answer(appStore, builds('ios'))
   const playNow = () => answer(play, builds('android'))
   const lineOf = {
@@ -213,6 +226,7 @@ export function PipelineSetup(props: {
     actions.setAppStore,
     actions.setPlay,
   )
+  const navigate = useNavigate()
   const edit = sheet.draft
   const appStoreOfApp = () => answer(stores, props.edits)?.app_store
   /** The Apple key signing would use, when there is one. */
@@ -233,7 +247,7 @@ export function PipelineSetup(props: {
   const open = (which: Part) => {
     const [i, a, s, p] = [iosNow(), androidNow(), appStoreNow(), playNow()]
     if (which === 'play' && !playSecret()) {
-      overlays.notify(`Connect Google Play in ${props.project.name}'s settings`)
+      navigate(links.appStores(props.project.id))
       return
     }
     const next: SetupEdit = { ...DEFAULT_EDIT, part: which }
@@ -305,13 +319,15 @@ export function PipelineSetup(props: {
     const now = edit()
     if (!now) return
     if (now.part === 'ios' && now.identity === FROM_APPLE && !appleRequest()) {
-      sheet.setMissing('Type the team ID and a bundle ID')
+      sheet.refuse(
+        'apple',
+        now.apple.teamId.trim() ? 'Type a bundle ID' : 'Type the team ID',
+      )
       return
     }
-    sheet.setMissing(undefined)
     await sheet.submit(
       () => send(now),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${TITLES[now.part]} saved`),
     )
   }
   const saving = () =>
@@ -348,7 +364,44 @@ export function PipelineSetup(props: {
     sheet.patch({ apple: { ...current, ...next } })
   }
 
-  const change = (which: Part) => (props.edits ? () => open(which) : undefined)
+  /** Which kind of signing is being added, straight from its row. */
+  const [adding, setAdding] = createSignal<SigningIdentityKind>()
+  const [isAdding, setIsAdding] = createSignal(false)
+  const add = (kind: SigningIdentityKind) => {
+    setAdding(kind)
+    setIsAdding(true)
+  }
+  /** Nothing to choose from yet, so the row adds the first one. */
+  const adds = (which: 'android' | 'ios') =>
+    library.isSuccess &&
+    lineOf[which]() === undefined &&
+    (which === 'ios'
+      ? identities('ios_distribution').length === 0 && !keyOfApple()
+      : identities('android_keystore').length === 0)
+  const change = (which: Part) => {
+    if (!props.edits) return undefined
+    if (which === 'ios' && adds('ios')) {
+      return () => add('ios_distribution')
+    }
+    if (which === 'android' && adds('android')) {
+      return () => add('android_keystore')
+    }
+    return () => open(which)
+  }
+  const verb = (which: 'android' | 'ios') =>
+    adds(which) ? 'Add signing' : undefined
+  /** What was just added is what this pipeline signs with. */
+  const signWith = async (identity: SigningIdentity) => {
+    const use = { enabled: true, identity_id: identity.id }
+    try {
+      if (identity.kind === 'ios_distribution') {
+        await actions.setIos.mutate({ mode: 'manual', ...use })
+      } else await actions.setAndroid.mutate({ release: use })
+    } catch (cause) {
+      // The files are kept: sending them again would add them twice.
+      overlays.notify(refusal(cause, `Could not sign with ${identity.name}`))
+    }
+  }
 
   return (
     <Section title="Setup">
@@ -369,12 +422,14 @@ export function PipelineSetup(props: {
         line={lineOf.ios()}
         known={Boolean(iosNow())}
         onChange={change('ios')}
+        verb={verb('ios')}
       />
       <SetupRow
         title={TITLES.android}
         line={lineOf.android()}
         known={Boolean(androidNow())}
         onChange={change('android')}
+        verb={verb('android')}
       />
       <SetupRow
         title={TITLES.appStore}
@@ -414,6 +469,9 @@ export function PipelineSetup(props: {
                 kind="code"
                 label="Team ID"
                 value={edit()?.apple.teamId ?? ''}
+                error={
+                  edit()?.apple.teamId.trim() ? undefined : sheet.wrong('apple')
+                }
                 onChange={(teamId) => patchApple({ teamId })}
               />
               <Field
@@ -421,6 +479,9 @@ export function PipelineSetup(props: {
                 label="Bundle IDs"
                 value={edit()?.apple.bundleIds ?? ''}
                 placeholder="com.example.app"
+                error={
+                  edit()?.apple.teamId.trim() ? sheet.wrong('apple') : undefined
+                }
                 onChange={(bundleIds) => patchApple({ bundleIds })}
               />
               <Field
@@ -512,6 +573,14 @@ export function PipelineSetup(props: {
           </Match>
         </Switch>
       </Sheet>
+      <SigningSheet
+        open={isAdding()}
+        project={props.project}
+        replaces={undefined}
+        only={adding()}
+        onSaved={signWith}
+        onClose={() => setIsAdding(false)}
+      />
     </Section>
   )
 }

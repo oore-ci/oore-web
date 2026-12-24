@@ -39,7 +39,10 @@ export function seesEveryApp(role: UserRole | undefined): boolean {
   return role === 'owner' || role === 'admin'
 }
 
-/** Everyone in an app but its viewers starts builds and edits pipelines. */
+/**
+ * Everyone in an app but its viewers starts builds and edits pipelines. It is
+ * the role in the app that counts: a developer may only watch one of them.
+ */
 export function buildsIn(role: ProjectRole): boolean {
   return role !== 'viewer'
 }

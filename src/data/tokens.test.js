@@ -3,8 +3,10 @@ import {
   abilitiesLine,
   asksLine,
   newToken,
+  runnerToken,
   sortedTokens,
   tokenBody,
+  tokenReach,
   tokenRole,
   tokenRoles,
   tokenWord,
@@ -61,12 +63,29 @@ describe('API tokens in words', () => {
   test('its cells in the list', () => {
     const asking = token({ approval_abilities: ['build'] })
     expect(tokenRole(asking)).toBe('Developer')
-    expect(abilitiesLine(asking)).toBe('Read, Build')
+    expect(abilitiesLine(asking)).toBe('Build, read')
     expect(asksLine(asking)).toBe('Asks first: Build')
     expect(asksLine(token({}))).toBeUndefined()
     expect(tokenWord(token({ is_revoked: true }))).toBe('Revoked')
     expect(tokenWord(token({ is_expired: true }))).toBe('Expired')
     expect(tokenWord(token({}))).toBe('Active')
+  })
+
+  test('a token kept to some apps never reads as all of them', () => {
+    const apps = [
+      { id: 'a', name: 'Shop' },
+      { id: 'b', name: 'Pay' },
+    ]
+    expect(tokenReach(token({}), apps).line).toBe('All apps')
+    expect(tokenReach(token({ project_ids: ['a'] }), apps).line).toBe('Shop')
+    expect(tokenReach(token({ project_ids: ['a'] }), []).line).toBe('1 app')
+    expect(tokenReach(token({ project_ids: ['a', 'b'] }), apps)).toEqual({
+      line: '2 apps',
+      names: 'Pay, Shop',
+    })
+    expect(tokenReach(token({ project_ids: ['a', 'b'] }), []).line).toBe(
+      '2 apps',
+    )
   })
 
   test('tokens that work come first', () => {
@@ -78,4 +97,10 @@ describe('API tokens in words', () => {
       ]).map((one) => one.id),
     ).toEqual(['new', 'old', 'dead'])
   })
+})
+
+test('a token for a new runner may add one', () => {
+  const body = tokenBody(runnerToken(), NOW)
+  expect(body.role).toBe('admin')
+  expect(body.abilities).toContain('manage')
 })

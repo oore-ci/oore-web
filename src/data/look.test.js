@@ -9,6 +9,7 @@ const FIRST = {
   apps: false,
   machines: false,
   shut: false,
+  slim: true,
   folded: false,
   tells: false,
 }

@@ -85,7 +85,7 @@ export function AddPipeline(props: {
   }))
   const run = useRunBuild()
 
-  const [missing, setMissing] = createSignal<string>()
+  const [missing, setMissing] = createSignal<'file' | 'name'>()
   createEffect(request, () => {
     setMissing(undefined)
   })
@@ -108,10 +108,16 @@ export function AddPipeline(props: {
   const done = async () => {
     const body = request()
     if (!body) {
-      setMissing(name().trim() === '' ? 'Name the pipeline' : 'Add the file')
+      setMissing(
+        !offer() && typedPath().trim() === ''
+          ? 'file'
+          : name().trim() === ''
+            ? 'name'
+            : 'file',
+      )
       return
     }
-    const runsNow = offer()?.runsNow ?? false
+    const { runsNow = false, signsFirst = false } = offer() ?? {}
     let pipelineId: string
     try {
       pipelineId = (await add.mutate(body)).pipeline.id
@@ -119,7 +125,9 @@ export function AddPipeline(props: {
       // The sheet stays open and says so.
       return
     }
-    const made = links.pipeline(props.project.id, pipelineId)
+    const made = signsFirst
+      ? links.pipelineSetup(props.project.id, pipelineId)
+      : links.pipeline(props.project.id, pipelineId)
     if (!runsNow) {
       onFlush(() => props.onClose())
       navigate(made)
@@ -147,10 +155,9 @@ export function AddPipeline(props: {
       verb={offer()?.runsNow ? 'Add and run build' : 'Add pipeline'}
       pending={add.isPending || run.isPending}
       error={
-        missing() ??
-        (add.isError
+        add.isError
           ? refusal(add.error, 'Could not add the pipeline')
-          : undefined)
+          : undefined
       }
       onClose={() => {
         resetDraft()
@@ -174,6 +181,9 @@ export function AddPipeline(props: {
             label="File"
             value={typedPath()}
             placeholder=".oore/release.yaml"
+            error={
+              missing() === 'file' ? 'Type the path of the file' : undefined
+            }
             onChange={setTypedPath}
           />
         </Show>
@@ -181,6 +191,7 @@ export function AddPipeline(props: {
           kind="text"
           label="Name"
           value={name()}
+          error={missing() === 'name' ? 'Name the pipeline' : undefined}
           onChange={setTypedName}
         />
         <Show when={workflows().length > 1}>

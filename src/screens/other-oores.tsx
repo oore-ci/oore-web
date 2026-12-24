@@ -17,7 +17,7 @@ export function useOtherOores(choose: (target: Choice) => void) {
   const add = () => {
     const origin = addressOf(sheet.draft()?.address ?? '')
     if (!origin) {
-      sheet.setMissing('Enter the address of your Oore')
+      sheet.refuse('address', 'Enter the address of your Oore')
       return
     }
     sheet.closeAnd(() => choose({ baseUrl: origin }))
@@ -47,15 +47,16 @@ export function useOtherOores(choose: (target: Choice) => void) {
         open={sheet.isOpen()}
         title="Use another Oore"
         verb="Use"
-        error={sheet.missing()}
         onClose={sheet.close}
         onDone={add}
       >
         <Field
           kind="text"
+          like="url"
           label="Address"
           value={sheet.draft()?.address ?? ''}
           placeholder="ci.example.com"
+          error={sheet.wrong('address')}
           onChange={sheet.field('address')}
         />
       </Sheet>

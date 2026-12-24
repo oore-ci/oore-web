@@ -9,6 +9,7 @@ import type {
   UpdateNotificationChannelRequest,
 } from '@oore/client/models'
 import { ago } from './time'
+import type { Wrong } from './wrong'
 
 export const KINDS: Array<{ id: NotificationChannelType; title: string }> = [
   { id: 'slack', title: 'Slack' },
@@ -83,16 +84,6 @@ export function target(
   return channel.url_host ?? undefined
 }
 
-/** "Slack · Every event · FlutterShop". */
-export function channelLine(
-  channel: Pick<NotificationChannel, 'channel_type' | 'events'>,
-  app: string | undefined,
-): string {
-  return [kindTitle(channel.channel_type), eventsLine(channel), app]
-    .filter(Boolean)
-    .join(' · ')
-}
-
 /** The form for a channel. Secrets start empty and are sent only if typed. */
 export interface ChannelEdit {
   /** The channel being changed; absent for a new one. */
@@ -164,23 +155,27 @@ function addresses(text: string): Array<string> {
 }
 
 /** What stops a channel from being saved, or nothing. */
-export function channelError(edit: ChannelEdit): string | undefined {
-  if (edit.name.trim() === '') return 'Name the channel'
+export function channelError(
+  edit: ChannelEdit,
+): Wrong<ChannelEdit> | undefined {
+  if (edit.name.trim() === '') return ['name', 'Name the channel']
   if (edit.sends === 'some' && edit.events.length === 0) {
-    return 'Choose at least one event'
+    return ['events', 'Choose at least one event']
   }
   if (edit.kind === 'email') {
-    if (edit.host.trim() === '') return 'Add the SMTP host'
-    if (edit.from.trim() === '') return 'Add the from address'
-    if (addresses(edit.recipients).length === 0) return 'Add a recipient'
+    if (edit.host.trim() === '') return ['host', 'Type the SMTP host']
+    if (edit.from.trim() === '')
+      return ['from', 'Type the address it comes from']
+    if (addresses(edit.recipients).length === 0)
+      return ['recipients', 'Type who gets it']
     return undefined
   }
   // A stored URL stays unless a new one is typed.
   const url = edit.url.trim()
-  if (url === '') return edit.id ? undefined : 'Add the URL'
+  if (url === '') return edit.id ? undefined : ['url', 'Paste the URL']
   return URL.canParse(url) && /^https?:/i.test(url)
     ? undefined
-    : 'The URL must start with https://'
+    : ['url', 'Start it with https://']
 }
 
 function chosen(edit: ChannelEdit): Array<string> {

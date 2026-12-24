@@ -13,7 +13,6 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { session } from '../data/session'
-import { since } from '../data/time'
 import { useSourceActions } from '../data/source-actions'
 import {
   endpoints,
@@ -47,6 +46,7 @@ import {
   Table,
   useOverlays,
   type Column,
+  When,
 } from '../kit'
 import { useSheetDraft } from './screen-helpers'
 
@@ -73,7 +73,7 @@ const COLUMNS: [Column<Integration>, ...Array<Column<Integration>>] = [
   { title: 'Host', cell: (source) => <Mono>{sourceHost(source)}</Mono> },
   {
     title: 'Updated',
-    cell: (source) => since(source.updated_at),
+    cell: (source) => <When at={source.updated_at} />,
     sort: (a, b) => a.updated_at - b.updated_at,
   },
 ]
@@ -128,9 +128,7 @@ export default function Sources() {
   const connect = async () => {
     const now = edit()
     if (!now) return
-    const stops = sourceError(now, remote())
-    sheet.setMissing(stops)
-    if (stops) return
+    if (sheet.stopped(sourceError(now, remote()))) return
     try {
       if (now.kind === 'github') {
         const said = await actions.github.mutate({
@@ -150,7 +148,7 @@ export default function Sources() {
         display_name: now.name.trim() || undefined,
       })
       sheet.close()
-      overlays.notify('Folder added')
+      overlays.notify(`${now.name.trim() || now.path.trim()} added`)
     } catch {
       // The sheet stays open and says so.
     }
@@ -194,6 +192,7 @@ export default function Sources() {
           label="Kind"
           value={sheet.draft()?.kind ?? 'github'}
           options={KINDS}
+          error={sheet.wrong('kind')}
           onChange={(next) => {
             const kind = sourceKind(next)
             if (kind) sheet.patch({ kind })
@@ -204,6 +203,7 @@ export default function Sources() {
             kind="text"
             label="Host"
             value={sheet.draft()?.host ?? ''}
+            error={sheet.wrong('host')}
             onChange={sheet.field('host')}
           />
           <Field
@@ -220,6 +220,7 @@ export default function Sources() {
                 kind="secret"
                 label="Access token"
                 value={sheet.draft()?.token ?? ''}
+                error={sheet.wrong('token')}
                 onChange={sheet.field('token')}
               />
             }
@@ -231,12 +232,14 @@ export default function Sources() {
               kind="code"
               label="Application ID"
               value={sheet.draft()?.clientId ?? ''}
+              error={sheet.wrong('clientId')}
               onChange={sheet.field('clientId')}
             />
             <Field
               kind="secret"
               label="Secret"
               value={sheet.draft()?.clientSecret ?? ''}
+              error={sheet.wrong('clientSecret')}
               onChange={sheet.field('clientSecret')}
             />
           </Show>
@@ -247,6 +250,7 @@ export default function Sources() {
             label="Folder"
             placeholder="/Users/you/code/app"
             value={sheet.draft()?.path ?? ''}
+            error={sheet.wrong('path')}
             onChange={sheet.field('path')}
           />
           <Field

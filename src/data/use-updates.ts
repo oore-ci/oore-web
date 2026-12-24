@@ -4,6 +4,7 @@ import {
   getRuntimeUpdatePreflightOptions,
   getRuntimeUpdateStatusOptions,
   healthzOptions,
+  listBuildsOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo } from 'solid-js'
@@ -107,6 +108,19 @@ export function useReleases(running: {
     optional(getRuntimeUpdatePreflightOptions({ client: client() })),
   )
   return { web, backend, status, preflight }
+}
+
+/** How many builds an update would wait for. */
+export function useRunningBuilds(): () => number {
+  const asked = useQuery(() =>
+    optional(
+      listBuildsOptions({
+        client: client(),
+        query: { status: 'assigned,running', limit: 1 },
+      }),
+    ),
+  )
+  return () => (asked.isSuccess ? (asked.data?.total ?? 0) : 0)
 }
 
 const DAEMON = new Set(['Health', 'System'])

@@ -1,7 +1,11 @@
 // A build's log is one stream of lines. The runner marks where each step
 // starts and ends, and the build keeps each finished step's time. This file
 // turns the two into the steps and lines the build page shows.
-import type { BuildLogChunk, StepResult } from '@oore/client/models'
+import type {
+  BuildFailureHint,
+  BuildLogChunk,
+  StepResult,
+} from '@oore/client/models'
 import * as v from 'valibot'
 import type { LogLine, StateName, Step } from '../kit'
 import type { UsualStep } from './pace'
@@ -260,15 +264,10 @@ export function leadStep(steps: ReadonlyArray<StepLog>): StepLog | undefined {
   )
 }
 
-/** Why the build stopped, in one line, whatever little it left behind. */
-export function leadCause(
-  steps: ReadonlyArray<StepLog>,
-  hint: string | undefined,
-): string | undefined {
-  if (hint) return hint
+/** What is left to say of a step that stopped without a word. */
+export function silentCause(steps: ReadonlyArray<StepLog>): string | undefined {
   const at = steps.findLast(failed)
-  if (!at) return undefined
-  if (at.lines.length > 0) return failureLine(at)
+  if (!at || at.lines.length > 0) return undefined
   const how = at.status === 'timed_out' ? 'ran out of time' : 'stopped'
   const code = at.result?.exit_code
   return code
@@ -302,85 +301,202 @@ const EMPTY_ERRORS = [
   /^encountered error while/i,
 ]
 
+/** A test that failed, as `flutter test` and `dart test` name it. */
+const FAILED_TEST = /^\d+:\d\d .*\[E\]$/
+
+/** An error whose next, indented lines belong to it. */
+const OPENS_BLOCK = [FAILED_TEST, /\.dart:\d+:\d+: Error: /]
+
 /** Does this line read as an error, by what tools usually print? */
 export function isErrorLine(text: string): boolean {
   const line = text.trim()
   if (!line || line.startsWith('$ ')) return false
-  return ERROR_PATTERNS.some((pattern) => pattern.test(line))
+  return (
+    FAILED_TEST.test(line) ||
+    ERROR_PATTERNS.some((pattern) => pattern.test(line))
+  )
 }
+
+const saysLittle = (text: string): boolean =>
+  EMPTY_ERRORS.some((empty) => empty.test(text.trim()))
 
 function failed(step: StepLog): boolean {
   return step.status === 'failed' || step.status === 'timed_out'
 }
 
-type Kind = LogLine['kind']
-
-function kindOf(
-  chunk: BuildLogChunk,
-  text: string,
-  marksErrors: boolean,
-): Kind {
-  if (text.startsWith('$ ')) return 'cmd'
-  if (marksErrors && (isErrorLine(text) || ANSI_RED.test(chunk.content))) {
-    return 'err'
-  }
-  if (OORE_PREFIX.test(text) || ANSI_DIM.test(chunk.content)) return 'dim'
-  return undefined
+/**
+ * A line as a terminal leaves it: without colour codes, and with only the
+ * last of the texts that a progress bar wrote over each other.
+ */
+function shownText(chunk: BuildLogChunk): string {
+  const text = chunk.content.replace(ANSI, '').replace(/\r+$/, '')
+  return text.slice(text.lastIndexOf('\r') + 1)
 }
 
-// A live log is read again on every new line; each line is worked out once.
-const plain = new WeakMap<BuildLogChunk, { text: string; kind: Kind }>()
-const inFailed = new WeakMap<BuildLogChunk, { text: string; kind: Kind }>()
+/** Which lines of a failed step say what went wrong. */
+function errorLines(
+  chunks: ReadonlyArray<BuildLogChunk>,
+  texts: ReadonlyArray<string>,
+): Array<boolean> {
+  let block = false
+  const marks = texts.map((text, index) => {
+    const inside: boolean = block && /^\s+\S/.test(text)
+    const error = isErrorLine(text) || ANSI_RED.test(chunks[index].content)
+    block = inside || OPENS_BLOCK.some((opens) => opens.test(text.trim()))
+    return inside || error
+  })
+  // "Build failed" points nowhere when another line says why.
+  const better = marks.some((mark, index) => mark && !saysLittle(texts[index]))
+  return better
+    ? marks.map((mark, index) => mark && !saysLittle(texts[index]))
+    : marks
+}
+
+// The page reads a step's lines many times for each time they change.
+const readOnce = new WeakMap<StepLog, Array<LogLine>>()
 
 /**
  * A step's lines as the Log shows them. Colour codes are dropped: a log is
  * ink on the page, and red is kept for the errors of a step that failed.
  */
 export function logLines(step: StepLog): Array<LogLine> {
-  const marksErrors = failed(step)
-  const known = marksErrors ? inFailed : plain
-  return step.lines.map((chunk, index) => {
-    let read = known.get(chunk)
-    if (!read) {
-      const text = chunk.content.replace(ANSI, '')
-      read = { text, kind: kindOf(chunk, text, marksErrors) }
-      known.set(chunk, read)
+  const known = readOnce.get(step)
+  if (known) return known
+  const texts = step.lines.map(shownText)
+  const errors = failed(step) ? errorLines(step.lines, texts) : undefined
+  const lines = texts.map((text, index) => {
+    const line: LogLine = { n: index + 1, text }
+    if (text.startsWith('$ ')) line.kind = 'cmd'
+    else if (errors?.[index]) line.kind = 'err'
+    else if (
+      OORE_PREFIX.test(text) ||
+      ANSI_DIM.test(step.lines[index].content)
+    ) {
+      line.kind = 'dim'
     }
-    const line: LogLine = { n: index + 1, text: read.text }
-    if (read.kind) line.kind = read.kind
     return line
   })
+  readOnce.set(step, lines)
+  return lines
+}
+
+/** A line of a build's log: whose log it is in, and which one it is. */
+export interface LogSpot {
+  /** The step's name, or nothing for a log that names no steps. */
+  step: string
+  /** Counted from 1. */
+  line: number
+}
+
+export interface Explaining extends LogSpot {
+  text: string
 }
 
 /**
- * The line that best explains a failed step: its last error-looking line,
+ * The line that best explains a failed step: where its last errors begin,
  * else its last line that says anything.
  */
-export function failureLine(step: StepLog): string | undefined {
+function explaining(step: StepLog): Explaining | undefined {
   if (!failed(step)) return undefined
-  const textOf = (chunk: BuildLogChunk) => chunk.content.replace(ANSI, '')
-  const said = step.lines.filter((chunk) => textOf(chunk).trim())
+  const texts = step.lines.map(shownText)
   // A device step ends with the runner removing its simulator or emulator,
   // which never explains the failure.
-  const explaining = said.filter(
-    (chunk) => !textOf(chunk).startsWith('[oore-device]'),
-  )
-  const errors = said.filter((candidate) => isErrorLine(textOf(candidate)))
-  const chunk =
-    errors.findLast(
-      (candidate) =>
-        !EMPTY_ERRORS.some((empty) => empty.test(textOf(candidate))),
-    ) ??
-    errors.at(-1) ??
-    explaining.at(-1) ??
-    said.at(-1)
-  return chunk ? textOf(chunk).replace(OORE_PREFIX, '').trim() : undefined
+  const says = (text: string) =>
+    text.trim() !== '' && !text.startsWith('[oore-device]')
+  const good = (text: string) => isErrorLine(text) && !saysLittle(text)
+  let at = texts.findLastIndex(good)
+  // One error in several lines is read from its first.
+  while (at > 0 && good(texts[at - 1])) at -= 1
+  if (at === -1) at = texts.findLastIndex(isErrorLine)
+  if (at === -1) at = texts.findLastIndex(says)
+  if (at === -1) at = texts.findLastIndex((text) => text.trim() !== '')
+  return at === -1
+    ? undefined
+    : {
+        step: step.name,
+        line: at + 1,
+        text: texts[at].replace(OORE_PREFIX, '').trim(),
+      }
+}
+
+export function failureLine(step: StepLog): string | undefined {
+  return explaining(step)?.text
+}
+
+/** Where a line the daemon quotes is, by its number and then by its words. */
+function quoted(
+  steps: ReadonlyArray<StepLog>,
+  hint: Pick<BuildFailureHint, 'line' | 'sequence'>,
+): Explaining | undefined {
+  // The daemon cuts a long line and ends it with dots.
+  const words = hint.line.replace(/…$/, '').trim()
+  if (!words) return undefined
+  const same = (chunk: BuildLogChunk) => shownText(chunk).includes(words)
+  for (const exact of [true, false]) {
+    for (const step of steps) {
+      const at = step.lines.findIndex(
+        (chunk) => same(chunk) && (!exact || chunk.sequence === hint.sequence),
+      )
+      if (at !== -1) {
+        return { step: step.name, line: at + 1, text: hint.line }
+      }
+    }
+  }
+  return undefined
+}
+
+/**
+ * The line of the log that says why the build stopped: the one the daemon
+ * found, unless it only says that it failed and the log has a better one.
+ */
+export function leadLine(
+  steps: ReadonlyArray<StepLog>,
+  hint: Pick<BuildFailureHint, 'line' | 'sequence'> | null | undefined,
+): Explaining | undefined {
+  const lead = leadStep(steps)
+  const own = lead && explaining(lead)
+  const told = hint ? quoted(steps, hint) : undefined
+  if (!told) return own
+  return saysLittle(told.text) && own && !saysLittle(own.text) ? own : told
+}
+
+/** Where the log says that this test failed, in its own step or elsewhere. */
+export function testLine(
+  steps: ReadonlyArray<StepLog>,
+  test: { name: string; step: string },
+): LogSpot | undefined {
+  const own = steps.filter((step) => step.name === test.step)
+  const names = (text: string) => text.includes(test.name)
+  for (const step of [...own, ...steps]) {
+    const lines = logLines(step)
+    const line =
+      lines.find((each) => FAILED_TEST.test(each.text) && names(each.text)) ??
+      lines.find((each) => each.kind === 'err' && names(each.text))
+    if (line) return { step: step.name, line: line.n }
+  }
+  return undefined
+}
+
+/** Where the log holds a line somebody quotes, the last time it was written. */
+export function quotedLine(
+  steps: ReadonlyArray<StepLog>,
+  quote: string,
+): LogSpot | undefined {
+  const words = quote.replace(/…$/, '').trim()
+  if (!words) return undefined
+  for (const step of steps.toReversed()) {
+    const at = step.lines.findLastIndex((chunk) =>
+      shownText(chunk).includes(words),
+    )
+    if (at !== -1) return { step: step.name, line: at + 1 }
+  }
+  return undefined
 }
 
 /** The whole log as a file: every line, markers left out. */
 export function logText(chunks: ReadonlyArray<BuildLogChunk>): string {
   return chunks
     .filter((chunk) => !chunk.content.startsWith(MARKER))
-    .map((chunk) => chunk.content.replace(ANSI, ''))
+    .map(shownText)
     .join('\n')
 }

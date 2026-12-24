@@ -9,6 +9,7 @@ import type {
 } from '@oore/client/models'
 import { exportPipelineYaml } from '@oore/client/operations'
 import {
+  getPipelineIosSigningOptions,
   getPipelineOptions,
   getProjectOptions,
   listBuildsOptions,
@@ -19,12 +20,12 @@ import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { isGoing } from '../data/builds'
-import { optional, scoped } from '../data/cache'
+import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { copyText } from '../data/files'
 import { usePublishReadiness } from '../data/readiness'
 import { links } from '../data/links'
-import { buildsIn, can } from '../data/permissions'
+import { buildsIn } from '../data/permissions'
 import {
   changes,
   editOf,
@@ -33,10 +34,10 @@ import {
 } from '../data/pipeline-actions'
 import { workflowLine } from '../data/pipeline-setup'
 import { ownBuild, trouble } from '../data/pipelines'
-import { session } from '../data/session'
 import { typicalRun } from '../data/pace'
 import { span } from '../data/time'
 import {
+  Empty,
   Field,
   Page,
   Row,
@@ -58,6 +59,7 @@ import { Findings } from './readiness'
 import { RunBuild } from './run-build'
 import { RunsSection } from './runs-section'
 import {
+  offered,
   pinItem,
   useActionRunner,
   useSheetDraft,
@@ -111,6 +113,10 @@ function Overview(props: {
   project: Project
   workflows: Array<PipelineWorkflowSummary>
   recentBuilds: Array<Build>
+  /** What is said where no build is. */
+  nothing: string
+  /** Starts the first build. Absent for people who cannot. */
+  run: Act | undefined
 }) {
   // One workflow, or the one the pipeline is pinned to, is not a list.
   const workflows = () =>
@@ -124,7 +130,10 @@ function Overview(props: {
 
   return (
     <>
-      <Show when={props.recentBuilds.length > 0}>
+      <Show
+        when={props.recentBuilds.length > 0}
+        fallback={<Empty title={props.nothing} action={props.run} />}
+      >
         <Section title="Recent builds" all={allBuilds()}>
           <For
             each={props.recentBuilds.slice(0, RECENT)}
@@ -181,12 +190,32 @@ function PipelinePage(props: {
   }
   const sheet = useSheetDraft<PipelineEdit>(actions.update)
   const [tab, setTab] = useTabParam(TABS, 'overview')
-  const edits = () =>
-    can(session().role, 'builds:write') || buildsIn(props.projectRole)
+  const edits = () => buildsIn(props.projectRole)
   const wrong = () => trouble(pipeline())
+  // Said only for settings Oore keeps: a file may bring its own signing.
+  const signs = () =>
+    edits() &&
+    ownBuild(pipeline()) !== undefined &&
+    pipeline().execution_config.platforms.includes('ios')
+  const signing = useQuery(() =>
+    when(
+      optional(
+        getPipelineIosSigningOptions({
+          client: client(),
+          path: { pipeline_id: pipeline().id },
+        }),
+      ),
+      signs(),
+    ),
+  )
+  const needsSigning = () =>
+    signs() && signing.isSuccess && signing.data?.enabled === false
   const state = () => {
     const what = wrong()
     if (what) return { is: 'bad' as const, text: what }
+    if (needsSigning()) {
+      return { is: 'need' as const, text: 'Needs signing before it can build' }
+    }
     return pipeline().enabled ? undefined : { is: 'none' as const, text: 'Off' }
   }
   const action = (): Act | undefined =>
@@ -194,9 +223,18 @@ function PipelinePage(props: {
       ? { verb: 'Run build', icon: 'play', onAct: () => setRunning(true) }
       : undefined
 
+  /** What leads to the first build: signing, where it cannot do without. */
+  const first = (): Act | undefined =>
+    needsSigning() && edits()
+      ? {
+          verb: 'Set up signing',
+          href: links.pipelineSetup(props.project.id, pipeline().id),
+        }
+      : action()
+
   const turn = (on: boolean) =>
     runner.run(() => actions.update.mutate({ enabled: on }), {
-      done: on ? 'Pipeline is on' : 'Pipeline is off',
+      done: `${pipeline().name} is ${on ? 'on' : 'off'}`,
       failed: 'Could not change the pipeline',
     })
   const save = async () => {
@@ -205,7 +243,7 @@ function PipelinePage(props: {
     if (now.name.trim() === '') return sheet.refuse('name', 'Name the pipeline')
     await sheet.submit(
       () => actions.update.mutate(changes(pipeline(), now)),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${now.name.trim()} saved`),
     )
   }
   const remove = () => {
@@ -215,6 +253,7 @@ function PipelinePage(props: {
         title: `Delete ${name}?`,
         consequence: 'Its builds stay. Its signing, secrets and settings go.',
         verb: 'Delete pipeline',
+        danger: true,
       },
       async () => {
         await actions.remove.mutate()
@@ -240,7 +279,7 @@ function PipelinePage(props: {
     return [
       { label: 'Usually', value: typical && span(typical) },
       {
-        label: 'Passed',
+        label: 'Succeeded',
         value: ended.length > 0 && `${passed.length} of ${ended.length}`,
       },
       { label: 'Builds', value: props.detail.build_count },
@@ -299,6 +338,10 @@ function PipelinePage(props: {
           project={props.project}
           workflows={props.workflows}
           recentBuilds={props.recentBuilds}
+          nothing={
+            props.detail.build_count ? 'Builds did not load' : 'No builds yet'
+          }
+          run={props.detail.build_count ? undefined : first()}
         />
       ),
     },
@@ -347,9 +390,14 @@ function PipelinePage(props: {
       action={action()}
       menu={menu()}
     >
-      <Tabs label="Pipeline" value={tab()} onChange={setTab} tabs={tabs()} />
+      <Tabs
+        label="Pipeline"
+        value={offered(tabs(), tab())}
+        onChange={setTab}
+        tabs={tabs()}
+      />
       <RunBuild
-        open={running()}
+        open={edits() && running()}
         project={props.project}
         pipelines={[pipeline()]}
         pipelineId={pipeline().id}

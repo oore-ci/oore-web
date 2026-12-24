@@ -4,7 +4,7 @@
 import type {
   ApprovalRequest,
   Build,
-  FailingPipelineInsights,
+  BuildInsightsResponse,
   InboxItem,
   OperatorIncident,
   RecentFeedback,
@@ -13,14 +13,47 @@ import type {
   StoreAppVitals,
 } from '@oore/client/models'
 import type { App } from '../kit'
-import { overLine, storeName, vitalsLine } from './health'
+import { askedOf } from './approval-subject'
+import { overLine, overNumbers, storeName } from './health'
 import { links } from './links'
-import { movingReleases, releaseSays, releaseState } from './releases'
+import {
+  crashLine,
+  movingReleases,
+  percent,
+  placeOf,
+  releaseSays,
+  releaseState,
+} from './releases'
 import type { SigningExpiry } from './signing-expiry'
 import type { TestflightExpiry } from './testflight-expiry'
+import { span } from './time'
+
+/**
+ * What does the most harm stands first: what people already have, then what
+ * is about to stop, then what does not get made, then what only waits.
+ */
+export const HARM = {
+  /** A source that did not answer: the list below may not be all. */
+  unknown: 0,
+  /** A release that was refused, blocked or halted. */
+  stopped: 1,
+  /** A store's limit was reached. */
+  limit: 2,
+  /** Signing or TestFlight that ends within a week. */
+  ending: 3,
+  /** Builds that fail, or cannot start. */
+  failing: 4,
+  /** Someone waits for an answer. */
+  waiting: 5,
+  /** Good to know, with days to spare. */
+  later: 6,
+  /** It landed after the list was drawn, and pushes nothing down. */
+  late: 7,
+} as const
 
 export interface Need {
   key: string
+  harm: (typeof HARM)[keyof typeof HARM]
   /** `bad`: something is broken or stopped. `need`: it waits for a person. */
   is: 'bad' | 'need'
   /** The mark it wears where that says more: a stopped rollout's pause. */
@@ -43,8 +76,14 @@ export interface Need {
    * has another name, so it shows again.
    */
   note?: string
-  /** Something runs out on a day that will not move. */
+  /** Something runs out within days, on a day that will not move. */
   expires?: boolean
+  /** The day it runs out, in seconds. */
+  until?: number
+  /** What it shares with the same trouble in other apps. */
+  cause?: string
+  /** It says that something did not load: it offers to ask again. */
+  again?: boolean
 }
 
 /**
@@ -56,6 +95,10 @@ export function leading(needs: Array<Need>, most: number): Array<Need> {
 }
 
 const DAY = 86_400
+/** A week is enough to replace a certificate before builds stop. */
+const SOON = 7 * DAY
+/** So many apps with one trouble are one thing to deal with. */
+const SHARED = 4
 const EXCERPT = 90
 const ACTIVE = new Set<Build['status']>([
   'queued',
@@ -81,6 +124,7 @@ const appOf = (id: string, name?: string | null): App => ({
   id,
   name: name ?? 'App',
 })
+const sentence = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}`
 const joinMeta = (...parts: Array<string | undefined | null | false>) =>
   parts.filter(Boolean).join(' · ')
 const waiting = (n: number) =>
@@ -113,6 +157,7 @@ export const blockedBuilds = (builds: ReadonlyArray<Build>): Array<Build> =>
 
 export const noRunnerNeed = (): Need => ({
   key: 'no-runner',
+  harm: HARM.failing,
   is: 'bad',
   title: 'No runner is online',
   meta: 'Builds wait until one checks in',
@@ -132,6 +177,7 @@ export function blockedNeeds(blocked: ReadonlyArray<Build>): Array<Need> {
   if (paused[0]) {
     found.push({
       key: 'instance-paused',
+      harm: HARM.failing,
       is: 'bad',
       title: 'Mac builds are paused',
       meta: waiting(paused.length),
@@ -150,6 +196,7 @@ export function blockedNeeds(blocked: ReadonlyArray<Build>): Array<Need> {
     const reason = oldest.runner_policy_block_reason
     found.push({
       key: `blocked-${oldest.project_id}`,
+      harm: HARM.failing,
       is: 'bad',
       title: `${oldest.context?.project_name ?? oldest.project_id} builds are blocked`,
       here: 'Builds are blocked',
@@ -163,11 +210,19 @@ export function blockedNeeds(blocked: ReadonlyArray<Build>): Array<Need> {
   return found
 }
 
-/** One item per app whose newest verdict, in some pipeline, is a failure. */
+/** What the daemon sends of `failing_pipelines` unless asked for more. */
+const FAILING_SENT = 5
+
+/**
+ * One item per app whose newest verdict, in some pipeline, is a failure. A
+ * daemon that names five pipelines leaves the rest unsaid, so the apps whose
+ * last build failed join them, and the list says when more may be missing.
+ */
 export function failingNeeds(
-  pipelines: ReadonlyArray<FailingPipelineInsights>,
+  insights: Pick<BuildInsightsResponse, 'failing_pipelines' | 'projects'>,
 ): Array<Need> {
-  return [
+  const { failing_pipelines: pipelines, projects } = insights
+  const named = [
     ...groupBy(pipelines, (p) =>
       p.current_streak === 0 ? undefined : p.project_id,
     ).values(),
@@ -184,26 +239,66 @@ export function failingNeeds(
         : `${failing.length} pipelines failing`
     return [
       {
-        key: `failing-${worst.project_id}`,
-        is: 'bad',
-        title: `${worst.project_name} builds are failing`,
-        here: 'Builds are failing',
+        ...failingApp(worst.project_id, worst.project_name),
         meta: where,
-        at: worst.last_failed_at,
+        at: Math.max(...failing.map((each) => each.last_failed_at)),
         buildId: worst.last_failed_build_id,
-        verb: 'Open',
         href: links.build(worst.last_failed_build_id),
-        app: appOf(worst.project_id, worst.project_name),
       } satisfies Need,
     ]
   })
+  // They come worst first, so a last one that passes again ends the list.
+  const cut =
+    pipelines.length >= FAILING_SENT &&
+    pipelines.every((each) => each.current_streak > 0)
+  if (!cut) return named
+  const known = new Set(pipelines.map((each) => each.project_id))
+  const others = projects.filter(
+    (app) =>
+      !known.has(app.project_id) &&
+      (app.last_status === 'failed' || app.last_status === 'timed_out'),
+  )
+  return [
+    ...named,
+    ...others.map((app): Need => ({
+      ...failingApp(app.project_id, app.project_name),
+      meta: 'last build failed',
+      at: app.last_finished_at,
+      href: links.appBuilds(app.project_id),
+    })),
+    {
+      key: MORE_FAILING,
+      harm: HARM.failing,
+      is: 'need',
+      title: 'Other builds may be failing',
+      meta: 'Oore names the first five pipelines',
+      verb: 'Open',
+      href: links.failedBuilds(),
+      cause: 'failing',
+    },
+  ]
 }
+
+const MORE_FAILING = 'failing-more'
+
+const failingApp = (id: string, name: string) => ({
+  key: `failing-${id}`,
+  harm: HARM.failing,
+  is: 'bad' as const,
+  title: `${name} builds are failing`,
+  here: 'Builds are failing',
+  verb: 'Open',
+  app: appOf(id, name),
+  cause: 'failing',
+})
 
 export const incidentNeed = (incident: OperatorIncident): Need => ({
   key: `incident-${incident.id}`,
+  harm: incident.severity === 'critical' ? HARM.failing : HARM.later,
   is: incident.severity === 'critical' ? 'bad' : 'need',
   title: `${incident.resource_name} ${INCIDENT_SUFFIX.get(incident.reason) ?? 'needs attention'}`,
   meta: incident.repair_action,
+  at: incident.first_occurrence_at,
   verb: 'Fix',
   href: links.repair(incident.repair_url),
 })
@@ -235,13 +330,20 @@ export function signingNeeds(
       ? `${first.what[0].toLowerCase()}${first.what.slice(1)}`
       : `${first.identityName} signing`
     const phrase = `${what} ${when}`
+    const certificate = items.find((i) => i.what.includes('certificate'))
+    const week = first.expiresAt - now <= SOON
     return [
       {
-        expires: true,
+        harm: week ? HARM.ending : HARM.later,
+        expires: week,
+        until: first.expiresAt,
+        cause:
+          certificate &&
+          `certificate ${Math.floor(certificate.expiresAt / DAY)}`,
         key: `signing-${alone ? first.key : key}`,
         is: first.band === 'month' ? 'need' : 'bad',
-        title: `${app}: ${phrase}`,
-        here: `${phrase[0].toUpperCase()}${phrase.slice(1)}`,
+        title: `${app} ${phrase}`,
+        here: sentence(phrase),
         meta: alone
           ? first.identityName
           : joinMeta(
@@ -264,16 +366,19 @@ export function testflightNeeds(
 ): Array<Need> {
   return expiring.map(({ release: r, expiresAt, band }) => {
     const when = band === 'expired' ? 'has expired' : inDays(expiresAt, now)
+    const week = expiresAt - now <= SOON
     const version = r.version_name
       ? `${r.version_name}${r.version_code == null ? '' : ` (${r.version_code})`}`
       : 'build'
     return {
-      expires: true,
       key: `testflight-${r.project_id}-${r.track}`,
-      is: band === 'fortnight' ? 'need' : 'bad',
-      title: `${r.project_name ?? 'An app'}: TestFlight ${version} ${when}`,
+      harm: week ? HARM.ending : HARM.later,
+      expires: week,
+      until: expiresAt,
+      is: week ? 'bad' : 'need',
+      title: `${r.project_name ?? 'An app'} TestFlight ${version} ${when}`,
       here: `TestFlight ${version} ${when}`,
-      meta: r.track,
+      meta: joinMeta(r.track, 'send testers a new build'),
       verb: 'Open',
       href: links.release(r.id),
       app: appOf(r.project_id, r.project_name),
@@ -291,15 +396,16 @@ export function feedbackNeeds(
         b.feedback.created_at > a.feedback.created_at ? b : a,
       )
       const count =
-        notes.length === 1 ? 'a tester wrote' : `${notes.length} tester notes`
+        notes.length === 1 ? 'a tester note' : `${notes.length} tester notes`
       const msg = newest.feedback.message.trim()
       const excerpt =
         msg.length > EXCERPT ? `${msg.slice(0, EXCERPT - 1)}…` : msg
       return {
         key: `feedback-${buildId}`,
+        harm: HARM.later,
         is: 'need',
-        title: `${newest.project_name} #${newest.build_number}: ${count}`,
-        here: `#${newest.build_number}: ${count}`,
+        title: `${newest.project_name} #${newest.build_number} has ${count}`,
+        here: `#${newest.build_number} has ${count}`,
         meta: excerpt,
         at: newest.feedback.created_at,
         verb: 'Read',
@@ -311,6 +417,21 @@ export function feedbackNeeds(
   )
 }
 
+/** A rollout that goes on over its crash limit is red for that alone. */
+function saysTrouble(r: Release, now: number) {
+  if (r.state !== 'rolling' || r.health !== 'breached')
+    return releaseSays(r, now)
+  const crashes = crashLine(r)
+  return {
+    title: `${r.version_name ?? 'A build'} is over its crash limit`,
+    meta: joinMeta(
+      placeOf(r),
+      percent(r.rollout_fraction),
+      crashes && `crash rate ${crashes}`,
+    ),
+  }
+}
+
 /** Releases that stopped on their way, and stay so until someone acts. */
 export const releaseNeeds = (
   releases: ReadonlyArray<Release>,
@@ -318,10 +439,11 @@ export const releaseNeeds = (
 ): Array<Need> =>
   movingReleases(releases).flatMap((r) => {
     if (releaseState(r) !== 'bad') return []
-    const { title, meta } = releaseSays(r, now)
+    const { title, meta } = saysTrouble(r, now)
     return [
       {
         key: `release-${r.id}`,
+        harm: HARM.stopped,
         is: 'bad' as const,
         mark: r.state === 'halted' ? ('halted' as const) : undefined,
         title: `${r.project_name ?? 'An app'} ${title}`,
@@ -335,21 +457,61 @@ export const releaseNeeds = (
     ]
   })
 
-/** Crashes or ANRs past the store's limit, or a store that will not answer. */
+/** Crashes or ANRs that reached the store's limit, by the number over it. */
 export const healthNeeds = (apps: ReadonlyArray<StoreAppVitals>): Array<Need> =>
   apps.flatMap((app) => {
     const over = overLine(app)
     if (!over) return []
     return [
       {
-        key: `health-${app.project_id}-${app.app_identifier}`,
+        key: `health-${app.store}-${app.project_id}-${app.app_identifier}`,
+        harm: HARM.limit,
         is: 'bad' as const,
-        title: `${app.project_name}: ${over}`,
-        here: over,
-        meta: joinMeta(storeName(app), vitalsLine(app)),
+        title: `${app.project_name} is ${over}`,
+        here: sentence(over),
+        meta: joinMeta(storeName(app), overNumbers(app)),
         verb: 'Open',
         href: links.appHealth(app.project_id),
         app: appOf(app.project_id, app.project_name),
+        cause: 'limit',
+      },
+    ]
+  })
+
+/** The store's own words, without what the title over them already says. */
+function refusalWords(error: string, store: string): string {
+  const said = error.startsWith(`${store} refused: `)
+    ? sentence(error.slice(store.length + ' refused: '.length))
+    : error
+  return said.replace(/\.$/, '')
+}
+
+/**
+ * A store that has kept its numbers from Oore for a day. Once is a hiccup;
+ * after a day the numbers on every page are old.
+ */
+export const refusalNeeds = (
+  apps: ReadonlyArray<StoreAppVitals>,
+  now: number,
+): Array<Need> =>
+  apps.flatMap((app) => {
+    const read = app.refreshed_at ?? undefined
+    if (!app.error || (read && now - read < DAY)) return []
+    const store = storeName(app)
+    const title = `cannot be read on ${store}`
+    return [
+      {
+        key: `refused-${app.store}-${app.project_id}-${app.app_identifier}`,
+        harm: HARM.later,
+        is: 'need' as const,
+        title: `${app.project_name} ${title}`,
+        here: sentence(title),
+        meta: refusalWords(app.error, store),
+        at: read,
+        verb: 'Open',
+        href: links.appHealth(app.project_id),
+        app: appOf(app.project_id, app.project_name),
+        cause: `refused ${app.store}`,
       },
     ]
   })
@@ -360,8 +522,9 @@ export const approvalNeeds = (inbox: ReadonlyArray<InboxItem>): Array<Need> =>
     .filter((i) => i.kind === 'approval')
     .map((i) => ({
       key: `approval-${i.id}`,
+      harm: HARM.waiting,
       is: 'need',
-      title: `${i.project_name}: ${i.title}`,
+      title: `${i.project_name} ${i.title.replace(/^Build /, 'build ')}`,
       here: i.title,
       meta: i.detail ?? '',
       at: i.at,
@@ -378,30 +541,132 @@ export const approvalNeeds = (inbox: ReadonlyArray<InboxItem>): Array<Need> =>
 /** Calls from agents that this person may approve or deny. */
 export const agentNeeds = (
   requests: ReadonlyArray<ApprovalRequest>,
+  now: number,
+  releases: ReadonlyArray<Release> = [],
 ): Array<Need> =>
   requests
     .filter((r) => r.status === 'pending' && r.can_decide)
-    .map((r) => ({
+    .map((r) => ({ r, asked: askedOf(r, releases) }))
+    .map(({ r, asked }) => ({
       key: `agent-${r.id}`,
+      harm: HARM.waiting,
       is: 'need',
-      title: `${r.token_name} asks: ${r.summary}`,
-      here: r.summary,
-      meta: `${r.token_name} asks`,
+      title: `${r.token_name} asks to ${asked[0]?.toLowerCase()}${asked.slice(1)}`,
+      here: asked,
+      // The title already says who asks. An answer that comes too late is none.
+      meta:
+        r.expires_at > now ? `${span(r.expires_at - now)} left to answer` : '',
       at: r.created_at,
       verb: 'Review',
       href: links.approval(r.id),
       app: r.project_id ? appOf(r.project_id, r.project_name) : undefined,
     }))
 
-/** Newest first. What has no time, like no runner online, is true now. */
-const newest = (a: Need, b: Need) =>
-  (b.at ?? Number.MAX_SAFE_INTEGER) - (a.at ?? Number.MAX_SAFE_INTEGER)
+/** Newest first, then what has no time of its own, what ends first leading. */
+const inOrder = (a: Need, b: Need) =>
+  a.harm - b.harm ||
+  (b.at ?? 0) - (a.at ?? 0) ||
+  (a.until ?? Number.MAX_SAFE_INTEGER) - (b.until ?? Number.MAX_SAFE_INTEGER)
 
-/** Broken things first, the newest on top; then what waits, in its order. */
-export const ranked = (found: ReadonlyArray<Need>): Array<Need> => [
-  ...found.filter((i) => i.is === 'bad').toSorted(newest),
-  ...found.filter((i) => i.is === 'need'),
-]
+/** The most harm first. */
+export const ranked = (found: ReadonlyArray<Need>): Array<Need> =>
+  found.toSorted(inOrder)
+
+/** "Harbor Rides, Cedar Wallet and 11 more". */
+function names(all: ReadonlyArray<string>, most: number): string {
+  if (all.length <= most + 1) {
+    const last = all.at(-1) ?? ''
+    return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${last}` : last
+  }
+  return `${all.slice(0, most).join(', ')} and ${all.length - most} more`
+}
+
+/** What a shared trouble is called, and the page that lists its apps. */
+function shared(cause: string, apps: number, first: Need, now: number) {
+  if (cause === 'failing') {
+    return {
+      title: `${apps} apps have failing builds`,
+      href: links.failedBuilds(),
+    }
+  }
+  if (cause === 'limit') {
+    return {
+      title: `${apps} apps over a store limit`,
+      href: links.storesOver(),
+    }
+  }
+  if (cause.startsWith('refused')) {
+    const store = cause.endsWith('app_store') ? 'App Store' : 'Google Play'
+    return {
+      title: `${store} refuses ${apps} apps`,
+      href: links.storesUnreadable(),
+    }
+  }
+  const ends = first.until ?? now
+  const when = ends <= now ? 'expired' : inDays(ends, now)
+  return {
+    title: `Certificate ${when}, ${apps} apps`,
+    href: links.secrets(),
+  }
+}
+
+/**
+ * One trouble in four or more apps is one row: it has one cause, and thirteen
+ * rows of it would hide the rest.
+ */
+export function folded(found: ReadonlyArray<Need>, now: number): Array<Need> {
+  const gone = new Set<Need>()
+  const rows: Array<Need> = []
+  for (const [cause, all] of groupBy(found, (need) => need.cause)) {
+    const apps = new Map(
+      all.flatMap((need) => (need.app ? [[need.app.id, need.app.name]] : [])),
+    )
+    const first = all.find((need) => need.app)
+    if (!first || apps.size < SHARED) continue
+    for (const need of all) gone.add(need)
+    const { title, href } = shared(cause, apps.size, first, now)
+    const some = all.some((need) => need.key === MORE_FAILING)
+    const times = all.flatMap((need) => need.at ?? [])
+    rows.push({
+      key: `shared-${cause}`,
+      harm: first.harm,
+      is: first.is,
+      // The daemon names only some of them, so no number is claimed.
+      title: some ? 'Several apps have failing builds' : title,
+      meta: some
+        ? `${[...apps.values()].slice(0, 2).join(', ')} and others`
+        : names([...apps.values()], 2),
+      at: times.length > 0 ? Math.max(...times) : undefined,
+      until: first.until,
+      expires: first.expires,
+      verb: 'Open',
+      href,
+    })
+  }
+  return ranked([...found.filter((need) => !gone.has(need)), ...rows])
+}
+
+/** The row that stands first when the list may not be all. */
+export function unknownNeed(sources: ReadonlyArray<string>): Array<Need> {
+  if (sources.length === 0) return []
+  const said = names(sources, 2)
+  return [
+    {
+      key: 'unknown',
+      harm: HARM.unknown,
+      is: 'need',
+      title: `${said[0]?.toUpperCase()}${said.slice(1)} did not load`,
+      meta: '',
+      verb: 'Try again',
+      href: undefined,
+      again: true,
+    },
+  ]
+}
+
+/** How many things need someone. What did not load is not one of them. */
+export const counted = (needs: ReadonlyArray<Need>): number =>
+  needs.filter((need) => !need.again).length
 
 /** Without the notes that were put away. Nothing else can be. */
 export const unread = (

@@ -18,9 +18,8 @@ import {
   promotionTargets,
 } from '../data/promotions'
 import { usePromotionReadiness } from '../data/readiness'
-import { versionLabel } from '../data/releases'
+import { nameOf } from '../data/releases'
 import { session } from '../data/session'
-import { since } from '../data/time'
 import {
   Button,
   Field,
@@ -28,6 +27,7 @@ import {
   Section,
   Sheet,
   useOverlays,
+  When,
   type Act,
 } from '../kit'
 import { Findings } from './readiness'
@@ -72,7 +72,11 @@ export function usePromotion(release: () => Release) {
       ? { projectId: projectId(), environmentId: to.id, buildId }
       : undefined
   })
-  const start = () => sheet.open({ picked: targets()[0]?.id ?? '', reason: '' })
+  const start = () => {
+    const freeze = held()
+    if (freeze) overlays.notify(`Releases are frozen: ${freeze.reason}`)
+    else sheet.open({ picked: targets()[0]?.id ?? '', reason: '' })
+  }
   const promote = async () => {
     const to = target()
     const draft = sheet.draft()
@@ -88,14 +92,14 @@ export function usePromotion(release: () => Release) {
       (made) =>
         overlays.notify(
           made.state === 'pending'
-            ? `Asked to promote to ${to.name}`
-            : `Promoted to ${to.name}`,
+            ? `Asked to promote ${nameOf(release())}`
+            : `${nameOf(release())} promoted to ${to.name}`,
         ),
     )
   }
   const decide = (promotionId: string, approve: boolean) =>
     runner.run(() => actions.decide.mutate({ promotionId, approve }), {
-      done: approve ? 'Approved' : 'Rejected',
+      done: `Promotion of ${nameOf(release())} ${approve ? 'approved' : 'rejected'}`,
       failed: 'Could not decide the promotion',
     })
   const rows = () =>
@@ -113,6 +117,12 @@ export function usePromotion(release: () => Release) {
     },
     /** Why releases are held, when they are. */
     frozen: () => held()?.reason,
+    /** What a row says while a promotion is on its way. */
+    stands: (): string | undefined => {
+      const open = rows().find((row) => row.open)
+      if (!open) return undefined
+      return open.state === 'need' ? 'Waiting for approval' : 'Promoting'
+    },
     Rows: () => (
       <Show when={rows().length > 0}>
         <Section title="Promotions">
@@ -129,7 +139,7 @@ export function usePromotion(release: () => Release) {
                   meta={row().meta}
                   href={href()}
                 >
-                  <Show when={row().decides} fallback={since(row().at)}>
+                  <Show when={row().decides} fallback={<When at={row().at} />}>
                     <Button
                       pending={actions.decide.isPending}
                       onClick={() => void decide(row().id, false)}
@@ -154,7 +164,7 @@ export function usePromotion(release: () => Release) {
     Sheet: () => (
       <Sheet
         open={sheet.isOpen()}
-        title={`Promote ${versionLabel(release())}`}
+        title={`Promote ${nameOf(release())}`}
         verb={target()?.approval_required ? 'Ask to promote' : 'Promote'}
         pending={actions.promote.isPending}
         error={
@@ -177,7 +187,7 @@ export function usePromotion(release: () => Release) {
         />
         <Field
           kind="text"
-          label="Reason"
+          label="Reason (optional)"
           value={sheet.draft()?.reason ?? ''}
           onChange={sheet.field('reason')}
         />
@@ -189,7 +199,9 @@ export function usePromotion(release: () => Release) {
             </Show>
           }
         >
-          {(items) => <Findings title="What the store says" items={items()} />}
+          {(items) => (
+            <Findings title="What the store says" items={items()} wrap />
+          )}
         </Show>
       </Sheet>
     ),

@@ -2,6 +2,7 @@
 import type { User, UserRole } from '@oore/client/models'
 import { copyText } from '../data/files'
 import { session } from '../data/session'
+import { signInAddress } from '../data/sign-in-address'
 import { useUserActions } from '../data/user-actions'
 import { isService, otherRoles, userName } from '../data/users'
 import type { MenuItem } from '../kit'
@@ -9,11 +10,27 @@ import { useActionRunner } from './screen-helpers'
 
 export function useUserMenu(actions: ReturnType<typeof useUserActions>) {
   const runner = useActionRunner()
-  const move = (user: User, role: UserRole, title: string) =>
-    runner.run(() => actions.setRole.mutate({ id: user.id, role }), {
+  const move = (user: User, role: UserRole, title: string) => {
+    const change = () => actions.setRole.mutate({ id: user.id, role })
+    const says = {
       done: `${userName(user)} is now ${title}`,
       failed: 'Could not change the role',
-    })
+    }
+    // Admins can do nearly everything here, so nobody becomes one by a slip.
+    return role === 'admin'
+      ? runner.confirmAndRun(
+          {
+            title: `Make ${userName(user)} an admin?`,
+            consequence: isService(user)
+              ? 'Its tokens can then change every app, person and setting.'
+              : 'They can then change every app, person and setting.',
+            verb: 'Make Admin',
+          },
+          change,
+          says,
+        )
+      : runner.run(change, says)
+  }
   const disable = (user: User) =>
     runner.confirmAndRun(
       {
@@ -39,7 +56,7 @@ export function useUserMenu(actions: ReturnType<typeof useUserActions>) {
       },
       () => actions.disable.mutate(user.id),
       {
-        done: 'Invitation cancelled',
+        done: `Invitation of ${userName(user)} canceled`,
         failed: 'Could not cancel the invitation',
       },
     )
@@ -53,6 +70,7 @@ export function useUserMenu(actions: ReturnType<typeof useUserActions>) {
       done: `${userName(user)} is enabled`,
       failed: 'Could not enable the account',
     })
+  const address = signInAddress()
   return (user: User): Array<MenuItem> => {
     const email: Array<MenuItem> = isService(user)
       ? []
@@ -67,11 +85,11 @@ export function useUserMenu(actions: ReturnType<typeof useUserActions>) {
         title: `Make ${role.title}`,
         onAct: () => void move(user, role.id, role.title),
       })),
-      ...(user.status === 'invited'
+      ...(user.status === 'invited' && address
         ? [
             {
               title: 'Copy sign-in link',
-              onAct: () => copy(`${location.origin}/login`, 'Link copied'),
+              onAct: () => copy(address, 'Link copied'),
             },
           ]
         : []),

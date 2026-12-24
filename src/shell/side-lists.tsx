@@ -7,6 +7,7 @@ import { useLocation } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
+import { BESIDE } from '../data/as-of'
 import { isGoing } from '../data/builds'
 import { optional, when } from '../data/cache'
 import { client } from '../data/client'
@@ -28,7 +29,7 @@ const APP = /^\/apps\/([^/?]+)$/
 
 function Apps() {
   const location = useLocation()
-  const home = homeQueries(false)
+  const home = homeQueries(false, BESIDE)
   const needs = useNeeds(home)
   /** The apps a person pinned first, then the ones built last. */
   const apps = createMemo(() => {
@@ -145,9 +146,9 @@ function Machines() {
     sees() && listed.isSuccess ? (answer(listed)?.runners ?? []) : []
   return (
     <Show when={runners().length > 0}>
-      <nav class="machines" aria-label="Machines">
+      <nav class="machines" aria-label="Runners">
         <a class="nav-title" href={links.runners()}>
-          Machines
+          Runners
         </a>
         <For
           each={runners().slice(0, MOST_MACHINES)}

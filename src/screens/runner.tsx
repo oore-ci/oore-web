@@ -84,7 +84,7 @@ function RunnerPage(props: { runner: Runner }) {
           custom_labels: labelsFrom(now.labels),
           max_concurrent_builds: now.atOnce,
         }),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${now.name.trim()} saved`),
     )
   }
   const purge = () =>
@@ -108,6 +108,7 @@ function RunnerPage(props: { runner: Runner }) {
         title: `Remove ${name}?`,
         consequence: 'It stops taking builds until it is installed again.',
         verb: 'Remove runner',
+        danger: true,
       },
       async () => {
         await actions.remove.mutate()

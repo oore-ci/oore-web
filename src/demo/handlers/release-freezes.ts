@@ -35,9 +35,9 @@ export const FAILURE_HINTS = new Map<string, BuildFailureHint>([
   [
     BUILD_IDS.failed2,
     {
-      step: null,
+      step: 'flutter build apk --debug',
       line: "Execution failed for task ':app:compileDebugKotlin'.",
-      sequence: 6,
+      sequence: 329,
       category: 'gradle',
       cause: 'Kotlin code in the Android app failed to compile.',
       fix: 'Run `flutter build apk` locally to see the compiler error; a plugin update often needs a newer Kotlin Gradle plugin.',
@@ -92,6 +92,8 @@ export const releaseFreezeHandlers = [
   demoApi.getBuildTrends(async ({ request }) => {
     await demoDelay(200)
     const days = Number(new URL(request.url).searchParams.get('days') ?? 30)
+    const here = (found: { project_id: string }) =>
+      demoState.projects.some((p) => p.id === found.project_id)
     return json({
       window_days: days,
       flaky_tests: [
@@ -123,7 +125,7 @@ export const releaseFreezeHandlers = [
           passed_build_number: 140,
           last_seen_at: ago(3 * DAY),
         },
-      ],
+      ].filter(here),
       slower_steps: [
         {
           project_id: PROJECT_IDS.flutterShop,
@@ -135,7 +137,7 @@ export const releaseFreezeHandlers = [
           after_seconds: 598,
           builds: 24,
         },
-      ],
+      ].filter(here),
     })
   }),
 ]

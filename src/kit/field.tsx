@@ -16,11 +16,15 @@ import {
 import { Switch, SwitchThumb } from '@ui-sdk/solid/switch'
 import { Textarea } from '@ui-sdk/solid/textarea'
 import type { JSX } from '@solidjs/web'
-import { lazy, Loading, Show } from 'solid-js'
+import { createSignal, lazy, Loading, Show } from 'solid-js'
+import { useTyped } from './sheet-form'
+import { FEW } from './table-rows'
 
 export interface Option {
   id: string
   title: string
+  /** It is an app, so its icon stands before the name where they are many. */
+  app?: boolean
 }
 
 interface Common {
@@ -33,7 +37,11 @@ interface TextField extends Common {
   kind: 'text' | 'code' | 'long'
   value: string
   placeholder?: string
+  /** What is typed, so a phone shows the right keys and offers the right one. */
+  like?: 'email' | 'emails' | 'url'
   onChange: (value: string) => void
+  /** Enter answers a page that asks only this. */
+  onEnter?: () => void
 }
 
 interface SecretField extends Common {
@@ -112,38 +120,63 @@ const SelectBox = lazy(() => import('./select-field'))
 const FileBox = lazy(() => import('./file-field'))
 const NumberBox = lazy(() => import('./number-field'))
 const ChecksBox = lazy(() => import('./checks-field'))
+const PickerBox = lazy(() => import('./picker-field'))
+
+const KEYS = { email: 'email', emails: 'email', url: 'url' } as const
 
 function TextBox(props: { field: TextField }) {
+  const typed = useTyped()
+  /** Words are helped along; addresses, names of branches and ids are not. */
+  const exact = () =>
+    props.field.kind === 'code' || props.field.like !== undefined
   return (
     <Input
       class={['in w', { mono: props.field.kind === 'code' }]}
-      spellcheck={props.field.kind === 'code' ? 'false' : undefined}
+      spellcheck={exact() ? 'false' : undefined}
+      autocapitalize={exact() ? 'none' : undefined}
+      autocorrect={exact() ? 'off' : undefined}
+      autocomplete={props.field.like === 'email' ? 'email' : 'off'}
+      inputmode={props.field.like && KEYS[props.field.like]}
       placeholder={props.field.placeholder}
       value={props.field.value}
-      onValueChange={(next) => props.field.onChange(next)}
+      onValueChange={(next) => {
+        typed(props.field.value, next)
+        props.field.onChange(next)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') props.field.onEnter?.()
+      }}
     />
   )
 }
 
 function LongBox(props: { field: TextField }) {
+  const typed = useTyped()
   return (
     <Textarea
       class="in w long"
       rows={5}
       placeholder={props.field.placeholder}
       value={props.field.value}
-      onValueChange={(next) => props.field.onChange(next)}
+      onValueChange={(next) => {
+        typed(props.field.value, next)
+        props.field.onChange(next)
+      }}
     />
   )
 }
 
 function SecretBox(props: { field: SecretField }) {
+  const typed = useTyped()
   return (
     <PasswordInput
       class="hold"
       autoComplete="off"
       value={props.field.value}
-      onValueChange={(next) => props.field.onChange(next)}
+      onValueChange={(next) => {
+        typed(props.field.value, next)
+        props.field.onChange(next)
+      }}
     >
       <PasswordInputControl
         class="in w mono"
@@ -167,7 +200,10 @@ function Flip(props: { field: ToggleField }) {
   )
 }
 
-function control(field: FieldProps): JSX.Element {
+function control(
+  field: FieldProps,
+  refuse: (says: string | undefined) => void,
+): JSX.Element {
   switch (field.kind) {
     case 'text':
     case 'code':
@@ -179,13 +215,18 @@ function control(field: FieldProps): JSX.Element {
     case 'number':
       return (
         <Loading fallback={<Input class="in num" disabled />}>
-          <NumberBox field={field} />
+          <NumberBox field={field} onRefuse={refuse} />
         </Loading>
       )
     case 'select':
       return (
         <Loading fallback={<Input class="in w" disabled />}>
-          <SelectBox field={field} />
+          <Show
+            when={field.options.length > FEW}
+            fallback={<SelectBox field={field} />}
+          >
+            <PickerBox field={field} />
+          </Show>
         </Loading>
       )
     case 'file':
@@ -204,8 +245,13 @@ function control(field: FieldProps): JSX.Element {
       return <Flip field={field} />
     case 'checks':
       return (
-        <Loading>
-          <ChecksBox field={field} />
+        <Loading fallback={<Input class="in w" disabled />}>
+          <Show
+            when={field.options.length > FEW}
+            fallback={<ChecksBox field={field} />}
+          >
+            <PickerBox field={field} />
+          </Show>
         </Loading>
       )
   }
@@ -214,8 +260,12 @@ function control(field: FieldProps): JSX.Element {
 /** Checks wrap beside their label; a long list stacks under it and scrolls. */
 const LONG = 6
 
+/** Many boxes under one name are a set. Past a dozen they are one box. */
+const isSet = (field: FieldProps): field is ChecksField =>
+  field.kind === 'checks' && field.options.length <= FEW
+
 function rowClass(field: FieldProps): string {
-  if (field.kind !== 'checks') return 'row set'
+  if (!isSet(field)) return 'row set'
   return field.options.length > LONG ? 'row set cks long' : 'row set cks'
 }
 
@@ -230,11 +280,13 @@ function Problem(props: { error?: string }) {
 }
 
 export function Field(props: FieldProps) {
+  /** What the box itself would not take, until something it takes is typed. */
+  const [refused, setRefused] = createSignal<string>()
+  const problem = () => props.error ?? refused()
   return (
     <Show
-      when={props.kind !== 'checks'}
+      when={!isSet(props)}
       fallback={
-        // Many boxes under one name are a set, not one field.
         <FieldSet
           class={rowClass(props)}
           render={(set) => <div {...set} role="group" />}
@@ -242,15 +294,15 @@ export function Field(props: FieldProps) {
           <FieldLegend class="cell" render={(legend) => <div {...legend} />}>
             {props.label}
           </FieldLegend>
-          <div class="r">{control(props)}</div>
-          <Problem error={props.error} />
+          <div class="r">{control(props, setRefused)}</div>
+          <Problem error={problem()} />
         </FieldSet>
       }
     >
-      <Root class={rowClass(props)} invalid={props.error ? true : undefined}>
+      <Root class={rowClass(props)} invalid={problem() ? true : undefined}>
         <FieldLabel class="cell">{props.label}</FieldLabel>
-        <div class="r">{control(props)}</div>
-        <Problem error={props.error} />
+        <div class="r">{control(props, setRefused)}</div>
+        <Problem error={problem()} />
       </Root>
     </Show>
   )

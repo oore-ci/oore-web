@@ -1,43 +1,79 @@
-// A menu of places: the settings in the sidebar, and everything that does
-// not fit in a phone's tabs. Loaded after the first paint.
+// What does not fit in a phone's tabs, in the groups the sidebar has: places,
+// what a person pinned, the settings, and their account last. Loaded after
+// the first paint.
 import { useLocation, useNavigate } from '@solidjs/router'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/solid/menu'
-import { For } from 'solid-js'
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuTrigger,
+} from '@ui-sdk/solid/menu'
+import { createMemo, For, Show } from 'solid-js'
 import { pins } from '../data/pins'
-import { Icon, type IconName } from '../kit/icon'
-import type { Place } from './places'
+import { session } from '../data/session'
+import { Icon } from '../kit/icon'
+import { isHere, settingGroups, type Place } from './places'
+
+const ACCOUNT: Place = { title: 'Account', href: '/account' }
 
 export default function PlacesMenu(props: {
-  title: string
-  /** Stands over the title, in a phone's tabs. */
-  icon?: IconName
+  /** The places that are not in the tabs. */
   places: ReadonlyArray<Place>
 }) {
   const navigate = useNavigate()
   const location = useLocation()
-  /** A phone has no sidebar to keep them in. */
-  const places = () => [
-    ...pins().filter(
-      (pin) => !props.places.some((place) => place.href === pin.href),
-    ),
-    ...props.places,
-  ]
+  const groups = createMemo(
+    (): Array<{ title?: string; places: ReadonlyArray<Place> }> => {
+      const settings = settingGroups(session().role).map((group) => ({
+        title: group.title ?? 'Settings',
+        places: group.places,
+      }))
+      return [
+        { places: props.places },
+        { title: 'Pinned', places: pins() },
+        ...settings,
+        { title: 'You', places: [ACCOUNT] },
+      ].filter((group) => group.places.length > 0)
+    },
+  )
+  /** A pinned build is under Builds, which has a tab of its own. */
   const here = () =>
-    props.places.some(
-      (place) =>
-        location.pathname === place.href ||
-        location.pathname.startsWith(`${place.href}/`),
+    groups().some(
+      (group) =>
+        group.title !== 'Pinned' &&
+        group.places.some((place) => isHere(location.pathname, place.href)),
     )
   return (
     <Menu onAction={(href) => navigate(String(href))}>
       <MenuTrigger class={['btn', { on: here() }]}>
-        {props.icon ? <Icon name={props.icon} /> : undefined}
-        {props.title}
-        {props.icon ? undefined : <Icon name="down" />}
+        <Icon name="more" />
+        More
       </MenuTrigger>
-      <MenuContent align={props.icon ? 'end' : 'start'} sideOffset={6}>
-        <For each={places()} keyed={(place) => place.href}>
-          {(place) => <MenuItem value={place().href}>{place().title}</MenuItem>}
+      <MenuContent align="end" sideOffset={6}>
+        <For each={groups()} keyed={(group) => group.title}>
+          {(group) => (
+            <MenuGroup>
+              <Show when={group().title}>
+                <MenuGroupLabel>{group().title}</MenuGroupLabel>
+              </Show>
+              <For each={group().places} keyed={(place) => place.href}>
+                {(place) => (
+                  <MenuItem
+                    value={place().href}
+                    aria-current={
+                      isHere(location.pathname, place().href)
+                        ? 'page'
+                        : undefined
+                    }
+                  >
+                    {place().title}
+                  </MenuItem>
+                )}
+              </For>
+            </MenuGroup>
+          )}
         </For>
       </MenuContent>
     </Menu>

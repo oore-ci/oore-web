@@ -41,9 +41,9 @@ const IOS = `${FLUTTER_SHOP}/pipelines/pipe-demo-002`
 export const VIEWS: Array<View> = [
   {
     name: 'Home',
-    note: 'What needs attention, what is building and what is on its way to people',
+    note: 'What needs someone, most harm first, then builds and releases',
     path: '/',
-    waits: 'signing expires',
+    waits: 'Needs attention',
   },
   {
     name: 'Build that failed',
@@ -51,9 +51,24 @@ export const VIEWS: Array<View> = [
     path: '/builds/build-demo-007',
   },
   {
+    name: 'Where a build failed, in its log',
+    note: 'The red line is on screen, among 9,000 others',
+    path: '/builds/build-demo-history-4-03',
+    act: async (page) => {
+      await click('Open the log')(page)
+      await page.locator('.ln.at').waitFor()
+    },
+    shows: '.ln.at',
+  },
+  {
     name: 'Build that is running',
-    note: 'Time left, and each step against what it usually takes',
+    note: 'The step it is at, how far it is and when it is ready',
     path: '/builds/build-demo-001',
+  },
+  {
+    name: 'Log that is being written',
+    note: 'The newest line stays in sight, and each step has its usual time',
+    path: '/builds/build-demo-031?tab=logs',
   },
   {
     name: 'Build that passed',
@@ -71,6 +86,17 @@ export const VIEWS: Array<View> = [
     path: '/builds',
     act: click('Filters'),
     shows: '[role=dialog]',
+  },
+  {
+    name: 'Builds, one of 300 apps',
+    note: 'Typing narrows the apps, each with its icon',
+    path: '/builds?demoScenario=portfolio',
+    act: async (page) => {
+      await click('Filters')(page)
+      await page.getByRole('combobox', { name: 'App', exact: true }).fill('ti')
+    },
+    // What does not match stays in the list, hidden.
+    shows: '[role=option]:visible',
   },
   {
     name: 'Releases',
@@ -98,6 +124,15 @@ export const VIEWS: Array<View> = [
     note: 'What each store has, the path a release takes, and its next step',
     path: `${FLUTTER_SHOP}?tab=releases`,
     shows: 'text=Add step',
+  },
+  {
+    name: 'Raise a release',
+    note: 'The crash rate against its limit, the next steps, and what follows',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Raise to 50%' }).first().click()
+    },
+    shows: '[role=dialog]',
   },
   {
     name: 'App, health',
@@ -138,8 +173,21 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Insights, stores',
-    note: 'Crashes and ANRs of every app, across Google Play and the App Store',
+    note: 'One row an app: over a limit or not readable first, each limit drawn',
     path: '/insights?tab=stores',
+    shows: 'text=Crashes and ANRs',
+  },
+  {
+    name: 'Insights, stores of 300 apps',
+    note: 'The same table, searched, narrowed and 50 rows at a time',
+    path: '/insights?tab=stores&demoScenario=portfolio',
+    shows: 'text=Over a limit',
+  },
+  {
+    name: 'Insights, stores on a phone',
+    note: 'A line for each store under the name of the app',
+    path: '/insights?tab=stores',
+    size: 'phone',
     shows: 'text=Crashes and ANRs',
   },
   {
@@ -179,6 +227,27 @@ export const VIEWS: Array<View> = [
     shows: '[role=dialog]',
   },
   {
+    name: 'Command bar, a letter off',
+    note: 'A name typed wrong is still found, and the words can be looked for in every build',
+    path: '/',
+    act: find('flutershop'),
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Run build, one pipeline',
+    note: 'Nothing to choose, so the sheet opens at once',
+    path: '/?demoScenario=solo',
+    act: click('Run build'),
+    shows: '.drawer',
+  },
+  {
+    name: 'Run build, 300 apps',
+    note: 'Followed apps first, then the ones built last; every app by name',
+    path: '/?demoScenario=portfolio',
+    act: click('Run build'),
+    shows: '[role=dialog]',
+  },
+  {
     name: 'Keyboard shortcuts',
     note: 'Press ? anywhere; every key can be turned off in Account',
     path: '/',
@@ -208,6 +277,28 @@ export const VIEWS: Array<View> = [
     note: 'The reason without scrolling',
     path: '/builds/build-demo-007',
     size: 'phone',
+  },
+  {
+    name: 'More places on a phone',
+    note: 'In the groups the sidebar has',
+    path: '/settings/runners',
+    size: 'phone',
+    act: async (page) => {
+      await page.locator('.tabbar .btn').click()
+    },
+    shows: '[role=menuitem]',
+  },
+  {
+    name: 'A build that is not there',
+    note: 'Its name, and the way back',
+    path: '/builds/nowhere',
+  },
+  {
+    name: 'Log on a phone',
+    note: 'Long lines wrap, and the line that failed is on screen',
+    path: '/builds/build-demo-history-4-03?tab=logs&step=build-1&line=9086',
+    size: 'phone',
+    shows: '.ln.at',
   },
   {
     name: 'App on a phone',
@@ -243,5 +334,37 @@ export const VIEWS: Array<View> = [
     path: '/builds/build-demo-013',
     as: 'Taylor',
     shows: 'text=Write a note',
+  },
+  {
+    name: 'Home, one app',
+    note: 'One person, one app and one phone, with nothing they do not use',
+    path: '/?demoScenario=solo',
+  },
+  {
+    name: 'Home, 300 apps',
+    note: 'A company: what is wrong anywhere, worst first',
+    path: '/?demoScenario=portfolio',
+  },
+  {
+    name: 'Home, a source is down',
+    note: 'What did not load is said first; nothing is called fine',
+    path: '/?demoScenario=degraded',
+    shows: 'text=did not load',
+  },
+  {
+    name: 'Home, before the first build',
+    note: 'What is still missing, one orange step at a time',
+    path: '/?demoScenario=setup',
+    shows: 'text=Before the first build',
+  },
+  {
+    name: 'Apps, 300 of them',
+    note: 'The totals are true, and the app is found by name',
+    path: '/apps?demoScenario=portfolio',
+  },
+  {
+    name: 'Builds, one app',
+    note: 'No column that says the same on every row',
+    path: '/builds?demoScenario=solo',
   },
 ]

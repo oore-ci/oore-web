@@ -7,6 +7,7 @@ import type {
   ScmProvider,
 } from '@oore/client/models'
 import type { StateName } from '../kit'
+import type { Wrong } from './wrong'
 
 export const KINDS: Array<{ id: ScmProvider; title: string }> = [
   { id: 'github', title: 'GitHub' },
@@ -186,18 +187,24 @@ export function newSource(kind: ScmProvider): SourceEdit {
 export function sourceError(
   edit: SourceEdit,
   remote: boolean,
-): string | undefined {
+): Wrong<SourceEdit> | undefined {
   if (edit.kind === 'local_git') {
-    return edit.path.trim() === '' ? 'Add the folder path' : undefined
+    return edit.path.trim() === '' ? ['path', 'Type the folder'] : undefined
   }
-  if (!remote) return 'Turn on external access in General first'
+  if (!remote) return ['kind', 'Turn on external access in General first']
   if (edit.kind === 'github') return undefined
-  if (!gitlabHost(edit.host)) return 'Use a host like https://gitlab.com'
+  if (!gitlabHost(edit.host))
+    return ['host', 'Type a host like https://gitlab.com']
   if (edit.signIn === 'personal_token') {
-    return edit.token.trim() === '' ? 'Add the access token' : undefined
+    return edit.token.trim() === ''
+      ? ['token', 'Paste the access token']
+      : undefined
   }
-  if (edit.clientId.trim() === '') return 'Add the application ID'
-  return edit.clientSecret.trim() === '' ? 'Add the secret' : undefined
+  if (edit.clientId.trim() === '')
+    return ['clientId', 'Paste the application ID']
+  return edit.clientSecret.trim() === ''
+    ? ['clientSecret', 'Paste the secret']
+    : undefined
 }
 
 export function gitlabBody(edit: SourceEdit): GitLabStartRequest {

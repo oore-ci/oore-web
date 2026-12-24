@@ -22,7 +22,7 @@ import {
 } from '../data/store-keys'
 import { ago, nowSeconds } from '../data/time'
 import { Field, Menu, Page, Row, Section, Sheet, useOverlays } from '../kit'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 import { Secrets } from './secrets'
 
 export default function StoreKeys() {
@@ -39,6 +39,7 @@ export default function StoreKeys() {
     answer(secrets)?.secrets.find((secret) => secret.name === PLAY_SECRET)
   const sheet = useSheetDraft<KeyEdit>(actions.save)
   const edit = sheet.draft
+  useAskedToAdd(() => sheet.open(newKey('app_store')), 'key')
   /** Google Play holds one key, so a second one is not offered. */
   const stores = () =>
     play() ? STORES.filter((store) => store.id !== 'google_play') : STORES
@@ -53,13 +54,14 @@ export default function StoreKeys() {
   const save = async () => {
     const now = edit()
     if (!now) return
-    const stops = keyError(now, now.files.length)
-    sheet.setMissing(stops)
-    if (stops) return
+    if (sheet.stopped(keyError(now, now.files.length))) return
     await sheet.submit(
       () =>
         actions.save.mutate({ edit: now, playStored: play() !== undefined }),
-      () => overlays.notify('Saved'),
+      () =>
+        overlays.notify(
+          `${now.store === 'google_play' ? 'Service account' : now.name.trim()} saved`,
+        ),
     )
   }
   const remove = async (key: AppStoreConnectKeySummary) => {
@@ -73,6 +75,7 @@ export default function StoreKeys() {
         title: `Delete ${key.name}?`,
         consequence: 'No pipeline signs with it.',
         verb: 'Delete key',
+        danger: true,
       },
       () => actions.remove.mutate(key.id),
       {
@@ -88,9 +91,13 @@ export default function StoreKeys() {
         title: 'Delete the Google Play account?',
         consequence: 'Apps that publish to Google Play with it stop.',
         verb: 'Delete account',
+        danger: true,
       },
       () => actions.removePlay.mutate(),
-      { done: 'Deleted', failed: 'Could not delete the account' },
+      {
+        done: 'Google Play account is deleted',
+        failed: 'Could not delete the account',
+      },
     )
 
   return (
@@ -106,8 +113,10 @@ export default function StoreKeys() {
       >
         <For each={listed.data?.keys ?? []} keyed={(key) => key.id}>
           {(key) => (
-            <Row title={key().name} meta={keyLine(key())}>
-              App Store Connect
+            <Row
+              title={key().name}
+              meta={`App Store Connect · ${keyLine(key())}`}
+            >
               <Menu
                 label={`${key().name} actions`}
                 items={[
@@ -122,9 +131,8 @@ export default function StoreKeys() {
           {(secret) => (
             <Row
               title="Service account"
-              meta={`Changed ${ago(nowSeconds() - secret().updated_at)}`}
+              meta={`Google Play · Changed ${ago(nowSeconds() - secret().updated_at)}`}
             >
-              Google Play
               <Menu
                 label="Service account actions"
                 items={[
@@ -162,18 +170,21 @@ export default function StoreKeys() {
             kind="text"
             label="Name"
             value={edit()?.name ?? ''}
+            error={sheet.wrong('name')}
             onChange={sheet.field('name')}
           />
           <Field
             kind="code"
             label="Key ID"
             value={edit()?.keyId ?? ''}
+            error={sheet.wrong('keyId')}
             onChange={sheet.field('keyId')}
           />
           <Field
             kind="code"
             label="Issuer ID"
             value={edit()?.issuerId ?? ''}
+            error={sheet.wrong('issuerId')}
             onChange={sheet.field('issuerId')}
           />
         </Show>
@@ -182,6 +193,7 @@ export default function StoreKeys() {
           label={apple() ? 'Private key' : 'Service account'}
           accept={apple() ? '.p8' : '.json'}
           value={edit()?.files ?? []}
+          error={sheet.wrong('files')}
           onChange={sheet.field('files')}
         />
       </Sheet>

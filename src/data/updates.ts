@@ -121,6 +121,12 @@ export function stepLine(step: UpdateStep, target: string): string {
   return 'Reloading'
 }
 
+/** An update lets the running builds finish before it restarts Oore. */
+export function waitsFor(running: number): string | undefined {
+  if (running === 0) return undefined
+  return `Oore waits for ${running === 1 ? 'a running build' : `${running} running builds`}`
+}
+
 /** Whether the plan's reason is good news or something in the way. */
 export function upToDate(plan: CoordinatedUpdatePlan): boolean {
   return plan.kind === 'unavailable' && plan.reason === 'Up to date'

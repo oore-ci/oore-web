@@ -13,7 +13,7 @@ import {
   Sheet,
   useOverlays,
 } from '../kit'
-import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 
 export function Secrets(props: {
   scope: SecretScope
@@ -35,6 +35,7 @@ export function Secrets(props: {
   }>(actions.add, actions.replace)
   const open = (secret: string) =>
     sheet.open({ editing: secret, name: secret, value: '' })
+  useAskedToAdd(() => open(''), 'secret')
   const save = async () => {
     const draft = sheet.draft()
     if (!draft) return
@@ -51,7 +52,7 @@ export function Secrets(props: {
               name: draft.name.trim(),
               value: draft.value,
             }),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${name} ${draft.editing ? 'replaced' : 'added'}`),
     )
   }
   const remove = (secret: string) =>
@@ -60,6 +61,7 @@ export function Secrets(props: {
         title: `Delete ${secret}?`,
         consequence: 'Builds that read it fail until it is added again.',
         verb: 'Delete secret',
+        danger: true,
       },
       () => actions.remove.mutate(secret),
       {

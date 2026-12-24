@@ -9,10 +9,17 @@ import {
   blockedBuilds,
   blockedNeeds,
   failingNeeds,
+  counted,
   feedbackNeeds,
+  folded,
+  HARM,
+  healthNeeds,
   ranked,
+  refusalNeeds,
+  releaseNeeds,
   signingNeeds,
   testflightNeeds,
+  unknownNeed,
 } from './needs'
 
 const NOW = 1_800_000_000
@@ -86,15 +93,15 @@ test('failing pipelines fold into one item per app', () => {
     last_failed_at: NOW - 7200,
     ...over,
   })
-  const found = failingNeeds(
-    [
+  const found = failingNeeds({
+    projects: [],
+    failing_pipelines: [
       pipeline({}),
       pipeline({ pipeline_name: 'iOS', current_streak: 1 }),
       pipeline({ project_id: 'p2', project_name: 'Admin', current_streak: 1 }),
       pipeline({ project_id: 'p3', current_streak: 0 }),
     ],
-    NOW,
-  )
+  })
   assert.deepEqual(
     found.map((item) => [item.title, item.meta]),
     [
@@ -122,9 +129,9 @@ test('signing reminders turn red in the last week', () => {
   assert.deepEqual(
     found.map((item) => [item.is, item.title]),
     [
-      ['bad', 'FlutterShop: distribution certificate expired'],
-      ['bad', 'FlutterShop: distribution certificate expires tomorrow'],
-      ['need', 'FlutterShop: distribution certificate expires in 20 days'],
+      ['bad', 'FlutterShop distribution certificate expired'],
+      ['bad', 'FlutterShop distribution certificate expires tomorrow'],
+      ['need', 'FlutterShop distribution certificate expires in 20 days'],
     ],
   )
 
@@ -141,7 +148,7 @@ test('signing reminders turn red in the last week', () => {
     folded.map((item) => [item.title, item.meta]),
     [
       [
-        'FlutterShop: Release key signing expires in 20 days',
+        'FlutterShop Release key signing expires in 20 days',
         'certificate · 2 profiles',
       ],
     ],
@@ -167,8 +174,8 @@ test('a TestFlight build two weeks out waits; in its last days it is red', () =>
   assert.deepEqual(
     found.map((item) => [item.is, item.title]),
     [
-      ['need', 'FlutterShop: TestFlight 2.4.0 (12) expires in 10 days'],
-      ['bad', 'FlutterShop: TestFlight 2.4.0 (12) expires in 2 days'],
+      ['need', 'FlutterShop TestFlight 2.4.0 (12) expires in 10 days'],
+      ['bad', 'FlutterShop TestFlight 2.4.0 (12) expires in 2 days'],
     ],
   )
 })
@@ -189,7 +196,7 @@ test('tester notes group by build and quote the newest', () => {
   )
   assert.deepEqual(
     found.map((item) => [item.title, item.meta]),
-    [['FlutterShop #146: 2 tester notes', 'Crash on checkout']],
+    [['FlutterShop #146 has 2 tester notes', 'Crash on checkout']],
   )
 })
 
@@ -221,11 +228,11 @@ test('only approvals from the inbox need you, and broken things rank first', () 
   )
   assert.deepEqual(
     approvals.map((item) => [item.title, item.meta]),
-    [['FlutterShop: Build #144 waits for your approval', 'v2.4.0']],
+    [['FlutterShop build #144 waits for your approval', 'v2.4.0']],
   )
   const order = ranked([
     ...approvals,
-    { key: 'x', is: 'bad', title: 'Broken', meta: '', verb: 'Open' },
+    { key: 'x', harm: HARM.failing, is: 'bad', title: 'Broken' },
   ])
   assert.deepEqual(
     order.map((item) => item.is),
@@ -243,6 +250,7 @@ test('an agent call needs you only while it waits and you may decide', () => {
     project_id: 'p1',
     project_name: 'FlutterShop',
     created_at: NOW - 360,
+    expires_at: NOW + 540,
     ...over,
   })
   const needs = agentNeeds(
@@ -257,8 +265,8 @@ test('an agent call needs you only while it waits and you may decide', () => {
     needs.map((need) => [need.title, need.meta, need.href]),
     [
       [
-        'Release automation asks: Raise a store release to 50%',
-        'Release automation asks',
+        'Release automation asks to raise a store release to 50%',
+        '9m left to answer',
         '/approvals/a1',
       ],
     ],
@@ -287,4 +295,202 @@ test('a list that is cut short still says what runs out', () => {
     leading(every, 2).map((each) => each.key),
     ['a', 'b', 'd'],
   )
+})
+
+const failing = (at, over) => ({
+  pipeline_id: `l${at}`,
+  pipeline_name: 'CI',
+  project_id: `p${at}`,
+  project_name: `App ${at}`,
+  current_streak: 2,
+  last_failed_build_id: `b${at}`,
+  last_failed_at: NOW - at * 60,
+  ...over,
+})
+const app = (at, last_status) => ({
+  project_id: `p${at}`,
+  project_name: `App ${at}`,
+  last_status,
+  last_finished_at: NOW - at * 60,
+})
+
+test('five failing pipelines may not be all, and the list says so', () => {
+  const failing_pipelines = [1, 2, 3, 4, 5].map((at) => failing(at))
+  const projects = [app(1, 'failed'), app(6, 'timed_out'), app(7, 'succeeded')]
+  const rows = folded(failingNeeds({ failing_pipelines, projects }), NOW)
+  assert.deepEqual(
+    rows.map((row) => [row.title, row.meta, row.href]),
+    [
+      [
+        'Several apps have failing builds',
+        'App 1, App 2 and others',
+        '/builds?show=failed',
+      ],
+    ],
+  )
+
+  const oneApp = failing_pipelines.map((each) => ({
+    ...each,
+    project_id: 'p1',
+  }))
+  assert.deepEqual(
+    folded(failingNeeds({ failing_pipelines: oneApp, projects }), NOW).map(
+      (row) => row.title,
+    ),
+    [
+      'App 1 builds are failing',
+      'App 6 builds are failing',
+      'Other builds may be failing',
+    ],
+  )
+
+  // The fifth passes again, and the worst come first: nothing is left out.
+  failing_pipelines[4] = failing(5, { current_streak: 0 })
+  assert.deepEqual(
+    folded(failingNeeds({ failing_pipelines, projects }), NOW).map(
+      (row) => row.title,
+    ),
+    ['4 apps have failing builds'],
+  )
+})
+
+const store = (at, over) => ({
+  project_id: `p${at}`,
+  project_name: `App ${at}`,
+  store: 'google_play',
+  app_identifier: 'com.acme',
+  refreshed_at: NOW - 3600,
+  issues: [],
+  vitals: [
+    {
+      kind: 'crash_rate',
+      value: 0.0122,
+      unit: 'ratio',
+      threshold: 0.0109,
+      points: [],
+    },
+    {
+      kind: 'anr_rate',
+      value: 0.002,
+      unit: 'ratio',
+      threshold: 0.0047,
+      points: [],
+    },
+  ],
+  ...over,
+})
+
+test('a store limit names only the number over it, and each store its own', () => {
+  const [play, apple] = healthNeeds([
+    store(1),
+    store(1, { store: 'app_store' }),
+  ])
+  assert.equal(play.title, 'App 1 is over the crash limit')
+  assert.equal(play.meta, 'Google Play · Crashes 1.22%, limit 1.09%')
+  assert.notEqual(play.key, apple.key)
+})
+
+test('a store that refuses is told after a day, and one key is one row', () => {
+  const refused = (at, over) =>
+    store(at, { error: 'No access', refreshed_at: null, ...over })
+  assert.deepEqual(
+    refusalNeeds([refused(1, { refreshed_at: NOW - 3600 }), store(2)], NOW),
+    [],
+  )
+  const some = refusalNeeds(
+    [1, 2, 3].map((at) => refused(at)),
+    NOW,
+  )
+  assert.equal(folded(some, NOW).length, 3)
+  const many = refusalNeeds(
+    [1, 2, 3, 4].map((at) => refused(at)),
+    NOW,
+  )
+  assert.deepEqual(
+    folded(many, NOW).map((row) => [row.title, row.href, row.is]),
+    [
+      [
+        'Google Play refuses 4 apps',
+        '/insights?tab=stores&show=unreadable',
+        'need',
+      ],
+    ],
+  )
+})
+
+test('one certificate that ends for many apps is one row', () => {
+  const expiring = [1, 2, 3, 4].map((at) => ({
+    key: `i${at}`,
+    projectId: `p${at}`,
+    identityName: 'Acme',
+    what: 'Distribution certificate',
+    expiresAt: NOW + 6 * DAY,
+    band: 'week',
+  }))
+  const found = signingNeeds(expiring, new Map(), NOW)
+  assert.equal(folded(found.slice(1), NOW).length, 3)
+  const [row, ...rest] = folded(found, NOW)
+  assert.deepEqual(rest, [])
+  assert.equal(row.title, 'Certificate expires in 6 days, 4 apps')
+  assert.equal(row.harm, HARM.ending)
+  assert.equal(row.expires, true)
+})
+
+test('what does the most harm stands first, then the newest', () => {
+  const need = (key, harm, at) => ({ key, harm, at, is: 'bad' })
+  assert.deepEqual(
+    ranked([
+      need('note', HARM.later, NOW),
+      need('no runner', HARM.failing),
+      need('old failure', HARM.failing, NOW - 900),
+      need('new failure', HARM.failing, NOW - 5),
+      need('crashes', HARM.limit),
+      need('halted yesterday', HARM.stopped, NOW - DAY),
+    ]).map((each) => each.key),
+    [
+      'halted yesterday',
+      'crashes',
+      'new failure',
+      'old failure',
+      'no runner',
+      'note',
+    ],
+  )
+})
+
+test('a halted release is the first kind of harm', () => {
+  const [need] = releaseNeeds(
+    [
+      {
+        id: 'r',
+        state: 'halted',
+        store: 'google_play',
+        track: 'production',
+        project_id: 'p1',
+        project_name: 'App',
+        version_name: '1.0',
+        rollout_fraction: 0.2,
+        updated_at: NOW,
+      },
+    ],
+    NOW,
+  )
+  assert.equal(need.harm, HARM.stopped)
+})
+
+test('what did not load is said first and not counted', () => {
+  assert.deepEqual(unknownNeed([]), [])
+  const titles = [
+    ['releases'],
+    ['releases', 'store health'],
+    ['releases', 'store health', 'signing'],
+    ['build results', 'releases', 'store health', 'signing'],
+  ].map((sources) => unknownNeed(sources)[0].title)
+  assert.deepEqual(titles, [
+    'Releases did not load',
+    'Releases and store health did not load',
+    'Releases, store health and signing did not load',
+    'Build results, releases and 2 more did not load',
+  ])
+  assert.equal(counted([...unknownNeed(['releases']), { key: 'a' }]), 1)
 })

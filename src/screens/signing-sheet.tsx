@@ -7,10 +7,11 @@ import type {
 } from '@oore/client/models'
 import { createEffect, createSignal, Show } from 'solid-js'
 import {
-  complete,
+  nameOfFile,
   SIGNING_KINDS,
   stillNeeds,
   type IdentityUpload,
+  type UploadField,
 } from '../data/signing'
 import { useSigningActions } from '../data/signing-actions'
 import { refusal } from '../data/refusal'
@@ -21,6 +22,10 @@ export function SigningSheet(props: {
   project: Project
   /** The identity whose files are being replaced. Absent when adding. */
   replaces: SigningIdentity | undefined
+  /** The one kind that is of use, where a pipeline asks for it. */
+  only?: SigningIdentityKind
+  /** Told what was saved, before the sheet closes. */
+  onSaved?: (identity: SigningIdentity) => Promise<void>
   onClose: () => void
 }) {
   const overlays = useOverlays()
@@ -44,8 +49,9 @@ export function SigningSheet(props: {
     const one = file()
     return one ? [one] : []
   }
-  const kind = () => props.replaces?.kind ?? pickedKind()
-  const name = () => typedName() ?? props.replaces?.name ?? ''
+  const kind = () => props.replaces?.kind ?? props.only ?? pickedKind()
+  // It is called what its file is called, until someone types a name.
+  const name = () => typedName() ?? props.replaces?.name ?? nameOfFile(file())
   const upload = (): IdentityUpload => ({
     kind: kind(),
     name: name(),
@@ -56,8 +62,10 @@ export function SigningSheet(props: {
     keyPassword: keyPassword(),
   })
   const [missing, setMissing] = createSignal(false)
-  const says = () =>
-    missing() && !complete(upload()) ? stillNeeds(upload()) : undefined
+  const wrong = (field: UploadField) => {
+    const needs = missing() ? stillNeeds(upload()) : undefined
+    return needs?.[0] === field ? needs[1] : undefined
+  }
   const close = () => {
     setMissing(false)
     setTypedName(undefined)
@@ -69,22 +77,33 @@ export function SigningSheet(props: {
     props.onClose()
   }
   const save = async () => {
-    if (!complete(upload())) {
+    if (stillNeeds(upload())) {
       setMissing(true)
       return
     }
     try {
-      await actions.save.mutate({
+      const called = name().trim()
+      const { identity } = await actions.save.mutate({
         upload: upload(),
         replaces: props.replaces?.id,
       })
-      overlays.notify(`Saved ${name().trim()}`)
+      await props.onSaved?.(identity)
+      overlays.notify(`${called} ${props.replaces ? 'replaced' : 'added'}`)
       close()
     } catch {
       // The sheet stays open and says so.
     }
   }
 
+  const named = () => (
+    <Field
+      kind="text"
+      label="Name"
+      value={name()}
+      error={wrong('name')}
+      onChange={setTypedName}
+    />
+  )
   return (
     <Sheet
       open={props.open}
@@ -92,15 +111,14 @@ export function SigningSheet(props: {
       verb="Save"
       pending={actions.save.isPending}
       error={
-        says() ??
-        (actions.save.isError
+        actions.save.isError
           ? refusal(actions.save.error, 'Could not save the files')
-          : undefined)
+          : undefined
       }
       onClose={close}
       onDone={() => void save()}
     >
-      <Show when={!props.replaces}>
+      <Show when={!props.replaces && !props.only}>
         <Field
           kind="select"
           label="Kind"
@@ -113,7 +131,6 @@ export function SigningSheet(props: {
           }
         />
       </Show>
-      <Field kind="text" label="Name" value={name()} onChange={setTypedName} />
       <Show
         when={kind() === 'ios_distribution'}
         fallback={
@@ -123,8 +140,10 @@ export function SigningSheet(props: {
               label="Keystore"
               accept=".jks,.keystore"
               value={picked()}
+              error={wrong('file')}
               onChange={(files) => setFile(files[0])}
             />
+            {named()}
             <Field
               kind="secret"
               label="Keystore password"
@@ -135,11 +154,13 @@ export function SigningSheet(props: {
               kind="code"
               label="Key alias"
               value={upload().keyAlias}
+              placeholder="upload"
+              error={wrong('keyAlias')}
               onChange={setKeyAlias}
             />
             <Field
               kind="secret"
-              label="Key password"
+              label="Key password (optional)"
               value={keyPassword()}
               onChange={setKeyPassword}
             />
@@ -151,13 +172,8 @@ export function SigningSheet(props: {
           label="Certificate"
           accept=".p12"
           value={picked()}
+          error={wrong('file')}
           onChange={(files) => setFile(files[0])}
-        />
-        <Field
-          kind="secret"
-          label="Certificate password"
-          value={password()}
-          onChange={setPassword}
         />
         <Field
           kind="file"
@@ -165,7 +181,15 @@ export function SigningSheet(props: {
           accept=".mobileprovision"
           many
           value={profiles()}
+          error={wrong('profiles')}
           onChange={setProfiles}
+        />
+        {named()}
+        <Field
+          kind="secret"
+          label="Certificate password"
+          value={password()}
+          onChange={setPassword}
         />
       </Show>
     </Sheet>

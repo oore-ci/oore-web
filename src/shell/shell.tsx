@@ -1,7 +1,6 @@
 // The frame every screen sits in: the sidebar on the left, the panel with its
 // bar beside it, tabs at the foot of a phone, and over the page the one Notice
 // for a state that blocks the app.
-import { isOoreApiError } from '@oore/client/client'
 import type { User, UserRole } from '@oore/client/models'
 import { getMeOptions } from '@oore/client/solid-query'
 import { useIsRouting, useLocation } from '@solidjs/router'
@@ -20,10 +19,9 @@ import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { look, setLook } from '../data/look'
 import { isTester } from '../data/permissions'
-import { useNarrow } from '../data/narrow'
+import { useNarrow, useSmall } from '../data/narrow'
 import { session } from '../data/session'
-import { signInHref, standsAlone } from '../data/opening'
-import type { Blocker } from '../kit/notice'
+import { standsAlone } from '../data/opening'
 import { Failing } from '../kit/failing'
 import { onScreen, tabTitle } from '../kit/on-screen'
 import { Pending } from '../kit/pending'
@@ -46,23 +44,14 @@ const Crumbs = lazy(() => import('./crumbs'))
 const Oores = lazy(() => import('./oores'))
 const Person = lazy(() => import('./person'))
 const SideToggle = lazy(() => import('./side-toggle'))
-const RoutingProgress = lazy(() => import('./routing-progress'))
-const Failed = lazy(() =>
-  import('./failed').then((module) => ({ default: module.Failed })),
-)
+const Frame = lazy(() => import('./frame'))
+const Blocked = lazy(() => import('./frame'), { export: 'Blocked' })
+const RoutingProgress = lazy(() => import('./frame'), {
+  export: 'RoutingProgress',
+})
+const Failed = lazy(() => import('./frame'), { export: 'Failed' })
 const SettingsGroup = lazy(() => import('./settings-group'))
-const Barred = lazy(() => import('./failed'))
-const Notice = lazy(() =>
-  import('../kit/notice').then((module) => ({ default: module.Notice })),
-)
-
-/** Answers a proxy gives when the daemon behind it is not there. */
-const GATEWAY_ERRORS = new Set([502, 503, 504])
-
-function isUnreachable(cause: unknown): boolean {
-  if (!isOoreApiError(cause)) return true
-  return GATEWAY_ERRORS.has(cause.status)
-}
+const Barred = lazy(() => import('./frame'), { export: 'Barred' })
 
 export function Shell(props: { children: JSX.Element }) {
   const me = useQuery(() => scoped(getMeOptions({ client: client() })))
@@ -76,6 +65,10 @@ export function Shell(props: { children: JSX.Element }) {
   const wall = () => location.pathname === WALL.href
 
   const narrow = useNarrow()
+  const small = useSmall()
+  /** Shut to icons. A small window starts so, and has its own choice. */
+  const shut = () => (small() ? look().slim : look().shut)
+  const turn = () => setLook(small() ? { slim: !shut() } : { shut: !shut() })
   /** A settings page this role has no use for says so, whatever it asks. */
   const opens = (role: UserRole) =>
     settingsFor(role).some((place) => location.pathname.startsWith(place.href))
@@ -107,43 +100,17 @@ export function Shell(props: { children: JSX.Element }) {
     }
   })
 
-  const blocker = (): Blocker | undefined => {
-    if (!session().token) {
-      return {
-        is: 'need',
-        title: 'Signed out',
-        action: {
-          verb: 'Sign in',
-          href: signInHref(
-            `${location.pathname}${location.search}`,
-            window.location.origin,
-          ),
-        },
-      }
-    }
-    // Any other error status still means the daemon answered.
-    if (me.isError && isUnreachable(me.error)) {
-      return {
-        is: 'bad',
-        title: `Can't reach ${new URL(session().instance.baseUrl).host}`,
-        action: {
-          verb: 'Try now',
-          pending: me.isFetching,
-          onAct: () => void me.refetch(),
-        },
-      }
-    }
-    return undefined
-  }
-
   const framed = () => !alone() && !wall()
   return (
     <div
       class={[
         'app',
-        { alone: alone(), wall: wall(), shut: framed() && look().shut },
+        { alone: alone(), wall: wall(), shut: framed() && shut() },
       ]}
     >
+      <Loading>
+        <Frame />
+      </Loading>
       <Show
         when={framed()}
         fallback={
@@ -157,7 +124,7 @@ export function Shell(props: { children: JSX.Element }) {
         }
       >
         <Show when={!narrow()}>
-          <Side user={me.data?.user} />
+          <Side user={me.data?.user} shut={shut()} />
         </Show>
       </Show>
       <main class="main">
@@ -167,32 +134,30 @@ export function Shell(props: { children: JSX.Element }) {
           </Show>
         </Loading>
         <Show when={framed()}>
-          <TopBar narrow={narrow()} />
+          <TopBar narrow={narrow()} shut={shut()} onTurn={turn} />
         </Show>
-        <Show when={!alone() && blocker()}>
-          {(now) => (
-            <Loading>
-              <Notice blocker={now()} />
-            </Loading>
-          )}
-        </Show>
-        <Errored
-          fallback={(cause, reset) => (
-            <Loading>
-              <Failed cause={cause()} onRetry={reset} />
-            </Loading>
-          )}
-        >
-          <div class="stage">
+        <Loading>
+          <Show when={!alone()}>
+            <Blocked />
+          </Show>
+        </Loading>
+        <div class="stage">
+          <Errored
+            fallback={(cause, reset) => (
+              <Loading>
+                <Failed cause={cause()} onRetry={reset} />
+              </Loading>
+            )}
+          >
             <Failing value={Failed}>
-              <Loading fallback={<Pending />}>
+              <Loading fallback={<Pending path={location.pathname} />}>
                 <Show when={!barred()} fallback={<Barred />}>
                   {props.children}
                 </Show>
               </Loading>
             </Failing>
-          </div>
-        </Errored>
+          </Errored>
+        </div>
       </main>
       <Show when={narrow() && framed()}>
         <TabBar />
@@ -206,7 +171,10 @@ function Waiting(props: { place: Place }) {
   return (
     <Errored fallback={() => undefined}>
       <Loading>
-        <Show when={props.place.href === '/builds'}>
+        {/* A tester's list holds finished builds only. */}
+        <Show
+          when={props.place.href === '/builds' && !isTester(session().role)}
+        >
           <BuildsCount />
         </Show>
         <Show when={props.place.href === '/approvals'}>
@@ -227,7 +195,7 @@ const ICONS = new Map<string, string>([
   ['/insights', PLACE_ICONS.insights],
 ])
 
-function PlaceLink(props: { place: Place }) {
+function PlaceLink(props: { place: Place; named?: boolean }) {
   const location = useLocation()
   const on = () => isHere(location.pathname, props.place.href)
   return (
@@ -235,6 +203,7 @@ function PlaceLink(props: { place: Place }) {
       href={props.place.href}
       class={['nav', { on: on() }]}
       aria-current={on() ? 'page' : undefined}
+      title={props.named ? props.place.title : undefined}
     >
       <Drawing d={ICONS.get(props.place.href) ?? ''} />
       <span class="nm">{props.place.title}</span>
@@ -243,7 +212,7 @@ function PlaceLink(props: { place: Place }) {
   )
 }
 
-function TopBar(props: { narrow: boolean }) {
+function TopBar(props: { narrow: boolean; shut: boolean; onTurn: () => void }) {
   const location = useLocation()
   /** Beside the way here there is room for the mark alone. */
   const inside = () => location.pathname.lastIndexOf('/') > 0
@@ -253,10 +222,7 @@ function TopBar(props: { narrow: boolean }) {
         when={props.narrow}
         fallback={
           <Loading fallback={<span class="btn q icon" />}>
-            <SideToggle
-              open={!look().shut}
-              onToggle={() => setLook({ shut: !look().shut })}
-            />
+            <SideToggle open={!props.shut} onToggle={props.onTurn} />
           </Loading>
         }
       >
@@ -285,21 +251,21 @@ function TopBar(props: { narrow: boolean }) {
   )
 }
 
-function Side(props: { user?: User }) {
+function Side(props: { user?: User; shut: boolean }) {
   const role = createMemo(() => session().role)
   const places = createMemo(() => placesFor(role()))
   return (
     <aside class="side">
       <div class="side-head">
         <Loading fallback={<Instance />}>
-          <Oores />
+          <Oores named={props.shut} />
         </Loading>
       </div>
       <div class="side-body">
         <nav aria-label="Main">
           <span class="nav-title">Workspace</span>
           <For each={places()} keyed={(place) => place.href}>
-            {(place) => <PlaceLink place={place()} />}
+            {(place) => <PlaceLink place={place()} named={props.shut} />}
           </For>
         </nav>
         <Errored fallback={() => undefined}>
@@ -309,13 +275,15 @@ function Side(props: { user?: User }) {
         </Errored>
         <Show when={settingsFor(role()).length > 0}>
           <Loading>
-            <SettingsGroup />
+            <SettingsGroup named={props.shut} />
           </Loading>
         </Show>
       </div>
       <div class="side-foot">
         <Loading fallback={<span class="who-btn" />}>
-          <Show when={props.user}>{(user) => <Person user={user()} />}</Show>
+          <Show when={props.user}>
+            {(user) => <Person user={user()} named={props.shut} />}
+          </Show>
         </Loading>
       </div>
     </aside>
@@ -325,16 +293,12 @@ function Side(props: { user?: User }) {
 /** The places a phone has under the thumb; the rest are behind "More". */
 const TABS = new Set(['/', '/apps', '/builds', '/releases'])
 
-const ACCOUNT: Place = { title: 'Account', href: '/account' }
-
 function TabBar() {
   const role = createMemo(() => session().role)
   const places = createMemo(() => placesFor(role()))
-  const rest = createMemo(() => [
-    ...places().filter((place) => !TABS.has(place.href)),
-    ACCOUNT,
-    ...settingsFor(role()),
-  ])
+  const rest = createMemo(() =>
+    places().filter((place) => !TABS.has(place.href)),
+  )
   return (
     <nav class="tabbar" aria-label="Main">
       <For
@@ -344,7 +308,7 @@ function TabBar() {
         {(place) => <PlaceLink place={place()} />}
       </For>
       <Loading>
-        <PlacesMenu title="More" icon="more" places={rest()} />
+        <PlacesMenu places={rest()} />
       </Loading>
     </nav>
   )

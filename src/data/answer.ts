@@ -2,12 +2,33 @@
 interface Asked<Answer> {
   readonly isError: boolean
   readonly data: Answer | undefined
+  /** 0 until it has answered once. */
+  readonly dataUpdatedAt?: number
 }
 
 /**
- * What a source said, or nothing when it failed or was never asked. One
- * source failing must not hide what the others found.
+ * What a source last said, or nothing when it never answered or was never
+ * asked. One source failing must not hide what the others found. Nothing is
+ * not none: `unanswered` tells a list that is empty from one that is unknown.
  */
 export function answer<Answer>(source: Asked<Answer>, asked = true) {
-  return asked && !source.isError ? (source.data ?? undefined) : undefined
+  if (!asked || (source.isError && !source.dataUpdatedAt)) return undefined
+  return source.data ?? undefined
+}
+
+/** It was asked and never answered, so nobody knows. */
+export function unanswered(source: Asked<unknown>, asked = true): boolean {
+  if (!asked) return false
+  return source.isError ? !source.dataUpdatedAt : source.data === null
+}
+
+/**
+ * Its first answer is on the way. `isLoading` would hold the page for good
+ * behind a question that is not asked.
+ */
+export function coming(source: {
+  fetchStatus: string
+  isPending: boolean
+}): boolean {
+  return source.fetchStatus === 'fetching' && source.isPending
 }

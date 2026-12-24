@@ -68,8 +68,16 @@ export const sampleLines: Array<LogLine> = text.map((line, index) => ({
 }))
 
 export const sampleMarks: Array<Mark> = [
-  { is: 'ok', size: 0.6, title: '#45 passed in 3m 10s', href: '/builds' },
+  { is: 'ok', size: 0.6, title: '#45 succeeded in 3m 10s', href: '/builds' },
   { is: 'bad', size: 1, title: '#46 failed after 5m 02s', href: '/builds' },
   { is: 'skip', size: 0.3, title: '#47 canceled', href: '/builds' },
   { is: 'run', size: 0.4, title: '#48 running for 2m', href: '/builds' },
+]
+
+/** Four days of a rate, one of them without data. */
+export const sampleValues: Array<Mark> = [
+  { is: 'plain', size: 0.36, title: '27 Nov: 0.8%' },
+  { is: 'none', size: 0, title: '28 Nov: no data' },
+  { is: 'plain', size: 0.45, title: '29 Nov: 1.0%' },
+  { is: 'plain', size: 0.55, title: '30 Nov: 1.2%' },
 ]

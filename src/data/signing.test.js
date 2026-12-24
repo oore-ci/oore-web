@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { complete, identityLine, usedBy } from './signing'
+import { identityLine, nameOfFile, stillNeeds, usedBy } from './signing'
 
 const NOW = 1_800_000_000
 const DAY = 86_400
@@ -47,7 +47,7 @@ describe('signing library', () => {
     ).toEqual(['Release', 'Nightly'])
   })
 
-  test('an upload is complete when its kind has what it needs', () => {
+  test('an upload says which field still needs an answer', () => {
     const file = { name: 'a.p12' }
     const base = {
       kind: 'ios_distribution',
@@ -58,11 +58,19 @@ describe('signing library', () => {
       keyAlias: '',
       keyPassword: '',
     }
-    expect(complete(base)).toBe(false)
-    expect(complete({ ...base, profiles: [file] })).toBe(true)
-    expect(complete({ ...base, kind: 'android_keystore' })).toBe(false)
-    expect(
-      complete({ ...base, kind: 'android_keystore', keyAlias: 'upload' }),
-    ).toBe(true)
+    expect(stillNeeds({ ...base, file: undefined })?.[0]).toBe('file')
+    expect(stillNeeds(base)?.[0]).toBe('profiles')
+    expect(stillNeeds({ ...base, profiles: [file] })).toBeUndefined()
+    expect(stillNeeds({ ...base, name: ' ', profiles: [file] })?.[0]).toBe(
+      'name',
+    )
+    const android = { ...base, kind: 'android_keystore' }
+    expect(stillNeeds(android)?.[0]).toBe('keyAlias')
+    expect(stillNeeds({ ...android, keyAlias: 'upload' })).toBeUndefined()
+  })
+
+  test('an identity is named after its file', () => {
+    expect(nameOfFile({ name: 'upload-keystore.jks' })).toBe('upload-keystore')
+    expect(nameOfFile(undefined)).toBe('')
   })
 })

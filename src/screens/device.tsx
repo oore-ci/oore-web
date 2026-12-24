@@ -7,7 +7,7 @@ import { createSignal, Show } from 'solid-js'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
 import { useDeviceDecision } from '../data/grant-actions'
-import { deviceCode, isDeviceCode, outcome } from '../data/grants'
+import { codeError, deviceCode, isDeviceCode, outcome } from '../data/grants'
 import { can } from '../data/permissions'
 import { session } from '../data/session'
 import { ago, nowSeconds } from '../data/time'
@@ -38,7 +38,13 @@ export default function Device() {
 function CodeEntry(props: { missing?: boolean }) {
   const navigate = useNavigate()
   const [typed, setTyped] = createSignal('')
+  const [refused, setRefused] = createSignal<string>()
   const bad: StateName = 'bad'
+  const go = () => {
+    const stops = codeError(typed())
+    setRefused(stops)
+    if (!stops) navigate(`/device?code=${typed()}`)
+  }
   return (
     <Page
       title={TITLE}
@@ -49,18 +55,21 @@ function CodeEntry(props: { missing?: boolean }) {
       }
       action={{
         verb: 'Continue',
-        onAct: () => {
-          if (isDeviceCode(typed())) navigate(`/device?code=${typed()}`)
-        },
+        onAct: go,
       }}
     >
-      <Section title="Code from the device">
+      <Section>
         <Field
           kind="code"
-          label="Code"
+          label="Code from the device"
           value={typed()}
           placeholder="XXXX-XXXX"
-          onChange={(next) => setTyped(deviceCode(next))}
+          error={refused()}
+          onEnter={go}
+          onChange={(next) => {
+            setTyped(deviceCode(next))
+            setRefused(/\d/.test(next) ? codeError(next) : undefined)
+          }}
         />
       </Section>
     </Page>

@@ -1,11 +1,8 @@
 // The form for a notification channel: new, or one being changed. Only the
 // fields its kind uses are asked for.
 import type { NotificationChannel } from '@oore/client/models'
-import { listProjectsOptions } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
 import { createEffect, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { optional } from '../data/cache'
 import { useChannelActions } from '../data/channel-actions'
 import {
   channelError,
@@ -16,8 +13,8 @@ import {
   TLS,
   type ChannelEdit,
 } from '../data/channels'
-import { client } from '../data/client'
 import { refusal } from '../data/refusal'
+import { useEveryApp } from '../data/use-every-app'
 import { Field, Sheet, useOverlays } from '../kit'
 
 export function useChannelSheet() {
@@ -40,38 +37,38 @@ export function ChannelSheet(props: {
 }) {
   const overlays = useOverlays()
   const actions = useChannelActions()
-  const apps = useQuery(() =>
-    optional(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-  )
+  const apps = useEveryApp()
   const edit = () => props.sheet.edit()
-  const [missing, setMissing] = createSignal<string>()
+  const [stops, setStops] = createSignal<ReturnType<typeof channelError>>()
+  const wrong = (key: keyof ChannelEdit) =>
+    stops()?.[0] === key ? stops()?.[1] : undefined
   createEffect(
     () => edit() !== undefined,
     (open) => {
       if (!open) return
       actions.save.reset()
-      setMissing(undefined)
+      setStops(undefined)
     },
   )
   const change = (next: Partial<ChannelEdit>) => {
-    setMissing(undefined)
+    setStops(undefined)
     props.sheet.setEdit((now) => (now ? { ...now, ...next } : now))
   }
   const close = () => {
-    setMissing(undefined)
+    setStops(undefined)
     actions.save.reset()
     props.sheet.setEdit(undefined)
   }
   const save = async () => {
     const now = edit()
     if (!now) return
-    const stops = channelError(now)
-    setMissing(stops)
-    if (stops) return
+    const found = channelError(now)
+    setStops(found)
+    if (found) return
     try {
       await actions.save.mutate(now)
       close()
-      overlays.notify(`Saved ${now.name.trim()}`)
+      overlays.notify(`${now.name.trim()} ${now.id ? 'saved' : 'added'}`)
     } catch {
       // The sheet stays open and says so.
     }
@@ -86,10 +83,9 @@ export function ChannelSheet(props: {
       verb="Save"
       pending={actions.save.isPending}
       error={
-        missing() ??
-        (actions.save.isError
+        actions.save.isError
           ? refusal(actions.save.error, 'Could not save the channel')
-          : undefined)
+          : undefined
       }
       onClose={close}
       onDone={() => void save()}
@@ -110,6 +106,7 @@ export function ChannelSheet(props: {
         kind="text"
         label="Name"
         value={edit()?.name ?? ''}
+        error={wrong('name')}
         onChange={(name) => change({ name })}
       />
       <Show when={posts()}>
@@ -118,6 +115,7 @@ export function ChannelSheet(props: {
           label="URL"
           value={edit()?.url ?? ''}
           stored={props.sheet.stored()?.has_url}
+          error={wrong('url')}
           onChange={(url) => change({ url })}
         />
       </Show>
@@ -149,7 +147,9 @@ export function ChannelSheet(props: {
         <Field
           kind="text"
           label="SMTP host"
+          like="url"
           value={edit()?.host ?? ''}
+          error={wrong('host')}
           onChange={(host) => change({ host })}
         />
         <Field
@@ -184,14 +184,18 @@ export function ChannelSheet(props: {
         <Field
           kind="text"
           label="From"
+          like="emails"
           value={edit()?.from ?? ''}
+          error={wrong('from')}
           onChange={(from) => change({ from })}
         />
         <Field
           kind="text"
           label="To"
+          like="emails"
           placeholder="a@team.dev, b@team.dev"
           value={edit()?.recipients ?? ''}
+          error={wrong('recipients')}
           onChange={(recipients) => change({ recipients })}
         />
       </Show>
@@ -201,10 +205,13 @@ export function ChannelSheet(props: {
         value={edit()?.app ?? ''}
         options={[
           { id: '', title: 'Every app' },
-          ...(answer(apps)?.projects ?? []).map((app) => ({
-            id: app.id,
-            title: app.name,
-          })),
+          ...((apps.isSuccess ? answer(apps) : undefined)?.projects ?? []).map(
+            (app) => ({
+              id: app.id,
+              title: app.name,
+              app: true,
+            }),
+          ),
         ]}
         onChange={(app) => change({ app })}
       />
@@ -221,6 +228,7 @@ export function ChannelSheet(props: {
           label="Events"
           value={edit()?.events ?? []}
           options={EVENTS}
+          error={wrong('events')}
           onChange={(events) => change({ events })}
         />
       </Show>

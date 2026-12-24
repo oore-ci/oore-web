@@ -7,9 +7,11 @@ import {
   providerAsk,
   providerOf,
   PROVIDERS,
+  type ProviderForm,
 } from '../data/setup'
 import { saveProvider } from '../data/setup-actions'
 import { useStoredSetup } from '../data/use-setup'
+import type { Wrong } from '../data/wrong'
 import { Copy, Field, Page, Row, Section } from '../kit'
 import type { SetupFlow } from './setup'
 
@@ -49,6 +51,9 @@ function ProviderPage(props: {
   )
   const [secret, setSecret] = createSignal('')
   const [dropSecret, setDropSecret] = createSignal(false)
+  const [wrong, setWrong] = createSignal<Wrong<ProviderForm>>()
+  const says = (field: keyof ProviderForm) =>
+    wrong()?.[0] === field ? wrong()?.[1] : undefined
   const stored = () => props.saved?.has_client_secret === true
 
   const choose = (id: string) => {
@@ -66,9 +71,10 @@ function ProviderPage(props: {
       props.saved,
     )
     if ('refused' in ask) {
-      props.flow.refuse(ask.refused)
+      setWrong(ask.refused)
       return
     }
+    setWrong(undefined)
     void props.flow.run(() => saveProvider(ask.body), 'owner')
   }
 
@@ -110,7 +116,9 @@ function ProviderPage(props: {
           <Field
             kind="text"
             label="Issuer"
+            like="url"
             value={issuer()}
+            error={says('issuer')}
             placeholder={provider(chosen())?.example}
             onChange={setIssuer}
           />
@@ -119,6 +127,7 @@ function ProviderPage(props: {
           kind="text"
           label="Client ID"
           value={clientId()}
+          error={says('clientId')}
           onChange={setClientId}
         />
         <Show when={!dropSecret()}>
@@ -126,6 +135,7 @@ function ProviderPage(props: {
             kind="secret"
             label="Client secret"
             value={secret()}
+            error={says('secret')}
             stored={stored()}
             onChange={setSecret}
           />

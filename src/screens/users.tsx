@@ -1,12 +1,8 @@
 // Who is on this instance: people, then the service accounts tools use.
 import type { User, UserRole } from '@oore/client/models'
-import { listProjectsOptions, listUsersOptions } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
-import { scoped, when } from '../data/cache'
-import { client } from '../data/client'
 import { links } from '../data/links'
 import {
   needsApps,
@@ -19,7 +15,9 @@ import {
   emailsIn,
   GIVEN_ROLES,
   givenRole,
+  invitedLine,
   isService,
+  joinedAt,
   notEmail,
   split,
   userRole,
@@ -27,23 +25,26 @@ import {
   userName,
   userStanding,
 } from '../data/users'
-import { since } from '../data/time'
+import { useEveryApp } from '../data/use-every-app'
+import { signInAddress } from '../data/sign-in-address'
+import { useEveryUser } from '../data/use-every-user'
 import {
   Badge,
   Chip,
+  Coming,
+  Copy,
   Field,
   Lines,
   Page,
+  Row,
   Sheet,
   Table,
   useOverlays,
+  When,
   type Column,
 } from '../kit'
-import { useSheetDraft } from './screen-helpers'
+import { useAskedToAdd, useSheetDraft } from './screen-helpers'
 import { useUserMenu } from './user-acts'
-
-const MOST = 200
-const MOST_APPS = 100
 
 interface Adding {
   /** A person is invited by email; a service account is named. */
@@ -57,9 +58,7 @@ interface Adding {
 export default function Users() {
   const overlays = useOverlays()
   const actions = useUserActions()
-  const listed = useQuery(() =>
-    scoped(listUsersOptions({ client: client(), query: { limit: MOST } })),
-  )
+  const listed = useEveryUser()
   const everyone = createMemo(() => {
     const { people, services } = split(listed.data?.users ?? [])
     return [...people, ...services]
@@ -74,14 +73,7 @@ export default function Users() {
 
   const menu = useUserMenu(actions)
   const memberships = useMemberships(() => true)
-  const everyApp = useQuery(() =>
-    when(
-      scoped(
-        listProjectsOptions({ client: client(), query: { limit: MOST_APPS } }),
-      ),
-      sheet.isOpen(),
-    ),
-  )
+  const everyApp = useEveryApp(sheet.isOpen)
   const columns: [Column<User>, ...Array<Column<User>>] = [
     {
       title: 'User',
@@ -96,32 +88,53 @@ export default function Users() {
     {
       title: 'Role',
       keep: true,
-      cell: (user) => <Chip>{userRole(user)}</Chip>,
+      // Without an account that works there is no role to have.
+      cell: (user) => (
+        <Lines phone={{ under: [userStanding(user)] }}>
+          {user.status === 'disabled' ? '–' : <Chip>{userRole(user)}</Chip>}
+        </Lines>
+      ),
       sort: (a, b) => userRole(a).localeCompare(userRole(b)),
     },
     {
       title: 'Apps',
       // Owners and admins are in all of them.
       cell: (user) =>
-        needsApps(user.role)
-          ? reach(user, memberships.isSuccess ? answer(memberships) : undefined)
-          : 'Every app',
+        needsApps(user.role) && memberships.isError
+          ? 'Did not load'
+          : (reach(
+              user,
+              memberships.isSuccess ? answer(memberships) : undefined,
+            ) ?? <Coming />),
     },
     {
       title: 'Status',
       cell: (user) => (
         <Badge
-          is={user.status === 'disabled' ? 'bad' : 'none'}
+          is={
+            user.status === 'disabled'
+              ? 'skip'
+              : user.status === 'invited'
+                ? 'need'
+                : 'none'
+          }
           text={userStanding(user) ?? 'Active'}
         />
       ),
     },
     {
       title: 'Joined',
-      cell: (user) => since(user.created_at),
+      cell: (user) => {
+        const at = joinedAt(user)
+        return at ? <When at={at} /> : 'Not yet'
+      },
       sort: (a, b) => a.created_at - b.created_at,
     },
   ]
+
+  // Oore sends no email, so the address is what the invited people need.
+  const [invited, setInvited] = createSignal<Array<string>>([])
+  const [telling, setTelling] = createSignal(false)
 
   const add = async () => {
     const now = adding()
@@ -129,7 +142,14 @@ export default function Users() {
     const names = now.what === 'person' ? emailsIn(now.name) : [now.name.trim()]
     const wrong = now.what === 'person' ? notEmail(names) : undefined
     if (wrong || !names[0]) {
-      sheet.refuse('name', wrong ? `${wrong} is not an email` : 'Type a name')
+      sheet.refuse(
+        'name',
+        wrong
+          ? `${wrong} is not an email`
+          : now.what === 'person'
+            ? 'Type an email'
+            : 'Type a name',
+      )
       return
     }
     const send = (name: string) =>
@@ -148,12 +168,12 @@ export default function Users() {
           })
         }
       },
-      () =>
-        overlays.notify(
-          `${now.what === 'person' ? 'Invited' : 'Added'} ${
-            names.length === 1 ? names[0] : `${names.length} people`
-          }`,
-        ),
+      () => {
+        if (now.what === 'person') {
+          setInvited(names)
+          setTelling(true)
+        } else overlays.notify(`${names[0]} added`)
+      },
     )
   }
   const sending = () =>
@@ -164,6 +184,7 @@ export default function Users() {
         : actions.invite
   const open = (what: Adding['what']) =>
     sheet.open({ what, name: '', role: 'developer', apps: [] })
+  useAskedToAdd(() => open('person'))
 
   return (
     <Page
@@ -203,6 +224,7 @@ export default function Users() {
         <Field
           kind="text"
           label={adding()?.what === 'service' ? 'Name' : 'Emails'}
+          like={adding()?.what === 'service' ? undefined : 'emails'}
           value={adding()?.name ?? ''}
           error={sheet.wrong('name')}
           onChange={sheet.field('name')}
@@ -223,11 +245,32 @@ export default function Users() {
             label="Apps"
             value={adding()?.apps ?? []}
             options={appChoices(
-              answer(everyApp, sheet.isOpen())?.projects ?? [],
+              (everyApp.isSuccess ? answer(everyApp) : undefined)?.projects ??
+                [],
             )}
             onChange={sheet.field('apps')}
           />
         </Show>
+      </Sheet>
+      <Sheet
+        open={telling()}
+        title={invitedLine(invited())}
+        verb="Done"
+        reads
+        onClose={() => setTelling(false)}
+        onDone={() => setTelling(false)}
+      >
+        <Show
+          when={signInAddress()}
+          fallback={<Row state="need" title="Others cannot open localhost" />}
+        >
+          {(address) => (
+            <Row title="Send them this link">
+              <Copy value={address()} label="Sign-in link" />
+            </Row>
+          )}
+        </Show>
+        <Row title="Oore does not email invitations" />
       </Sheet>
     </Page>
   )

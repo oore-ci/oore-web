@@ -9,9 +9,10 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 
 /**
  * `ok` ran, `bad` failed, `run` is still going, `skip` never finished, and
- * `none` is a slot in which nothing happened.
+ * `none` is a slot in which nothing happened. `plain` is a value measured, not
+ * a thing that went well or badly: grey, and as tall as it is, from nothing up.
  */
-export type MarkState = 'ok' | 'bad' | 'run' | 'skip' | 'none'
+export type MarkState = 'ok' | 'bad' | 'run' | 'skip' | 'none' | 'plain'
 
 export interface Mark {
   is: MarkState
@@ -21,7 +22,7 @@ export interface Mark {
   bad?: number
   /** The part that was canceled, drawn at its top in a tall one. */
   off?: number
-  /** The fact the mark stands for: "#142 passed in 4m 10s, 2h ago". */
+  /** The fact the mark stands for: "#142 succeeded in 4m 10s, 2h ago". */
   title: string
   /** Absent for a slot with nothing behind it. */
   href?: string
@@ -32,9 +33,13 @@ const STEP = 6
 const BAR = 4
 const TALL = 28
 const LEAST = 4
+/** How high a measured value stands that is at its limit, in pixels. */
+const VALUE = 20
+/** Measured values stand closer: a month of them beside a number. */
+const CLOSE = 5
 
 /** Drawn in this order, so what failed is never covered. */
-const LOOKS = ['skip', 'ok', 'run', 'bad'] as const
+const LOOKS = ['skip', 'plain', 'ok', 'run', 'bad'] as const
 
 /** The other way round in a stack, each covering the foot of the one before. */
 const STACK = ['skip', 'bad', 'ok'] as const
@@ -66,7 +71,7 @@ function stacked(marks: ReadonlyArray<Mark>, look: MarkState): string {
 function path(marks: ReadonlyArray<Mark>, look: MarkState): string {
   return marks
     .flatMap((mark, index) => {
-      const height = tall(mark.size)
+      const height = look === 'plain' ? TALL * mark.size : tall(mark.size)
       if (look === 'bad' && mark.bad) {
         return line(index, height * mark.bad)
       }
@@ -87,6 +92,8 @@ export function Strip(props: {
   wide?: boolean
   /** A chart a hundred and more pixels high, for counts to compare. */
   tall?: boolean
+  /** Marks that are values: where their limit is drawn, 0 to 1. */
+  limit?: number
   /** What stands before a wide one: "Last 24 hours". */
   name?: string
 }) {
@@ -109,6 +116,9 @@ export function Strip(props: {
       return d ? [{ look, d }] : []
     }),
   )
+  const values = () => props.marks.some((each) => each.is === 'plain')
+  /** Values that are fine stand under their limit, in half of the height. */
+  const high = () => (values() ? (props.limit ? 2 : 1) * VALUE : TALL)
   /** Where the link leads before a mark is picked: the newest one. */
   const newest = () => props.marks.findLast((each) => each.href)
 
@@ -120,6 +130,14 @@ export function Strip(props: {
   }
   const point = (event: PointerEvent & { currentTarget: Element }) =>
     setAt(under(event))
+  // The cursor starts on the newest one, so what it reads is there at once.
+  const arrive = (event: FocusEvent & { currentTarget: Element }) => {
+    if (props.wide && event.currentTarget.matches(':focus-visible')) {
+      setAt(last())
+    }
+  }
+  let touched = false
+  const [finger, setFinger] = createSignal<number>()
   const move = (event: KeyboardEvent) => {
     const now = at() ?? last() + 1
     const next = new Map([
@@ -136,7 +154,10 @@ export function Strip(props: {
   return (
     <Show when={props.marks.length > 0}>
       <div
-        class={['marks', { wide: props.wide, tall: props.tall }]}
+        class={[
+          'marks',
+          { wide: props.wide, tall: props.tall, measured: values() },
+        ]}
         style={{ '--marks': props.wide ? props.marks.length : undefined }}
       >
         <Show when={props.name}>
@@ -144,13 +165,22 @@ export function Strip(props: {
         </Show>
         <a
           href={(mark() ?? newest())?.href}
+          // A drawing that leads nowhere is a picture, not half a link.
+          role={newest() ? undefined : 'img'}
           tabindex={props.wide ? 0 : -1}
           aria-label={mark()?.title ?? props.label}
           title={props.wide ? undefined : (mark()?.title ?? props.label)}
+          onPointerDown={(event) => {
+            touched = event.pointerType === 'touch'
+          }}
           onPointerEnter={point}
           onPointerMove={point}
           onPointerLeave={() => setAt(undefined)}
-          onBlur={() => setAt(undefined)}
+          onFocus={arrive}
+          onBlur={() => {
+            setAt(undefined)
+            setFinger(undefined)
+          }}
           onKeyDown={move}
           onClick={(event) => {
             // A finger has left by the time it clicks, and the pointer's last
@@ -160,12 +190,25 @@ export function Strip(props: {
               ?.href
             if (event.metaKey || event.ctrlKey || event.shiftKey) return
             event.preventDefault()
+            // A finger covers what it points at: the first touch of a day in
+            // a chart reads it out, the second goes there.
+            if (props.tall && touched && pressed !== finger()) {
+              setAt(pressed)
+              setFinger(pressed)
+              return
+            }
             if (to) navigate(to)
           }}
         >
           <svg
-            width={props.wide ? undefined : width()}
-            height={TALL}
+            width={
+              props.wide
+                ? undefined
+                : values()
+                  ? props.marks.length * CLOSE
+                  : width()
+            }
+            height={high()}
             viewBox={span()}
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -179,6 +222,15 @@ export function Strip(props: {
             <For each={drawn()} keyed={(each) => each.look}>
               {(each) => <path class={each().look} d={each().d} />}
             </For>
+            <Show when={props.limit}>
+              {(limit) => (
+                <path
+                  class="limit"
+                  // On a pixel of its own, so it stays a hairline.
+                  d={`M0 ${((Math.round(high() * (1 - limit())) - 0.5) * TALL) / high()}H${width()}`}
+                />
+              )}
+            </Show>
           </svg>
         </a>
         <Show when={props.wide}>

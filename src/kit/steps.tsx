@@ -2,7 +2,7 @@
 // took. Picking one shows its log beside them; the screen draws that.
 import { Toggle, ToggleGroup } from '@ui-sdk/solid/toggle'
 import type { JSX } from '@solidjs/web'
-import { createMemo, For, Show } from 'solid-js'
+import { createEffect, createMemo, For, Show } from 'solid-js'
 import { State, type StateName } from './state'
 import { took } from './took'
 
@@ -46,10 +46,25 @@ export function Steps(props: {
   const shown = createMemo(() =>
     props.steps.find((step) => step.id === props.open && step.state !== 'wait'),
   )
+  // On a phone the list is short and scrolls: the open step stays in it. The
+  // page itself does not move.
+  let list: HTMLDivElement | undefined
+  const shownId = createMemo(() => shown()?.id)
+  createEffect(shownId, () => {
+    const on = list?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!list || !on) return
+    const box = list.getBoundingClientRect()
+    const at = on.getBoundingClientRect()
+    if (at.top < box.top) list.scrollTop += at.top - box.top - 8
+    if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom + 8
+  })
   return (
     <Show when={props.steps.length > 0}>
       <div class="bench">
         <ToggleGroup
+          ref={(element) => {
+            list = element
+          }}
           class="steps"
           orientation="vertical"
           aria-label="Steps"

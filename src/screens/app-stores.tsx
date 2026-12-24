@@ -157,6 +157,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
         title: `Delete ${identity.name}?`,
         consequence: 'Its certificate or keystore is removed from Oore.',
         verb: 'Delete',
+        danger: true,
       },
       () => signing.remove.mutate(identity.id),
       { failed: `Could not delete ${identity.name}` },
@@ -283,9 +284,9 @@ export function Stores(props: { project: Project; actions: Actions }) {
       },
       (took) =>
         overlays.notify(
-          took === false
-            ? `Saved. The ${STORES[draft.store]} check failed`
-            : 'Saved',
+          took
+            ? `${STORES[draft.store]} connected`
+            : `${STORES[draft.store]} saved. Its check failed`,
         ),
     )
   }
@@ -334,7 +335,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
       (props.actions.checkAppStore.isPending ||
         props.actions.checkPlay.isPending))
   const menu = (store: 'appStore' | 'play') => [
-    { title: 'Check again', onAct: () => void again(store) },
+    { title: 'Check now', onAct: () => void again(store) },
     { title: 'Change', onAct: () => open(store) },
     { title: 'Disconnect', onAct: () => void disconnect(store) },
   ]

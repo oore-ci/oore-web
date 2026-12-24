@@ -10,17 +10,20 @@ export { coverLook } from './cover-look'
 export { Badge, type StateName } from './state'
 export { Faces } from './face'
 export { Field, type FieldProps, type Option } from './field'
-export { Log, type LogLine } from './log'
+export { Log, type LogLine, type LogMark } from './log'
 export { Menu, type MenuItem } from './menu'
 export { Meter } from './meter'
+export { stayNear } from './focus'
 export { useOverlays, type Ask } from './overlays'
 export { Page, Values, type Crumb, type Fact, type Picked } from './page'
 export { Pending } from './pending'
 export { Empty, Group, Row, Runs, Section } from './section'
 export { Prose, Shot } from './prose'
+export { Search } from './search'
 export { Sheet } from './sheet'
 export { Steps, type Step } from './steps'
-export { Chart, scaleTop } from './chart'
+export { Chart } from './chart'
+export { scaleTop } from './chart-scale'
 export { Strip, type Mark } from './strip'
 export { Table, type Column, type Finder } from './table'
 export { Tabs, type Tab } from './tabs'
@@ -29,13 +32,17 @@ export { Stage, Track, type Stop } from './track'
 export {
   Bad,
   Chip,
+  Coming,
   Copy,
   Lines,
   Mono,
+  Place,
   Qr,
   Sentence,
   Turn,
   type Said,
 } from './values'
 export { Icon } from './icon'
+export { useUnsaved, type Unsaved } from './unsaved'
+export { When } from './when'
 export { Views } from './views'

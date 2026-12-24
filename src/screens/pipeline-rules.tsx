@@ -73,7 +73,7 @@ export function PipelineRules(props: {
     }
     await sheet.submit(
       () => actions.update.mutate(ruleChanges(pipeline(), now, ahead)),
-      () => overlays.notify('Saved'),
+      () => overlays.notify(`${props.pipeline.name} saved`),
     )
   }
   return (

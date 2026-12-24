@@ -3,7 +3,7 @@
 import type { Runner } from '@oore/client/models'
 import { listRunnersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { Show } from 'solid-js'
+import { createEffect, Show } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -11,6 +11,7 @@ import { can } from '../data/permissions'
 import {
   ALL_RUNNERS,
   allLabels,
+  cameUp,
   canBuild,
   fleet,
   loads,
@@ -25,6 +26,7 @@ import { since } from '../data/time'
 import {
   Bad,
   Badge,
+  Button,
   Copy,
   Empty,
   Lines,
@@ -33,10 +35,12 @@ import {
   Row,
   Section,
   Table,
+  useOverlays,
   type Column,
 } from '../kit'
 
-const INSTALL = '~/.oore/bin/oore install --profile runner'
+const INSTALL = 'curl -fsSL https://oore.build/install | bash'
+const ENROLL = '~/.oore/bin/oore install --profile runner'
 
 /** What this machine can build, and what it lacks. */
 function Builds(props: { runner: Runner }) {
@@ -96,6 +100,19 @@ export default function Runners() {
     scoped(listRunnersOptions({ client: client(), query: ALL_RUNNERS })),
   )
   const runners = () => listed.data?.runners ?? []
+  const overlays = useOverlays()
+  createEffect(
+    () =>
+      listed.data?.runners.map(({ id, name, status }) => ({
+        id,
+        name,
+        status,
+      })),
+    (now, before) => {
+      if (!now || !before) return
+      for (const line of cameUp(before, now)) overlays.notify(line)
+    },
+  )
   const stuck = () => {
     const what = listed.data ? unmatched(listed.data) : undefined
     return what ? { is: 'need' as const, text: what } : undefined
@@ -128,8 +145,14 @@ export default function Runners() {
       </Show>
       <Show when={can(session().role, 'runners:write')}>
         <Section title="Add a runner">
-          <Row title="Run on the machine">
+          <Row title="Install Oore on the machine">
             <Copy value={INSTALL} label="Command" />
+          </Row>
+          <Row title="Then make it a runner">
+            <Copy value={ENROLL} label="Command" />
+          </Row>
+          <Row title="Give it a token when it asks">
+            <Button href={links.newRunnerToken()}>Create token</Button>
           </Row>
         </Section>
       </Show>

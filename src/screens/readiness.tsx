@@ -9,6 +9,8 @@ export function Findings(props: {
   items: ReadonlyArray<StoreReadinessItem>
   /** Leaves out what is fine, where there is no room to praise. */
   troubles?: boolean
+  /** In a sheet, where a line cut short cannot be opened wider. */
+  wrap?: boolean
 }) {
   const rows = createMemo(() =>
     findings(props.items).filter(
@@ -21,6 +23,7 @@ export function Findings(props: {
         <For each={rows()} keyed={(row) => row.key}>
           {(row) => (
             <Row
+              wrap={props.wrap}
               state={row().state}
               title={row().title}
               meta={row().meta}

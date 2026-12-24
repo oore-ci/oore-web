@@ -22,6 +22,8 @@ export interface Ask {
    * would under "Cancel build #48?".
    */
   keep?: string
+  /** It cannot be taken back, so its button is red. */
+  danger?: boolean
 }
 
 export interface Overlays {

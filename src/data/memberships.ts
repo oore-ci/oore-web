@@ -1,6 +1,7 @@
 // Who is in which app, seen from the person. The daemon answers it an app at
 // a time, so this asks every app once and keeps the answer until an app's
 // members change.
+import { isOoreApiError } from '@oore/client/client'
 import type { Project, ProjectRole, User, UserRole } from '@oore/client/models'
 import {
   addProjectMember,
@@ -8,15 +9,17 @@ import {
   removeProjectMember,
   updateProjectMember,
 } from '@oore/client/operations'
-import { listProjectsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { cache, scoped } from './cache'
+import { cache } from './cache'
 import { client } from './client'
 import { inLanes } from './lanes'
 import { mutateActionSettled } from './refresh'
 import { session } from './session'
+import { everyApp } from './use-every-app'
 
-const MOST_APPS = 100
+const NOT_FOUND = 404
+/** A question per app, so not one to ask at every visit. A change asks it. */
+const STALE_MS = 5 * 60_000
 
 export interface Membership {
   app: Pick<Project, 'id' | 'name'>
@@ -29,9 +32,7 @@ export function useMemberships(wanted: () => boolean) {
   return useQuery(() => {
     const api = client()
     const { instance, token } = session()
-    const apps = scoped(
-      listProjectsOptions({ client: api, query: { limit: MOST_APPS } }),
-    )
+    const apps = everyApp()
     return {
       // Shaped like a generated key, so a change of members asks it again.
       queryKey: [
@@ -40,15 +41,19 @@ export function useMemberships(wanted: () => boolean) {
       ],
       enabled: !!token && wanted(),
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const { projects } = await cache.ensureQueryData({
-          queryKey: apps.queryKey,
-          queryFn: apps.queryFn,
-        })
+        const { projects } = await cache.ensureQueryData(apps)
         const found = await inLanes(projects, async ({ id, name }) => {
           const { members } = await listProjectMembers({
             client: api,
             path: { project_id: id },
             signal,
+          }).catch((cause: unknown) => {
+            // An app deleted since has no members. Any other gap would be
+            // read as "not in that app", so the whole answer fails.
+            if (isOoreApiError(cause) && cause.status === NOT_FOUND) {
+              return { members: [] }
+            }
+            throw cause
           })
           return members.map((member): Membership => ({
             app: { id, name },
@@ -58,6 +63,7 @@ export function useMemberships(wanted: () => boolean) {
         })
         return found.flat()
       },
+      staleTime: STALE_MS,
     }
   })
 }

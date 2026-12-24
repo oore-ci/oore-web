@@ -40,7 +40,7 @@ const RANKED: Array<{ id: UserRole; title: string }> = [
   { id: 'owner', title: 'Owner' },
   { id: 'admin', title: 'Admin' },
   { id: 'developer', title: 'Developer' },
-  { id: 'qa_viewer', title: 'QA viewer' },
+  { id: 'qa_viewer', title: 'Tester' },
 ]
 
 function rank(role: UserRole | undefined): number {
@@ -55,6 +55,28 @@ function rank(role: UserRole | undefined): number {
 export function tokenRoles(own: UserRole | undefined, account?: UserRole) {
   const ceiling = Math.max(rank(own), account ? rank(account) : 0)
   return RANKED.slice(ceiling)
+}
+
+interface TokenReach {
+  line: string
+  names?: string
+}
+
+/**
+ * The apps a token works in. One that is kept to some apps says so even when
+ * their names are not known here, for it must never read as "All apps".
+ */
+export function tokenReach(
+  token: Pick<ApiTokenSummary, 'project_ids'>,
+  apps: ReadonlyArray<{ id: string; name: string }>,
+): TokenReach {
+  const ids = token.project_ids ?? []
+  if (ids.length === 0) return { line: 'All apps' }
+  const names = ids
+    .flatMap((id) => apps.find((app) => app.id === id)?.name ?? [])
+    .toSorted((one, other) => one.localeCompare(other))
+  if (ids.length === 1) return { line: names[0] ?? '1 app' }
+  return { line: `${ids.length} apps`, names: names.join(', ') || undefined }
 }
 
 /** The form for a new token. */
@@ -80,6 +102,16 @@ export function newToken(role: UserRole): TokenEdit {
     abilities: ['read', 'build'],
     asks: [],
     apps: [],
+  }
+}
+
+/** What a new runner signs in with, once: adding one is a setting. */
+export function runnerToken(): TokenEdit {
+  return {
+    ...newToken('admin'),
+    name: 'New runner',
+    expiry: '30',
+    abilities: ['read', 'manage'],
   }
 }
 
@@ -121,11 +153,15 @@ export function tokenRole(token: Pick<ApiTokenSummary, 'role'>) {
   return RANKED.find((each) => each.id === token.role)?.title
 }
 
-/** "Read, Build". */
+/** "Build, read". The most it can do comes first, so a narrow column never hides it. */
 export function abilitiesLine(
   token: Pick<ApiTokenSummary, 'abilities'>,
 ): string {
-  return (token.abilities ?? []).map(abilityTitle).join(', ')
+  const held = new Set(token.abilities)
+  return ABILITIES.toReversed()
+    .filter(({ id }) => held.has(id))
+    .map(({ title }, at) => (at ? title.toLowerCase() : title))
+    .join(', ')
 }
 
 /** What a person is asked about first: "Asks first: Build". */

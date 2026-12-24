@@ -32,7 +32,7 @@ export const TIME_CHOICES = [
 /** What the sidebar lists under its places, each of which can be left out. */
 export const SIDE_CHOICES = [
   { id: 'apps', title: 'Apps' },
-  { id: 'machines', title: 'Machines' },
+  { id: 'machines', title: 'Runners' },
 ] satisfies Array<{ id: 'apps' | 'machines'; title: string }>
 
 export const sideLists = (): Array<string> =>

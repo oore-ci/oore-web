@@ -33,11 +33,15 @@ export function appRequest(asked: AppAsked): CreateProjectRequest | undefined {
     : { name, default_branch, repository_id: source }
 }
 
-/** What is still to be filled in, in the order the sheet asks for it. */
-export function appMissing(asked: Omit<AppAsked, 'branch'>): string {
-  if (asked.folder && !asked.path.trim()) return 'Add the path'
-  if (!asked.folder && !asked.repositoryId) return 'Pick a repository'
-  return 'Name the app'
+/** The field still to be filled in, in the order the sheet asks for it. */
+export function appMissing(
+  asked: Omit<AppAsked, 'branch'>,
+): readonly ['path' | 'repository' | 'name', string] | undefined {
+  if (asked.folder && !asked.path.trim()) return ['path', 'Type the folder']
+  if (!asked.folder && !asked.repositoryId) {
+    return ['repository', 'Pick a repository']
+  }
+  return asked.name.trim() ? undefined : ['name', 'Name the app']
 }
 
 /** The daemon names the field it refused; people see it as "Path". */

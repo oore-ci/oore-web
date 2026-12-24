@@ -1,6 +1,7 @@
 // What people do most, done with a pointer and a keyboard. Each task starts
 // at an address and ends with something on screen that proves it worked.
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
+import { done, reload } from './settled.ts'
 
 export interface Task {
   name: string
@@ -11,7 +12,95 @@ export interface Task {
 const button = (page: Page, name: string) =>
   page.locator('.page').getByRole('button', { name, exact: true }).first()
 
+/** How far the page is scrolled, or `undefined` while there is none. */
+const scrolled = (page: Page) =>
+  page.evaluate(() => document.querySelector('.stage')?.scrollTop)
+
+/** Waits until the page stands at `top`, give or take a pixel. */
+const standsAt = (page: Page, top: number) =>
+  page.waitForFunction((want) => {
+    const stage = document.querySelector('.stage')
+    return stage !== null && Math.abs(stage.scrollTop - want) <= 1
+  }, top)
+
+/** Scrolls the page to `top`, as soon as it is that tall, and lets go. */
+const scrollTo = async (page: Page, top: number) => {
+  await page.waitForFunction((want) => {
+    const stage = document.querySelector('.stage')
+    stage?.scrollTo(0, want)
+    return stage?.scrollTop === want
+  }, top)
+  await page.waitForTimeout(100)
+}
+
+/** How far under the head of its log line `n` stands on screen. */
+const placeIn = (view: Locator, n: string) =>
+  view.evaluate((element, line) => {
+    const found = element.querySelector(`.ln[data-n="${line}"]`)
+    if (!found) throw new Error(`Line ${line} is not drawn`)
+    return (
+      found.getBoundingClientRect().top - element.getBoundingClientRect().top
+    )
+  }, n)
+
+/** Waits until the line the address names can be seen in its log. */
+const lineInSight = (page: Page, line: number) =>
+  page.waitForFunction((n) => {
+    const at = document
+      .querySelector(`.ln.at[data-n="${n}"]`)
+      ?.getBoundingClientRect()
+    const view = document
+      .querySelector('.lines [data-slot="scroll-area-viewport"]')
+      ?.getBoundingClientRect()
+    return (
+      at !== undefined &&
+      view !== undefined &&
+      at.top >= view.top &&
+      at.bottom <= Math.min(view.bottom, window.innerHeight)
+    )
+  }, line)
+
 export const TASKS: Array<Task> = [
+  {
+    name: 'Find an event in the audit log and keep it in the address',
+    path: '/settings/audit-log',
+    act: async (page) => {
+      await page.getByPlaceholder('Search the audit log').fill('release')
+      await page.waitForURL('**q=release')
+      await reload(page)
+      await page.getByText('Payment gateway migration').first().waitFor()
+      await page.getByPlaceholder('Search the audit log').fill('zzzz')
+      await page.getByText('Nothing matches').waitFor()
+    },
+  },
+  {
+    name: 'Add an app from a folder and run its first build',
+    path: '/apps?demoScenario=empty',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add app' }).click()
+      const sheet = page.getByRole('dialog')
+      const add = sheet.getByRole('button', { name: 'Add app' })
+      await add.click()
+      await sheet.getByText('Type the folder').waitFor()
+      await sheet.getByLabel('Folder on this Mac').fill('/Users/you/my_app')
+      await add.click()
+      await page.waitForURL('**add=pipeline**')
+      await sheet.getByRole('button', { name: 'Add and run build' }).click()
+      await page.waitForURL('**/builds/build-**')
+    },
+  },
+  {
+    name: 'Ask before app settings are left with something typed',
+    path: '/apps/proj-demo-001?tab=settings',
+    act: async (page) => {
+      const branch = page.getByLabel('Default branch')
+      await branch.fill('develop')
+      await page.getByRole('tab', { name: 'Overview' }).click()
+      await page.getByRole('button', { name: 'Stay' }).click()
+      await branch.press('Enter')
+      await page.getByText('settings saved').first().waitFor()
+    },
+  },
   {
     name: 'Find an app in the command bar',
     path: '/',
@@ -22,6 +111,30 @@ export const TASKS: Array<Task> = [
       await page.getByRole('option').first().waitFor()
       await page.keyboard.press('Enter')
       await page.waitForURL('**/apps/proj-demo-002**')
+    },
+  },
+  {
+    name: 'Start two things from the command bar',
+    path: '/',
+    act: async (page) => {
+      const start = async (words: string, sheet: string) => {
+        await page.keyboard.press('ControlOrMeta+k')
+        await page.locator('[role=dialog] input').first().waitFor()
+        await page.keyboard.type(words, { delay: 20 })
+        await page.getByRole('option').first().waitFor()
+        await page.keyboard.press('Enter')
+        await page.getByRole('dialog', { name: sheet }).waitFor()
+        await page.keyboard.press('Escape')
+        await page
+          .getByRole('dialog', { name: sheet })
+          .waitFor({ state: 'detached' })
+      }
+      await start('add secret', 'Add secret')
+      await start('invite', 'Invite user')
+      // The page is free again: a sheet that opened twice kept it shut.
+      await page.locator('.page [inert], .topbar[inert]').waitFor({
+        state: 'detached',
+      })
     },
   },
   {
@@ -46,6 +159,30 @@ export const TASKS: Array<Task> = [
       await sheet.getByRole('checkbox').first().click()
       await sheet.getByRole('button', { name: 'Add', exact: true }).click()
       await sheet.waitFor({ state: 'detached' })
+    },
+  },
+  {
+    name: 'Raise a release',
+    path: '/releases/rel-demo-001',
+    act: async (page) => {
+      await button(page, 'Raise to 50%').click()
+      const sheet = page.getByRole('dialog')
+      await sheet
+        .getByRole('button', { name: 'Raise to 50%', exact: true })
+        .click()
+      await page.getByRole('heading', { name: /with 50% of users/ }).waitFor()
+    },
+  },
+  {
+    name: 'Halt a release',
+    path: '/releases/rel-demo-001',
+    act: async (page) => {
+      await button(page, 'Halt').click()
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Halt', exact: true })
+        .click()
+      await page.getByRole('heading', { name: /halted at 20%/ }).waitFor()
     },
   },
   {
@@ -81,6 +218,351 @@ export const TASKS: Array<Task> = [
       await page.waitForURL('**tab=health**')
       await page.getByText('Crashes and ANRs').first().waitFor()
       await page.goBack()
+    },
+  },
+  {
+    name: 'Go from the app over a limit to its health',
+    path: '/insights?tab=stores',
+    act: async (page) => {
+      await page.locator('.tbl a.t').first().click()
+      await page.waitForURL('**/apps/proj-demo-002?tab=health')
+      await page.getByText('Limit 1.09%').first().waitFor()
+    },
+  },
+  {
+    name: "Read a day's builds with the keyboard and open them",
+    path: '/insights',
+    act: async (page) => {
+      await page.locator('.chart a').focus()
+      await page.keyboard.press('ArrowLeft')
+      await page
+        .locator('.chart .said', { hasText: /\d+ builds?/ })
+        .first()
+        .waitFor()
+      await page.keyboard.press('Enter')
+      await page.waitForURL('**/builds?from=*')
+    },
+  },
+  {
+    name: 'Open a page at its top, and go back to where the last one was',
+    path: '/builds',
+    act: async (page) => {
+      await scrollTo(page, 240)
+      // A click would first scroll its link into view.
+      await page
+        .locator('.tbl a.t[href$="/build-demo-008"]')
+        .evaluate((link: HTMLElement) => link.click())
+      await page.waitForURL('**/builds/build-**')
+      await page.getByRole('tab').first().waitFor()
+      await standsAt(page, 0)
+      await scrollTo(page, 60)
+      await page.goBack()
+      await page.waitForURL('**/builds')
+      await standsAt(page, 240)
+      await reload(page)
+      await standsAt(page, 240)
+      await page.goForward()
+      await page.waitForURL('**/builds/build-**')
+      await standsAt(page, 60)
+      // The tabs may be below the fold, and a click would scroll to them.
+      await page
+        .getByRole('tab')
+        .nth(1)
+        .evaluate((tab: HTMLElement) => tab.click())
+      await page.waitForURL('**tab=**')
+      if ((await scrolled(page)) !== 60) throw new Error('A tab moved the page')
+    },
+  },
+  {
+    name: 'Skip the sidebar, and start each page at its heading',
+    path: '/apps',
+    act: async (page) => {
+      const heading = (name: string) =>
+        page.waitForFunction(
+          (wanted) =>
+            document.activeElement?.matches('.stage h1') === true &&
+            document.activeElement.textContent === wanted,
+          name,
+        )
+      const skip = page.getByRole('link', { name: 'Skip to page' })
+      await skip.focus()
+      await page.keyboard.press('Enter')
+      await heading('Apps')
+      await page.locator('a[href="/builds"]').first().click()
+      await page.waitForURL('**/builds')
+      await heading('Builds')
+    },
+  },
+  {
+    name: 'Read what else needs attention, with the keyboard',
+    path: '/',
+    act: async (page) => {
+      const more = page.getByRole('button', { name: /^\d+ more$/ })
+      await more.focus()
+      await page.keyboard.press('Enter')
+      await more.waitFor({ state: 'detached' })
+      // The first row that came has the focus, not the top of the page.
+      await page.waitForFunction(
+        () => document.activeElement?.closest('.box') !== null,
+      )
+    },
+  },
+  {
+    name: 'Shut the sidebar to its icons and open it',
+    path: '/apps',
+    act: async (page) => {
+      const wide = page.viewportSize()
+      // A phone has its places at the foot.
+      if (!wide || wide.width < 800) return
+      const width = (selector: string) =>
+        page
+          .locator(selector)
+          .evaluate((element) => element.getBoundingClientRect().width)
+      const fills = async (window: number) => {
+        const both = (await width('.side')) + (await width('.main'))
+        if (Math.abs(both - window) > 24) {
+          throw new Error(`${both} of ${window} pixels are used`)
+        }
+      }
+      await page.getByRole('button', { name: 'Shut sidebar' }).click()
+      await page.locator('.app.shut').waitFor()
+      await fills(wide.width)
+      await reload(page)
+      await page.locator('.app.shut .side').waitFor()
+      const main = page.getByRole('navigation', { name: 'Main' })
+      await main.getByRole('link', { name: 'Builds' }).click()
+      await page.waitForURL('**/builds')
+      await page.getByRole('button', { name: 'Open sidebar' }).click()
+      await page.locator('.app:not(.shut)').waitFor()
+      await fills(wide.width)
+      // A small window starts with icons and keeps its own choice.
+      await page.setViewportSize({ width: 900, height: wide.height })
+      await page.locator('.app.shut').waitFor()
+      await fills(900)
+      await page.getByRole('button', { name: 'Open sidebar' }).click()
+      await page.locator('.app:not(.shut)').waitFor()
+      await fills(900)
+      await page.getByRole('button', { name: 'Shut sidebar' }).click()
+      await page.setViewportSize(wide)
+      await page.locator('.app:not(.shut)').waitFor()
+    },
+  },
+  {
+    name: 'Search a table, sort it, open a row and find it as it was',
+    path: '/apps',
+    act: async (page) => {
+      const box = page.getByRole('searchbox', { name: 'Search apps' })
+      await box.fill('acme')
+      await page.waitForURL('**q=acme**')
+      await page.getByRole('button', { name: 'App', exact: true }).click()
+      await page.waitForURL('**sort=app**')
+      const first = await page.locator('.tbl a.t').first().innerText()
+      await page.locator('.tbl a.t').first().click()
+      await page.waitForURL('**/apps/**')
+      await page.goBack()
+      await page.waitForURL('**q=acme**')
+      if ((await box.inputValue()) !== 'acme') throw new Error('Words are lost')
+      const again = await page.locator('.tbl a.t').first().innerText()
+      if (again !== first) throw new Error('The order is lost')
+    },
+  },
+  {
+    name: 'Pick one of many apps by typing',
+    path: '/builds',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Filters' }).click()
+      const box = page.getByRole('combobox', { name: 'App', exact: true })
+      await box.fill('native')
+      await page.getByRole('option', { name: 'NativePayments' }).waitFor()
+      await page.keyboard.press('Enter')
+      await page.getByRole('button', { name: 'Show', exact: true }).click()
+      await page.waitForURL('**app=**')
+    },
+  },
+  {
+    name: 'Keep what was typed when a sheet is closed by accident',
+    path: '/settings/testers',
+    act: async (page) => {
+      await button(page, 'New group').click()
+      const sheet = page.getByRole('dialog', { name: 'New group' })
+      const name = sheet.getByRole('textbox', { name: 'Name' })
+      // The cursor starts in the first field, and a refusal goes to its own.
+      await page.waitForFunction(
+        () => document.activeElement?.tagName === 'INPUT',
+      )
+      await sheet.getByRole('button', { name: 'Save' }).click()
+      await sheet.getByText('Name the group').waitFor()
+      await name.fill('Beta crew')
+      await page.keyboard.press('Escape')
+      const ask = page.getByRole('alertdialog')
+      await ask.getByRole('button', { name: 'Keep editing' }).click()
+      await ask.waitFor({ state: 'detached' })
+      if ((await name.inputValue()) !== 'Beta crew') throw new Error('Lost')
+      await page.keyboard.press('Escape')
+      await ask.getByRole('button', { name: 'Discard' }).click()
+      await sheet.waitFor({ state: 'detached' })
+      // The keyboard goes on from the button that opened it.
+      await page.waitForFunction(
+        () => document.activeElement?.textContent === 'New group',
+      )
+    },
+  },
+  {
+    name: 'Go back from a page with something typed in a sheet',
+    path: '/settings/sources',
+    act: async (page) => {
+      const more = page.getByRole('button', { name: 'More', exact: true })
+      // A phone has its places at the foot, and the rest of them in a menu.
+      if (await more.isVisible()) {
+        await more.click()
+        await page.getByRole('menuitem', { name: 'Notifications' }).click()
+      } else {
+        const main = page.getByRole('navigation', { name: 'Settings' })
+        await main.getByRole('link', { name: 'Notifications' }).click()
+      }
+      await button(page, 'Add channel').click()
+      const sheet = page.getByRole('dialog', { name: 'Add channel' })
+      const name = sheet.getByRole('textbox', { name: 'Name' })
+      await page.waitForFunction(
+        () => document.activeElement?.closest('[role="dialog"]') !== null,
+      )
+      await name.fill('Beta crew')
+      await sheet.getByRole('button', { name: 'Save' }).click()
+      // A refusal takes the cursor to its field.
+      await page.waitForFunction(() => {
+        const row = document.activeElement?.closest('.row')
+        return row?.querySelector('.err') != null
+      })
+      await page.goBack()
+      const ask = page.getByRole('alertdialog')
+      await ask.getByRole('button', { name: 'Keep editing' }).click()
+      await ask.waitFor({ state: 'detached' })
+      if ((await name.inputValue()) !== 'Beta crew') throw new Error('Lost')
+    },
+  },
+  {
+    name: 'Find the line where a build failed, and what else is in the log',
+    path: '/builds/build-demo-history-4-03',
+    act: async (page) => {
+      await button(page, 'Open the log').click()
+      await page.waitForURL('**line=9086')
+      await lineInSight(page, 9086)
+      const find = page.getByRole('searchbox', { name: 'Find in log' })
+      await page.keyboard.press('ControlOrMeta+f')
+      await page.keyboard.type('variable')
+      await page.getByText('1 of 1', { exact: true }).waitFor()
+      await lineInSight(page, 3108)
+      await find.press('Escape')
+      await button(page, 'Next').click()
+      await page.getByText('Error 1 of 3', { exact: true }).waitFor()
+      // Pressed again, it goes back to the line it names.
+      await button(page, 'Open the log').click()
+      await lineInSight(page, 9086)
+      await reload(page)
+      await lineInSight(page, 9086)
+    },
+  },
+  {
+    name: 'Read back in a log while it is written',
+    path: '/builds/build-demo-031?tab=logs',
+    act: async (page) => {
+      const view = page.locator('.lines [data-slot="scroll-area-viewport"]')
+      const lines = () =>
+        view.evaluate((element) => element.scrollHeight - element.clientHeight)
+      await page.waitForFunction(() => {
+        const at = document.querySelector(
+          '.lines [data-slot="scroll-area-viewport"]',
+        )
+        return (
+          at !== null &&
+          at.scrollTop > 0 &&
+          at.scrollHeight - at.clientHeight - at.scrollTop < 4
+        )
+      })
+      await view.hover()
+      await page.mouse.wheel(0, -900)
+      await button(page, 'Latest').waitFor()
+      // Safari and Firefox glide there.
+      await view.evaluate(async (element) => {
+        for (let still = 0, was = -1; still < 12; still += 1) {
+          if (element.scrollTop !== was) still = 0
+          was = element.scrollTop
+          await new Promise(requestAnimationFrame)
+        }
+      })
+      const before = await lines()
+      const read = await view.evaluate((element) => {
+        const { top } = element.getBoundingClientRect()
+        const line = [...element.querySelectorAll<HTMLElement>('.ln')].find(
+          (each) => each.getBoundingClientRect().top >= top,
+        )
+        return line?.dataset.n ?? ''
+      })
+      const at = await placeIn(view, read)
+      await page.waitForFunction((was) => {
+        const at = document.querySelector(
+          '.lines [data-slot="scroll-area-viewport"]',
+        )
+        return at !== null && at.scrollHeight - at.clientHeight > was
+      }, before)
+      const now = await placeIn(view, read)
+      if (Math.abs(now - at) > 1) {
+        throw new Error(`A new line moved line ${read} by ${now - at} pixels`)
+      }
+      await button(page, 'Latest').click()
+      await button(page, 'Latest').waitFor({ state: 'hidden' })
+    },
+  },
+  {
+    name: 'Open the log before it is here, and land on the line that failed',
+    path: '/builds/build-demo-history-4-03',
+    act: async (page) => {
+      await reload(page)
+      // At once, from inside the page: the button is there before the log.
+      await page.waitForFunction(() => {
+        const open = [...document.querySelectorAll('button')].find(
+          (each) => each.textContent === 'Open the log',
+        )
+        open?.click()
+        return open !== undefined
+      })
+      await page.waitForURL('**line=9086')
+      await lineInSight(page, 9086)
+    },
+  },
+  {
+    name: 'Leave a page while its code is still on its way',
+    path: '/apps',
+    act: async (page) => {
+      // Safari and Firefox say that what a page still fetches has failed as
+      // soon as it is left. That must not bring the old page back.
+      await done(page)
+      await page.evaluate(() => {
+        sessionStorage.removeItem('oore_load_failure_reload_at')
+        addEventListener('beforeunload', () =>
+          dispatchEvent(new Event('vite:preloadError')),
+        )
+        location.href = '/releases'
+      })
+      await page.waitForURL('**/releases')
+      await page.getByRole('heading', { name: 'Releases' }).first().waitFor()
+      const reloaded = await page.evaluate(() =>
+        sessionStorage.getItem('oore_load_failure_reload_at'),
+      )
+      if (reloaded) throw new Error('The page that was left came back')
+    },
+  },
+  {
+    name: 'Find one of 300 apps in the list',
+    path: '/apps?demoScenario=portfolio',
+    act: async (page) => {
+      await page.getByText('1–50 of 300').waitFor()
+      await button(page, 'Show more').click()
+      await page.getByText('1–100 of 300').waitFor()
+      await page.getByLabel('Search apps').fill('cedar returns')
+      await page.getByText('1 of 1').waitFor()
+      await page.getByRole('link', { name: 'Cedar Returns' }).click()
+      await page.waitForURL('**/apps/*')
     },
   },
 ]

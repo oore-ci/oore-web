@@ -16,6 +16,7 @@ import type {
   UpdateInstancePreferencesRequest,
   UpdateTrustedProxySettingsRequest,
 } from '@oore/client/models'
+import type { Wrong } from './wrong'
 
 export const PROVIDERS: Array<{ id: AiProvider; title: string }> = [
   { id: 'anthropic', title: 'Anthropic' },
@@ -155,19 +156,21 @@ function isWebAddress(text: string): boolean {
   return URL.canParse(text) && /^https?:\/\//i.test(text)
 }
 
-export function networkError(edit: NetworkEdit): string | undefined {
+export function networkError(
+  edit: NetworkEdit,
+): Wrong<NetworkEdit> | undefined {
   const publicUrl = edit.publicUrl.trim()
   if (publicUrl !== '' && !isWebAddress(publicUrl)) {
-    return 'The public URL must start with https://'
+    return ['publicUrl', 'Start it with https://']
   }
   const artifactUrl = edit.artifactUrl.trim()
   if (artifactUrl !== '' && !isWebAddress(artifactUrl)) {
-    return 'The download URL must start with https://'
+    return ['artifactUrl', 'Start it with https://']
   }
   const stray = list(edit.origins).find((origin) => !isWebAddress(origin))
-  if (stray) return `${stray} is not a web address`
+  if (stray) return ['origins', `${stray} is not a web address`]
   return list(edit.origins).length === 0
-    ? 'Add at least one allowed origin'
+    ? ['origins', 'Type at least one origin']
     : undefined
 }
 
@@ -221,18 +224,20 @@ export function signInEdit(
   }
 }
 
-export function signInError(edit: SignInEdit): string | undefined {
+export function signInError(edit: SignInEdit): Wrong<SignInEdit> | undefined {
   if (edit.mode === 'trusted_proxy') {
-    if (edit.header.trim() === '') return 'Add the email header'
+    if (edit.header.trim() === '') return ['header', 'Type the email header']
     return list(edit.proxies).length === 0
-      ? 'Add the proxy address range'
+      ? ['proxies', 'Type the proxy address range']
       : undefined
   }
-  if (edit.issuer.trim() === '') return 'Add the issuer URL'
+  if (edit.issuer.trim() === '') return ['issuer', 'Type the issuer URL']
   if (!isWebAddress(edit.issuer.trim())) {
-    return 'The issuer must start with https://'
+    return ['issuer', 'Start it with https://']
   }
-  return edit.clientId.trim() === '' ? 'Add the client ID' : undefined
+  return edit.clientId.trim() === ''
+    ? ['clientId', 'Type the client ID']
+    : undefined
 }
 
 export function oidcBody(edit: SignInEdit): ConfigureExternalAccessOidcRequest {

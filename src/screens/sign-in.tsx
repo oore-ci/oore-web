@@ -76,7 +76,7 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
 
   const go = async () => {
     const how = way()
-    if (!how || how === 'elsewhere') return
+    if (!how || how === 'elsewhere' || pending()) return
     setPending(true)
     setRefused(undefined)
     const token = recovery()
@@ -133,9 +133,11 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
           <Field
             kind="text"
             label="Email"
+            like="email"
             value={email()}
             placeholder="Only with several people"
             onChange={setEmail}
+            onEnter={() => void go()}
           />
         </Section>
       </Show>

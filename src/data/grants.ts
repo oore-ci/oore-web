@@ -89,6 +89,14 @@ export function isDeviceCode(code: string): boolean {
   return code.replace('-', '').length === CODE_LENGTH
 }
 
+/** What to do about a code that cannot be one, as it was typed. */
+export function codeError(typed: string): string | undefined {
+  if (/\d/.test(typed)) return 'The code has letters only'
+  return isDeviceCode(deviceCode(typed))
+    ? undefined
+    : `Type all ${CODE_LENGTH} letters`
+}
+
 export type Outcome = 'given' | 'denied' | 'expired'
 
 /** How a request ended, or nothing while it still waits. */

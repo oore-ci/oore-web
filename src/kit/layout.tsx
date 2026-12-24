@@ -6,9 +6,14 @@ import { ActButton, type Act } from './button'
 import { Badge, State, type StateName } from './state'
 
 /** Two columns on a wide panel, one under the other on a narrow one. */
-export function Columns(props: { side: JSX.Element; children: JSX.Element }) {
+export function Columns(props: {
+  side: JSX.Element
+  /** The side leads where one column is all there is room for. */
+  sideFirst?: boolean
+  children: JSX.Element
+}) {
   return (
-    <div class="cols">
+    <div class={['cols', { lead: props.sideFirst }]}>
       <div>{props.children}</div>
       <div>{props.side}</div>
     </div>
@@ -52,6 +57,10 @@ export function Callout(props: {
   title: string
   /** What the log said, in its own letters. */
   code?: string
+  /** How far a run is, 0 to 1. */
+  share?: number
+  /** Said once to who cannot see it, when it ends: "Build #46 failed". */
+  ending?: string
   acts?: ReadonlyArray<Act>
   children?: JSX.Element
 }) {
@@ -63,9 +72,20 @@ export function Callout(props: {
       <Show when={props.code}>
         <pre>{props.code}</pre>
       </Show>
+      {/* The line under it says the same in words. */}
+      <Show when={props.share}>
+        {(share) => (
+          <span class="lane" aria-hidden="true">
+            <i style={{ width: `${(share() * 100).toFixed(1)}%` }} />
+          </span>
+        )}
+      </Show>
       <Show when={more.toArray().some(Boolean)}>
         <div class="m">{more()}</div>
       </Show>
+      <span class="sr" role="status">
+        {props.ending}
+      </span>
       <Show when={props.acts?.length}>
         <div class="acts">
           <For each={props.acts} keyed={(act) => act.verb}>

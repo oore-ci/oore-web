@@ -6,6 +6,7 @@ import * as v from 'valibot'
 import { took } from '../kit/took'
 import { BLOCK_REASON, inWords, isGoing } from './builds'
 import { platformName } from './pipelines'
+import type { Named } from './users'
 
 const STATUS = {
   queued: 'Queued',
@@ -60,6 +61,23 @@ export function startedBy(build: Build): string {
   const how = inWords(build.trigger_event ?? build.trigger_type)
   return how === 'api' ? 'API' : sentence(how)
 }
+
+/**
+ * How it was started and by whom: "Manual · Morgan Lee". A push by the author
+ * of the commit does not name them twice.
+ */
+export function startedLine(build: Build, named: Named): string {
+  const by = build.trigger_actor && named(build.trigger_actor)
+  const author = build.commit_author && named(build.commit_author)
+  const pushed = ['push', 'tag_push'].includes(build.trigger_event ?? '')
+  return [startedBy(build), !(pushed && by === author) && by]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Its pipeline, with the workflow where that has a name. */
+export const laneOf = (build: Build): string =>
+  [build.context?.pipeline_name, build.workflow].filter(Boolean).join(' · ')
 
 /** "16m 0s", once it has ended. */
 export function ranText(build: Build): string | undefined {

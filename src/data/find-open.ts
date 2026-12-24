@@ -4,6 +4,8 @@ import { createSignal } from 'solid-js'
 
 export interface Asked {
   words: string
+  /** Pressed to run a build, not to look for something. */
+  runs?: boolean
 }
 
 const [asked, setAsked] = createSignal<Asked>()
@@ -15,5 +17,7 @@ export const openFind = (words = ''): void => {
   setAsked({ words })
 }
 
-/** The bar, on what can be built. */
-export const openRun = (): void => openFind('Run ')
+/** The sheet of the one pipeline there is, or the bar on what can be built. */
+export const openRun = (): void => {
+  setAsked({ words: 'Run ', runs: true })
+}

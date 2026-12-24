@@ -8,17 +8,18 @@ import {
   listApprovalRequestsOptions,
   listBuildsOptions,
   listOperatorIncidentsOptions,
-  listProjectsOptions,
   listRecentFeedbackOptions,
   listReleasesOptions,
   listRunnersOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo } from 'solid-js'
-import { answer } from './answer'
-import { cache, optional, scoped, when } from './cache'
+import { createEffect, createMemo, untrack } from 'solid-js'
+import { answer, unanswered } from './answer'
+import type { Beside } from './as-of'
+import { cache, isRefused, optional, scoped, spared, when } from './cache'
 import { client } from './client'
 import { dismissed } from './dismissed'
+import { PAGE, readRecentReleases } from './every-release'
 import { inLanes } from './lanes'
 import {
   agentNeeds,
@@ -27,31 +28,41 @@ import {
   blockedNeeds,
   failingNeeds,
   feedbackNeeds,
+  folded,
+  HARM,
   healthNeeds,
   incidentNeed,
   noRunnerNeed,
   ranked,
+  refusalNeeds,
   releaseNeeds,
   signingNeeds,
   testflightNeeds,
+  unknownNeed,
   unread,
   type Need,
 } from './needs'
-import { can, seesEveryApp } from './permissions'
+import { can, isTester, seesEveryApp } from './permissions'
 import { session } from './session'
 import { signingExpiries } from './signing-expiry'
 import { testflightExpiries } from './testflight-expiry'
 import { nowSeconds } from './time'
+import { everyApp } from './use-every-app'
+import { asOne } from './as-one'
 import { useVitals } from './use-vitals'
 
 /** A streak can be older than any shorter window would show. */
 const INSIGHTS_DAYS = 90
 const FEEDBACK_DAYS = 2
 const HOUR = 3600
+const AGAIN_MS = 30_000
 
 const SIGNING_EVERYWHERE = 'signingEverywhere'
 
-/** One app's signing identities; an app that cannot say has none to remind of. */
+/**
+ * One app's signing identities, or `null` when it did not answer. What the
+ * daemon refuses is not this person's to be reminded of.
+ */
 async function signingOf(
   api: OoreClient,
   projectId: string,
@@ -64,64 +75,160 @@ async function signingOf(
       signal,
     })
     return answer.identities
-  } catch {
+  } catch (cause) {
     if (signal.aborted) throw signal.reason
-    return []
+    return isRefused(cause) ? [] : [null]
   }
 }
 
 /** What is about to expire moves by the day. */
 const SIGNING_STALE_MS = 60 * 60_000
 
-/** Every release the person can see, for a page that can do without. */
-export function useEveryRelease() {
-  return useQuery(() =>
-    optional(listReleasesOptions({ client: client(), query: { limit: 200 } })),
-  )
+/** The newest releases and all that are on their way. */
+export function useEveryRelease(meta?: Beside) {
+  return useQuery(() => {
+    const api = client()
+    const { enabled, queryKey } = scoped(
+      listReleasesOptions({ client: api, query: { limit: PAGE } }),
+    )
+    return {
+      ...spared({
+        enabled,
+        queryKey,
+        queryFn: ({ signal }) => readRecentReleases(api, signal),
+      }),
+      meta,
+    }
+  })
 }
 
-/** What Home itself lists. "Needs attention" reads the same answers. */
-export function homeQueries(includeRunners = true) {
+/**
+ * What Home itself lists. "Needs attention" reads the same answers. The
+ * sidebar and the bell pass `BESIDE`, as they stand on every page.
+ */
+export function homeQueries(includeRunners = true, meta?: Beside) {
   const role = () => session().role
   const seesRunners = () => includeRunners && can(role(), 'runners:read')
-  const builds = useQuery(() =>
-    scoped(listBuildsOptions({ client: client(), query: { limit: 50 } })),
-  )
-  const insights = useQuery(() =>
-    optional(
+  const builds = useQuery(() => ({
+    ...scoped(listBuildsOptions({ client: client(), query: { limit: 50 } })),
+    meta,
+  }))
+  const insights = useQuery(() => ({
+    ...optional(
       getBuildInsightsOptions({
         client: client(),
         query: { days: INSIGHTS_DAYS },
       }),
     ),
-  )
-  const projects = useQuery(() =>
-    scoped(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-  )
-  const runners = useQuery(() =>
-    when(
+    meta,
+  }))
+  const projects = useQuery(() => ({ ...everyApp(), meta }))
+  const runners = useQuery(() => ({
+    ...when(
       optional(listRunnersOptions({ client: client(), query: { limit: 1 } })),
       seesRunners(),
     ),
+    meta,
+  }))
+  return { builds, insights, projects, runners, seesRunners, meta }
+}
+
+/** Asks again whatever did not answer the last time. */
+export const askAgain = (): Promise<void> =>
+  cache.refetchQueries(
+    {
+      type: 'active',
+      predicate: ({ state }) => state.status === 'error' || state.data === null,
+    },
+    { cancelRefetch: false },
   )
-  return { builds, insights, projects, runners, seesRunners }
+
+/** Asked together with `useNeeds`, so the count is the same everywhere. */
+export function useWaiting(meta?: Beside) {
+  return useQuery(() => ({
+    ...optional(
+      listApprovalRequestsOptions({
+        client: client(),
+        query: { status: 'pending', limit: 20 },
+      }),
+    ),
+    meta,
+  }))
 }
 
 /**
- * Everything that needs someone now, broken things first. Reading it waits
- * for the answers, so read it under `<Loading>`.
+ * Everything that needs someone now, what does the most harm first. Reading
+ * it waits for the answers, so read it under `<Loading>`. The slow ones, the
+ * stores' numbers and signing, join it as they land.
  */
 export function useNeeds(
   sharedHome?: ReturnType<typeof homeQueries>,
 ): () => Array<Need> {
+  return askNeeds(sharedHome).needs
+}
+
+/**
+ * Signing is a question per app. Up to this many answer soon, and the list
+ * waits for them; hundreds take their time, and it is drawn without.
+ */
+const SOON_APPS = 50
+const PATIENCE_MS = 1000
+const SHORT_PATIENCE_MS = 700
+
+/**
+ * The list as Home, the bell and the wall show it: one trouble in many apps
+ * is one row, and a source that did not answer is said first. It is drawn
+ * once, whole: what lands after that stands under it.
+ */
+export function useNeedList(
+  sharedHome?: ReturnType<typeof homeQueries>,
+): () => Array<Need> {
+  const { needs, projects, signing, vitals, seesSigning, unknown } =
+    askNeeds(sharedHome)
+  // What never answered is asked again on its own: a wall has nobody to press.
+  createEffect(
+    () => unknown().length > 0,
+    (some) => {
+      if (!some) return undefined
+      const timer = setInterval(() => void askAgain(), AGAIN_MS)
+      return () => clearInterval(timer)
+    },
+  )
+
+  const soon = createMemo(() => (asOne(projects)?.total ?? 0) <= SOON_APPS)
+  const patience = createMemo(() => {
+    const most = soon() ? PATIENCE_MS : SHORT_PATIENCE_MS
+    return new Promise<true>((done) => {
+      setTimeout(() => done(true), most)
+    })
+  })
+  const slow = () => seesSigning() && signing.isPending
+  /** The list was drawn before signing answered. */
+  const late = createMemo((was?: boolean) => was || (slow() && patience()))
+  return createMemo(() => {
+    // Read for the wait alone: a first answer is worth a moment.
+    answer(vitals)
+    const hour = Math.floor(nowSeconds() / HOUR) * HOUR
+    const found = needs().map((need) =>
+      late() && need.key.startsWith('signing-')
+        ? { ...need, harm: HARM.late }
+        : need,
+    )
+    return [...unknownNeed(unknown()), ...folded(found, hour)]
+  })
+}
+
+function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
   const role = () => session().role
   const repairs = () => can(role(), 'integrations:write')
   const seesSigning = () => seesEveryApp(role())
+  /** What testers wrote is for the people who build. */
+  const readsNotes = () => !isTester(role())
 
-  const { builds, insights, projects, runners, seesRunners } =
+  const { builds, insights, projects, runners, seesRunners, meta } =
     sharedHome ?? homeQueries()
-  const incidents = useQuery(() =>
-    when(
+  const incidents = useQuery(() => ({
+    ...when(
       optional(
         listOperatorIncidentsOptions({
           client: client(),
@@ -130,26 +237,27 @@ export function useNeeds(
       ),
       repairs(),
     ),
-  )
-  const inbox = useQuery(() => optional(getInboxOptions({ client: client() })))
-  const releases = useEveryRelease()
-  const agents = useQuery(() =>
-    optional(
-      listApprovalRequestsOptions({
-        client: client(),
-        query: { status: 'pending', limit: 20 },
-      }),
+    meta,
+  }))
+  const inbox = useQuery(() => ({
+    ...optional(getInboxOptions({ client: client() })),
+    meta,
+  }))
+  const releases = useEveryRelease(meta)
+  const agents = useWaiting(meta)
+  const feedback = useQuery(() => ({
+    ...when(
+      optional(
+        listRecentFeedbackOptions({
+          client: client(),
+          query: { days: FEEDBACK_DAYS },
+        }),
+      ),
+      readsNotes(),
     ),
-  )
-  const feedback = useQuery(() =>
-    optional(
-      listRecentFeedbackOptions({
-        client: client(),
-        query: { days: FEEDBACK_DAYS },
-      }),
-    ),
-  )
-  const vitals = useVitals()
+    meta,
+  }))
+  const vitals = useVitals(meta)
   // Signing reminders look across every app, so only people who can see
   // every app's signing get them. It is one question whose inputs never
   // change: a question keyed on the list of apps starts over whenever an
@@ -157,55 +265,77 @@ export function useNeeds(
   const signing = useQuery(() => {
     const api = client()
     const { instance, token } = session()
-    const apps = scoped(
-      listProjectsOptions({ client: api, query: { limit: 100 } }),
-    )
+    const apps = everyApp()
     return {
       // Shaped like a generated key, so a signing change asks it again.
       queryKey: [instance.id, { _id: SIGNING_EVERYWHERE, tags: ['Projects'] }],
       enabled: !!token && seesSigning(),
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const { projects: every } = await cache.ensureQueryData({
-          queryKey: apps.queryKey,
-          queryFn: apps.queryFn,
-        })
+        const { projects: every } = await cache.ensureQueryData(apps)
         const found = await inLanes(every, (project) =>
           signingOf(api, project.id, signal),
         )
         return found.flat()
       },
       staleTime: SIGNING_STALE_MS,
+      meta,
     }
   })
 
-  return createMemo(() => {
+  /** What was asked and never answered, by the name a person knows. */
+  const unknown = createMemo(() =>
+    [
+      unanswered(insights) && 'build results',
+      unanswered(releases) && 'releases',
+      vitals.isSuccess && unanswered(vitals) && 'store health',
+      seesSigning() &&
+        !signing.isPending &&
+        (unanswered(signing) || answer(signing)?.includes(null)) &&
+        'signing',
+      (unanswered(inbox) || unanswered(agents)) && 'approvals',
+      unanswered(runners, seesRunners()) && 'runners',
+      unanswered(incidents, repairs()) && 'credential checks',
+      unanswered(feedback, readsNotes()) && 'tester notes',
+    ].filter((name) => name !== false && name !== undefined),
+  )
+
+  const needs = createMemo(() => {
     // Expiry moves by the day; the hour keeps the list still between ticks.
-    const hour = Math.floor(nowSeconds() / HOUR) * HOUR
-    const everyApp = answer(projects)?.projects ?? []
-    const names = new Map(everyApp.map((project) => [project.id, project.name]))
+    const now = nowSeconds()
+    const hour = Math.floor(now / HOUR) * HOUR
+    const every = asOne(projects)?.projects ?? []
     // A question per app is the slowest answer here, so the rest does not
     // wait for it: what is about to expire joins the list as it lands.
-    const identities =
-      seesSigning() && signing.isSuccess ? (answer(signing) ?? []) : []
-    const found = ranked([
-      ...(answer(runners, seesRunners())?.online_total === 0
-        ? [noRunnerNeed()]
-        : []),
-      ...blockedNeeds(blockedBuilds(answer(builds)?.builds ?? [])),
-      ...(answer(incidents, repairs())?.incidents ?? []).map(incidentNeed),
-      ...failingNeeds(answer(insights)?.failing_pipelines ?? []),
-      ...releaseNeeds(answer(releases)?.releases ?? [], nowSeconds()),
-      // The stores' numbers join it as they land too.
-      ...healthNeeds(vitals.isSuccess ? (answer(vitals)?.apps ?? []) : []),
-      ...signingNeeds(signingExpiries(identities, hour), names, hour),
-      ...testflightNeeds(
-        testflightExpiries(answer(releases)?.releases ?? [], hour),
-        hour,
-      ),
-      ...approvalNeeds(answer(inbox)?.items ?? []),
-      ...agentNeeds(answer(agents)?.approval_requests ?? []),
-      ...feedbackNeeds(answer(feedback)?.feedback ?? []),
-    ])
+    const signed =
+      seesSigning() && signing.isSuccess ? (asOne(signing) ?? []) : []
+    const results = asOne(insights)
+    const measured = vitals.isSuccess ? (asOne(vitals)?.apps ?? []) : []
+    const machines = asOne(runners, seesRunners())
+    const listed = asOne(builds)?.builds ?? []
+    const broken = asOne(incidents, repairs())?.incidents ?? []
+    const released = asOne(releases)?.releases ?? []
+    const waiting = asOne(inbox)?.items ?? []
+    const asking = asOne(agents)?.approval_requests ?? []
+    const notes = asOne(feedback, readsNotes())?.feedback ?? []
+    const found = untrack(() => {
+      const names = new Map(every.map((project) => [project.id, project.name]))
+      const identities = signed.filter((identity) => identity !== null)
+      return ranked([
+        ...(machines?.online_total === 0 ? [noRunnerNeed()] : []),
+        ...blockedNeeds(blockedBuilds(listed)),
+        ...broken.map(incidentNeed),
+        ...(results ? failingNeeds(results) : []),
+        ...releaseNeeds(released, now),
+        ...healthNeeds(measured),
+        ...refusalNeeds(measured, hour),
+        ...signingNeeds(signingExpiries(identities, hour), names, hour),
+        ...testflightNeeds(testflightExpiries(released, hour), hour),
+        ...approvalNeeds(waiting),
+        ...agentNeeds(asking, now, released),
+        ...feedbackNeeds(notes),
+      ])
+    })
     return unread(found, dismissed())
   })
+  return { needs, projects, signing, vitals, seesSigning, unknown }
 }

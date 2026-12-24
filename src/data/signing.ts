@@ -72,19 +72,26 @@ export interface IdentityUpload {
   keyPassword: string
 }
 
-/** Whether the upload has what its kind needs. */
-export function complete(upload: IdentityUpload): boolean {
-  if (!upload.name.trim() || !upload.file) return false
-  return upload.kind === 'ios_distribution'
-    ? upload.profiles.length > 0
-    : upload.keyAlias.trim() !== ''
+export type UploadField = 'file' | 'profiles' | 'name' | 'keyAlias'
+
+/** The first field the sheet still needs, in the order it asks. */
+export function stillNeeds(
+  upload: IdentityUpload,
+): readonly [UploadField, string] | undefined {
+  const ios = upload.kind === 'ios_distribution'
+  if (!upload.file) {
+    return ['file', ios ? 'Choose the .p12 file' : 'Choose the keystore file']
+  }
+  if (ios && upload.profiles.length === 0) {
+    return ['profiles', 'Choose a .mobileprovision file']
+  }
+  if (!upload.name.trim()) return ['name', 'Name it']
+  return ios || upload.keyAlias.trim()
+    ? undefined
+    : ['keyAlias', 'Type the key alias']
 }
 
-/** The first thing the sheet still needs, in the order it asks. */
-export function stillNeeds(upload: IdentityUpload): string {
-  if (!upload.name.trim()) return 'Name the identity'
-  if (upload.kind === 'ios_distribution') {
-    return upload.file ? 'Add a provisioning profile' : 'Add the certificate'
-  }
-  return upload.file ? 'Add the key alias' : 'Add the keystore'
+/** "upload-keystore", from the file "upload-keystore.jks". */
+export function nameOfFile(file: Pick<File, 'name'> | undefined): string {
+  return file?.name.replace(/\.[^.]+$/, '') ?? ''
 }

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  auditSince,
   activityLine,
-  auditSentence,
   describeAuditEntry,
   groupAuditEntries,
   parseAuditDetails,
@@ -69,7 +69,7 @@ describe('describeAuditEntry', () => {
       }),
     )
     expect(sentence(description)).toBe(
-      'Alex Chen changed Taylor Ruiz from QA Viewer to Developer',
+      'Alex Chen changed Taylor Ruiz from Tester to Developer',
     )
   })
 
@@ -164,15 +164,6 @@ describe('groupAuditEntries', () => {
 })
 
 describe('the audit log page', () => {
-  test('a sentence as plain words', () => {
-    expect(
-      auditSentence({
-        actor: 'Alex Chen',
-        say: [{ text: 'created ' }, { text: 'FlutterShop', strong: true }],
-      }),
-    ).toBe('Alex Chen created FlutterShop')
-  })
-
   test('activity in one line', () => {
     expect(activityLine({ total: 214, actors: 6, problems: 3 }, 30)).toBe(
       '214 events · 6 people · 3 problems in 30 days',
@@ -184,4 +175,14 @@ describe('the audit log page', () => {
       undefined,
     )
   })
+})
+
+test('a period starts with a whole day', () => {
+  const now = new Date(2026, 0, 3, 14, 5)
+  const at = (...day) => new Date(...day).getTime() / 1000
+  expect(auditSince('1', now)).toBe(at(2026, 0, 3))
+  expect(auditSince('7', now)).toBe(at(2025, 11, 28))
+  expect(auditSince('all', now)).toBeUndefined()
+  expect(auditSince('9', now)).toBeUndefined()
+  expect(auditSince(undefined, now)).toBeUndefined()
 })

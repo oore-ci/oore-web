@@ -4,45 +4,43 @@ import type {
   BuildInsightsResponse,
   BuildTrendsResponse,
   ProjectBuildInsights,
-  StoreVitalsResponse,
 } from '@oore/client/models'
 import {
   getBuildInsightsOptions,
   getBuildTrendsOptions,
-  getStoreVitalsOptions,
 } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
+import type { JSX } from '@solidjs/web'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, For, Show, untrack } from 'solid-js'
 import { buildState } from '../data/builds'
-import { scoped, when } from '../data/cache'
+import { optional, when } from '../data/cache'
 import { client } from '../data/client'
 import {
   buildsLine,
   busiest,
   failingLine,
   failedLine,
+  flakyLine,
   healthFigures,
+  isCut,
   passed,
+  periodLine,
   PERIODS,
   periodTitle,
   slowerLine,
+  slowerSteps,
   typical,
+  worstLine,
   type Period,
 } from '../data/insights'
-import {
-  issuesOf,
-  overLine,
-  readings,
-  storeName,
-  vitalsLine,
-  vitalsTrouble,
-} from '../data/health'
 import { links } from '../data/links'
+import { storeRows, storesLine } from '../data/store-table'
 import { busiestDay, periodMarks } from '../data/strips'
-import { dayName, nowSeconds, since } from '../data/time'
+import { dateName, nowSeconds, since } from '../data/time'
+import { asOne } from '../data/as-one'
+import { useVitals } from '../data/use-vitals'
 import {
-  Bad,
   Badge,
   Chart,
   Columns,
@@ -53,13 +51,12 @@ import {
   scaleTop,
   Section,
   Stats,
-  Strip,
   Table,
   Tabs,
   type Column,
   type Picked,
 } from '../kit'
-import { Issues, useStoreCheck } from './app-health'
+import { InsightsStores } from './insights-stores'
 import { useTabParam } from './screen-helpers'
 
 const UTC_OFFSET = -new Date().getTimezoneOffset()
@@ -68,7 +65,11 @@ const apps: [
   Column<ProjectBuildInsights>,
   ...Array<Column<ProjectBuildInsights>>,
 ] = [
-  { title: 'App', cell: (app) => app.project_name },
+  {
+    title: 'App',
+    cell: (app) => app.project_name,
+    sort: (a, b) => a.project_name.localeCompare(b.project_name),
+  },
   {
     title: 'Success rate',
     keep: true,
@@ -80,7 +81,12 @@ const apps: [
     cell: (app) => buildsLine(app.totals),
     sort: (a, b) => a.totals.finished - b.totals.finished,
   },
-  { title: 'Median time', cell: typical },
+  {
+    title: 'Median time',
+    cell: typical,
+    sort: (a, b) =>
+      (b.duration.p50_seconds ?? 0) - (a.duration.p50_seconds ?? 0),
+  },
   {
     title: 'Last build',
     keep: true,
@@ -95,7 +101,7 @@ const apps: [
 function Failing(props: { insights: BuildInsightsResponse }) {
   const failing = () => props.insights.failing_pipelines
   return (
-    <Section title="Failures by pipeline">
+    <Section title="Failures by pipeline" aside={worstLine(failing())}>
       <For
         each={failing()}
         keyed={(pipeline) => pipeline.pipeline_id}
@@ -134,13 +140,18 @@ function Builds(props: { insights: BuildInsightsResponse }) {
             label={failedLine(props.insights)}
             marks={marks()}
             top={top()}
-            ends={[dayName(days()[0]?.day_start ?? 0), 'Today']}
+            ends={[dateName(days()[0]?.day_start ?? 0), 'Today']}
           />
         </Section>
       </Columns>
-      <Section title="App health" bare>
+      <Section
+        title="Build success"
+        aside={isCut(props.insights.projects) ? '50 busiest' : undefined}
+        bare
+      >
         <Table
-          label="App health"
+          label="Build success"
+          find={{ label: 'Search apps', text: (app) => app.project_name }}
           columns={apps}
           items={busiest(props.insights.projects)}
           id={(app) => app.project_id}
@@ -154,7 +165,7 @@ function Builds(props: { insights: BuildInsightsResponse }) {
 
 function Trends(props: { trends: BuildTrendsResponse }) {
   const flaky = () => props.trends.flaky_tests
-  const slower = () => props.trends.slower_steps
+  const slower = createMemo(() => slowerSteps(props.trends.slower_steps))
   return (
     <Show
       when={flaky().length + slower().length > 0}
@@ -174,12 +185,7 @@ function Trends(props: { trends: BuildTrendsResponse }) {
                 title={found().name}
                 meta={`${found().project_name} · ${found().pipeline_name}`}
                 href={links.build(found().failed_build_id)}
-                end={{
-                  text:
-                    found().occurrences === 1
-                      ? 'Flipped once'
-                      : `Flipped ${found().occurrences} times`,
-                }}
+                end={{ text: flakyLine(found()) }}
               />
             )}
           </For>
@@ -195,7 +201,7 @@ function Trends(props: { trends: BuildTrendsResponse }) {
               <Row
                 app={{ id: step().project_id, name: step().project_name }}
                 title={step().step}
-                meta={`${step().project_name} · ${step().pipeline_name}`}
+                meta={`${step().project_name} · ${step().pipeline_name} · ${step().builds} builds`}
                 href={links.pipeline(step().project_id, step().pipeline_id)}
                 end={{ text: slowerLine(step()) }}
               />
@@ -207,61 +213,26 @@ function Trends(props: { trends: BuildTrendsResponse }) {
   )
 }
 
-function Stores(props: { vitals: StoreVitalsResponse }) {
-  const check = useStoreCheck(() => undefined)
+/** An answer, or the word that it did not come. */
+function Answered<Answer>(props: {
+  title: string
+  of: {
+    readonly data: Answer | null | undefined
+    refetch: () => Promise<object>
+  }
+  children: (answer: () => NonNullable<Answer>) => JSX.Element
+}) {
   return (
     <Show
-      when={props.vitals.apps.length > 0}
-      fallback={<Empty title="No store is connected" />}
+      when={props.of.data !== null}
+      fallback={
+        <Empty
+          title={props.title}
+          action={{ verb: 'Try again', onAct: () => void props.of.refetch() }}
+        />
+      }
     >
-      <Section title="Stores" action={check()}>
-        <For
-          each={props.vitals.apps}
-          keyed={(app) =>
-            `${app.project_id} ${app.store} ${app.app_identifier}`
-          }
-        >
-          {(app) => {
-            const trouble = () => vitalsTrouble(app())
-            return (
-              <Row
-                app={{ id: app().project_id, name: app().project_name }}
-                state={trouble() ? 'bad' : 'none'}
-                title={app().project_name}
-                meta={
-                  app().error ?? (
-                    <>
-                      {storeName(app())}
-                      {' · '}
-                      {vitalsLine(app()) ?? 'Nothing measured yet'}
-                      <Show when={overLine(app())}>
-                        {(over) => (
-                          <>
-                            {' · '}
-                            <Bad>{over()}</Bad>
-                          </>
-                        )}
-                      </Show>
-                    </>
-                  )
-                }
-                href={links.appHealth(app().project_id)}
-                drawing={
-                  <Show when={readings(app())[0]}>
-                    {(first) => (
-                      <Strip
-                        label={`${first().title}, ${first().moved}`}
-                        marks={first().marks}
-                      />
-                    )}
-                  </Show>
-                }
-              />
-            )
-          }}
-        </For>
-      </Section>
-      <Issues apps issues={issuesOf(props.vitals.apps, nowSeconds())} />
+      <Show when={props.of.data}>{(answer) => props.children(answer)}</Show>
     </Show>
   )
 }
@@ -277,7 +248,7 @@ export default function Insights() {
   const [tab, setTab] = useTabParam(TABS, 'builds')
 
   const insights = useQuery(() =>
-    scoped(
+    optional(
       getBuildInsightsOptions({
         client: client(),
         // Days begin at the reader's midnight, not at Greenwich's.
@@ -287,18 +258,24 @@ export default function Insights() {
   )
   const trends = useQuery(() =>
     when(
-      scoped(
+      optional(
         getBuildTrendsOptions({ client: client(), query: { days: days() } }),
       ),
       tab() === 'trends',
     ),
   )
-  const vitals = useQuery(() =>
-    when(
-      scoped(getStoreVitalsOptions({ client: client() })),
-      tab() === 'stores',
-    ),
-  )
+  const vitals = useVitals()
+  const storesMeta = createMemo(() => {
+    const told = vitals.isSuccess ? asOne(vitals)?.apps : undefined
+    const now = nowSeconds()
+    return told && untrack(() => storesLine(told, storeRows(told), now))
+  })
+  const builds = () =>
+    periodLine(
+      insights.isSuccess ? (insights.data ?? undefined) : undefined,
+      days(),
+      nowSeconds(),
+    )
   const picks = (): Array<Picked> => [
     {
       label: 'Period',
@@ -318,7 +295,7 @@ export default function Insights() {
     <Page
       title="Insights"
       picks={stores() ? [] : picks()}
-      meta={stores() ? 'Last 28 days' : undefined}
+      meta={stores() ? (storesMeta() ?? periodTitle(28)) : builds()}
     >
       <Tabs
         label="Insights"
@@ -329,28 +306,24 @@ export default function Insights() {
             id: 'builds',
             title: 'Builds',
             body: () => (
-              <Show when={insights.data}>
+              <Answered title="Builds did not load" of={insights}>
                 {(found) => <Builds insights={found()} />}
-              </Show>
+              </Answered>
             ),
           },
           {
             id: 'trends',
             title: 'Trends',
             body: () => (
-              <Show when={trends.data}>
+              <Answered title="Trends did not load" of={trends}>
                 {(found) => <Trends trends={found()} />}
-              </Show>
+              </Answered>
             ),
           },
           {
             id: 'stores',
             title: 'Stores',
-            body: () => (
-              <Show when={vitals.data}>
-                {(found) => <Stores vitals={found()} />}
-              </Show>
-            ),
+            body: () => <InsightsStores />,
           },
         ]}
       />

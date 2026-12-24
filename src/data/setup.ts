@@ -7,6 +7,7 @@ import type {
 } from '@oore/client/models'
 import { refusal, refusalCode } from './refusal'
 import { isLoopback } from './opening'
+import type { Wrong } from './wrong'
 
 export type Access = 'local' | 'oidc' | 'trusted_proxy'
 
@@ -161,7 +162,7 @@ export interface ProviderForm {
   dropSecret: boolean
 }
 
-/** What to send for the identity provider, or the sentence that stops it. */
+/** What to send for the identity provider, or the field that stops it. */
 export function providerAsk(
   form: ProviderForm,
   saved:
@@ -170,17 +171,19 @@ export function providerAsk(
         'issuer_url' | 'client_id' | 'has_client_secret'
       >
     | undefined,
-): { body: OidcConfigureRequest } | { refused: string } {
+): { body: OidcConfigureRequest } | { refused: Wrong<ProviderForm> } {
   const issuer = form.issuer.trim()
   const clientId = form.clientId.trim()
   const secret = form.secret.trim()
-  if (!URL.canParse(issuer)) return { refused: 'Enter the issuer address' }
-  if (!clientId) return { refused: 'Enter the client ID' }
+  if (!URL.canParse(issuer)) {
+    return { refused: ['issuer', 'Type the issuer address'] }
+  }
+  if (!clientId) return { refused: ['clientId', 'Paste the client ID'] }
   const moved =
     !!saved?.has_client_secret &&
     (saved.issuer_url !== issuer || saved.client_id !== clientId)
   if (moved && !secret && !form.dropSecret) {
-    return { refused: 'Enter the secret for this client' }
+    return { refused: ['secret', 'Paste the secret for this client'] }
   }
   const body: OidcConfigureRequest = { issuer_url: issuer, client_id: clientId }
   if (secret) body.client_secret = secret

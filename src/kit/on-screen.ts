@@ -17,6 +17,8 @@ export interface OnScreen {
   title: string
   /** The app it belongs to, when it belongs to one. */
   app?: string
+  /** Whose pages the way here goes through. */
+  appId?: string
   /** How long is left, for the tab of a build that runs: "4m left". */
   progress?: string
   /** The way to it, for the bar over every page. */
@@ -35,6 +37,9 @@ export const onScreen = (): OnScreen | undefined => page()?.()
 export const putOnScreen = (read: () => OnScreen): void => {
   setPage(() => read)
 }
+
+/** How old the page is, when it could not be refreshed: "As of 14:05". */
+export const [asOf, setAsOf] = createSignal<string>()
 
 /** "62% · #142 · FlutterShop · Oore". */
 export function tabTitle(page: OnScreen | undefined): string {

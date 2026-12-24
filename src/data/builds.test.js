@@ -3,7 +3,6 @@ import { test } from 'bun:test'
 
 import {
   buildName,
-  byDay,
   filesStay,
   inProgress,
   listState,
@@ -64,6 +63,8 @@ test('the workload line leaves out what is zero', () => {
     workload(
       { running: 0, waiting: 0, awaiting_approval: 1 },
       { online_total: 1, total: 1, runners: [] },
+      0,
+      1,
     ),
     '1 for approval · 1 of 1 runner online',
   )
@@ -161,19 +162,6 @@ test('a list names a build by its commit, or by its pipeline', () => {
     'Add Hindi',
   )
   assert.equal(buildName(build({ context })), 'Android Release')
-})
-
-test('a list of builds is split into days, in its own order', () => {
-  const noon = new Date(2026, 11, 22, 12).getTime() / 1000
-  const days = byDay([
-    build({ id: 'c', created_at: noon }),
-    build({ id: 'b', created_at: noon - 3600 }),
-    build({ id: 'a', created_at: noon - 86_400 }),
-  ])
-  assert.deepEqual(
-    days.map((day) => day.builds.map((each) => each.id)),
-    [['c', 'b'], ['a']],
-  )
 })
 
 test('files say how long they stay', () => {

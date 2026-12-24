@@ -21,10 +21,16 @@ import {
   stepLine,
   upToDate,
   versionLine,
+  waitsFor,
   type Health,
   type UpdateStep,
 } from '../data/updates'
-import { askRunningAgain, useReleases, useRunning } from '../data/use-updates'
+import {
+  askRunningAgain,
+  useReleases,
+  useRunning,
+  useRunningBuilds,
+} from '../data/use-updates'
 import {
   Button,
   Copy,
@@ -149,9 +155,17 @@ function UpdatesPage(props: {
   const bad: StateName = 'bad'
   const need: StateName = 'need'
   const run: StateName = 'run'
+  const running = useRunningBuilds()
   const line = () => {
     const at = step()
-    if (at) return { is: run, text: stepLine(at.step, at.target) }
+    const waits = waitsFor(running())
+    if (at) {
+      return {
+        is: run,
+        text: stepLine(at.step, at.target),
+        meta: at.step === 'backend' ? waits : undefined,
+      }
+    }
     const said = stopped()
     if (said) return { is: bad, text: said }
     if (status()?.phase === 'failed') {
@@ -166,10 +180,12 @@ function UpdatesPage(props: {
       }
     }
     if (busy(status()?.phase))
-      return { is: run, text: 'The backend is updating' }
+      return { is: run, text: 'The backend is updating', meta: waits }
     if (busy(web?.phase)) return { is: run, text: 'The web app is updating' }
     const now = plan()
-    if (now.kind === 'ready') return { is: need, text: `${now.target} is out` }
+    if (now.kind === 'ready') {
+      return { is: need, text: `${now.target} is out`, meta: waits }
+    }
     if (upToDate(now)) return { is: ok, text: now.reason }
     return webOffered() || backendOffered() || behind()
       ? { is: need, text: now.reason }

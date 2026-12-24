@@ -10,6 +10,8 @@ import { refusal } from '../data/refusal'
 import { useOverlays, type MenuItem } from '../kit'
 
 export {
+  offered,
+  useAskedToAdd,
   usePagedList,
   useSheetDraft,
   useTabParam,
@@ -24,6 +26,8 @@ export interface ConfirmCopy {
   consequence: string
   verb: string
   keep?: string
+  /** It cannot be taken back. */
+  danger?: boolean
 }
 
 export interface ActionMessages<Made> {
@@ -72,13 +76,19 @@ export function pinItem(place: KeptPlace): MenuItem {
 export function useArtifactOpen() {
   const overlays = useOverlays()
   const [openingId, setOpeningId] = createSignal<string>()
-  const open = async (file: Artifact, how: 'install' | 'download') => {
+  /** Whether the browser took it. What the phone does next it never says. */
+  const open = async (
+    file: Artifact,
+    how: 'install' | 'download',
+  ): Promise<boolean> => {
     setOpeningId(file.id)
     try {
       if (how === 'install') location.assign(await installAddress(file.id))
       else saveFrom(file.name, await downloadAddress(file.id))
+      return true
     } catch (cause) {
       overlays.notify(refusal(cause, `Could not ${how} ${file.name}`))
+      return false
     } finally {
       setOpeningId((current) => (current === file.id ? undefined : current))
     }

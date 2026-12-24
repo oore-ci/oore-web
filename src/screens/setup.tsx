@@ -49,7 +49,6 @@ export interface SetupFlow {
   host: () => string
   pending: () => boolean
   line: () => { is: StateName; text: string } | undefined
-  refuse: (sentence: string) => void
   /** Asks, then shows `next`. A refusal becomes the page's red line. */
   run: (work: () => Promise<void>, next?: SetupStep) => Promise<void>
   /** "Change who signs in", for steps that may still go back. */
@@ -78,6 +77,7 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
   )
   const [finishedHere, setFinishedHere] = createSignal(false)
   const [token, setToken] = createSignal('')
+  const [tokenless, setTokenless] = createSignal(false)
   const [choosing, setChoosing] = createSignal<string>()
 
   const host = () => new URL(session().instance.baseUrl).host
@@ -110,7 +110,6 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
     host,
     pending,
     line,
-    refuse: setRefused,
     run,
     back: [
       {
@@ -134,10 +133,8 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
 
   const start = (typed: string) => {
     const value = typed.trim()
-    if (!value) {
-      setRefused('Enter the setup token')
-      return
-    }
+    setTokenless(!value)
+    if (!value) return
     void run(async () => {
       await startSetup(value)
       setToken('')
@@ -181,6 +178,7 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
               kind="secret"
               label="Token"
               value={token()}
+              error={tokenless() ? 'Paste the setup token' : undefined}
               onChange={setToken}
               onEnter={() => start(token())}
             />

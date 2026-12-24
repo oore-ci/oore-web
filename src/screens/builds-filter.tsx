@@ -3,7 +3,6 @@
 import {
   listBuildActorsOptions,
   listPipelinesOptions,
-  listProjectsOptions,
 } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
@@ -31,11 +30,12 @@ import {
 import { optional, when } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
+import { usePeople } from '../data/people'
 import { nowSeconds } from '../data/time'
+import { useEveryApp } from '../data/use-every-app'
 import { Field, Sheet, type Act, type MenuItem } from '../kit'
 import { pinItem, useSheetDraft } from './screen-helpers'
 
-const MOST_APPS = 100
 const MOST_PEOPLE = 100
 
 interface Draft extends BuildsAsked {
@@ -49,12 +49,9 @@ export function useBuildsFilter() {
     onFlush(() => setSearch(words))
   }
   const sheet = useSheetDraft<Draft>()
+  const names = usePeople()
   const edit = sheet.draft
-  const listed = useQuery(() =>
-    optional(
-      listProjectsOptions({ client: client(), query: { limit: MOST_APPS } }),
-    ),
-  )
+  const listed = useEveryApp()
   const apps = () =>
     (listed.isSuccess ? listed.data : undefined)?.projects ?? []
   const started = useQuery(() =>
@@ -91,6 +88,7 @@ export function useBuildsFilter() {
     personChoices(
       (started.isSuccess ? started.data : undefined)?.actors ?? [],
       askedFrom(search).by,
+      names.named,
     ),
   )
   const asked = createMemo(() => askedFrom(search))
@@ -107,7 +105,8 @@ export function useBuildsFilter() {
 
   /** The words have a box of their own over the list. */
   const besides = () => ({ ...asked(), q: '' })
-  const line = () => askedLine(besides(), apps(), pipelines(), nowSeconds())
+  const line = () =>
+    askedLine(besides(), apps(), pipelines(), nowSeconds(), names.named)
   /** The list as it is now, for the top bar. */
   const place = () => {
     const words = new URLSearchParams()

@@ -14,9 +14,23 @@ const WAIT_MS = 4000
 
 export type Theme = 'light' | 'dark'
 
+/** Waits for what is still drawn as loading; what never loads is shown so. */
+const loaded = (page: Page) =>
+  page
+    .waitForFunction(
+      () => !document.querySelector('[aria-busy="true"]'),
+      null,
+      {
+        timeout: WAIT_MS,
+      },
+    )
+    .then(() => page.waitForTimeout(REST_MS / 4))
+    .catch(() => undefined)
+
 async function look(page: Page, base: string, view: View) {
   await page.goto(base + view.path)
   await page.waitForTimeout(REST_MS)
+  await loaded(page)
   if (view.waits) {
     // A build without it is shown as it is.
     await page
@@ -33,13 +47,25 @@ async function look(page: Page, base: string, view: View) {
   } catch {
     return undefined
   }
-  if (view.act) await page.waitForTimeout(REST_MS / 2)
+  if (view.act) {
+    await page.waitForTimeout(REST_MS / 2)
+    await loaded(page)
+  }
   return page.screenshot({ animations: 'disabled' })
 }
 
+/** Which Oore the demo plays; the address of a view says so. */
+const scenarioOf = (view: View) =>
+  new URL(view.path, 'http://localhost').searchParams.get('demoScenario')
+
 /** Signs in by first name, or as the owner, who is first. */
-async function signIn(page: Page, base: string, as: View['as']) {
-  await page.goto(`${base}/login`)
+async function signIn(
+  page: Page,
+  base: string,
+  as?: View['as'],
+  scenario?: string | null,
+) {
+  await page.goto(`${base}/login${scenario ? `?demoScenario=${scenario}` : ''}`)
   const rows = as ? page.locator('.row', { hasText: as }) : page
   await rows.getByRole('button', { name: 'Sign in' }).first().click()
   await page.waitForTimeout(REST_MS)
@@ -53,17 +79,22 @@ async function inTheme(browser: Browser, base: string, theme: Theme) {
   })
   context.setDefaultTimeout(WAIT_MS)
   const page = await context.newPage()
-  await signIn(page, base, undefined)
+  await signIn(page, base)
   const shots = new Map<string, Buffer>()
   let who: View['as']
+  let scenario: string | null = null
   for (const view of VIEWS) {
-    if (view.as !== who) {
+    if (view.as !== who || scenarioOf(view) !== scenario) {
+      // A page writes down its answers as it is left. A picture is no page,
+      // so what is forgotten from there stays forgotten.
+      await page.goto(`${base}/logo.svg`)
       await page.evaluate(() => {
         localStorage.clear()
         sessionStorage.clear()
       })
-      await signIn(page, base, view.as)
       who = view.as
+      scenario = scenarioOf(view)
+      await signIn(page, base, who, scenario)
     }
     await page.setViewportSize(SIZES[view.size ?? 'desk'])
     const shot = await look(page, base, view)

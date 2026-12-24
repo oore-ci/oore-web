@@ -1,6 +1,7 @@
 // Kit: Track and Stage. Track is a release's way to everyone: a piece for
-// each step, filled as far as it has come and hatched where it is held.
-// Stage is the same in a list: the thing, its state, a bar and what comes next.
+// each step, filled as far as it has come and hollow where it is stopped.
+// Stage is a release in a list: the thing, its state, how many people have it
+// and what comes next.
 import type { JSX } from '@solidjs/web'
 import { For, Show } from 'solid-js'
 import { Badge, type StateName } from './state'
@@ -39,13 +40,10 @@ export function Stage(props: {
   end?: string
   /** 0 to 1, for what reaches people a share at a time. */
   share?: number
-  /** A piece for each step, for what does not. */
-  stops?: ReadonlyArray<Stop>
   /** What happens next. */
   note?: string
   children?: JSX.Element
 }) {
-  const pieces = (): ReadonlyArray<Stop> => props.stops ?? []
   return (
     <div class="stage-row">
       <Show when={props.href} fallback={<b>{props.title}</b>}>
@@ -58,20 +56,11 @@ export function Stage(props: {
         <Badge is={props.badge.is} text={props.badge.text} />
         <span class="m">{props.end}</span>
       </div>
-      <div class={['way', props.badge.is]} aria-hidden="true">
-        <Show
-          when={props.share === undefined}
-          fallback={
-            <i>
-              <u style={{ width: `${(props.share ?? 0) * 100}%` }} />
-            </i>
-          }
-        >
-          <For each={pieces()} keyed={(stop) => stop.title}>
-            {(stop) => <i class={stop().is} />}
-          </For>
-        </Show>
-      </div>
+      <Show when={props.share !== undefined}>
+        <div class={['way', props.badge.is]} aria-hidden="true">
+          <u style={{ width: `${(props.share ?? 0) * 100}%` }} />
+        </div>
+      </Show>
       <div>
         <span class="m">{props.note}</span>
         <span class="acts">{props.children}</span>

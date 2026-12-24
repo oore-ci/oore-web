@@ -1,4 +1,4 @@
-// A pipeline's last runs drawn as a strip, and the last one that passed.
+// A pipeline's last runs drawn as a strip, and the last one that succeeded.
 import type { Build } from '@oore/client/models'
 import { createMemo, Show } from 'solid-js'
 import { links } from '../data/links'
@@ -14,7 +14,7 @@ export function RunsSection(props: {
 }) {
   const marks = createMemo(() => runMarks(props.runs, nowSeconds(), props.most))
   const failed = () => marks().filter((mark) => mark.is === 'bad').length
-  /** The newest one that passed, where the newest of all did not. */
+  /** The newest one that succeeded, where the newest of all did not. */
   const passed = createMemo(() =>
     props.runs[0]?.status === 'succeeded'
       ? undefined
@@ -33,7 +33,7 @@ export function RunsSection(props: {
           {(build) => (
             <Row
               state="ok"
-              title={`Last passed #${build().build_number}`}
+              title={`Last succeeded #${build().build_number}`}
               href={links.build(build().id)}
               when={since(ended(build()))}
             />

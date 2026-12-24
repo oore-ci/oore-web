@@ -68,11 +68,11 @@ test('an issuer address names its provider', () => {
 test('the identity provider needs an address and a client', () => {
   const form = { issuer: '', clientId: '', secret: '', dropSecret: false }
   expect(providerAsk(form, undefined)).toEqual({
-    refused: 'Enter the issuer address',
+    refused: ['issuer', 'Type the issuer address'],
   })
   expect(
     providerAsk({ ...form, issuer: 'https://id.acme.dev' }, undefined),
-  ).toEqual({ refused: 'Enter the client ID' })
+  ).toEqual({ refused: ['clientId', 'Paste the client ID'] })
   expect(
     providerAsk(
       { ...form, issuer: ' https://id.acme.dev ', clientId: ' web ' },
@@ -97,7 +97,7 @@ test('a stored secret stays unless the client changes', () => {
     body: { issuer_url: 'https://id.acme.dev', client_id: 'web' },
   })
   expect(providerAsk({ ...form, clientId: 'other' }, saved)).toEqual({
-    refused: 'Enter the secret for this client',
+    refused: ['secret', 'Paste the secret for this client'],
   })
   expect(
     providerAsk({ ...form, clientId: 'other', dropSecret: true }, saved),

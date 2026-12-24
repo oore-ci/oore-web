@@ -4,6 +4,27 @@ import type { AuditLogEntry } from '@oore/client/models'
 import * as v from 'valibot'
 import type { Mark } from '../kit'
 import { fileSize as formatFileSize } from './files'
+import { dateName, LANGUAGE } from './time'
+
+/** How far back the log is read. The first is how it opens. */
+export const AUDIT_PERIODS = [
+  { id: 'all', title: 'Any time' },
+  { id: '1', title: 'Today' },
+  { id: '7', title: 'Last 7 days' },
+  { id: '30', title: 'Last 30 days' },
+] as const
+
+/** The first second of the period, which starts with a whole day here. */
+export function auditSince(
+  period: string | undefined,
+  now = new Date(),
+): number | undefined {
+  const days = Number(period)
+  if (!AUDIT_PERIODS.some(({ id }) => id === period) || !days) return undefined
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  from.setDate(from.getDate() - days + 1)
+  return from.getTime() / 1000
+}
 
 /** One piece of an audit sentence. `strong` marks a name. */
 export interface AuditPart {
@@ -73,7 +94,7 @@ const ROLES = new Map([
   ['owner', 'Owner'],
   ['admin', 'Admin'],
   ['developer', 'Developer'],
-  ['qa_viewer', 'QA Viewer'],
+  ['qa_viewer', 'Tester'],
   ['maintainer', 'Maintainer'],
   ['viewer', 'Viewer'],
 ])
@@ -145,7 +166,7 @@ const amountWith = (d: Details, k: string, noun: string, verb: string) => {
 const expires = (d: Details) => {
   const at = count(d, 'expires_at')
   if (at == null) return false
-  return `Expires ${new Date(at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
+  return `Expires ${dateName(at)}`
 }
 const percent = (d: Details, k: string) => {
   const n = count(d, k)
@@ -625,7 +646,7 @@ export function auditDayLabel(
   today = localDay(Date.now() / 1000),
 ) {
   const day = new Date(`${date}T00:00:00`)
-  const full = day.toLocaleDateString(undefined, {
+  const full = day.toLocaleDateString(LANGUAGE, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -662,16 +683,6 @@ export function auditMarks(
     title: `${auditDayLabel(day.date)}: ${plural(day.count, 'event')}`,
   }))
 }
-
-export const auditSentence = (
-  d: Pick<AuditDescription, 'actor' | 'say'>,
-): string => `${d.actor} ${d.say.map((p) => p.text).join('')}`
-
-export const auditTime = (epochSecs: number): string =>
-  new Date(epochSecs * 1000).toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
 
 export function activityLine(
   activity: { actors: number; problems: number; total: number } | undefined,

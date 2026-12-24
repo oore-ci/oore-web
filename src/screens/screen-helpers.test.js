@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { createRoot, createSignal, flush } from 'solid-js'
-import { usePagedList, useSheetDraft, useUnsavedDraft } from './reactive-hooks'
+import {
+  offered,
+  usePagedList,
+  useSheetDraft,
+  useUnsavedDraft,
+} from './reactive-hooks'
 
 test('useUnsavedDraft preserves multiple synchronous field updates before flush', () => {
   const { setBaseline, draft, dispose } = createRoot((end) => {
@@ -160,4 +165,10 @@ test('usePagedList increments and resets when resetKey changes', () => {
   } finally {
     dispose()
   }
+})
+
+test('an address that asks for a tab the page has not got opens the first', () => {
+  const tabs = [{ id: 'overview' }, { id: 'builds' }]
+  assert.equal(offered(tabs, 'builds'), 'builds')
+  assert.equal(offered(tabs, 'settings'), 'overview')
 })

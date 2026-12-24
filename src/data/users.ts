@@ -5,7 +5,7 @@ const ROLE = {
   owner: 'Owner',
   admin: 'Admin',
   developer: 'Developer',
-  qa_viewer: 'QA viewer',
+  qa_viewer: 'Tester',
 } satisfies Record<UserRole, string>
 
 /** The roles a person can be given. There is one owner, set at setup. */
@@ -32,6 +32,25 @@ export function userName(user: Pick<User, 'display_name' | 'email'>): string {
   return user.display_name?.trim() || user.email
 }
 
+/**
+ * What to call somebody whose name the reader may not look up: "Jane Doe" for
+ * jane.doe@acme.dev. An address is never shown to a colleague; what is no
+ * address, such as a login, is said as it is.
+ */
+export function nameFrom(email: string): string {
+  if (!email.includes('@')) return email
+  const words = email
+    .slice(0, email.indexOf('@'))
+    // What the daemon writes for a service account, before its id.
+    .replace(/^(service-account)\+.*/, '$1')
+    .split(/[._+-]+/)
+    .filter(Boolean)
+  return (
+    words.map((word) => word[0].toUpperCase() + word.slice(1)).join(' ') ||
+    'Somebody'
+  )
+}
+
 /** What to call the person behind an email. */
 export type Named = (email: string) => string
 
@@ -51,6 +70,18 @@ export function userEmail(
 export function userStanding(user: Pick<User, 'status'>): string | undefined {
   if (user.status === 'invited') return 'Invited'
   return user.status === 'disabled' ? 'Disabled' : undefined
+}
+
+/** When a person joined; nothing while they only have an invitation. */
+export function joinedAt(
+  user: Pick<User, 'status' | 'created_at'>,
+): number | undefined {
+  return user.status === 'invited' ? undefined : user.created_at
+}
+
+/** "Invited 2 people", "Invited sam@acme.dev". */
+export function invitedLine(emails: ReadonlyArray<string>): string {
+  return `Invited ${emails.length === 1 ? emails[0] : `${emails.length} people`}`
 }
 
 /** The roles an account could move to from the one it has. */

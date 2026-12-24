@@ -14,13 +14,7 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useAppActions } from '../data/app-actions'
-import {
-  buildsIn,
-  can,
-  isTester,
-  manages,
-  seesEveryApp,
-} from '../data/permissions'
+import { buildsIn, isTester, manages, seesEveryApp } from '../data/permissions'
 import { movingReleases } from '../data/releases'
 import { startable } from '../data/run-build'
 import { session } from '../data/session'
@@ -48,7 +42,12 @@ import { ReadyToInstall } from './ready-to-install'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
 import { RunBuild } from './run-build'
-import { pinItem, useActionRunner, useTabParam } from './screen-helpers'
+import {
+  offered,
+  pinItem,
+  useActionRunner,
+  useTabParam,
+} from './screen-helpers'
 
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
@@ -113,17 +112,30 @@ function useAppData(id: string) {
 
 type AppData = NonNullable<ReturnType<typeof useAppData>['data']>
 
+/** Who may change the app, and have its releases read again. */
+const owns = (detail: ProjectDetailResponse) =>
+  seesEveryApp(session().role) || manages(detail.current_user_role)
+
 function Overview(props: {
   detail: ProjectDetailResponse
   recent: Array<Build>
   releases: Array<Release>
+  /** What comes next while there is nothing to show: a pipeline, a build. */
+  next: Act | undefined
 }) {
+  const nothing = () => {
+    if (props.detail.pipeline_count === 0) return 'No pipelines yet'
+    return props.detail.build_count === 0
+      ? 'No builds yet'
+      : 'Builds did not load'
+  }
   const project = () => props.detail.project
   const everyNeed = useNeeds()
   const needs = () =>
     everyNeed().filter((need) => need.app?.id === project().id)
   const acts = useReleaseActs()
-  const check = useStoreCheck(() => project().id)
+  const read = useStoreCheck(() => project().id)
+  const check = () => (owns(props.detail) ? read() : undefined)
   const moving = createMemo(() => movingReleases(props.releases))
   return (
     <>
@@ -139,7 +151,7 @@ function Overview(props: {
           title="Releases"
           count={moving().length}
           tiled
-          action={{ ...check(), verb: 'Check stores' }}
+          action={check()}
         >
           <For each={moving()} keyed={(release) => release.id}>
             {(release) => (
@@ -151,7 +163,7 @@ function Overview(props: {
       </Show>
       <Show
         when={props.recent.length > 0}
-        fallback={<Empty title="No builds yet" />}
+        fallback={<Empty title={nothing()} action={props.next} />}
       >
         <Section
           title="Recent activity"
@@ -202,8 +214,7 @@ function AppPage(props: { data: AppData }) {
       .filter(Boolean)
       .join(' · ')
   }
-  const builds = () =>
-    can(session().role, 'builds:write') || buildsIn(detail().current_user_role)
+  const builds = () => buildsIn(detail().current_user_role)
   const runs = () => builds() && startable(pipelines()).length > 0
   const action = (): Act | undefined =>
     runs()
@@ -211,11 +222,19 @@ function AppPage(props: { data: AppData }) {
       : undefined
 
   const actions = useAppActions(() => project().id)
-  const owns = () =>
-    seesEveryApp(session().role) || manages(detail().current_user_role)
   const [covering, setCovering] = createSignal(false)
-  const [addingPipeline, setAddingPipeline] = createSignal(false)
-  const freeze = useAppFreeze(() => project().id, owns)
+  // A new app opens with this sheet, on the way to its first build.
+  const [addingPipeline, setAddingPipeline] = createSignal(
+    () => search.add === 'pipeline',
+  )
+  const stopAdding = () => {
+    onFlush(() => setAddingPipeline(false))
+    if (search.add) setSearch({ add: undefined }, { replace: true })
+  }
+  const freeze = useAppFreeze(
+    () => project().id,
+    () => owns(detail()),
+  )
   const follow = () => {
     const on = !project().is_favorite
     return runner.run(() => actions.follow.mutate(on), {
@@ -249,6 +268,10 @@ function AppPage(props: { data: AppData }) {
           },
         }
       : undefined
+  const next = () => {
+    if (detail().pipeline_count === 0) return adds()
+    return detail().build_count === 0 ? action() : undefined
+  }
   const tabs = (): [Tab, Tab, ...Array<Tab>] => [
     {
       id: 'overview',
@@ -258,6 +281,7 @@ function AppPage(props: { data: AppData }) {
           detail={detail()}
           recent={props.data.recent()}
           releases={props.data.releases()}
+          next={next()}
         />
       ),
     },
@@ -289,14 +313,18 @@ function AppPage(props: { data: AppData }) {
     {
       id: 'releases',
       title: 'Releases',
-      body: () => <AppReleases projectId={project().id} edits={owns()} />,
+      body: () => (
+        <AppReleases projectId={project().id} edits={owns(detail())} />
+      ),
     },
     {
       id: 'health',
       title: 'Health',
-      body: () => <AppHealth projectId={project().id} />,
+      body: () => (
+        <AppHealth projectId={project().id} connects={owns(detail())} />
+      ),
     },
-    ...(owns()
+    ...(owns(detail())
       ? [
           {
             id: 'stores',
@@ -323,7 +351,12 @@ function AppPage(props: { data: AppData }) {
       action={action()}
       menu={menu()}
     >
-      <Tabs label="App" value={tab()} onChange={setTab} tabs={tabs()} />
+      <Tabs
+        label="App"
+        value={offered(tabs(), tab())}
+        onChange={setTab}
+        tabs={tabs()}
+      />
       <Show when={runs()}>
         <RunBuild
           open={running()}
@@ -333,9 +366,9 @@ function AppPage(props: { data: AppData }) {
         />
       </Show>
       <AddPipeline
-        open={addingPipeline()}
+        open={builds() && addingPipeline()}
         project={project()}
-        onClose={() => setAddingPipeline(false)}
+        onClose={stopAdding}
       />
       <freeze.Sheet />
       <AppCover

@@ -1,13 +1,10 @@
 // The token a device or a chat app is given: what it can do, for how long
 // and in which apps.
 import type { TokenAbility } from '@oore/client/models'
-import { listProjectsOptions } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
 import { Show } from 'solid-js'
-import { optional } from '../data/cache'
-import { client } from '../data/client'
 import { GRANT_EXPIRIES, grantChoices, type GrantEdit } from '../data/grants'
 import { canAskFirst } from '../data/tokens'
+import { useEveryApp } from '../data/use-every-app'
 import { Field } from '../kit'
 
 export function GrantFields(props: {
@@ -15,9 +12,7 @@ export function GrantFields(props: {
   available: Array<TokenAbility>
   onChange: (next: Partial<GrantEdit>) => void
 }) {
-  const listed = useQuery(() =>
-    optional(listProjectsOptions({ client: client(), query: { limit: 100 } })),
-  )
+  const listed = useEveryApp()
   // The form shows at once; the apps join it when they are known.
   const apps = () =>
     ((listed.isSuccess ? listed.data : undefined)?.projects ?? []).map(

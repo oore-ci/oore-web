@@ -1,8 +1,24 @@
 // Kit: Tabs. At most seven, one level deep. The tab line carries only words
 // and a count.
-import { Tabs as Root, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
+import {
+  Tabs as Root,
+  TabsIndicator,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+} from '@ui-sdk/solid/tabs'
 import type { JSX } from '@solidjs/web'
-import { createSignal, For, Loading, onSettled, Show, untrack } from 'solid-js'
+import {
+  createSignal,
+  For,
+  Loading,
+  onCleanup,
+  onSettled,
+  Show,
+  untrack,
+  useContext,
+} from 'solid-js'
+import { Unsaving } from './unsaved'
 
 export interface Tab {
   id: string
@@ -13,6 +29,8 @@ export interface Tab {
 }
 
 const MOST = 7
+/** How wide the fade of the line is, in pixels, as in kit.css. */
+const FADE = 40
 
 export function Tabs(props: {
   label: string
@@ -23,13 +41,45 @@ export function Tabs(props: {
 }) {
   const shown = () => props.tabs.slice(0, MOST)
   const [active, setActive] = createSignal(() => props.value)
+  const keeper = useContext(Unsaving)
   let list: HTMLDivElement | undefined
-  // On a narrow phone the open tab may be past the edge.
+  // The line fades on the side where more tabs are out of sight. One is told
+  // of whenever a tab gets cut or stops being so, whatever the reason.
+  const edges = new IntersectionObserver(
+    () => {
+      if (!list) return
+      const { scrollLeft, clientWidth, scrollWidth } = list
+      list.toggleAttribute('data-before', scrollLeft > 1)
+      list.toggleAttribute(
+        'data-after',
+        scrollLeft + clientWidth < scrollWidth - 1,
+      )
+    },
+    { threshold: [0, 0.5, 0.95, 1] },
+  )
+  onCleanup(() => edges.disconnect())
+  // On a narrow phone the open tab may be past the edge. The page itself does
+  // not move.
   onSettled(() => {
-    list
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    const on = list?.querySelector('[aria-selected="true"]')
+    if (!list || !on) return
+    const past =
+      on.getBoundingClientRect().right - list.getBoundingClientRect().right
+    // It stands clear of the fade there.
+    if (past > -FADE) list.scrollLeft += past + FADE
   })
+  const open = (id: string) => {
+    // Over a shorter tab the line of tabs stays where it was pressed.
+    const root = list?.parentElement
+    const stage = root?.closest('.stage')
+    if (root && stage) {
+      const below =
+        stage.getBoundingClientRect().bottom - root.getBoundingClientRect().top
+      root.style.minHeight = stage.scrollTop > 0 ? `${below}px` : ''
+    }
+    if (props.value !== undefined) setActive(id)
+    props.onChange?.(id)
+  }
   return (
     <Root
       defaultValue={props.value === undefined ? props.tabs[0].id : undefined}
@@ -37,8 +87,9 @@ export function Tabs(props: {
       onValueChange={(next) => {
         if (next === null) return
         const id = String(next)
-        if (props.value !== undefined) setActive(id)
-        props.onChange?.(id)
+        // What was typed in the open tab is not lost without a word.
+        if (keeper) keeper.leave(() => open(id))
+        else open(id)
       }}
     >
       <TabsList
@@ -49,12 +100,13 @@ export function Tabs(props: {
       >
         <For each={shown()} keyed={(tab) => tab.id}>
           {(tab) => (
-            <TabsTab value={tab().id}>
+            <TabsTab value={tab().id} ref={(on) => edges.observe(on)}>
               {tab().title}
               <Show when={tab().count !== undefined}> ({tab().count})</Show>
             </TabsTab>
           )}
         </For>
+        <TabsIndicator />
       </TabsList>
       <For each={shown()} keyed={(tab) => tab.id}>
         {(tab) => (

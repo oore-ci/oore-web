@@ -25,6 +25,7 @@ const PARTS = [
   'Page',
   'Row',
   'Runs', // a line of its own for a Strip
+  'Search',
   'Section',
   'Sheet',
   'Stage', // a release in a list: its state, its bar, what is next
@@ -34,26 +35,34 @@ const PARTS = [
   'Table',
   'Tabs',
   'Track', // a release's way to everyone
+  'stayNear', // the focus, after a press took its own button away
   'useOverlays', // Confirm, and the toast line
+  'useUnsaved', // a form in a tab: its page asks before it is lost
   'Views', // what a list shows, beside its title
 ]
 // Prose: release notes and what testers wrote, with their lists.
 // Qr: a tester on a computer gets the install page onto a phone.
 // Lines: two lines in one cell of a table.
 // Values: the details beside a build's summary.
+// When: how long ago, with the exact time and zone on hover.
+// Coming: a word or lines whose answer is on its way.
+// Place: where a crash is, cut at its front.
 // Shot: the screenshot a tester sent with a note.
 const VALUES = [
   'Bad',
   'Chip',
+  'Coming',
   'Copy',
   'Lines',
   'Mono',
+  'Place',
   'Prose',
   'Qr',
   'Sentence',
   'Shot',
   'Turn',
   'Values',
+  'When',
 ]
 const HELPERS = ['Pending', 'coverLook', 'scaleTop', 'took']
 

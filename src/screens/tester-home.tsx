@@ -1,13 +1,15 @@
 // A tester's Home: the newest build of each app, ready to put on a phone.
 import type { Artifact, Build } from '@oore/client/models'
 import { createSignal, For, Show } from 'solid-js'
+import { appOf } from '../data/builds'
 import { installFor, installsOn, thisDevice } from '../data/installs'
 import { links } from '../data/links'
+import { afterInstall } from '../data/phone-code'
 import { versionOf } from '../data/tester-build'
 import { nowSeconds, since } from '../data/time'
 import { useBuildFiles, useTesterBuilds } from '../data/use-tester-builds'
-import { Button, Empty, Page, Qr, Row, Section, Sheet } from '../kit'
-import { BuildRow } from './build-row'
+import { Button, Empty, Page, Row, Section, Sheet } from '../kit'
+import { PhoneCode } from './phone-code'
 import { usePushToggle } from './push-toggle'
 import { useArtifactOpen } from './screen-helpers'
 
@@ -51,7 +53,7 @@ export default function TesterHome() {
             each={sorted().earlier.slice(0, EARLIER)}
             keyed={(build) => build.id}
           >
-            {(build) => <BuildRow build={build()} />}
+            {(build) => <Earlier build={build()} />}
           </For>
         </Section>
       </Show>
@@ -87,16 +89,26 @@ function NewestBuilds(props: { builds: Array<Build> }) {
         onClose={() => setShowing(false)}
         onDone={() => setShowing(false)}
       >
-        <Row
-          title={
-            <Qr
-              value={`${location.origin}${links.build(shown()?.id ?? '')}`}
-              label="Opens the build on a phone"
-            />
-          }
+        <PhoneCode
+          value={`${location.origin}${links.build(shown()?.id ?? '')}`}
+          label="Opens the build on a phone"
         />
       </Sheet>
     </Section>
+  )
+}
+
+/** One to go back to: its version is how a tester knows it. */
+function Earlier(props: { build: Build }) {
+  const app = () => appOf(props.build)
+  return (
+    <Row
+      app={app()}
+      title={`${app()?.name ?? 'Build'} ${versionOf(props.build)}`}
+      meta={props.build.commit_title}
+      href={links.build(props.build.id)}
+      when={since(props.build.finished_at ?? props.build.created_at)}
+    />
   )
 }
 
@@ -106,18 +118,27 @@ function Newest(props: {
   onShow: () => void
 }) {
   const { openingId, open } = useArtifactOpen()
+  const [asked, setAsked] = createSignal(false)
   const device = thisDevice()
   const mine = () => installFor(props.files, device, nowSeconds())
   const on = () => installsOn(props.files, nowSeconds())
   const app = () => props.build.context?.project_name ?? props.build.project_id
   const ended = () => props.build.finished_at ?? props.build.created_at
+  /** A phone that installs it has no use for the list of phones. */
+  const meta = () =>
+    (asked() ? afterInstall(device) : undefined) ??
+    [versionOf(props.build), mine() ? undefined : on(), since(ended())]
+      .filter(Boolean)
+      .join(' · ')
+  const install = async (file: Artifact) => {
+    if (await open(file, 'install')) setAsked(true)
+  }
   return (
     <Row
       app={{ id: props.build.project_id, name: app() }}
       title={app()}
-      meta={[versionOf(props.build), on()].filter(Boolean).join(' · ')}
+      meta={meta()}
       href={links.build(props.build.id)}
-      when={since(ended())}
     >
       <Show when={on()}>
         <Show
@@ -132,7 +153,7 @@ function Newest(props: {
             <Button
               primary
               pending={openingId() === file().id}
-              onClick={() => void open(file(), 'install')}
+              onClick={() => void install(file())}
             >
               Install
             </Button>

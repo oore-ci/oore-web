@@ -21,7 +21,9 @@ import { useAccountActions } from '../data/account-actions'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
+import { isTester } from '../data/permissions'
 import { refusal } from '../data/refusal'
+import { session } from '../data/session'
 import { switchInstance } from '../data/session-edit'
 import { signOut } from '../data/sign-in-actions'
 import { Field, Page, Section, useOverlays } from '../kit'
@@ -121,14 +123,16 @@ function AccountPage(props: {
                   if (my_builds) choose({ my_builds })
                 }}
               />
-              <Field
-                kind="toggle"
-                label="Builds waiting for my approval"
-                value={
-                  preferences()?.approvals ?? reaches().preferences.approvals
-                }
-                onChange={(approvals) => choose({ approvals })}
-              />
+              <Show when={!isTester(session().role)}>
+                <Field
+                  kind="toggle"
+                  label="Builds waiting for my approval"
+                  value={
+                    preferences()?.approvals ?? reaches().preferences.approvals
+                  }
+                  onChange={(approvals) => choose({ approvals })}
+                />
+              </Show>
               <Field
                 kind="toggle"
                 label="Releases of apps I follow"

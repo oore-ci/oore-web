@@ -11,6 +11,7 @@ import type {
 } from '@oore/client/models'
 import { fileSize } from './files'
 import { ago } from './time'
+import type { Wrong } from './wrong'
 
 const MB = 1024 * 1024
 
@@ -132,17 +133,17 @@ export function storageError(
     ArtifactStorageSettings,
     'has_access_key_id' | 'has_secret_access_key'
   >,
-): string | undefined {
+): Wrong<StorageEdit> | undefined {
   if (!usesBucket(edit.provider)) return undefined
-  if (edit.bucket.trim() === '') return 'Add the bucket'
+  if (edit.bucket.trim() === '') return ['bucket', 'Type the bucket']
   if (edit.provider === 'r2' && edit.endpoint.trim() === '') {
-    return 'Add the endpoint'
+    return ['endpoint', 'Type the endpoint']
   }
   if (!stored.has_access_key_id && edit.accessKey.trim() === '') {
-    return 'Add the access key ID'
+    return ['accessKey', 'Paste the access key ID']
   }
   return !stored.has_secret_access_key && edit.secretKey.trim() === ''
-    ? 'Add the secret access key'
+    ? ['secretKey', 'Paste the secret access key']
     : undefined
 }
 

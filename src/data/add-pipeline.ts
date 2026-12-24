@@ -49,6 +49,8 @@ export interface Offer {
   /** The file's workflows, when a push can ask for more than one. */
   workflows: Array<string>
   runsNow: boolean
+  /** Has to be signed before it builds, so its setup comes next. */
+  signsFirst: boolean
   /** Absent for a file. */
   starter?: Starter
 }
@@ -69,6 +71,7 @@ export function offers(
       name: file.suggested_name,
       workflows: file.workflows.length > 1 ? file.workflows : [],
       runsNow: false,
+      signsFirst: false,
     }))
   const platforms = detection?.flutter ? detection.platforms : []
   const starters = STARTERS.filter((starter) =>
@@ -79,6 +82,7 @@ export function offers(
     name: starter.title,
     workflows: [],
     runsNow: starter.runsNow,
+    signsFirst: !starter.runsNow,
     starter,
   }))
   return [...found, ...starters]

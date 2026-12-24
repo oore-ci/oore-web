@@ -19,11 +19,13 @@
 
   --ink: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
   --sub: light-dark(oklch(0.4 0 0), oklch(0.8 0 0));
-  --mute: light-dark(oklch(0.54 0 0), oklch(0.708 0 0));
+  --mute: light-dark(oklch(0.525 0 0), oklch(0.708 0 0));
 
   /* What a colour means. An app's own colours never mean any of this. */
   --ok: light-dark(oklch(0.42 0.13 150), oklch(0.72 0.13 150));
   --bad: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216));
+  /* The same red as words, on its own tint and on grey: 4.5 to 1. */
+  --on-bad: light-dark(oklch(0.51 0.21 27.325), oklch(0.76 0.15 22.216));
   --need: light-dark(oklch(0.43 0.11 75), oklch(0.78 0.12 85));
   --run: light-dark(oklch(0.47 0.14 255), oklch(0.74 0.13 255));
   --bar: light-dark(oklch(0.62 0.13 150), oklch(0.6 0.12 150));
@@ -42,11 +44,11 @@
   /* Which app: icons only, the same in both themes. */
   --app-blue: #2f6fe4;
   --app-violet: #7a52d6;
-  --app-orange: #d4561b;
-  --app-teal: #0f8a83;
+  --app-orange: #c94f15;
+  --app-teal: #0d837c;
   --app-pink: #c9417f;
   --app-graphite: #3a3c43;
-  --app-green: #2b8a50;
+  --app-green: #28854c;
   --app-red: #d03d36;
   --on-app: #ffffff;
   --code-paper: #ffffff;
@@ -68,6 +70,12 @@
   --pad: 16px;
   --gap: 32px;
   --row: 12px;
+
+  /* How long a thing moves: a colour or a press, what opens, what arrives. */
+  --quick: 0.12s;
+  --open: 0.18s;
+  --land: 0.3s;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -130,6 +138,14 @@
   b {
     font-weight: 600;
   }
+  :is(a, button) {
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [data-disabled] {
+    cursor: default;
+  }
   button,
   input,
   textarea {
@@ -146,12 +162,13 @@
     color: var(--mute);
   }
   .bad {
-    color: var(--bad);
+    color: var(--on-bad);
   }
   .mono {
     font: 400 13px/20px var(--mono);
   }
-  .sr {
+  .sr,
+  .shut > .side .nm {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -201,7 +218,7 @@
     padding-inline: env(safe-area-inset-left, 0) env(safe-area-inset-right, 0);
   }
   .app.shut {
-    grid-template-columns: 0 minmax(0, 1fr);
+    grid-template-columns: 64px minmax(0, 1fr);
   }
   .main {
     display: flex;
@@ -213,12 +230,6 @@
     background: var(--canvas);
     box-shadow: var(--rest);
     overflow: hidden;
-  }
-  .shut > .side {
-    display: none;
-  }
-  .shut > .main {
-    margin-left: 8px;
   }
   .stage {
     flex: 1;
@@ -261,11 +272,11 @@
     color: var(--mute);
     box-shadow: inset 1px 0 0 var(--line);
   }
-  .crumbs a:hover {
-    color: var(--ink);
-  }
   .crumbs > span:last-child {
     color: var(--ink);
+  }
+  .crumbs > a {
+    padding-block: 2px;
   }
   .crumbs > .icon {
     width: 14px;
@@ -280,6 +291,7 @@
     right: 3px;
   }
   .find.btn {
+    min-width: 171px;
     padding: 0 10px 0 11px;
   }
 
@@ -288,6 +300,24 @@
     flex-direction: column;
     min-height: 0;
     padding: 8px;
+  }
+  /* Drawn when a key reaches it, over the head of the sidebar. */
+  .skip {
+    position: fixed;
+    z-index: 20;
+    top: 16px;
+    left: 16px;
+    padding: 8px 16px;
+    border-radius: 18px;
+    background: var(--pop);
+    box-shadow: var(--lift);
+    font-weight: 500;
+  }
+  .skip:not(:focus) {
+    clip-path: inset(100%);
+  }
+  h1:focus {
+    outline: none;
   }
   .side-body {
     flex: 1;
@@ -309,13 +339,13 @@
     gap: 8px;
     width: 100%;
     height: 48px;
-    padding: 8px 12px;
+    padding: 8px 10px;
     border: 0;
     border-radius: 14px;
     background: none;
     text-align: left;
   }
-  .who-btn:is(:hover, [data-open]) {
+  .who-btn[data-open] {
     background: var(--raised);
   }
   .who-btn > .nm {
@@ -351,7 +381,7 @@
     justify-content: space-between;
     width: 100%;
     height: 32px;
-    padding: 0 12px;
+    padding: 0 10px;
     border: 0;
     border-radius: 16px;
     background: none;
@@ -359,18 +389,14 @@
     font-size: 12px;
     font-weight: 500;
   }
-  button.nav-title:hover,
-  a.nav-title:hover {
-    color: var(--ink);
-  }
   .nav-title .icon {
-    transition: rotate 0.15s;
+    transition: rotate var(--open) var(--out);
   }
   .nav-title[aria-expanded='false'] .icon {
     rotate: -90deg;
   }
   .nav-sub {
-    padding: 10px 8px 4px;
+    padding: 10px 10px 4px;
     color: var(--mute);
     font-size: 11px;
     line-height: 16px;
@@ -379,16 +405,14 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 32px;
-    margin-bottom: 2px;
+    height: 34px;
     padding: 0 10px;
-    border-radius: 16px;
-  }
-  .nav:hover,
-  .nav.on {
-    background: var(--raised);
+    border-block: 1px solid transparent;
+    border-radius: 17px;
+    background-clip: padding-box;
   }
   .nav.on {
+    background-color: var(--raised);
     font-weight: 500;
   }
   .nm {
@@ -421,6 +445,43 @@
     display: block;
     height: 16px;
   }
+  /* Shut, it keeps its icons: a count is a dot, and what would be the same
+     icon over and over is left out. */
+  .shut > .side {
+    > * {
+      padding-inline: 4px;
+    }
+    :is(.nav-title, .nav-sub):not(button),
+    :is(.pinned, .machines),
+    .who-btn > .icon {
+      display: none;
+    }
+    button.nav-title {
+      justify-content: center;
+      padding: 0;
+      font-size: 0;
+    }
+    :is(.nav, .who-btn) {
+      position: relative;
+      justify-content: center;
+      padding-inline: 0;
+    }
+    .nav > .nm + * {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      font-size: 0;
+    }
+    .n:not(:empty) {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--run);
+    }
+    [href='/approvals'] .n {
+      background: var(--need);
+    }
+  }
 
   /* Signing in and first setup: one narrow column under the wordmark. */
   .top {
@@ -451,13 +512,19 @@
     max-width: none;
     zoom: 1.1;
   }
+  @media (width >= 1600px) {
+    /* Letters a person reads from two metres. */
+    .wall .page {
+      zoom: 1.35;
+    }
+  }
 
   /* ---- Page */
   .page {
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 24px;
     width: 100%;
     max-width: 1280px;
     margin-inline: auto;
@@ -491,7 +558,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 12px;
-    margin-top: 12px;
+    min-height: 24px;
+    margin-top: 4px;
     color: var(--mute);
     font-size: 12px;
   }
@@ -523,9 +591,6 @@
     flex-direction: column;
     gap: var(--gap);
     min-width: 0;
-  }
-  .work > [data-slot='tabs'] {
-    margin-top: -4px;
   }
   .known,
   .cols > div {
@@ -587,11 +652,13 @@
     display: none;
   }
   .part.tiled > .box {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 1px;
   }
+  /* The last line is shared by the tiles that are left: no empty cells. */
   .part.tiled :is(.row, .stage-row) {
+    flex: 1 1 300px;
     border: 0;
     box-shadow: 0 0 0 1px var(--line);
   }
@@ -605,15 +672,16 @@
   .group-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 2px 8px;
     min-height: 36px;
-    padding: 0 var(--pad);
+    padding: 6px var(--pad);
     border-bottom: 1px solid var(--line);
     background: var(--side);
     color: var(--mute);
     font-size: 12px;
   }
-  .group-head h3 {
+  .group-head h2 {
     color: var(--ink);
     font-weight: 500;
   }
@@ -639,6 +707,7 @@
     overflow-wrap: anywhere;
   }
   .values a {
+    padding-block: 3px;
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-color: var(--off);
@@ -686,7 +755,6 @@
     color: var(--mute);
   }
   .row .t > .mono {
-    margin-left: 4px;
     font-size: 12px;
     font-weight: 400;
   }
@@ -712,9 +780,9 @@
     outline-offset: -2px;
     border-radius: inherit;
   }
-  .row:has(> .cell > :is(a, button).t:hover),
-  .tbl [role='row']:has(a.t:hover) {
-    background: color-mix(in oklab, var(--raised) 55%, transparent);
+  .row:has(> .cell > :is(a, button).t:active),
+  .tbl [role='row']:has(a.t:active) {
+    background: var(--raised);
   }
   /* What can be pressed on its own sits above the row's link. */
   .row > :is(.r, .x) :is(a, button),
@@ -726,9 +794,6 @@
   .row .m a {
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-  .row .m a:hover {
-    color: var(--ink);
   }
   .row > .r,
   .row > .x {
@@ -757,10 +822,25 @@
     white-space: nowrap;
   }
   .row .num {
-    color: var(--ink);
     font-weight: 500;
+    &:not(.bad) {
+      color: var(--ink);
+    }
+  }
+  .drawing + .num {
+    min-width: 54px;
+    text-align: right;
+  }
+  .row.lined .when {
+    min-width: 52px;
+    text-align: right;
+  }
+  .box:has(.lined .btn) .lined > .x {
+    display: flex;
+    min-width: 228px;
   }
   .row .tag {
+    min-width: 34px;
     color: var(--mute);
     font-size: 12px;
     font-weight: 400;
@@ -825,11 +905,20 @@
     color: var(--mute);
     text-align: center;
   }
+  /* Nothing there is said in bare words: no card, and no line around it. */
   .work > .empty,
   .page > .empty {
     min-height: 220px;
-    border: 1px dashed var(--line);
-    border-radius: var(--round);
+  }
+  /* The title said it: its one button stands under it. */
+  .page > .empty:not(:has(> span)) {
+    align-items: flex-start;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .box:has(> .empty:only-child) {
+    border-color: transparent;
   }
   .page > .empty {
     margin: 12vh auto 0;
@@ -848,7 +937,43 @@
     white-space: nowrap;
   }
   .chip.bad {
-    color: var(--bad);
+    color: var(--on-bad);
+  }
+  .place {
+    display: flex;
+    min-width: 0;
+    & > :not(.mono) {
+      flex: none;
+      &::after {
+        content: ' · ';
+        white-space: pre;
+      }
+    }
+    & > .mono {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      direction: rtl;
+    }
+  }
+  .coming {
+    display: block;
+    width: 48px;
+    &.many {
+      display: grid;
+      gap: 12px;
+      width: auto;
+      padding: var(--pad);
+      border-top: 1px solid var(--line);
+    }
+    & > .skeleton {
+      display: block;
+      height: 12px;
+      max-width: none;
+      &:first-child:not(:only-child) {
+        width: 40%;
+      }
+    }
   }
   .turn {
     display: inline-flex;
@@ -890,7 +1015,6 @@
     font-weight: 500;
     white-space: nowrap;
   }
-  .btn:hover,
   .btn[data-open] {
     background: var(--raised);
   }
@@ -899,26 +1023,31 @@
     background: var(--pri);
     color: var(--on-pri);
   }
-  .btn.pri:hover {
-    background: color-mix(in oklab, var(--pri) 88%, light-dark(black, white));
-  }
   .btn.q {
     border-color: transparent;
     background: none;
   }
-  .btn.q:is(:hover, [data-open], [data-pressed]) {
+  .btn.q:is([data-open], [data-pressed]) {
     background: var(--raised);
   }
   .btn.danger {
     border-color: transparent;
     background: color-mix(in oklab, var(--bad) 10%, transparent);
-    color: var(--bad);
+    color: var(--on-bad);
   }
-  .btn.danger:hover {
-    background: color-mix(in oklab, var(--bad) 20%, transparent);
+  /* The way forward, where it cannot be taken back. */
+  .btn.pri.danger {
+    background: light-dark(var(--bad), oklch(0.52 0.2 26));
+    color: var(--on-pri);
+  }
+  /* Colour comes at once and leaves slowly; a press gives a little. */
+  .btn {
+    transition:
+      background-color var(--quick),
+      scale var(--quick) var(--out);
   }
   .btn:active {
-    translate: 0 1px;
+    scale: 0.97;
   }
   .btn:is(.icon, [data-slot='menu-trigger'].q) {
     width: var(--ctl);
@@ -937,6 +1066,7 @@
   }
   .btn[aria-busy='true'] {
     opacity: 0.5;
+    transition: opacity 0s 0.15s;
   }
   .btn.pick .icon {
     margin-right: -4px;
@@ -973,10 +1103,10 @@
   .badge.bad {
     background: color-mix(
       in oklab,
-      currentColor light-dark(10%, 20%),
+      var(--bad) light-dark(10%, 18%),
       transparent
     );
-    color: var(--bad);
+    color: var(--on-bad);
   }
   .badge.need {
     color: var(--need);
@@ -1052,6 +1182,18 @@
   }
   .st.turns .arc {
     animation: turns 3s linear infinite;
+  }
+  /* A run that ends while it is watched closes its ring and signs it. */
+  @keyframes draws {
+    from {
+      stroke-dasharray: 0 80;
+    }
+    to {
+      stroke-dasharray: 80 0;
+    }
+  }
+  .st.ends path {
+    animation: draws 0.5s var(--out);
   }
   .cover,
   .face {
@@ -1129,10 +1271,11 @@
     font-weight: 500;
   }
   .callout.bad > b {
-    color: var(--bad);
+    color: var(--on-bad);
   }
   .callout > :not(.st, b) {
     grid-column: 2;
+    white-space: pre-line;
   }
   .callout pre {
     margin: 0;
@@ -1197,7 +1340,6 @@
   .steps {
     display: flex;
     flex-direction: column;
-    gap: 2px;
     padding: 8px;
     border-right: 1px solid var(--line);
     overflow-y: auto;
@@ -1208,17 +1350,17 @@
     align-items: center;
     gap: 2px 8px;
     padding: 7px 8px;
-    border: 0;
+    border: 1px solid transparent;
+    border-width: 1px 0;
     border-radius: 10px;
-    background: none;
+    background: none padding-box;
     text-align: left;
   }
   .step.bad {
     color: inherit;
   }
-  .step:not([data-disabled]):hover,
   .step[data-pressed] {
-    background: var(--raised);
+    background-color: var(--raised);
   }
   .step[data-pressed] .t {
     font-weight: 500;
@@ -1250,7 +1392,7 @@
   .step.bad .lane i {
     background: var(--bad);
   }
-  .step.run .lane i {
+  :is(.step.run, .callout) .lane i {
     background: var(--run);
   }
   .step:is(.skip, .wait) .lane i {
@@ -1274,6 +1416,7 @@
   }
   .track li {
     display: grid;
+    align-content: start;
     min-width: 0;
     color: var(--mute);
     font-size: 12px;
@@ -1291,11 +1434,13 @@
   .track .now i {
     background: var(--run);
   }
-  .track .held i {
-    background: var(--need);
+  /* Hollow where it was stopped, so that it is not told by its hue alone. */
+  .track :is(.held, .stop) i {
+    border: 2px solid var(--bad);
+    background: none;
   }
-  .track .stop i {
-    background: var(--bad);
+  .track .held i {
+    border-color: var(--need);
   }
   .track b {
     font-weight: 500;
@@ -1312,7 +1457,15 @@
     position: relative;
     display: grid;
     gap: 4px;
+    align-content: start;
     padding: var(--pad);
+  }
+  /* What it is waiting for takes a line of its own before it is squeezed. */
+  .stage-row > div:last-child {
+    flex-wrap: wrap;
+  }
+  .stage-row .acts {
+    margin-left: auto;
   }
   .stage-row + .stage-row {
     border-top: 1px solid var(--line);
@@ -1336,30 +1489,22 @@
     min-height: 28px;
   }
   .stage-row > .way {
-    gap: 4px;
+    display: block;
     min-height: 8px;
-  }
-  .way i {
-    flex: 1;
-    display: flex;
-    height: 8px;
     border-radius: 4px;
     background: var(--raised);
-    overflow: hidden;
   }
-  .way :is(u, .done) {
+  .way u {
+    display: block;
+    height: 8px;
+    border-radius: 4px;
     background: var(--pri);
   }
-  .way .now {
-    background: var(--run);
-  }
-  .way .held,
-  .way.paused u {
-    background: var(--need);
-  }
-  .way .stop,
-  .way:is(.halted, .bad) u {
+  .way.halted u {
     background: var(--bad);
+  }
+  .way.paused u {
+    background: var(--mute);
   }
 
   /* ---- Strip: one mark a build, or one a slot of time. */
@@ -1388,6 +1533,18 @@
   }
   .marks path.skip {
     stroke: var(--off);
+  }
+  .marks.measured path {
+    stroke: var(--mute);
+    stroke-width: 3px;
+  }
+  /* Room for what is over the limit; what is not leaves it empty. */
+  .marks.measured:has(.limit) svg {
+    margin-block: -6px;
+  }
+  .marks.measured path.limit {
+    stroke: var(--line);
+    stroke-width: 1px;
   }
   .marks path.at {
     stroke: color-mix(in srgb, currentColor 10%, transparent);
@@ -1493,6 +1650,10 @@
     border-radius: 4px;
     background: var(--pri);
   }
+  /* Against a limit it is a measured value, not the way forward. */
+  .meter .limited [data-slot='meter-indicator'] {
+    background: var(--off);
+  }
   .meter.bad [data-slot='meter-indicator'] {
     background: var(--bad);
   }
@@ -1531,6 +1692,7 @@
     flex-direction: column;
     gap: 16px;
     min-width: 0;
+    container: list / inline-size;
   }
   .tools {
     display: flex;
@@ -1566,9 +1728,6 @@
     color: var(--mute);
     font-weight: 500;
   }
-  .views button:hover {
-    color: var(--ink);
-  }
   .views button[data-pressed] {
     background: light-dark(var(--canvas), var(--off));
     color: var(--ink);
@@ -1581,6 +1740,57 @@
     border: 1px solid var(--line);
     border-radius: var(--round);
     overflow: clip;
+  }
+  /* Columns go by the room the table has, not the window. */
+  @container list (width < 960px) {
+    .tbl {
+      grid-template-columns: var(--cols-5);
+    }
+    .x5 {
+      display: none;
+    }
+  }
+  .tight {
+    display: none;
+  }
+  @container list (640px <= width < 800px) {
+    .lines2 > .tight {
+      display: block;
+    }
+  }
+  @container list (width < 800px) {
+    .tbl {
+      grid-template-columns: var(--cols-4);
+    }
+    .x4 {
+      display: none;
+    }
+  }
+  @container list (640px <= width < 960px) {
+    .tbl.whole {
+      column-gap: 16px;
+      & :is(.x4, .x5) {
+        display: block;
+      }
+      & .th .icon {
+        display: none;
+      }
+    }
+  }
+  @container list (width < 640px) {
+    .tbl {
+      grid-template-columns: var(--cols-phone);
+      column-gap: 12px;
+    }
+    .hs {
+      display: none;
+    }
+  }
+  /* What a cell says only where columns have gone. */
+  @container list (width >= 640px) {
+    .ns {
+      display: none;
+    }
   }
   .box > .tbl {
     border: 0;
@@ -1614,6 +1824,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    height: 40px;
     padding: 0;
     border: 0;
     background: none;
@@ -1632,6 +1843,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* A heading and a state are never cut: their column is as wide as they are,
+     and the line under a state gives way. */
+  .tbl :is(.th .cell, .cell:has(.badge, .measured)) {
+    overflow: visible;
+  }
+  .lines2:has(.badge) > .m:not(.ns) {
+    width: 0;
+    min-width: 100%;
+  }
   .tbl .t {
     display: flex;
     align-items: center;
@@ -1644,6 +1864,11 @@
   .tbl .act {
     display: flex;
     justify-content: flex-end;
+    min-height: 32px;
+  }
+  .tbl .act .btn {
+    flex: none;
+    width: 28px;
   }
   .lines2 {
     display: grid;
@@ -1656,6 +1881,41 @@
   .lines2 .badge {
     margin-block: 1px;
   }
+  /* Its number takes as much room in every row, so the drawings line up. */
+  .lines2.drawn {
+    grid-template-columns: 76px minmax(0, 140px);
+    align-items: center;
+    & > :only-of-type {
+      grid-row: span 2;
+    }
+    & > .marks {
+      grid-area: 1 / 2 / span 2;
+    }
+    /* With less room its days stand closer; none is cut off. */
+    & svg {
+      width: 100%;
+    }
+  }
+  .tbl .cell:has(> .across) {
+    grid-column: span 2;
+    & + .cell {
+      display: none;
+    }
+  }
+  /* The iPhone's second column is not there to be spoken for. */
+  @container list (width < 800px) {
+    .tbl:not(.whole) .cell:has(> .across):has(+ .x4) {
+      grid-column: auto;
+    }
+  }
+  @container list (width < 848px) {
+    .tbl .lines2.drawn {
+      grid-template-columns: auto;
+      & > .marks {
+        display: none;
+      }
+    }
+  }
 
   /* ---- Tabs */
   [data-slot='tabs'] {
@@ -1666,31 +1926,53 @@
   }
   [data-slot='tabs-list'] {
     flex: none;
+    position: relative;
     display: flex;
-    gap: 4px;
-    margin-inline: 4px;
+    margin-inline: 1px;
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  [data-slot='tabs-list']:is([data-before], [data-after]) {
+    mask: linear-gradient(
+      to right,
+      transparent,
+      black var(--before, 0px),
+      black calc(100% - var(--after, 0px)),
+      transparent
+    );
+  }
+  [data-slot='tabs-list'][data-before] {
+    --before: 40px;
+  }
+  [data-slot='tabs-list'][data-after] {
+    --after: 40px;
   }
   [data-slot='tabs-tab'] {
     height: 34px;
     padding: 0 6px;
-    border: 0;
+    border: 0 solid transparent;
+    border-inline-width: 3px;
     background: none;
     color: var(--mute);
     font-weight: 500;
     white-space: nowrap;
   }
-  [data-slot='tabs-tab'] + [data-slot='tabs-tab'] {
-    margin-left: 2px;
-  }
-  [data-slot='tabs-tab']:hover {
-    color: var(--ink);
-  }
   [data-slot='tabs-tab'][data-selected] {
     color: var(--ink);
-    border-radius: 0;
-    box-shadow: inset 0 -2px 0 var(--ink);
+  }
+  [data-slot='tabs-indicator'] {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: var(--active-tab-width);
+    height: 2px;
+    background: var(--ink);
+    translate: var(--active-tab-left);
+    transition: var(--open) var(--out);
+    transition-property: translate, width;
+    &:is(:not([data-visible]), [data-activation-direction='none']) {
+      transition: none;
+    }
   }
   [data-slot='tabs-tab']:focus-visible {
     outline-offset: -2px;
@@ -1771,8 +2053,7 @@
     background: var(--log);
   }
   .lines [data-slot='scroll-area'] {
-    position: absolute;
-    inset: 0;
+    height: 100%;
   }
   /* A few lines take the room they need; what follows comes right after. */
   .log.brief {
@@ -1782,9 +2063,6 @@
   :is(.bench, .box) > .log {
     border: 0;
     border-radius: 0;
-  }
-  .log.brief [data-slot='scroll-area'] {
-    position: static;
   }
   .lines [data-slot='scroll-area-viewport'] {
     height: 100%;
@@ -1811,7 +2089,7 @@
     right: 3px;
     width: 6px;
     opacity: 0;
-    transition: opacity 0.15s;
+    transition: opacity var(--quick);
   }
   .lines [data-slot='scroll-area-scrollbar'][data-visible] {
     opacity: 1;
@@ -1849,9 +2127,6 @@
     padding-right: 18px;
     text-align: right;
   }
-  .ln .i:hover {
-    color: var(--ink);
-  }
   .lines:not(.ts) .ln time {
     display: none;
   }
@@ -1867,7 +2142,7 @@
     box-shadow: inset 2px 0 0 var(--bad);
   }
   /* Only the first line of an error is marked; its trace is only red. */
-  .ln.err + .ln.err {
+  .ln.err + .ln.err:not(.at) {
     background: none;
     box-shadow: none;
   }
@@ -1894,9 +2169,6 @@
     color: var(--mute);
     font: 400 12px/20px var(--mono);
     text-align: left;
-  }
-  .fold:hover {
-    color: var(--ink);
   }
   .tolatest {
     position: absolute;
@@ -2003,6 +2275,59 @@
     gap: 8px;
     text-align: left;
   }
+  /* Many choices: a box to type in, with what is chosen in it. */
+  .pick-in {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  .pick-in > .in {
+    padding-right: 34px;
+    text-overflow: ellipsis;
+  }
+  .row .pick-in > button {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 36px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .picks {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+  }
+  .picks > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .picks .chip {
+    gap: 6px;
+    height: 28px;
+    padding: 0 0 0 10px;
+    border-radius: 14px;
+    font-size: 13px;
+    & button {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 0;
+      border-radius: 13px;
+      background: none;
+      color: var(--mute);
+    }
+  }
+  .picks .cover,
+  [data-slot='combobox-item'] .cover {
+    --s: 18px;
+  }
+  .picks .chip:has(.cover) {
+    padding-left: 5px;
+  }
   [data-slot='switch'] {
     position: relative;
     width: 32px;
@@ -2011,7 +2336,13 @@
     border: 0;
     border-radius: 99px;
     background: var(--edge);
-    transition: background 0.15s;
+    transition: background var(--quick);
+  }
+  /* 20 pixels to see, 24 and more to press. */
+  [data-slot='switch']::before {
+    content: '';
+    position: absolute;
+    inset: -6px -4px;
   }
   [data-slot='switch'][data-checked] {
     background: var(--pri);
@@ -2024,7 +2355,7 @@
     height: 16px;
     border-radius: 50%;
     background: var(--on-pri);
-    transition: translate 0.15s;
+    transition: translate var(--quick) var(--out);
   }
   [data-slot='switch'][data-checked] [data-slot='switch-thumb'] {
     translate: 12px 0;
@@ -2068,11 +2399,12 @@
     min-width: 0;
     color: var(--ink);
   }
+  .copy .btn {
+    min-width: 76px;
+  }
   .copy .mono {
     max-width: min(56ch, 52vw);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .qr {
     width: 128px;
@@ -2096,6 +2428,12 @@
     border-radius: 26px;
     background: var(--pop);
     box-shadow: var(--lift);
+    transition: var(--open) var(--out);
+    transition-property: opacity, translate;
+    @starting-style {
+      opacity: 0;
+      translate: 0 12px;
+    }
   }
   .savebar > span,
   .notice > .m {
@@ -2113,6 +2451,35 @@
     font-weight: 500;
   }
 
+  /* ---- Under a pointer. A finger has none, so nothing stays lit after it. */
+  @media (hover: hover) {
+    :is(.crumbs, .row .m) a:hover,
+    :is(a, button).nav-title:hover,
+    .views button:hover,
+    [data-slot='tabs-tab']:hover,
+    .ln .i:hover,
+    .fold:hover {
+      color: var(--ink);
+    }
+    :is(.who-btn, .nav, .todo, .btn, :where(.step:not([data-disabled]))):hover {
+      background-color: var(--raised);
+      transition-duration: 0s, var(--quick);
+    }
+    .btn.danger:hover {
+      background: color-mix(in oklab, var(--bad) 15%, transparent);
+    }
+    .btn.pri:hover {
+      background: color-mix(in oklab, var(--pri) 88%, light-dark(black, white));
+    }
+    .btn.pri.danger:hover {
+      background: color-mix(in oklab, var(--bad) 88%, black);
+    }
+    .row:has(> .cell > :is(a, button).t:hover:not(:active)),
+    .tbl [role='row']:has(a.t:hover:not(:active)) {
+      background: color-mix(in oklab, var(--raised) 55%, transparent);
+    }
+  }
+
   /* ---- Overlays */
   .needs {
     width: min(400px, calc(100vw - 24px));
@@ -2126,8 +2493,8 @@
     padding: 9px 10px;
     border-radius: 10px;
   }
-  .todo:hover {
-    background: var(--raised);
+  .todo:has(.btn) .nm {
+    white-space: normal;
   }
   .todo .m {
     flex: none;
@@ -2149,6 +2516,26 @@
     box-shadow: var(--lift);
     font: 400 14px/20px var(--text);
   }
+  /* Opened by a pointer it grows from what was pressed; by a key, at once. */
+  .needs,
+  [data-slot='menu-content'],
+  [data-slot='alert-dialog-content'],
+  [data-slot='alert-dialog-backdrop'],
+  [data-slot='collapsible-panel'] {
+    transform-origin: var(--transform-origin);
+    transition: var(--quick) var(--out);
+    transition-property: opacity, scale;
+    &:is([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      scale: var(--from, 0.97);
+    }
+    &:has(:focus-visible) {
+      transition: none;
+    }
+  }
+  :is([data-slot='alert-dialog-backdrop'], [data-slot='collapsible-panel']) {
+    --from: 1;
+  }
   [data-slot='menu-content'] {
     min-width: 180px;
     max-height: min(480px, var(--available-height, 480px));
@@ -2168,6 +2555,9 @@
     cursor: default;
     outline: none;
   }
+  [data-slot='menu-item'][aria-current] {
+    font-weight: 500;
+  }
   :is(
     [data-slot='menu-item'],
     [data-slot='select-item'],
@@ -2175,6 +2565,15 @@
     [data-slot='command-item']
   )[data-highlighted] {
     background: var(--raised);
+  }
+  [data-slot='combobox-item'] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    & > [data-slot='combobox-item-indicator'] {
+      display: grid;
+      margin-left: auto;
+    }
   }
   [data-slot='combobox-empty']:not(:empty),
   [data-slot='combobox-status']:not(:empty) {
@@ -2188,15 +2587,6 @@
     inset: 0;
     z-index: 5;
     background: var(--scrim);
-  }
-  :is([data-slot='dialog-backdrop'], [data-slot='alert-dialog-backdrop']) {
-    transition: opacity 0.12s;
-  }
-  :is([data-slot='dialog-backdrop'], [data-slot='alert-dialog-backdrop']):is(
-    [data-starting-style],
-    [data-ending-style]
-  ) {
-    opacity: 0;
   }
   [data-slot='dialog-content'],
   [data-slot='alert-dialog-content'] {
@@ -2216,16 +2606,6 @@
     box-shadow: var(--lift);
     outline: 0;
     overflow: hidden;
-    transition:
-      opacity 0.12s,
-      translate 0.12s;
-  }
-  :is([data-slot='dialog-content'], [data-slot='alert-dialog-content']):is(
-    [data-starting-style],
-    [data-ending-style]
-  ) {
-    opacity: 0;
-    translate: 0 6px;
   }
   [data-slot='alert-dialog-content'] {
     width: min(400px, calc(100vw - 32px));
@@ -2282,6 +2662,14 @@
     padding-inline: 0;
     border: 0;
   }
+  /* A card in a drawer keeps its rows off its edge. */
+  .drawer .box > .row {
+    padding-inline: var(--pad);
+  }
+  .drawer .qr {
+    width: 200px;
+    height: 200px;
+  }
   .drawer .row.set.cks.long > .r {
     max-height: none;
   }
@@ -2322,8 +2710,9 @@
     overflow-y: auto;
     padding: 0 6px 6px;
   }
-  [data-slot='command-group-label'] {
-    padding: 10px 10px 4px;
+  [data-slot='command-group-label'],
+  [data-slot='menu-group-label'] {
+    padding: 10px 12px 4px;
     color: var(--mute);
     font-size: 12px;
     font-weight: 500;
@@ -2419,11 +2808,8 @@
     translate: var(--toast-swipe-x, 0px)
       calc(var(--y) + var(--toast-swipe-y, 0px));
     scale: calc(1 - var(--toast-index) * 0.04);
-    transition:
-      translate 0.3s,
-      scale 0.3s,
-      opacity 0.3s,
-      height 0.3s;
+    transition: var(--land) var(--out);
+    transition-property: translate, scale, opacity, height;
     user-select: none;
   }
   [data-slot='toast']:not([data-front], [data-expanded]) {
@@ -2456,11 +2842,61 @@
       opacity: 0;
     }
   }
+  /* What is on its way, in the shape it will have: the rows of a table, the
+     boxes of a form, or cards. */
   .waits {
-    padding: 32px;
     display: grid;
     gap: 16px;
-    justify-items: start;
+    animation: appear 0s 0.14s backwards;
+  }
+  .waits i {
+    height: 132px;
+    padding: 22px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+  }
+  .waits i::before {
+    content: '';
+    display: block;
+    width: 28%;
+    height: 12px;
+    border-radius: 6px;
+    background: var(--raised);
+  }
+  .waits.cards {
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  }
+  .waits.cards i:first-child {
+    grid-column: 1 / -1;
+  }
+  .waits:is(.table, .home) {
+    gap: 0;
+    margin-top: 48px;
+  }
+  .waits.home {
+    grid-template-columns: 3fr 2fr;
+  }
+  .waits:is(.table, .home) i {
+    grid-column: 1 / -1;
+    height: 58px;
+    margin-top: -1px;
+    border-radius: 0;
+  }
+  .waits.home i:nth-child(n + 7) {
+    grid-column: auto;
+    height: 260px;
+    margin: 64px 12px 0 0;
+    border-radius: var(--round);
+  }
+  .waits.home i:last-child {
+    margin: 64px 0 0 12px;
+  }
+  .waits:is(.table, .home) i:first-child {
+    border-radius: var(--round) var(--round) 0 0;
+  }
+  .waits.table i:last-child,
+  .waits.home i:nth-child(6) {
+    border-radius: 0 0 var(--round) var(--round);
   }
   .skeleton {
     width: 100%;
@@ -2508,13 +2944,22 @@
       gap: var(--gap);
       align-items: start;
     }
-    .cols {
+    .cols:not(:has(> :last-child:empty)) {
       grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     }
+    /* It waits in its own column while the first is still on its way. */
+    .app:not(.wall) .cols > :last-child {
+      grid-column: 2;
+    }
   }
-  /* In a narrow window what is known comes first, as a line of facts. */
   @media (width < 1180px) {
-    .sided > .known {
+    .waits.home {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .waits.home i:nth-child(n + 7) {
+      margin: 48px 0 0;
+    }
+    .cols.lead > :last-child {
       order: -1;
     }
     .bench {
@@ -2522,7 +2967,7 @@
     }
   }
   @media (800px <= width < 1024px) {
-    .app:not(.alone, .wall) {
+    .app:not(.alone, .wall, .shut) {
       grid-template-columns: 236px minmax(0, 1fr);
     }
     .page {
@@ -2543,8 +2988,7 @@
       padding-top: env(safe-area-inset-top, 0);
       background: var(--canvas);
     }
-    .main,
-    .shut > .main {
+    .main {
       flex: 1;
       margin: 0;
       border-radius: 0;
@@ -2567,11 +3011,11 @@
     }
     .crumbs > a:not(:last-of-type) + .icon,
     .find > :not(.icon),
-    .beside,
-    .hs {
+    .beside {
       display: none;
     }
     .find.btn {
+      min-width: 0;
       width: var(--ctl);
       padding: 0;
       border-color: transparent;
@@ -2588,12 +3032,30 @@
       grid-area: auto;
       justify-content: flex-start;
       margin-top: 10px;
+      /* The way forward is first where the line starts. */
+      & > .pri {
+        order: -2;
+      }
+      & > :not(.q) {
+        order: -1;
+      }
+    }
+    /* A lone pick stays beside the title, so tabs without one do not move. */
+    .lede:has(.pick):not(:has(> .acts > .btn:not(.pick))) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      & > .acts {
+        grid-area: 1 / 2;
+        margin: -2px 0;
+      }
     }
     .lede:not(:has(> p, > .meta)):has(.acts) {
       grid-template-columns: minmax(0, 1fr) auto;
     }
     .lede:not(:has(> p, > .meta)) > .acts {
       margin: 0;
+      & > .btn {
+        order: 0;
+      }
     }
     [data-slot='toast-region'] {
       bottom: calc(68px + env(safe-area-inset-bottom, 0px));
@@ -2655,12 +3117,20 @@
       height: auto;
     }
     .log-head {
-      overflow-x: auto;
-      scrollbar-width: none;
+      flex-wrap: wrap;
+      padding-block: 9px;
     }
     .log-head b {
-      flex: 0 0 auto;
       max-width: 45vw;
+    }
+    .log-head .acts {
+      flex: 1 1 auto;
+      min-width: 0;
+      justify-content: flex-end;
+    }
+    .search {
+      flex: 1;
+      min-width: 60px;
     }
     .track {
       grid-auto-flow: row;
@@ -2677,26 +3147,92 @@
     /* A drawing, or more than one button, goes under the title. */
     .row:not(.set) {
       flex-wrap: wrap;
-      gap: 4px 12px;
+      gap: 8px 12px;
     }
     .row:not(.set) > .cell {
       flex: 1 1 0;
       min-width: min(56%, 190px);
     }
-    .row:not(.set)
-      > :is(.r:has(.drawing > *, .end + .when), .x:has(.btn ~ .btn, .copy)) {
+    .row:not(.set, .lined)
+      > :is(
+        .r:has(.drawing > :not(.faces), .end + .when),
+        .x:has(.btn ~ .btn, .copy)
+      ) {
       flex: 1 0 100%;
       flex-wrap: wrap;
       justify-content: flex-start;
       max-width: none;
-      padding-top: 4px;
     }
-    .row:has(> .lead):not(.set)
-      > :is(.r:has(.drawing > *, .end + .when), .x:has(.btn ~ .btn, .copy)) {
+    .row:has(> .lead):not(.set, .lined)
+      > :is(
+        .r:has(.drawing > :not(.faces), .end + .when),
+        .x:has(.btn ~ .btn, .copy)
+      ) {
       padding-left: 38px;
     }
-    .row:has(> .lead .st):not(.set) > :is(.r, .x):not(:empty) {
+    /* A measured number ends the title's line, over its drawing. */
+    .row:has(.measured) {
+      position: relative;
+      & > .r {
+        padding: 0;
+      }
+      & .num {
+        position: absolute;
+        inset: var(--row) var(--pad) auto auto;
+        font-size: 14px;
+      }
+    }
+    .row .measured:has(.limit) {
+      & path:not(.limit) {
+        stroke-width: 6px;
+      }
+      & svg {
+        width: 100%;
+        margin-bottom: 0;
+      }
+    }
+    .row .drawing:has(.limit) {
+      width: 100%;
+    }
+    .place {
+      flex-wrap: wrap;
+      & > :not(.mono) {
+        width: 100%;
+        &::after {
+          content: none;
+        }
+      }
+    }
+    .coming.many {
+      gap: 44px;
+      padding-bottom: 44px;
+    }
+    .row:has(> .lead .st):not(.set, .lined) > :is(.r, .x):not(:empty) {
       padding-left: 0;
+    }
+    /* A state stays at the end of its row, and the words give way. */
+    .row:has(> .r.over) > .cell {
+      min-width: 140px;
+    }
+    /* Its numbers and its buttons share the line under its words. */
+    .row.lined > .cell {
+      flex-basis: calc(100% - 38px);
+    }
+    .row.lined > .r {
+      flex: 1;
+      gap: 4px;
+      justify-content: flex-start;
+      padding-left: 28px;
+    }
+    .row.lined > .x:empty {
+      display: none !important;
+    }
+    .row.lined :is(.num, .end) + .when::before {
+      content: '· ';
+    }
+    .row.lined .when,
+    .box:has(.lined .btn) .lined > .x {
+      min-width: 0;
     }
     .row:not(.set, .wrap) > .cell > :is(.t, .m) {
       display: -webkit-box;
@@ -2708,6 +3244,10 @@
     .drawing .meter {
       width: min(260px, 60vw);
     }
+    /* The day that is read out takes the place of the first and the last. */
+    .chart:has(.at) .ends {
+      display: none;
+    }
     .values > div {
       grid-template-columns: 100px minmax(0, 1fr);
     }
@@ -2717,10 +3257,6 @@
     .stats {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
-    }
-    .tbl {
-      grid-template-columns: var(--cols-phone);
-      column-gap: 12px;
     }
     .copy .mono {
       max-width: 60vw;
@@ -2776,7 +3312,6 @@
     /* What is drawn small is still as large as a finger to press. */
     .btn,
     .views button,
-    [data-slot='switch'],
     .ck {
       position: relative;
     }
@@ -2797,12 +3332,20 @@
     }
   }
 
+  /* The theme turns over in one piece. */
+  [data-still] * {
+    transition: none !important;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
-      animation: none !important;
-      transition: none !important;
+      animation-duration: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-property: opacity !important;
+    }
+    .going::before {
+      width: 100%;
     }
   }
   @media (forced-colors: active) {
@@ -2812,7 +3355,10 @@
     .track i,
     .badge,
     .cover > svg,
-    [data-slot='tabs-tab'][data-selected],
+    .stat,
+    .way,
+    .btn.pri,
+    [data-slot='tabs-indicator'],
     .step[data-pressed] {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
@@ -2832,6 +3378,21 @@
     [data-slot='meter-indicator'] {
       background: CanvasText;
       forced-color-adjust: none;
+    }
+    /* Data keeps the colours its words name. */
+    .way,
+    .way u,
+    .keys span::before {
+      forced-color-adjust: none;
+    }
+    /* The room between these is a border, which must not be drawn. */
+    .nav,
+    [data-slot='tabs-tab'] {
+      border-color: Canvas;
+    }
+    [data-highlighted] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
     }
   }
 }

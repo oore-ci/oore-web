@@ -149,3 +149,38 @@ export const demoPipelines: Array<Pipeline> = [
     updated_at: ago(86400 * 2),
   },
 ]
+
+/** A pipeline that builds one platform, or several, from a file. */
+export const makePipeline = (
+  id: string,
+  project_id: string,
+  name: string,
+  config_path: string,
+  platform: 'android' | 'ios' | Array<'android' | 'ios'>,
+  createdAgo: number,
+  updatedAgo: number,
+): Pipeline => ({
+  id,
+  project_id,
+  name,
+  config_path,
+  config_path_explicit: true,
+  execution_config: {
+    platforms: [platform].flat(),
+    flutter_version: '3.24.3',
+    commands: {
+      pre_build: ['flutter pub get'],
+      build: ['flutter test'],
+      post_build: [],
+    },
+    artifact_patterns: ['build/reports/**'],
+  },
+  trigger_config: { events: ['push'], branches: ['main'] },
+  concurrency: { cancel_previous: true, max_concurrent: 1 },
+  timeout_minutes: 60,
+  approval: { required: false, events: [] },
+  size_budget: { mode: 'warn', rules: [] },
+  enabled: true,
+  created_at: ago(createdAgo),
+  updated_at: ago(updatedAgo),
+})
