@@ -56,6 +56,7 @@ import { session } from '../data/session'
 import { useBuildTests, useExplanation } from '../data/use-explanation'
 import { useNeighbours } from '../data/use-neighbours'
 import {
+  leadIsEnough,
   leadStep,
   logLines,
   logText,
@@ -67,6 +68,7 @@ import {
   timeline,
   type LogSpot,
 } from '../data/steps'
+import { leadFirst } from '../data/tests'
 import { nowSeconds, thisSecond } from '../data/time'
 import { answer, coming } from '../data/answer'
 import { useNoRunner } from '../data/use-no-runner'
@@ -164,8 +166,37 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     released.isSuccess ? (answer(released)?.releases ?? []) : []
   const tests = useBuildTests(buildId, () => !going())
   const told = useExplanation(buildId, stopped, () => build().finished_at)
-  const log = useBuildLog(buildId, going, () => refresh('Builds'))
-  const hasLog = createMemo(() => log.lines().length > 0)
+  // The address names the step of the log that is read, and lines in it.
+  const [search] = useSearchParams()
+  const one = (value: string | Array<string> | undefined) =>
+    Array.isArray(value) ? value[0] : value
+  const [nudged, setNudged] = createSignal(0)
+  const mark = createMemo((): (LogMark & LogSpot) | undefined => {
+    nudged()
+    const [line, to] = (one(search.line) ?? '').split('-').map(Number)
+    return line > 0
+      ? {
+          step: one(search.step) ?? '',
+          line,
+          to: to > line ? to : undefined,
+        }
+      : undefined
+  })
+  const [tab, setTab] = useTabParam(TABS, untrack(mark) ? 'logs' : 'summary')
+  const explanation = () => answer(told.found, stopped())
+  const failures = () => answer(tests, !going())?.failures ?? []
+  const log = useBuildLog(
+    build,
+    () => tab() === 'logs' || (tab() === 'tests' && failures().length > 0),
+    (lines) =>
+      leadIsEnough(readLog(lines, build().step_results ?? []).steps, {
+        hint: answer(hint, true)?.hint,
+        test: leadFirst(failures())[0],
+        quotes: (explanation()?.relevant_lines?.length ?? 0) > 0,
+      }),
+    () => refresh('Builds'),
+  )
+  const hasLog = createMemo(() => log.any())
   const actions = useBuildActions(buildId)
 
   const read = createMemo(() =>
@@ -228,6 +259,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       done: 'Approved',
       failed: 'Could not approve the build',
     })
+  const download = async () => {
+    const name = `build-${build().build_number}.log`
+    const lines = await runner.run(log.all, {
+      failed: 'Could not read the log',
+    })
+    if (lines) saveText(name, logText(lines))
+  }
   const reject = async () => {
     const draft = rejectSheet.draft()
     if (!draft) return
@@ -237,7 +275,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     )
   }
 
-  const explanation = () => answer(told.found, stopped())
   const mayExplain = () => writes() && told.offered()
   const asking = () => told.explain.isPending
   /**
@@ -368,11 +405,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         ? [
             {
               title: 'Download log',
-              onAct: () =>
-                saveText(
-                  `build-${build().build_number}.log`,
-                  logText(log.lines()),
-                ),
+              onAct: () => void download(),
             },
           ]
         : []),
@@ -417,22 +450,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       going(),
     ),
   )
-  // The address names the step of the log that is read, and lines in it.
-  const [search] = useSearchParams()
-  const one = (value: string | Array<string> | undefined) =>
-    Array.isArray(value) ? value[0] : value
-  const [nudged, setNudged] = createSignal(0)
-  const mark = createMemo((): (LogMark & LogSpot) | undefined => {
-    nudged()
-    const [line, to] = (one(search.line) ?? '').split('-').map(Number)
-    return line > 0
-      ? {
-          step: one(search.step) ?? '',
-          line,
-          to: to > line ? to : undefined,
-        }
-      : undefined
-  })
   const markIn = (step: string) => {
     const to = mark()
     return to?.step === step ? to : undefined
@@ -541,7 +558,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   /** Asked for and not answered, which is not the same as none. */
   const unread = () => !going() && tests.isSuccess && tests.data === null
   const found = () => quality.analysis()?.analysis?.counts
-  const [tab, setTab] = useTabParam(TABS, untrack(mark) ? 'logs' : 'summary')
   /** The build may have no tests or files; that is known once all answered. */
   const shown = () =>
     [tests, files, released].some(coming) || quality.asking()
