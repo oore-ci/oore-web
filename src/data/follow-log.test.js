@@ -86,9 +86,13 @@ function daemon(stored) {
       }
       if (!isStream) {
         const after = Number(url.searchParams.get('after_sequence') ?? -1)
-        const logs = it.stored
-          .filter((each) => each.sequence > after)
-          .slice(0, Number(url.searchParams.get('limit')))
+        const search = url.searchParams.get('search') ?? ''
+        const found = it.stored.filter(
+          (each) => each.sequence > after && each.content.includes(search),
+        )
+        const logs = url.searchParams.has('tail')
+          ? found.slice(-1)
+          : found.slice(0, Number(url.searchParams.get('limit')))
         it.reads.push({ after, sent: logs.length })
         return Promise.resolve(Response.json({ logs, total: it.stored.length }))
       }
@@ -142,9 +146,10 @@ function daemon(stored) {
   return it
 }
 
-async function following(it) {
+async function following(it, glance = false) {
   const seen = { lines: [], read: 0, done: 0, signedOut: 0 }
   seen.stop = followLog(it.api, 'b1', {
+    glance,
     onRead: () => {
       seen.read += 1
     },
@@ -364,4 +369,26 @@ test('without a stream the log is asked for on a timer', async () => {
   const { length } = it.reads
   await pass(10_000)
   assert.equal(it.reads.length, length)
+})
+
+test('a log nobody reads is followed by its markers alone', async () => {
+  const mark = (sequence, name) => ({
+    ...line(sequence),
+    content: `[oore-step] ${JSON.stringify({ event: 'start', name })}`,
+  })
+  const it = daemon([mark(0, 'checkout'), ...lines(1, 9000)])
+  const seen = await following(it, true)
+  assert.deepEqual(
+    it.reads.map((read) => read.sent),
+    [1, 1],
+  )
+  assert.deepEqual(seen.lines, [0])
+  assert.equal(it.streams[0].from, 8999)
+
+  it.streams[0].log(line(9000))
+  it.streams[0].log(mark(9001, 'test'))
+  await settle()
+  await pass(500)
+  assert.deepEqual(seen.lines, [0, 9001])
+  seen.stop()
 })

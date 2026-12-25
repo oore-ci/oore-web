@@ -6,14 +6,15 @@ import { streamBuildLogEvents } from '@oore/client/logs'
 import type { BuildLogChunk } from '@oore/client/models'
 import { getBuildLogs } from '@oore/client/operations'
 import { isRefused } from './either'
+import { PAGE, readMarkers } from './log-glance'
 import { jittered, reconnectDelay } from './live-events'
 import { createLogFrameBatcher, mergeBuildLogChunks } from './log-merge'
 import { BEGIN_MS, SILENT_MS, unlessSilent } from './silence'
+import { isMarker } from './steps'
 
 const POLL_MS = 2500
 /** Lines read again on each poll, in case some were stored out of order. */
 const POLL_BACKFILL = 50
-export const PAGE = 5000
 /** How long a hidden tab keeps its stream, for a quick look elsewhere. */
 const HIDDEN_MS = 5000
 /** A stream that lasted this long was a good one. */
@@ -26,6 +27,11 @@ const CLOSED = new Set([UNAUTHORIZED, 403, 404])
 const LATER = new Set([408, 429])
 
 export interface Following {
+  /**
+   * Nobody reads the log: only the markers of its steps are wanted, and what
+   * else was written so far is not asked for.
+   */
+  glance: boolean
   /** What was written so far has been asked for, or could not be. */
   onRead: () => void
   onLines: (lines: Array<BuildLogChunk>) => void
@@ -49,6 +55,7 @@ export function followLog(
   const bySequence = new Map<number, BuildLogChunk>()
   let ordered: Array<BuildLogChunk> = []
   let last = -1
+  let { glance } = to
   let timer: ReturnType<typeof setInterval> | undefined
   let asking: Promise<boolean> | undefined
   let ended = false
@@ -57,14 +64,44 @@ export function followLog(
 
   const add = (chunks: Array<BuildLogChunk>) => {
     if (abort.signal.aborted || chunks.length === 0) return
-    const merged = mergeBuildLogChunks(ordered, bySequence, chunks)
-    if (!merged.changed) return
+    const first = last === -1
+    const merged = mergeBuildLogChunks(
+      ordered,
+      bySequence,
+      glance ? chunks.filter((line) => isMarker(line.content)) : chunks,
+    )
+    last = Math.max(last, chunks.at(-1)?.sequence ?? -1, merged.lastSequence)
+    if (!merged.changed && !first) return
     ordered = merged.logs
-    last = merged.lastSequence
     to.onLines(ordered)
+  }
+  /** The markers and the last line. False when the daemon cannot say. */
+  const readGlance = async (): Promise<boolean> => {
+    const asking = {
+      signal: abort.signal,
+      fetch: unlessSilent(api, { beginMs: last >= 0 ? BEGIN_MS : SILENT_MS }),
+    }
+    const { logs } = await getBuildLogs({
+      client: api,
+      path: { build_id: buildId },
+      query: { tail: 1 },
+      ...asking,
+    })
+    if (logs.length > 1) return false
+    // Asked after the last line, so no marker before it is missed.
+    const markers =
+      logs.length > 0 ? await readMarkers(api, buildId, asking) : []
+    if (!markers) return false
+    add([...markers, ...logs].toSorted((a, b) => a.sequence - b.sequence))
+    return true
   }
   // Pages until caught up, so a verbose log never falls behind.
   const read = async () => {
+    if (glance) {
+      if (await readGlance()) return
+      glance = false
+      last = -1
+    }
     const known = last
     let after = Math.max(-1, known - POLL_BACKFILL)
     for (;;) {
