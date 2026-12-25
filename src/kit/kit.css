@@ -894,6 +894,7 @@
     padding: 24px;
     color: var(--mute);
     text-align: center;
+    text-wrap: balance;
   }
   /* Nothing there is said in bare words: no card, and no line around it. */
   .work > .empty,
@@ -1625,6 +1626,7 @@
 
   /* ---- Shares: what part of a whole each thing has, a line for each. */
   .shares {
+    --names: 128px;
     padding: 24px 16px 14px;
     & .plot {
       position: relative;
@@ -1632,7 +1634,7 @@
     }
     & .rule {
       position: absolute;
-      inset-inline: 0 132px;
+      inset-inline: 0 calc(var(--names) + 4px);
       height: 0;
       line-height: 0;
       border-top: 1px solid var(--line);
@@ -1641,7 +1643,7 @@
     }
     & .area {
       position: absolute;
-      inset: 0 140px 0 44px;
+      inset: 0 calc(var(--names) + 12px) 0 44px;
       border-radius: 4px;
     }
     & svg {
@@ -1679,7 +1681,7 @@
     & .names {
       position: absolute;
       inset: 0 0 0 auto;
-      width: 128px;
+      width: var(--names);
       color: var(--mute);
       font-size: 12px;
       line-height: 16px;
@@ -1695,7 +1697,7 @@
       font-weight: 600;
     }
     & .said {
-      margin: 14px 140px 0 44px;
+      margin: 14px calc(var(--names) + 12px) 0 44px;
       color: var(--mute);
       font-size: 12px;
       line-height: 16px;
@@ -1862,6 +1864,13 @@
     }
     .hs {
       display: none;
+    }
+    /* Words wrap once instead of being cut: there is nowhere to hover. */
+    .tbl .lines2 > span:not(.hs, .tight, :has(.badge)) {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
     }
   }
   /* What a cell says only where columns have gone. */
@@ -3084,10 +3093,10 @@
       padding-left: 12px;
     }
     /* Where it came from is a tab, or the way back; the thing stays. */
-    .crumbs > a:not(:last-of-type) {
+    .crumbs > :is(a:not(:last-of-type), span:not(:last-child)) {
       display: none;
     }
-    .crumbs > a:not(:last-of-type) + .icon,
+    .crumbs > :is(a:not(:last-of-type), span:not(:last-child)) + .icon,
     .find > :not(.icon),
     .beside {
       display: none;
@@ -3292,15 +3301,24 @@
     .row:has(> .r.over) > .cell {
       min-width: 140px;
     }
-    /* Its numbers and its buttons share the line under its words. */
+    /* A lone button stays at the end, so it does not hang under the mark. */
+    .row:not(.set, .lined):has(> .x > .btn:only-child) > .cell {
+      min-width: min(38%, 150px);
+    }
+    /* Its numbers and its buttons share the line under its words, where the
+       two have room. */
     .row.lined > .cell {
       flex-basis: calc(100% - 38px);
     }
     .row.lined > .r {
-      flex: 1;
+      flex: 1 0 auto;
       gap: 4px;
       justify-content: flex-start;
       padding-left: 28px;
+    }
+    .row.lined > .x {
+      max-width: none;
+      margin-left: auto;
     }
     .row.lined > .x:empty {
       display: none !important;
@@ -3329,6 +3347,16 @@
     .values > div {
       grid-template-columns: 100px minmax(0, 1fr);
     }
+    .shares {
+      --names: 92px;
+      & .said {
+        margin-inline: 0;
+      }
+    }
+    .part-head .more {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
     .tools > .in {
       flex: 1 1 100%;
     }
@@ -3349,10 +3377,6 @@
     }
     [data-slot='tabs-tab'] {
       height: 40px;
-    }
-    .in {
-      height: 40px;
-      border-radius: 20px;
     }
     .views button {
       height: 30px;
@@ -3401,15 +3425,73 @@
     [data-slot='switch']::before {
       content: '';
       position: absolute;
-      inset: 50% -4px auto;
+      inset: 50% auto auto 50%;
+      width: max(100% + 8px, 44px);
       height: 44px;
-      translate: 0 -50%;
+      translate: -50% -50%;
     }
     .tabbar .btn::before {
-      inset-inline: 0;
+      width: 100%;
     }
     .ck {
       min-height: 36px;
+    }
+    .in {
+      height: 40px;
+      border-radius: 20px;
+    }
+    .side :is(.nav, .nav-title) {
+      height: 40px;
+    }
+    .topbar > .home,
+    .top > a {
+      margin-inline: -10px;
+      padding: 14px 10px;
+    }
+    .crumbs > a {
+      margin-block: -12px;
+      padding-block: 12px;
+    }
+    .values a {
+      padding-block: 7px;
+    }
+    .stage-row > a.t {
+      position: relative;
+      margin-block: -12px;
+      padding-block: 12px;
+    }
+    .fold {
+      min-height: 40px;
+    }
+    .todo {
+      min-height: 44px;
+      & .nm {
+        white-space: normal;
+      }
+    }
+  }
+  /* The smallest phones: a state goes under the words, on one line. */
+  @media (width < 360px) {
+    .row:not(.set) > .r.over {
+      flex: 1 0 100%;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      max-width: none;
+    }
+    .row:has(> .lead) > .r.over {
+      padding-left: 36px;
+    }
+    .row:not(.set, .wrap) > .cell > :is(.t, .m) {
+      -webkit-line-clamp: 4;
+    }
+    /* The errors to step through have a line of their own. */
+    .log-head .acts {
+      flex-wrap: wrap;
+    }
+    .log-head .acts > .search {
+      flex-basis: 100px;
     }
   }
 

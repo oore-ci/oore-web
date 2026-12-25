@@ -7,7 +7,7 @@ export interface View {
   /** One line: what to look for. */
   note: string
   path: string
-  size?: 'desk' | 'phone' | 'wall'
+  size?: 'desk' | 'phone' | 'small' | 'wall'
   /** Who looks, by first name. The owner, when nobody is named. */
   as?: 'Taylor'
   /** Text that lands late and has to be there first. */
@@ -353,6 +353,30 @@ export const VIEWS: Array<View> = [
     path: `${FLUTTER_SHOP}?tab=health`,
     size: 'phone',
     shows: 'text=ANRs',
+  },
+  {
+    name: 'Insights, builds on a phone',
+    note: 'Whole app names, with how many builds passed under them',
+    path: '/insights?tab=builds',
+    size: 'phone',
+  },
+  {
+    name: 'Builds on a small phone',
+    note: 'A title takes a second line before it is cut',
+    path: '/builds',
+    size: 'small',
+  },
+  {
+    name: 'Runners on a small phone',
+    note: 'What a row says at its end stands under its words',
+    path: '/settings/runners',
+    size: 'small',
+  },
+  {
+    name: 'Release on a small phone',
+    note: 'The buttons share their lines evenly',
+    path: '/releases/apple/prel-sub-3',
+    size: 'small',
   },
   {
     name: 'What a tester sees',
