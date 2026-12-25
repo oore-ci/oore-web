@@ -219,6 +219,40 @@ export function AppPath(props: {
               value={edit()?.review ?? false}
               onChange={sheet.field('review')}
             />
+            <Field
+              kind="toggle"
+              label="Release to everyone early when healthy"
+              value={edit()?.early ?? false}
+              onChange={sheet.field('early')}
+            />
+            <Show when={edit()?.early}>
+              <Field
+                kind="number"
+                label="Not before day"
+                unit="of 7"
+                value={edit()?.earlyDay ?? 0}
+                error={sheet.wrong('earlyDay')}
+                onChange={sheet.field('earlyDay')}
+              />
+              <Field
+                kind="number"
+                label="Hang rate at most"
+                unit="s/hr"
+                none="Not set"
+                value={edit()?.earlyHangs ?? 0}
+                error={sheet.wrong('earlyHangs')}
+                onChange={sheet.field('earlyHangs')}
+              />
+              <Field
+                kind="number"
+                label="Launch time at most"
+                unit="ms"
+                none="Not set"
+                value={edit()?.earlyLaunch ?? 0}
+                error={sheet.wrong('earlyLaunch')}
+                onChange={sheet.field('earlyLaunch')}
+              />
+            </Show>
           </Show>
           <Field
             kind="toggle"

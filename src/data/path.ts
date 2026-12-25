@@ -11,6 +11,7 @@ import { joinMeta } from './words'
 
 const PERCENT = 100
 const USUAL_HOURS = 24
+const USUAL_EARLY_DAY = 3
 
 export const STORES = [
   { id: 'google_play', title: 'Google Play' },
@@ -52,6 +53,14 @@ export interface StepEdit {
   channel: string
   /** The channel it has now. Only a change is sent. */
   channelNow: string
+  /** App Store: to everyone before Apple's seven days are over, if healthy. */
+  early: boolean
+  /** The first day of the seven it may do so. */
+  earlyDay: number
+  /** Seconds of hang an hour; 0 until someone types a limit. */
+  earlyHangs: number
+  /** Milliseconds to the first frame; 0 until someone types a limit. */
+  earlyLaunch: number
 }
 
 export const newStep = (): StepEdit => ({
@@ -67,6 +76,10 @@ export const newStep = (): StepEdit => ({
   review: true,
   channel: '',
   channelNow: '',
+  early: false,
+  earlyDay: USUAL_EARLY_DAY,
+  earlyHangs: 0,
+  earlyLaunch: 0,
 })
 
 const isApple = (store: ReleaseStore) => store === 'app_store'
@@ -79,6 +92,7 @@ export function stepEdit(step: ProjectEnvironment): StepEdit {
     steps,
     interval_hours: hours,
     crash_rate_threshold: crashes,
+    phased_release_policy: early,
   } = step.rollout_policy
   return {
     id: step.id,
@@ -101,6 +115,10 @@ export function stepEdit(step: ProjectEnvironment): StepEdit {
     review: step.submit_for_review ?? false,
     channel: step.notification_channel?.id ?? '',
     channelNow: step.notification_channel?.id ?? '',
+    early: Boolean(early),
+    earlyDay: early?.min_day ?? USUAL_EARLY_DAY,
+    earlyHangs: early?.max_hang_rate ?? 0,
+    earlyLaunch: early?.max_launch_time_ms ?? 0,
   }
 }
 
@@ -159,10 +177,22 @@ export function stepError(edit: StepEdit): Wrong | undefined {
   if (isApple(edit.store) && edit.track !== APP_STORE && !edit.group.trim()) {
     return ['group', 'Add the TestFlight group']
   }
-  return isStaged(edit) && !sharesOf(edit.shares)
-    ? ['shares', 'Use rising shares, such as 5, 20, 100']
-    : undefined
+  if (!isStaged(edit)) return undefined
+  const shares = sharesOf(edit.shares)
+  if (!shares) return ['shares', 'Use rising shares, such as 5, 20, 100']
+  if (!goesEarly(edit)) return undefined
+  // One share for everyone means there is no phased release to cut short.
+  if (shares.length === 1) return ['shares', 'Add a share below 100']
+  if (edit.earlyDay < 2 || edit.earlyDay > 6 || edit.earlyDay % 1 !== 0) {
+    return ['earlyDay', 'Use a day from 2 to 6']
+  }
+  if (!(edit.earlyHangs > 0)) return ['earlyHangs', 'Type a limit']
+  return edit.earlyLaunch > 0 ? undefined : ['earlyLaunch', 'Type a limit']
 }
+
+/** Only Apple's own schedule can be cut short this way. */
+const goesEarly = (edit: StepEdit): boolean =>
+  isApple(edit.store) && edit.track === APP_STORE && edit.early
 
 export function policy(edit: StepEdit): ReleasePolicy {
   if (!isStaged(edit)) return { steps: [1] }
@@ -170,6 +200,13 @@ export function policy(edit: StepEdit): ReleasePolicy {
     steps: sharesOf(edit.shares) ?? [1],
     interval_hours: Math.max(1, edit.hours),
     crash_rate_threshold: edit.crashes > 0 ? edit.crashes / PERCENT : undefined,
+    phased_release_policy: goesEarly(edit)
+      ? {
+          min_day: edit.earlyDay,
+          max_hang_rate: edit.earlyHangs,
+          max_launch_time_ms: edit.earlyLaunch,
+        }
+      : undefined,
   }
 }
 
@@ -208,6 +245,7 @@ export function stepLine(step: ProjectEnvironment): string {
       steps.length > 1 &&
       `${steps.map(percent).join(', ')} every ${step.rollout_policy.interval_hours ?? USUAL_HOURS}h`,
     crashes && `stops at ${percent(crashes)} crashes`,
+    edit.early && `to everyone from day ${edit.earlyDay} when healthy`,
   )
   return `${line.slice(0, 1).toUpperCase()}${line.slice(1)}`
 }

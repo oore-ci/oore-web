@@ -7,7 +7,7 @@
       "dependencies": {
         "@fontsource-variable/dm-sans": "^5.3.1",
         "@fontsource-variable/jetbrains-mono": "^5.3.0",
-        "@oore/client": "^0.61.0",
+        "@oore/client": "^0.62.0",
         "@solidjs/router": "2.0.1",
         "@solidjs/web": "2.0.5",
         "@tanstack/solid-query": "6.0.0-rc.6",
@@ -142,7 +142,7 @@
 
     "@octokit/types": ["@octokit/types@18.0.0", "", { "dependencies": { "@octokit/openapi-types": "^29.0.1" } }, "sha512-l6bAF43PNxkJp6g+W4PjoUSSkxHomXw2nOum5CTftJz1NlV3vu93NImgOYtLf6CbBUb5j+fiuzW0PPQ5JTSvZA=="],
 
-    "@oore/client": ["@oore/client@0.61.0", "", { "peerDependencies": { "@tanstack/react-query": "^5.101.0", "@tanstack/solid-query": "^6.0.0-rc.6", "msw": "^2.15.0", "valibot": "^1.4.0" }, "optionalPeers": ["@tanstack/react-query", "@tanstack/solid-query", "msw", "valibot"], "bin": { "oore-dev": "dist/cli/main.js" } }, "sha512-UBg/1yP1oxJp+ZZfu8KRIA/bw9QKhJrH9UtuQfhY1o7LesGKV2swXQCcm1/ftmmLLKpqbnQTYlfba/14R+Q9NA=="],
+    "@oore/client": ["@oore/client@0.62.0", "", { "peerDependencies": { "@tanstack/react-query": "^5.101.0", "@tanstack/solid-query": "^6.0.0-rc.6", "msw": "^2.15.0", "valibot": "^1.4.0" }, "optionalPeers": ["@tanstack/react-query", "@tanstack/solid-query", "msw", "valibot"], "bin": { "oore-dev": "dist/cli/main.js" } }, "sha512-X/RHCzyRZmPHQRoo9kvxM0rlnmkE812JIFqPx+zW1srVAFbBlxa45EYPBCFJLHYwiT4Zvlbpamz9266Yw1qG+A=="],
 
     "@open-draft/deferred-promise": ["@open-draft/deferred-promise@3.0.0", "", {}, "sha512-XW375UK8/9SqUVNVa6M0yEy8+iTi4QN5VZ7aZuRFQmy76LRwI9wy5F4YIBU6T+eTe2/DNDo8tqu8RHlwLHM6RA=="],
 
