@@ -1,4 +1,4 @@
-// Everything stored for an app, and what it gets from the organization: the
+// Everything stored for an app, and what it shares with every other: the
 // files it signs with, its store accounts and its secrets.
 import type { Project } from '@oore/client/models'
 import { useCredentials } from '../data/credential-actions'
@@ -11,9 +11,9 @@ export function AppCredentials(props: { project: Project }) {
   const scope = () => ({ projectId: props.project.id })
   return (
     <>
-      <SigningFiles project={props.project} />
-      <Accounts scope={scope()} known={known} />
-      <Secrets scope={scope()} known={known} />
+      <SigningFiles project={props.project} known={known} />
+      <Accounts projectId={props.project.id} known={known} />
+      <Secrets scope={scope()} projectId={props.project.id} known={known} />
     </>
   )
 }

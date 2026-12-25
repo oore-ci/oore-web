@@ -163,7 +163,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
     if (picked() !== NEW) return undefined
     const found = keyError(typed(draft), draft.files.length)
     // It is named here, so the name is never what is wrong.
-    return found && found[0] !== 'name' && found[0] !== 'id'
+    return found && found[0] !== 'name'
       ? ([found[0], found[1]] as const)
       : undefined
   }

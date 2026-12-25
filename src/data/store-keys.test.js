@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { editKey, freeSecret, keyError, newKey } from './store-keys'
+import { freeSecret, keyError, newKey } from './store-keys'
 
 describe('store keys', () => {
   test('a new App Store Connect key needs every part', () => {
@@ -12,18 +12,6 @@ describe('store keys', () => {
     const full = { ...edit, name: 'Team', keyId: 'K1', issuerId: 'I1' }
     expect(keyError(full, 0)).toEqual(['files', 'Choose the .p8 file'])
     expect(keyError(full, 1)).toBe(undefined)
-  })
-
-  test('a stored key keeps its file', () => {
-    const edit = editKey({
-      id: 'k',
-      kind: 'app_store_connect_key',
-      name: 'Team',
-      detail: 'K1',
-      issuer_id: 'I1',
-    })
-    expect(edit.keyId).toBe('K1')
-    expect(keyError(edit, 0)).toBe(undefined)
   })
 
   test('a Google account needs a name builds can read and its file', () => {

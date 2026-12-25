@@ -151,19 +151,33 @@ export const TASKS: Array<Task> = [
     },
   },
   {
-    name: 'Delete a credential that is no longer valid',
-    path: '/apps/proj-demo-001?tab=credentials',
+    name: 'Delete a key that apps still use',
+    path: '/settings/secrets',
     act: async (page) => {
-      await button(page, 'PLAY_SERVICE_ACCOUNT_2 actions').click()
-      await page.getByRole('menuitem', { name: 'Delete' }).click()
-      await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: 'Delete', exact: true })
-        .click()
-      await page
-        .getByText('PLAY_SERVICE_ACCOUNT_2 is deleted')
-        .first()
-        .waitFor()
+      const pick = async (key: string, item: string, verb: string) => {
+        await button(page, `${key} actions`).click()
+        await page.getByRole('menuitem', { name: item }).click()
+        await page
+          .getByRole('alertdialog')
+          .getByRole('button', { name: verb, exact: true })
+          .click()
+      }
+      await pick('PLAY_SERVICE_ACCOUNT', 'Delete', 'Remove from all')
+      await page.getByText('is removed from 2 apps').first().waitFor()
+      await pick('PLAY_SERVICE_ACCOUNT', 'Delete', 'Delete')
+      await page.getByText('PLAY_SERVICE_ACCOUNT is deleted').first().waitFor()
+    },
+  },
+  {
+    name: "Take one app's profile out of its certificate",
+    path: '/apps/proj-demo-003/credentials/sid-demo-coin-adhoc',
+    act: async (page) => {
+      await button(page, 'Edit').click()
+      const sheet = page.getByRole('dialog')
+      await sheet.getByRole('checkbox').nth(1).click()
+      await sheet.getByRole('button', { name: 'Save', exact: true }).click()
+      await sheet.waitFor({ state: 'detached' })
+      await page.getByText('coin-adhoc saved').first().waitFor()
     },
   },
   {

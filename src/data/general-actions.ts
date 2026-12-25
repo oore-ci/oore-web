@@ -4,6 +4,7 @@ import type {
   AiSettingsTestResponse,
   InstancePreferences,
   RuntimeMode,
+  UpdateAiSettingsRequest,
 } from '@oore/client/models'
 import {
   configureExternalAccessOidc,
@@ -22,6 +23,7 @@ import {
   preferencesBody,
   proxyBody,
   unsaved,
+  withoutAiKey,
   type GeneralEdit,
   type NetworkEdit,
   type SignInEdit,
@@ -48,6 +50,11 @@ export function useGeneralActions() {
     },
     'Instance Settings',
     'Runners',
+  )
+  const forgetAiKey = mutateAction(
+    (provider: UpdateAiSettingsRequest['provider']) =>
+      updateAiSettings({ client: client(), body: withoutAiKey(provider) }),
+    'Instance Settings',
   )
   const network = mutateAction(
     (edit: NetworkEdit) =>
@@ -113,5 +120,13 @@ export function useGeneralActions() {
   const testAi = mutateAction<void, AiSettingsTestResponse>(() =>
     testAiSettings({ client: client() }),
   )
-  return { network, reach, save, signIn, testAi, testSignIn }
+  return {
+    forgetAiKey,
+    network,
+    reach,
+    save,
+    signIn,
+    testAi,
+    testSignIn,
+  }
 }

@@ -1,51 +1,46 @@
-// The accounts Oore signs in to the stores with: Google service accounts and
-// App Store keys, of the organization or of one app.
+// The accounts Oore signs in to the stores with, Google service accounts and
+// App Store keys, of the organization or of one app, and adding one.
 import { createMemo, For, Show } from 'solid-js'
 import { useCredentialActions, type Known } from '../data/credential-actions'
 import {
-  accountLine,
+  EVERYONE,
   isAccount,
+  isShared,
   ownFirst,
-  scopeOf,
   type SecretScope,
 } from '../data/credentials'
 import {
-  editKey,
   freeSecret,
   keyError,
   newKey,
   STORES,
   type KeyEdit,
 } from '../data/store-keys'
-import { Empty, Field, Menu, Row, Section, Sheet, useOverlays } from '../kit'
+import { Empty, Field, Section, Sheet, useOverlays } from '../kit'
 import { AccountFields, WhoField } from './account-fields'
-import { useCredentialRemoval } from './credential-removal'
+import { CredentialRow } from './credential-row'
 import { Unread } from './empty-states'
 import { useAskedToAdd, useSheetDraft } from './screen-helpers'
-import { sharedRow } from './shared-badge'
 
 export function Accounts(props: {
-  /** The app a new one is for, or the organization. */
-  scope: SecretScope
+  /** The app a new one is for, or nothing on the organization's page. */
+  projectId?: string
   known: Known
 }) {
   const overlays = useOverlays()
-  const actions = useCredentialActions()
-  const inApp = () => props.scope !== 'instance'
-  const remove = useCredentialRemoval(props.known, inApp)
+  const { save: adding } = useCredentialActions()
   const accounts = createMemo(() =>
-    ownFirst(props.known.all().filter(isAccount)),
+    ownFirst(props.known.all()).filter(
+      (each) =>
+        isAccount(each) && (props.projectId !== undefined || isShared(each)),
+    ),
   )
-  const sheet = useSheetDraft<KeyEdit>(actions.save)
+  const sheet = useSheetDraft<KeyEdit>(adding)
   const edit = sheet.draft
   const apple = () => edit()?.store !== 'google_play'
-  const replaced = () => accounts().find((each) => each.id === edit()?.id)
-  useAskedToAdd(() => sheet.open(newKey('app_store')), 'key')
+  const open = () => sheet.open(newKey('app_store'))
+  useAskedToAdd(open, 'key')
 
-  const sheetTitle = () => {
-    if (!edit()?.id) return 'Add store account'
-    return apple() ? 'Edit key' : `Replace ${edit()?.name}`
-  }
   const pickStore = (store: string) =>
     sheet.patch({
       store,
@@ -56,11 +51,13 @@ export function Accounts(props: {
     const now = edit()
     if (!now) return
     if (sheet.stopped(keyError(now, now.files.length))) return
-    const old = replaced()
-    const added = now.who === 'everyone' ? 'instance' : props.scope
+    const { projectId } = props
+    const scope: SecretScope =
+      projectId === undefined || now.who === EVERYONE
+        ? 'instance'
+        : { projectId }
     await sheet.submit(
-      () =>
-        actions.save.mutate({ edit: now, scope: old ? scopeOf(old) : added }),
+      () => adding.mutate({ edit: now, scope }),
       () => overlays.notify(`${now.name.trim()} saved`),
     )
   }
@@ -68,11 +65,7 @@ export function Accounts(props: {
   return (
     <Section
       title="Store accounts"
-      action={{
-        verb: 'Add account',
-        icon: 'plus',
-        onAct: () => sheet.open(newKey('app_store')),
-      }}
+      action={{ verb: 'Add account', icon: 'plus', onAct: open }}
     >
       <Show when={props.known.came() && accounts().length === 0}>
         <Empty title="No store accounts yet" />
@@ -81,66 +74,44 @@ export function Accounts(props: {
         {(again) => <Unread title="Accounts did not load" onRetry={again()} />}
       </Show>
       <For each={accounts()} keyed={(account) => account.id}>
-        {(account) => {
-          const shared = () => sharedRow(account(), inApp())
-          return (
-            <Row
-              title={account().name}
-              meta={accountLine(account(), inApp())}
-              badge={shared()?.badge}
-              href={shared()?.href}
-              at={account().updated_at}
-            >
-              <Show when={!shared()}>
-                <Menu
-                  label={`${account().name} actions`}
-                  items={[
-                    {
-                      title: 'Replace',
-                      onAct: () => sheet.open(editKey(account())),
-                    },
-                    { title: 'Delete', onAct: () => void remove(account()) },
-                  ]}
-                />
-              </Show>
-            </Row>
-          )
-        }}
+        {(account) => (
+          <CredentialRow
+            credential={account()}
+            known={props.known}
+            projectId={props.projectId}
+          />
+        )}
       </For>
       <Sheet
         open={sheet.isOpen()}
-        title={sheetTitle()}
+        title="Add store account"
         verb="Save"
-        pending={actions.save.isPending}
-        error={sheet.error(actions.save, 'Could not save the account')}
+        pending={adding.isPending}
+        error={sheet.error(adding, 'Could not save the account')}
         onClose={sheet.close}
         onDone={() => void save()}
       >
-        <Show when={!edit()?.id}>
-          <Field
-            kind="select"
-            label="Store"
-            value={edit()?.store ?? 'app_store'}
-            options={STORES}
-            onChange={pickStore}
-          />
-        </Show>
-        <Show when={apple() || !edit()?.id}>
-          <Field
-            kind={apple() ? 'text' : 'code'}
-            label="Name"
-            value={edit()?.name ?? ''}
-            error={sheet.wrong('name')}
-            onChange={sheet.field('name')}
-          />
-        </Show>
+        <Field
+          kind="select"
+          label="Store"
+          value={edit()?.store ?? 'app_store'}
+          options={STORES}
+          onChange={pickStore}
+        />
+        <Field
+          kind={apple() ? 'text' : 'code'}
+          label="Name"
+          value={edit()?.name ?? ''}
+          error={sheet.wrong('name')}
+          onChange={sheet.field('name')}
+        />
         <AccountFields
           apple={apple()}
           typed={edit()}
           wrong={sheet.wrong}
           onType={sheet.patch}
         />
-        <Show when={inApp() && !edit()?.id}>
+        <Show when={props.projectId !== undefined}>
           <WhoField value={edit()?.who} onChange={sheet.field('who')} />
         </Show>
       </Sheet>

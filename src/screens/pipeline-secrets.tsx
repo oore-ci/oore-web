@@ -5,5 +5,11 @@ import { Secrets } from './secrets'
 
 export function PipelineSecrets(props: { pipeline: Pipeline }) {
   const known = useCredentials(() => props.pipeline.project_id)
-  return <Secrets scope={{ pipelineId: props.pipeline.id }} known={known} />
+  return (
+    <Secrets
+      scope={{ pipelineId: props.pipeline.id }}
+      projectId={props.pipeline.project_id}
+      known={known}
+    />
+  )
 }

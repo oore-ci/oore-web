@@ -110,6 +110,14 @@ export function aiBody(now: GeneralEdit): UpdateAiSettingsRequest {
   }
 }
 
+/** Forgets the key. Claude cannot answer without one, so it is turned off. */
+export const withoutAiKey = (
+  provider: UpdateAiSettingsRequest['provider'],
+): UpdateAiSettingsRequest => ({
+  api_key: '',
+  enabled: provider === 'openai_compatible' ? undefined : false,
+})
+
 const AI_SAYS = new Map([
   ['ai_auth_failed', 'The AI does not take this key'],
   ['ai_rate_limited', 'The AI is busy, try again in a minute'],

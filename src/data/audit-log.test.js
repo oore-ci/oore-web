@@ -186,3 +186,25 @@ test('a period starts with a whole day', () => {
   expect(auditSince('9', now)).toBeUndefined()
   expect(auditSince(undefined, now)).toBeUndefined()
 })
+
+test('what happened to a stored key is a sentence', () => {
+  const said = (action, more) =>
+    sentence(describeAuditEntry(entry({ action, ...more }), 1_794_787_300))
+  const ofApp = {
+    resource_type: 'project',
+    resource_id: 'p1',
+    project_name: 'Shop',
+  }
+  expect(
+    said('signing_identity_deleted', {
+      ...ofApp,
+      details: '{"name":"upload"}',
+    }),
+  ).toBe('Alex Chen deleted the signing files upload of Shop')
+  expect(
+    said('secret_moved', {
+      ...ofApp,
+      details: '{"name":"PLAY","scope":"project"}',
+    }),
+  ).toBe('Alex Chen changed who can use the secret PLAY in Shop')
+})

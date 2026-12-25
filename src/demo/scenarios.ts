@@ -26,7 +26,12 @@ import {
 } from './data/store-vitals'
 import { demoUsers } from './data/users'
 import { INTEGRATION_IDS, USER_IDS, ago } from './seed'
-import type { DemoProject } from './state'
+import {
+  DEMO_SHARED_KEY_ID,
+  type DemoAppStoreConnection,
+  type DemoPlayConnection,
+  type DemoProject,
+} from './state'
 
 const H = 3600
 const D = 24 * H
@@ -637,10 +642,37 @@ export function portfolio(count = APPS) {
       export_method: 'app_store',
       // One certificate runs out within the month.
       expires_at: ago(-(index === 14 ? 12 : 120 + index) * D),
-      profiles: [],
+      profiles: [
+        {
+          bundle_id: `com.acme.${slug(app.name).replaceAll('-', '')}`,
+          profile_name: `${app.name} App Store`,
+          expires_at: ago(-(index === 14 ? 12 : 120 + index) * D),
+        },
+      ],
       created_at: ago(200 * D),
       updated_at: ago(200 * D),
     })),
+    // One account and one key publish every app that is in the stores.
+    playConnections: new Map<string, DemoPlayConnection>(
+      inStores.map((app) => [
+        app.id,
+        {
+          service_account_secret: 'PLAY_SERVICE_ACCOUNT',
+          package_name: `com.acme.${slug(app.name).replaceAll('-', '')}`,
+          updated_at: ago(90 * D),
+        },
+      ]),
+    ),
+    appStoreConnections: new Map<string, DemoAppStoreConnection>(
+      inStores.map((app) => [
+        app.id,
+        {
+          key_id: DEMO_SHARED_KEY_ID,
+          bundle_id: `com.acme.${slug(app.name).replaceAll('-', '')}`,
+          updated_at: ago(90 * D),
+        },
+      ]),
+    ),
     artifacts: Object.fromEntries(
       projects.flatMap((app) => {
         const build = newest.get(app.id)

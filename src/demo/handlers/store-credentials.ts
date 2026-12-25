@@ -1,30 +1,19 @@
 import * as z from 'zod'
 import type { AppStoreConnectKeySummary } from '@oore/client/models'
-import {
-  requireDemoInstancePermission,
-  requireDemoProjectPermission,
-} from '../authorization'
-import { demoKeyUses } from '../credentials'
 import { demoState, type DemoAppStoreConnectKey } from '../state'
 import { demoApi } from './api'
+import { changedKey, mayChange, releaseKey } from './credentials'
 import {
   nowEpoch,
   demoDelay,
   demoError,
   demoNotFound,
-  forced,
   json,
   safeParseBody,
 } from './helpers'
 
 const signsWith = (pipelineId: string, keyId: string) =>
   demoState.iosSigning[pipelineId]?.shared_api_key_id === keyId
-
-/** An app's own key is its maintainers' to change, any other an admin's. */
-const mayChange = (request: Request, projectId: string | null | undefined) =>
-  projectId
-    ? requireDemoProjectPermission(request, projectId, 'pipelines:write')
-    : requireDemoInstancePermission(request, 'instance_settings:write')
 
 export function demoSharedKeySummary(
   id: string,
@@ -97,6 +86,7 @@ export const storeCredentialHandlers = [
       updated_at: now,
     }
     demoState.appStoreConnectKeys.push(key)
+    changedKey(request, key.id)
     return json({ key: demoSharedKeySummary(key.id) }, 201)
   }),
 
@@ -117,6 +107,7 @@ export const storeCredentialHandlers = [
     key.key_id = parsed.data.key_id ?? key.key_id
     key.issuer_id = parsed.data.issuer_id ?? key.issuer_id
     key.updated_at = nowEpoch()
+    changedKey(request, key.id)
     return json({ key: demoSharedKeySummary(key.id) })
   }),
 
@@ -126,29 +117,6 @@ export const storeCredentialHandlers = [
     if (!key) return demoNotFound('App Store Connect key')
     const denied = mayChange(request, key.project_id)
     if (denied) return denied
-    const uses = [
-      ...demoKeyUses(key.id).map((use) => use.project_name),
-      ...demoState.pipelines
-        .filter((each) => signsWith(each.id, key.id))
-        .map((each) => each.name),
-    ]
-    if (uses.length > 0 && !forced(request)) {
-      return demoError(
-        `${key.name} is in use by ${uses.join(', ')}. Pick another key there first, or delete it anyway with \`force\`.`,
-        'key_in_use',
-        409,
-      )
-    }
-    for (const [projectId, saved] of demoState.appStoreConnections) {
-      if (saved.key_id === key.id)
-        demoState.appStoreConnections.delete(projectId)
-    }
-    for (const saved of Object.values(demoState.iosSigning)) {
-      if (saved?.shared_api_key_id === key.id) saved.shared_api_key_id = null
-    }
-    demoState.appStoreConnectKeys = demoState.appStoreConnectKeys.filter(
-      (each) => each !== key,
-    )
-    return json({ ok: true })
+    return releaseKey(key.id)
   }),
 ]

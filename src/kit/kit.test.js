@@ -15,6 +15,7 @@ const PARTS = [
   'Callout', // why a build failed, over its tabs
   'Chart', // days side by side, with their scale
   'Columns', // two of them, side by side
+  'Covers', // the apps that use a key, by their logos
   'Empty',
   'Faces',
   'Field',

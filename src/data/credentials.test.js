@@ -1,12 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  accountLine,
   appleChoices,
+  appsUsing,
+  blockedDeletion,
+  byApp,
+  changeWarning,
+  credentialLine,
   deletionOf,
+  EVERYONE,
   googleChoices,
+  holding,
   likely,
+  removalOf,
   scopeOf,
-  signingDeletion,
   standIn,
   usesLine,
 } from './credentials'
@@ -33,6 +39,7 @@ const play = {
   project_id: 'p',
   project_name: 'Shop',
 }
+const coin = { ...play, project_id: 'c', project_name: 'Coin' }
 const firebase = { ...play, purpose: 'firebase' }
 
 describe('credentials', () => {
@@ -42,24 +49,26 @@ describe('credentials', () => {
     expect(scopeOf(inPipeline)).toEqual({ pipelineId: 'l' })
   })
 
-  test('uses are what they are for in an app, and apps over all of them', () => {
-    expect(usesLine([], true)).toBe('')
-    expect(usesLine([play, firebase], true)).toBe(
-      'Used by Google Play and Firebase',
-    )
-    expect(usesLine([play, firebase], false)).toBe('Used by Shop')
-    const many = ['A', 'B', 'C', 'D', 'E'].map((project_name) => ({
-      ...play,
-      project_name,
-    }))
-    expect(usesLine(many, false)).toBe('Used by A, B, C and 2 more')
-    expect(usesLine([{ ...play, pipeline_name: 'Nightly' }], true)).toBe(
+  test('in an app a line says what uses it', () => {
+    expect(usesLine([])).toBe('')
+    expect(usesLine([play, firebase])).toBe('Used by Google Play and Firebase')
+    expect(usesLine([{ ...play, pipeline_name: 'Nightly' }])).toBe(
       'Used by Nightly',
     )
+    const used = google({ detail: 'a@b', used_by: [play] })
+    expect(credentialLine(used, true)).toBe(
+      'Google · a@b · Used by Google Play',
+    )
+    // The logos of its apps say it there.
+    expect(credentialLine(used, false)).toBe('Google · a@b')
+    expect(credentialLine(org, true)).toContain("The app's own is used")
   })
 
-  test("the organization's says when the app's own wins", () => {
-    expect(accountLine(org, true)).toContain("The app's own is used")
+  test('an app that uses it twice is named once', () => {
+    expect(appsUsing([play, coin, firebase])).toEqual([
+      { app: { id: 'p', name: 'Shop' }, what: ['Google Play', 'Firebase'] },
+      { app: { id: 'c', name: 'Coin' }, what: ['Google Play'] },
+    ])
   })
 
   test('the next wider secret of the name takes over', () => {
@@ -73,43 +82,87 @@ describe('credentials', () => {
     expect(standIn(own, [own, { ...org, name: 'OTHER' }])).toBe(undefined)
   })
 
-  test('deleting says what stops, and only then insists', () => {
+  test('one in use has to be removed before it can be deleted', () => {
     const used = { ...own, used_by: [play, firebase] }
-    expect(deletionOf(used, [used], true)).toEqual({
+    expect(holding(used, [used])).toEqual([play, firebase])
+    // The shared one of its name serves the app from then on.
+    expect(holding(used, [used, org])).toEqual([])
+    expect(blockedDeletion(used, appsUsing([play, firebase]))).toEqual({
+      title: 'PLAY is in use',
       consequence:
-        'It is in use. Until you pick another, this stops working: Google Play and Firebase.',
-      force: true,
+        'Remove it from Google Play and Firebase of Shop first. What uses it stops working until you pick another. Then you can delete it.',
+      verb: 'Remove from Shop',
     })
-    expect(
-      deletionOf({ ...org, used_by: [play] }, [org], false).consequence,
-    ).toContain('Google Play of Shop')
-    expect(deletionOf(used, [used, org], true).force).toBe(false)
-    expect(deletionOf(own, [own], true)).toEqual({
-      consequence: 'Builds that read it fail until it is added again.',
-      force: false,
+    expect(blockedDeletion(org, appsUsing([play, coin]))).toMatchObject({
+      consequence: expect.stringContaining('from Shop and Coin first'),
+      verb: 'Remove from all',
     })
   })
 
-  test('signing files name the pipelines that would stop signing', () => {
-    expect(signingDeletion({ used_by_pipelines: [] }).force).toBe(false)
-    expect(
-      signingDeletion({
-        used_by_pipelines: [{ pipeline_id: '1', pipeline_name: 'Release' }],
-      }),
-    ).toEqual({
-      consequence: 'Until you pick another, these cannot sign: Release.',
-      force: true,
+  test('removing it says which apps lose it, and that the key stays', () => {
+    expect(removalOf(org, appsUsing([play]))).toEqual({
+      title: 'Remove PLAY from Shop?',
+      consequence:
+        'This stops working until you pick another: Google Play of Shop. The key itself stays in Oore.',
+      verb: 'Remove',
     })
+    expect(removalOf(org, appsUsing([play, coin])).title).toBe(
+      'Remove PLAY from 2 apps?',
+    )
   })
 
-  test("an app picks from its own and the organization's accounts", () => {
+  test('deleting names the workflow files that still ask for it', () => {
+    const file = { project_id: 'p', project_name: 'Shop', path: '.oore.yaml' }
+    expect(deletionOf(own, [own]).consequence).toContain('Nothing uses it')
+    expect(deletionOf(own, [own, org]).consequence).toContain('takes over')
+    expect(
+      deletionOf({ ...own, named_in: [file] }, [own]).consequence,
+    ).toContain('.oore.yaml of Shop')
+  })
+
+  test('a change warns only about files that stop finding it', () => {
+    const named = {
+      ...org,
+      named_in: [
+        { project_id: 'p', project_name: 'Shop', path: '.oore.yaml' },
+        { project_id: 'c', project_name: 'Coin', path: 'ci.yaml' },
+      ],
+    }
+    expect(changeWarning(named, 'PLAY', EVERYONE)).toBe(undefined)
+    const moved = changeWarning(named, 'PLAY', 'p')
+    expect(moved.consequence).toContain('ci.yaml of Coin')
+    expect(moved.consequence).not.toContain('Shop')
+    expect(changeWarning(named, 'NEW', EVERYONE).consequence).toContain(
+      '.oore.yaml of Shop and ci.yaml of Coin',
+    )
+    expect(changeWarning(org, 'NEW', EVERYONE)).toBe(undefined)
+  })
+
+  test('what apps keep is under each app, and found by its words', () => {
+    const inApp = (id, project_id, project_name, name) =>
+      google({ id, project_id, project_name, name, scope: 'project' })
+    const all = [
+      org,
+      inApp('1', 'p', 'Shop', 'PLAY'),
+      inApp('2', 'c', 'Coin', 'MAPS'),
+    ]
+    expect(byApp(all, '').map((each) => each.app.name)).toEqual([
+      'Coin',
+      'Shop',
+    ])
+    expect(byApp(all, 'maps').map((each) => each.app.id)).toEqual(['c'])
+    expect(byApp(all, 'shop')[0].keys.map((key) => key.id)).toEqual(['1'])
+    expect(byApp(all, 'nothing')).toEqual([])
+  })
+
+  test('an app picks from its own and the shared accounts', () => {
     const shared = google({ id: 's', name: 'TEAM' })
     const secret = google({ id: 'x', kind: 'secret', name: 'TOKEN' })
     expect(
       googleChoices([own, inPipeline, org, shared, secret], 'PLAY'),
     ).toEqual([
       { id: 'PLAY', title: 'PLAY · publisher' },
-      { id: 'TEAM', title: 'TEAM · publisher · Organization' },
+      { id: 'TEAM', title: 'TEAM · publisher · Shared' },
       { id: 'new', title: 'A new .json file' },
     ])
     // The one that is connected stays in the list when it holds no Google key.
@@ -124,7 +177,7 @@ describe('credentials', () => {
           detail: 'K1',
         },
       ])[0],
-    ).toEqual({ id: 'k', title: 'Team · K1 · Organization' })
+    ).toEqual({ id: 'k', title: 'Team · K1 · Shared' })
   })
   test("Google Play's usual name is what a sheet starts from", () => {
     const choice = (id) => ({ id, title: id })

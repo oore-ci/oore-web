@@ -68,9 +68,6 @@ export const matchesQuery = (
 }
 
 /** A delete that takes what is in use too. */
-export const forced = (request: Request): boolean =>
-  new URL(request.url).searchParams.get('force') === 'true'
-
 export const pipelineProjectId = (pipelineId: string): string | null =>
   demoState.pipelines.find((p) => p.id === pipelineId)?.project_id ?? null
 
