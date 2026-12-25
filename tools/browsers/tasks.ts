@@ -79,7 +79,7 @@ export const TASKS: Array<Task> = [
     act: async (page) => {
       await page.getByRole('button', { name: 'Add app' }).click()
       const sheet = page.getByRole('dialog')
-      const add = sheet.getByRole('button', { name: 'Add app' })
+      const add = sheet.getByRole('button', { name: 'Add', exact: true })
       await add.click()
       await sheet.getByText('Type the folder').waitFor()
       await sheet.getByLabel('Folder on this Mac').fill('/Users/you/my_app')
@@ -447,7 +447,8 @@ export const TASKS: Array<Task> = [
       await sheet.waitFor({ state: 'detached' })
       // The keyboard goes on from the button that opened it.
       await page.waitForFunction(
-        () => document.activeElement?.textContent === 'New group',
+        () =>
+          document.activeElement?.getAttribute('aria-label') === 'New group',
       )
     },
   },

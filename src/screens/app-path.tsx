@@ -105,7 +105,11 @@ export function AppPath(props: {
         count={steps().length || undefined}
         action={
           props.edits
-            ? { verb: 'Add step', onAct: () => sheet.open(newStep()) }
+            ? {
+                verb: 'Add',
+                says: 'Add step',
+                onAct: () => sheet.open(newStep()),
+              }
             : undefined
         }
       >

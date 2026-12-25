@@ -114,7 +114,7 @@ export function AddApp(props: {
     <Sheet
       open={props.open}
       title="Add app"
-      verb="Add app"
+      verb="Add"
       pending={add.isPending}
       error={add.isError ? addAppRefusal(add.error) : undefined}
       onClose={() => props.onClose()}

@@ -129,7 +129,7 @@ export const VIEWS: Array<View> = [
     name: 'App, releases',
     note: 'What each store has, the path a release takes, and its next step',
     path: `${FLUTTER_SHOP}?tab=releases`,
-    shows: 'text=Add step',
+    shows: '[aria-label="Add step"]',
   },
   {
     name: 'Raise a release',

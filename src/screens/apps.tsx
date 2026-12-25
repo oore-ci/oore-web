@@ -54,7 +54,12 @@ export default function Apps() {
   useAskedToAdd(() => setAdding(writes()))
   const add = (): Act | undefined =>
     writes()
-      ? { verb: 'Add app', icon: 'plus', onAct: () => setAdding(true) }
+      ? {
+          verb: 'Add',
+          says: 'Add app',
+          icon: 'plus',
+          onAct: () => setAdding(true),
+        }
       : undefined
   const trySample = () =>
     runner

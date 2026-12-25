@@ -133,7 +133,8 @@ export function Access(props: { project: Project; actions: Actions }) {
       title="Access"
       count={members().length}
       action={{
-        verb: 'Add person',
+        verb: 'Add',
+        says: 'Add person',
         icon: 'plus',
         onAct: () => memberSheet.open({ people: [], role: 'developer' }),
       }}

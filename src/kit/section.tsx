@@ -21,7 +21,7 @@ export function Section(props: {
   aside?: string
   /** Where the full list lives, when this section shows only part of it. */
   all?: { title: string; href: string }
-  /** Adds a row to the section, such as "Add person". */
+  /** Adds a row to the section: "Add", as the title says what. */
   action?: Act
   /** What the sheet leaves out, on its last line. */
   rest?: Act

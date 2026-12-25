@@ -111,7 +111,13 @@ export function Pipelines(props: {
         </Show>
       }
     >
-      <Section title="Pipelines" action={props.add} bare>
+      <Section
+        title="Pipelines"
+        action={
+          props.add && { ...props.add, verb: 'Add', says: props.add.verb }
+        }
+        bare
+      >
         <Table
           label="Pipelines"
           columns={columns}

@@ -330,7 +330,7 @@ export default function Kit() {
       <Sheet
         open={sheet()}
         title="Add app"
-        verb="Add app"
+        verb="Add"
         onClose={() => setSheet(false)}
         onDone={() => {
           setSheet(false)

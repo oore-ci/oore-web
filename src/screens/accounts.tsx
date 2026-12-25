@@ -65,7 +65,7 @@ export function Accounts(props: {
   return (
     <Section
       title="Store accounts"
-      action={{ verb: 'Add account', icon: 'plus', onAct: open }}
+      action={{ verb: 'Add', says: 'Add account', icon: 'plus', onAct: open }}
     >
       <Show when={props.known.came() && accounts().length === 0}>
         <Empty title="No store accounts yet" />
