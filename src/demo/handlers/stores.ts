@@ -99,9 +99,8 @@ const sameAppStore = (
   bundleId: string | null,
 ) => !!s && s.key_id === keyId && (s.bundle_id ?? null) === bundleId
 
-export function playTest(
+function playTest(
   body: z.infer<typeof playSchema>,
-  whereToSet = 'Set the package name',
 ): GooglePlayCredentialsTestResponse {
   const base = {
     service_account_secret: body.service_account_secret,
@@ -118,7 +117,7 @@ export function playTest(
     return {
       ...base,
       ok: false,
-      message: `Google accepted the key, but Oore does not know which app to check yet. ${whereToSet}, then test again.`,
+      message: `Google accepted the key, but Oore does not know which app to check yet. Set the package name, then test again.`,
       service_account_email: PLAY_EMAIL,
     }
   }
