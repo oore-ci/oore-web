@@ -68,10 +68,11 @@ export function useSigningActions(projectId: () => string) {
     'Pipeline Signing',
   )
   const remove = mutateAction(
-    (identityId: string) =>
+    (sent: { identityId: string; force: boolean }) =>
       deleteSigningIdentity({
         client: client(),
-        path: { project_id: projectId(), identity_id: identityId },
+        path: { project_id: projectId(), identity_id: sent.identityId },
+        query: { force: sent.force },
       }),
     'Projects',
     'Pipeline Signing',

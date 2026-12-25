@@ -1,5 +1,10 @@
 import * as z from 'zod'
 import type { AppStoreConnectKeySummary } from '@oore/client/models'
+import {
+  requireDemoInstancePermission,
+  requireDemoProjectPermission,
+} from '../authorization'
+import { demoKeyUses } from '../credentials'
 import { demoState, type DemoAppStoreConnectKey } from '../state'
 import { demoApi } from './api'
 import {
@@ -7,21 +12,32 @@ import {
   demoDelay,
   demoError,
   demoNotFound,
-  instanceOnly,
+  forced,
   json,
   safeParseBody,
 } from './helpers'
 
-let countUsage: (keyId: string) => number = () => 0
-export const setDemoSharedKeyUsage = (counter: (keyId: string) => number) => {
-  countUsage = counter
-}
+const signsWith = (pipelineId: string, keyId: string) =>
+  demoState.iosSigning[pipelineId]?.shared_api_key_id === keyId
+
+/** An app's own key is its maintainers' to change, any other an admin's. */
+const mayChange = (request: Request, projectId: string | null | undefined) =>
+  projectId
+    ? requireDemoProjectPermission(request, projectId, 'pipelines:write')
+    : requireDemoInstancePermission(request, 'instance_settings:write')
 
 export function demoSharedKeySummary(
   id: string,
 ): AppStoreConnectKeySummary | undefined {
   const key = demoState.appStoreConnectKeys.find((c) => c.id === id)
-  return key ? { ...key, pipeline_count: countUsage(id) } : undefined
+  return key
+    ? {
+        ...key,
+        pipeline_count: demoState.pipelines.filter((each) =>
+          signsWith(each.id, id),
+        ).length,
+      }
+    : undefined
 }
 
 const identifier = z
@@ -33,6 +49,7 @@ const createSchema = z.object({
   key_id: identifier,
   issuer_id: identifier,
   private_key_base64: z.string().min(1),
+  project_id: z.string().optional(),
 })
 const updateSchema = createSchema.partial()
 const BAD_KEY_MSG = 'Check the Key ID, Issuer ID and .p8'
@@ -41,85 +58,97 @@ export const storeCredentialHandlers = [
   demoApi.listAppStoreConnectKeys(async () => {
     await demoDelay(120)
     return json({
-      keys: demoState.appStoreConnectKeys.map((k) =>
-        demoSharedKeySummary(k.id)!,
-      ),
+      keys: demoState.appStoreConnectKeys
+        .filter((k) => !k.project_id)
+        .map((k) => demoSharedKeySummary(k.id)!),
     })
   }),
 
-  demoApi.createAppStoreConnectKey(
-    instanceOnly('instance_settings:write', 250, async ({ request }) => {
-      const parsed = await safeParseBody(
-        request,
-        createSchema,
-        'invalid_input',
-        BAD_KEY_MSG,
+  demoApi.createAppStoreConnectKey(async ({ request }) => {
+    await demoDelay(250)
+    const parsed = await safeParseBody(
+      request,
+      createSchema,
+      'invalid_input',
+      BAD_KEY_MSG,
+    )
+    if ('error' in parsed) return parsed.error
+    const { name, key_id, issuer_id, project_id } = parsed.data
+    const denied = mayChange(request, project_id)
+    if (denied) return denied
+    const taken = demoState.appStoreConnectKeys.some(
+      (key) => key.name === name && key.project_id === project_id,
+    )
+    if (taken) {
+      return demoError(
+        `A key named '${name}' already exists`,
+        'key_exists',
+        409,
       )
-      if ('error' in parsed) return parsed.error
-      if (
-        demoState.appStoreConnectKeys.some((k) => k.name === parsed.data.name)
-      ) {
-        return demoError(
-          `A shared key named '${parsed.data.name}' already exists`,
-          'key_exists',
-          409,
-        )
-      }
-      const now = nowEpoch()
-      const key: DemoAppStoreConnectKey = {
-        id: crypto.randomUUID(),
-        name: parsed.data.name,
-        key_id: parsed.data.key_id,
-        issuer_id: parsed.data.issuer_id,
-        created_at: now,
-        updated_at: now,
-      }
-      demoState.appStoreConnectKeys.push(key)
-      return json({ key: demoSharedKeySummary(key.id) }, 201)
-    }),
-  ),
+    }
+    const now = nowEpoch()
+    const key: DemoAppStoreConnectKey = {
+      id: crypto.randomUUID(),
+      name,
+      project_id,
+      key_id,
+      issuer_id,
+      created_at: now,
+      updated_at: now,
+    }
+    demoState.appStoreConnectKeys.push(key)
+    return json({ key: demoSharedKeySummary(key.id) }, 201)
+  }),
 
-  demoApi.updateAppStoreConnectKey(
-    instanceOnly(
-      'instance_settings:write',
-      250,
-      async ({ params, request }) => {
-        const key = demoState.appStoreConnectKeys.find(
-          (c) => c.id === params.id,
-        )
-        if (!key) return demoNotFound('Shared key')
-        const parsed = await safeParseBody(
-          request,
-          updateSchema,
-          'invalid_input',
-          BAD_KEY_MSG,
-        )
-        if ('error' in parsed) return parsed.error
-        key.name = parsed.data.name ?? key.name
-        key.key_id = parsed.data.key_id ?? key.key_id
-        key.issuer_id = parsed.data.issuer_id ?? key.issuer_id
-        key.updated_at = nowEpoch()
-        return json({ key: demoSharedKeySummary(key.id) })
-      },
-    ),
-  ),
+  demoApi.updateAppStoreConnectKey(async ({ params, request }) => {
+    await demoDelay(250)
+    const key = demoState.appStoreConnectKeys.find((c) => c.id === params.id)
+    if (!key) return demoNotFound('App Store Connect key')
+    const denied = mayChange(request, key.project_id)
+    if (denied) return denied
+    const parsed = await safeParseBody(
+      request,
+      updateSchema,
+      'invalid_input',
+      BAD_KEY_MSG,
+    )
+    if ('error' in parsed) return parsed.error
+    key.name = parsed.data.name ?? key.name
+    key.key_id = parsed.data.key_id ?? key.key_id
+    key.issuer_id = parsed.data.issuer_id ?? key.issuer_id
+    key.updated_at = nowEpoch()
+    return json({ key: demoSharedKeySummary(key.id) })
+  }),
 
-  demoApi.deleteAppStoreConnectKey(
-    instanceOnly('instance_settings:write', 200, ({ params }) => {
-      const idx = demoState.appStoreConnectKeys.findIndex(
-        (c) => c.id === params.id,
+  demoApi.deleteAppStoreConnectKey(async ({ params, request }) => {
+    await demoDelay(200)
+    const key = demoState.appStoreConnectKeys.find((c) => c.id === params.id)
+    if (!key) return demoNotFound('App Store Connect key')
+    const denied = mayChange(request, key.project_id)
+    if (denied) return denied
+    const uses = [
+      ...demoKeyUses(key.id).map((use) => use.project_name),
+      ...demoState.pipelines
+        .filter((each) => signsWith(each.id, key.id))
+        .map((each) => each.name),
+    ]
+    if (uses.length > 0 && !forced(request)) {
+      return demoError(
+        `${key.name} is in use by ${uses.join(', ')}. Pick another key there first, or delete it anyway with \`force\`.`,
+        'key_in_use',
+        409,
       )
-      if (idx < 0) return demoNotFound('Shared key')
-      const usage = countUsage(demoState.appStoreConnectKeys[idx].id)
-      if (usage > 0) {
-        return demoError(
-          `${usage === 1 ? '1 pipeline uses' : `${usage} pipelines use`} this key. Replace the key instead, or delete those pipelines first.`,
-          'key_in_use',
-          409,
-        )
-      }
-      demoState.appStoreConnectKeys.splice(idx, 1)
-      return json({ ok: true })
-    }),
-  ),
+    }
+    for (const [projectId, saved] of demoState.appStoreConnections) {
+      if (saved.key_id === key.id)
+        demoState.appStoreConnections.delete(projectId)
+    }
+    for (const saved of Object.values(demoState.iosSigning)) {
+      if (saved?.shared_api_key_id === key.id) saved.shared_api_key_id = null
+    }
+    demoState.appStoreConnectKeys = demoState.appStoreConnectKeys.filter(
+      (each) => each !== key,
+    )
+    return json({ ok: true })
+  }),
 ]

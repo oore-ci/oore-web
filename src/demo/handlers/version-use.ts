@@ -1,6 +1,7 @@
 import type { ProjectFirebaseApp } from '@oore/client/models'
 import * as z from 'zod'
 import { demoVersionUse } from '../data/version-use'
+import { demoAccountEmail, demoSecretPresent } from '../credentials'
 import { demoState } from '../state'
 import { demoApi } from './api'
 import {
@@ -24,8 +25,19 @@ const firebaseSchema = z.object({
   ios_app_id: appId('ios'),
 })
 
-const connected = (id: string) =>
-  json({ project_id: id, connection: demoState.firebase.get(id) })
+const connected = (id: string) => {
+  const saved = demoState.firebase.get(id)
+  return json({
+    project_id: id,
+    connection: saved && {
+      ...saved,
+      service_account_secret_present: demoSecretPresent(
+        saved.service_account_secret,
+        id,
+      ),
+    },
+  })
+}
 
 export const versionUseHandlers = [
   demoApi.getProjectVersionUse(
@@ -46,7 +58,7 @@ export const versionUseHandlers = [
       )
       if ('error' in parsed) return parsed.error
       const { service_account_secret, android_app_id, ios_app_id } = parsed.data
-      if (service_account_secret !== 'PLAY_SERVICE_ACCOUNT') {
+      if (!demoAccountEmail(service_account_secret, id)) {
         return demoError(
           "The service account may not read Crashlytics. Give it the Firebase Crashlytics Viewer role in the app's Firebase project.",
           'firebase_refused',

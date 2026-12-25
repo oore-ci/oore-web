@@ -20,9 +20,9 @@ import {
   projectRead,
   safeParseBody,
 } from './helpers'
+import { demoAccountEmail, demoSecretPresent } from '../credentials'
 import { demoSharedKeySummary } from './store-credentials'
 
-const PLAY_EMAIL = 'oore-publisher@oore-demo.iam.gserviceaccount.com'
 const NOT_INVITED = 'build.oore.demo.payments'
 
 /** It uploads to Google Play with the app's key, having none of its own. */
@@ -50,7 +50,13 @@ function storesResponse(projectId: string): ProjectStoresResponse {
   return {
     project_id: projectId,
     google_play: play
-      ? { ...play, service_account_secret_present: true }
+      ? {
+          ...play,
+          service_account_secret_present: demoSecretPresent(
+            play.service_account_secret,
+            projectId,
+          ),
+        }
       : null,
     app_store:
       appStore && key
@@ -100,13 +106,15 @@ const sameAppStore = (
 ) => !!s && s.key_id === keyId && (s.bundle_id ?? null) === bundleId
 
 function playTest(
+  projectId: string,
   body: z.infer<typeof playSchema>,
 ): GooglePlayCredentialsTestResponse {
   const base = {
     service_account_secret: body.service_account_secret,
     checked_at: nowEpoch(),
   }
-  if (body.service_account_secret !== 'PLAY_SERVICE_ACCOUNT') {
+  const email = demoAccountEmail(body.service_account_secret, projectId)
+  if (!email) {
     return {
       ...base,
       ok: false,
@@ -118,24 +126,24 @@ function playTest(
       ...base,
       ok: false,
       message: `Google accepted the key, but Oore does not know which app to check yet. Set the package name, then test again.`,
-      service_account_email: PLAY_EMAIL,
+      service_account_email: email,
     }
   }
   if (body.package_name === NOT_INVITED) {
     return {
       ...base,
       ok: false,
-      message: `${PLAY_EMAIL} is not invited for ${NOT_INVITED} in Play Console.`,
+      message: `${email} is not invited for ${NOT_INVITED} in Play Console.`,
       package_name: NOT_INVITED,
-      service_account_email: PLAY_EMAIL,
+      service_account_email: email,
     }
   }
   return {
     ...base,
     ok: true,
-    message: `${PLAY_EMAIL} can publish ${body.package_name} on Google Play.`,
+    message: `${email} can publish ${body.package_name} on Google Play.`,
     package_name: body.package_name,
-    service_account_email: PLAY_EMAIL,
+    service_account_email: email,
   }
 }
 
@@ -196,7 +204,7 @@ export const storeHandlers = [
     projectOnly('pipelines:write', 700, async ({ request }, id) => {
       const parsed = await parsePlay(request)
       if ('error' in parsed) return parsed.error
-      const result = playTest(parsed.data)
+      const result = playTest(id, parsed.data)
       const saved = demoState.playConnections.get(id)
       if (samePlay(saved, parsed.data) && saved) saved.last_check = result
       return json(result)

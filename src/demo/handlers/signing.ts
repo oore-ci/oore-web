@@ -13,13 +13,13 @@ import {
   demoDelay,
   demoError,
   demoNotFound,
+  forced,
   json,
   projectOnly,
   projectRead,
   safeParseBody,
   uid,
 } from './helpers'
-import { demoPipelineIosSigning } from './pipelines'
 
 const DEMO_TEAM_ID = 'A1B2C3D4E5'
 const BAD_NAME_MSG =
@@ -84,13 +84,35 @@ function withUses(identity: SigningIdentity): SigningIdentity {
         uses.push({ pipeline_id: p.id, pipeline_name: p.name, build_type })
       }
     }
-    const ios = pickSchema.safeParse(demoPipelineIosSigning(p.id)).data
+    const ios = pickSchema.safeParse(demoState.iosSigning[p.id]).data
     if (ios?.enabled && ios.identity_id === identity.id) {
       uses.push({ pipeline_id: p.id, pipeline_name: p.name })
     }
     return uses
   })
   return { ...identity, used_by, used_by_pipelines }
+}
+
+/** Pipelines that picked it sign no more until they have another. */
+function stopSigningWith(identity: SigningIdentity) {
+  for (const pipeline of demoState.pipelines) {
+    if (pipeline.project_id !== identity.project_id) continue
+    const android = demoState.androidSigning[pipeline.id]
+    for (const build_type of ['release', 'debug'] as const) {
+      const picked = pickSchema.safeParse(android?.[build_type]).data
+      if (android && picked?.identity_id === identity.id) {
+        android[build_type] = { build_type, enabled: false }
+      }
+    }
+    if (demoState.iosSigning[pipeline.id]?.identity_id === identity.id) {
+      delete demoState.iosSigning[pipeline.id]
+    }
+    for (const entry of demoState.workflowSettings[pipeline.id] ?? []) {
+      if (entry.android_identity_id === identity.id)
+        entry.android_identity_id = null
+      if (entry.ios_identity_id === identity.id) entry.ios_identity_id = null
+    }
+  }
 }
 
 function validateName(
@@ -294,11 +316,12 @@ export const signingHandlers = [
   ),
 
   demoApi.deleteSigningIdentity(
-    projectOnly('pipelines:write', 300, ({ params }, projectId) => {
+    projectOnly('pipelines:write', 300, ({ params, request }, projectId) => {
       const identity = findIdentity(projectId, String(params.identity_id))
       if (!identity) return demoNotFound('Signing identity')
       const used = withUses(identity)
-      if ((used.used_by_pipelines ?? []).length > 0) {
+      const force = forced(request)
+      if (!force && (used.used_by_pipelines ?? []).length > 0) {
         const names = [
           ...new Set(used.used_by_pipelines!.map((u) => u.pipeline_name)),
         ]
@@ -308,7 +331,7 @@ export const signingHandlers = [
           409,
         )
       }
-      if ((used.used_by ?? []).length > 0) {
+      if (!force && (used.used_by ?? []).length > 0) {
         const list = used
           .used_by!.map((u) => `${u.pipeline_name} (${u.workflow})`)
           .join(', ')
@@ -318,6 +341,7 @@ export const signingHandlers = [
           409,
         )
       }
+      stopSigningWith(identity)
       demoState.signingIdentities = demoState.signingIdentities.filter(
         (c) => c.id !== identity.id,
       )

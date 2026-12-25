@@ -66,8 +66,10 @@ import {
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
 )
-const Secrets = lazy(() =>
-  import('./secrets').then((module) => ({ default: module.Secrets })),
+const PipelineSecrets = lazy(() =>
+  import('./pipeline-secrets').then((module) => ({
+    default: module.PipelineSecrets,
+  })),
 )
 
 const RECENT = 8
@@ -332,7 +334,7 @@ function PipelinePage(props: {
           {
             id: 'secrets',
             title: 'Secrets',
-            body: () => <Secrets scope={{ pipelineId: pipeline().id }} />,
+            body: () => <PipelineSecrets pipeline={pipeline()} />,
           },
         ]
       : []),

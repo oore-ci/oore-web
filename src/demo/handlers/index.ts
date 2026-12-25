@@ -21,6 +21,7 @@ import { apiTokenHandlers } from './api-tokens'
 import { deviceLoginHandlers } from './device-login'
 import { approvalRequestHandlers } from './approval-requests'
 import { mcpOAuthHandlers } from './mcp-oauth'
+import { credentialHandlers } from './credentials'
 import { secretHandlersList } from './secrets'
 import { storeCredentialHandlers } from './store-credentials'
 import { sharingHandlers } from './sharing'
@@ -58,6 +59,7 @@ export const allHandlers = [
   ...deviceLoginHandlers,
   ...approvalRequestHandlers,
   ...mcpOAuthHandlers,
+  ...credentialHandlers,
   ...secretHandlersList,
   ...storeCredentialHandlers,
   ...sharingHandlers,

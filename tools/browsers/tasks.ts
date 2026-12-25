@@ -151,6 +151,16 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Delete a credential that is no longer valid',
+    path: '/apps/proj-demo-001?tab=credentials',
+    act: async (page) => {
+      await button(page, 'PLAY_SERVICE_ACCOUNT_2 actions').click()
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+      await button(page, 'Delete').click()
+      await page.getByText('PLAY_SERVICE_ACCOUNT_2 is deleted').waitFor()
+    },
+  },
+  {
     name: 'Give a person an app',
     path: '/apps/proj-demo-002?tab=settings',
     act: async (page) => {

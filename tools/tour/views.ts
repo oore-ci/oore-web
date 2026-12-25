@@ -182,6 +182,46 @@ export const VIEWS: Array<View> = [
     },
   },
   {
+    name: "Connect Google Play with the organization's account",
+    note: 'What every app can use is there to pick, beside a new file',
+    path: `${INTERNAL_ADMIN}?tab=stores`,
+    waits: 'App health',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Connect' }).nth(1).click()
+      await page.getByRole('dialog').getByText('PLAY_SERVICE').first().click()
+      await page.getByRole('option').first().waitFor()
+    },
+  },
+  {
+    name: 'App, credentials',
+    note: 'Everything stored for the app, what uses it, and what is shared',
+    path: `${FLUTTER_SHOP}?tab=credentials`,
+    shows: 'text=Store accounts',
+  },
+  {
+    name: 'App, credentials on a phone',
+    note: 'The names and what uses them fold over the row',
+    path: `${FLUTTER_SHOP}?tab=credentials`,
+    size: 'phone',
+    shows: 'text=Store accounts',
+  },
+  {
+    name: 'Delete a credential in use',
+    note: 'The question names what stops working',
+    path: `${FLUTTER_SHOP}?tab=credentials`,
+    act: async (page) => {
+      await click('android-release-keystore actions')(page)
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+    },
+    shows: 'text=Delete anyway',
+  },
+  {
+    name: 'Secrets and credentials',
+    note: 'Several Google accounts, and the apps that use each',
+    path: '/settings/secrets',
+    waits: 'SENTRY_AUTH_TOKEN',
+  },
+  {
     name: 'App, health',
     note: 'Crashes, ANRs, hangs and launch time from both stores, and what crashes',
     path: `${FLUTTER_SHOP}?tab=health`,
@@ -189,7 +229,7 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'App, settings',
-    note: 'The app, who has access, secrets and how long files stay',
+    note: 'The app, who has access and how long files stay',
     path: `${FLUTTER_SHOP}?tab=settings`,
     shows: 'text=Old builds',
   },

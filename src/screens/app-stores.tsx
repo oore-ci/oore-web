@@ -1,31 +1,23 @@
-// What an app signs with and the stores it publishes to: the identities in
-// its library, and one row a store with how its last check went.
+// The stores an app publishes to: one row each, with how its last check went.
 import type {
   Project,
-  SigningIdentity,
   UpdateProjectAppStoreConnectionRequest,
   UpdateProjectGooglePlayConnectionRequest,
 } from '@oore/client/models'
-import {
-  getProjectStoresOptions,
-  listAppStoreConnectKeysOptions,
-  listProjectSecretsOptions,
-  listSigningIdentitiesOptions,
-} from '@oore/client/solid-query'
+import { getProjectStoresOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { Show } from 'solid-js'
 import { answer } from '../data/answer'
 import type { useAppActions } from '../data/app-actions'
-import { optional, when } from '../data/cache'
+import { optional } from '../data/cache'
 import { client } from '../data/client'
-import { seesEveryApp } from '../data/permissions'
-import { useSecrets } from '../data/secret-actions'
-import { session } from '../data/session'
-import { identityLine, usedBy } from '../data/signing'
-import { useSigningActions } from '../data/signing-actions'
-import { useStoreKeyActions } from '../data/store-key-actions'
-import { freeSecret, PLAY_SECRET } from '../data/store-keys'
-import { nowSeconds } from '../data/time'
+import {
+  useCredentialActions,
+  useCredentials,
+} from '../data/credential-actions'
+import { appleChoices, googleChoices, likely, NEW } from '../data/credentials'
+import { freeSecret, keyError, type KeyEdit } from '../data/store-keys'
+import { joinMeta } from '../data/words'
 import {
   Bad,
   Button,
@@ -37,34 +29,24 @@ import {
   useOverlays,
   type MenuItem,
 } from '../kit'
+import { AccountFields, WhoField } from './account-fields'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
-import { SigningSheet } from './signing-sheet'
-import { joinMeta } from '../data/words'
 
 type Actions = ReturnType<typeof useAppActions>
+type Store = 'appStore' | 'play'
 
 const STORES = { appStore: 'App Store', play: 'Google Play' }
 
-/** The choice that adds a key or an account instead of taking one. */
-const NEW = 'new'
-
 interface StoreEdit {
-  store: 'appStore' | 'play'
-  keyId: string
-  secret: string
+  store: Store
+  /** The key or the account, `NEW`, or '' until someone picks another. */
+  picked: string
   appId: string
-  newKeyId: string
+  /** What is typed for a new one. */
+  who: string
+  keyId: string
   issuerId: string
   files: Array<File>
-}
-
-const EMPTY: Omit<StoreEdit, 'store'> = {
-  keyId: '',
-  secret: '',
-  appId: '',
-  newKeyId: '',
-  issuerId: '',
-  files: [],
 }
 
 /** What a store connection is saved as, and what the store is asked with. */
@@ -84,8 +66,6 @@ function StoreRow(props: {
   title: string
   check: { ok: boolean; message: string } | null | undefined
   connected: boolean
-  /** Why it cannot be connected from here, when it cannot. */
-  blocked?: string
   details: string
   actions: Array<MenuItem>
   onConnect: () => void
@@ -96,18 +76,14 @@ function StoreRow(props: {
       state={last().state}
       title={props.title}
       meta={
-        <Show when={last().wrong} fallback={props.details || props.blocked}>
+        <Show when={last().wrong} fallback={props.details}>
           {(wrong) => <Bad>{wrong()}</Bad>}
         </Show>
       }
     >
       <Show
         when={props.connected}
-        fallback={
-          <Show when={!props.blocked}>
-            <Button onClick={() => props.onConnect()}>Connect</Button>
-          </Show>
-        }
+        fallback={<Button onClick={() => props.onConnect()}>Connect</Button>}
       >
         <Menu label={`${props.title} actions`} items={props.actions} />
       </Show>
@@ -122,99 +98,49 @@ export function Stores(props: { project: Project; actions: Actions }) {
   const asked = useQuery(() =>
     optional(getProjectStoresOptions({ client: client(), path: path() })),
   )
-  // App Store keys belong to the instance; only its admins can list them.
-  const keys = useQuery(() =>
-    when(
-      optional(listAppStoreConnectKeysOptions({ client: client() })),
-      seesEveryApp(session().role),
-    ),
-  )
-  const secrets = useQuery(() =>
-    optional(listProjectSecretsOptions({ client: client(), path: path() })),
-  )
-  const library = useQuery(() =>
-    optional(listSigningIdentitiesOptions({ client: client(), path: path() })),
-  )
-  const added = useSecrets(() => ({ projectId: props.project.id }))
-  const keyActions = useStoreKeyActions()
-  const identities = () => answer(library)?.identities ?? []
-  const signing = useSigningActions(() => props.project.id)
-  /** The sheet is open: adding ('new') or replacing one identity's files. */
-  const [signingSheet, setSigningSheet] = createSignal<
-    SigningIdentity | 'new'
-  >()
-  const replaced = () => {
-    const target = signingSheet()
-    return target === 'new' ? undefined : target
-  }
-  const removeIdentity = async (identity: SigningIdentity) => {
-    const users = usedBy(identity)
-    if (users.length > 0) {
-      overlays.notify(`${users.join(', ')} still signs with ${identity.name}`)
-      return
-    }
-    await runner.confirmAndRun(
-      {
-        title: `Delete ${identity.name}?`,
-        consequence: 'Its certificate or keystore is removed from Oore.',
-        verb: 'Delete',
-        danger: true,
-      },
-      () => signing.remove.mutate(identity.id),
-      { failed: `Could not delete ${identity.name}` },
-    )
-  }
+  const known = useCredentials(() => props.project.id)
+  const accounts = useCredentialActions()
   const appStore = () => answer(asked)?.app_store ?? undefined
   const play = () => answer(asked)?.google_play ?? undefined
-  const keyChoices = () => [
-    ...(answer(keys, seesEveryApp(session().role))?.keys ?? []).map((key) => ({
-      id: key.id,
-      title: `${key.name} · ${key.key_id}`,
-    })),
-    { id: NEW, title: 'A new key' },
-  ]
-  const secretNames = () =>
-    (answer(secrets)?.secrets ?? []).map((secret) => secret.name)
-  const secretChoices = () => {
-    const names = secretNames()
-    const now = play()?.service_account_secret
-    if (now && !names.includes(now)) names.unshift(now)
-    return [
-      ...names.map((name) => ({ id: name, title: name })),
-      { id: NEW, title: 'A new .json file' },
-    ]
+  /** An account that was deleted says so before what Google last said. */
+  const playCheck = () => {
+    const now = play()
+    return now && !now.service_account_secret_present
+      ? { ok: false, message: `${now.service_account_secret} was deleted` }
+      : now?.last_check
   }
-  /** The secret that most likely holds the account, else a new file. */
-  const likely = () =>
-    play()?.service_account_secret ??
-    secretNames().find((name) => name.startsWith(PLAY_SECRET)) ??
-    NEW
-
   const storeSheet = useSheetDraft<StoreEdit>(
     props.actions.setAppStore,
     props.actions.setPlay,
-    keyActions.add,
-    added.add,
+    accounts.save,
   )
   const storeDraft = storeSheet.draft
+  const apple = () => storeDraft()?.store !== 'play'
+  /** The account in use, unless it was deleted: then another is wanted. */
+  const account = () =>
+    play()?.service_account_secret_present
+      ? play()?.service_account_secret
+      : undefined
+  const choices = () =>
+    apple() ? appleChoices(known.all()) : googleChoices(known.all(), account())
+  /** What is connected, else the first that fits, else a new one. */
+  const picked = () =>
+    storeDraft()?.picked ||
+    (apple() ? appStore()?.key.id : account()) ||
+    likely(choices())
 
-  const open = (store: 'appStore' | 'play') => {
-    if (store === 'appStore') {
-      storeSheet.open({
-        ...EMPTY,
-        store,
-        keyId: appStore()?.key.id ?? keyChoices()[0].id,
-        appId: appStore()?.bundle_id ?? '',
-      })
-      return
-    }
+  const open = (store: Store) =>
     storeSheet.open({
-      ...EMPTY,
       store,
-      secret: likely(),
-      appId: play()?.package_name ?? '',
+      picked: '',
+      appId:
+        (store === 'appStore' ? appStore()?.bundle_id : play()?.package_name) ??
+        '',
+      who: 'app',
+      keyId: '',
+      issuerId: '',
+      files: [],
     })
-  }
   /** The store is asked at once; what it says shows on the app's row. */
   const ask = async (saved: Saved) => {
     const result =
@@ -223,41 +149,29 @@ export function Stores(props: { project: Project; actions: Actions }) {
         : await props.actions.checkPlay.mutate(saved)
     return result?.ok ?? false
   }
+  /** A new key or account, as the organization's page would add it. */
+  const typed = (draft: StoreEdit): KeyEdit => ({
+    ...draft,
+    store: draft.store === 'play' ? 'google_play' : 'app_store',
+    name:
+      draft.store === 'play'
+        ? freeSecret(known.all())
+        : `${props.project.name} ${draft.keyId.trim()}`,
+  })
   /** What stands in the way of saving, said at its own field. */
-  const wrong = (draft: StoreEdit): [keyof StoreEdit, string] | undefined => {
-    const file = draft.files.length
-    if (draft.store === 'play') {
-      return draft.secret === NEW && file === 0
-        ? ['files', 'Pick the service account .json']
-        : undefined
-    }
-    if (draft.keyId !== NEW) return undefined
-    if (draft.newKeyId.trim() === '') return ['newKeyId', 'Add the key ID']
-    if (draft.issuerId.trim() === '') return ['issuerId', 'Add the issuer ID']
-    return file === 0 ? ['files', 'Pick the .p8 file'] : undefined
+  const wrong = (draft: StoreEdit) => {
+    if (picked() !== NEW) return undefined
+    const found = keyError(typed(draft), draft.files.length)
+    // It is named here, so the name is never what is wrong.
+    return found && found[0] !== 'name' && found[0] !== 'id'
+      ? ([found[0], found[1]] as const)
+      : undefined
   }
-  /** Stores what is new first: a key or an account that is not here yet. */
-  const settle = async (draft: StoreEdit): Promise<Saved> => {
+  const connection = (draft: StoreEdit, id: string): Saved => {
     const appId = draft.appId.trim() || null
-    const [file] = draft.files
-    if (draft.store === 'appStore') {
-      const id =
-        draft.keyId === NEW
-          ? await keyActions.add.mutate({
-              name: `${props.project.name} ${draft.newKeyId.trim()}`,
-              keyId: draft.newKeyId.trim(),
-              issuerId: draft.issuerId.trim(),
-              file,
-            })
-          : draft.keyId
-      return { app_store_connect_key_id: id, bundle_id: appId }
-    }
-    if (draft.secret !== NEW) {
-      return { service_account_secret: draft.secret, package_name: appId }
-    }
-    const name = freeSecret(secretNames())
-    await added.add.mutate({ name, value: await file.text() })
-    return { service_account_secret: name, package_name: appId }
+    return draft.store === 'play'
+      ? { service_account_secret: id, package_name: appId }
+      : { app_store_connect_key_id: id, bundle_id: appId }
   }
   const save = async () => {
     const draft = storeDraft()
@@ -265,13 +179,19 @@ export function Stores(props: { project: Project; actions: Actions }) {
     if (storeSheet.stopped(wrong(draft))) return
     await storeSheet.submit(
       async () => {
-        const sent = await settle(draft)
+        let id = picked()
+        if (id === NEW) {
+          id = await accounts.save.mutate({
+            edit: typed(draft),
+            scope:
+              draft.who === 'everyone'
+                ? 'instance'
+                : { projectId: props.project.id },
+          })
+        }
         // A second try starts from what the first one stored.
-        storeSheet.patch(
-          'app_store_connect_key_id' in sent
-            ? { keyId: sent.app_store_connect_key_id }
-            : { secret: sent.service_account_secret },
-        )
+        storeSheet.patch({ picked: id })
+        const sent = connection(draft, id)
         if ('app_store_connect_key_id' in sent) {
           await props.actions.setAppStore.mutate(sent)
         } else {
@@ -287,7 +207,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
         ),
     )
   }
-  const again = (store: 'appStore' | 'play') => {
+  const again = (store: Store) => {
     const now = store === 'appStore' ? appStore() : play()
     if (!now) return
     const saved: Saved =
@@ -308,7 +228,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
       failed: `Could not check ${STORES[store]}`,
     })
   }
-  const disconnect = (store: 'appStore' | 'play') => {
+  const disconnect = (store: Store) => {
     const name = STORES[store]
     return runner.confirmAndRun(
       {
@@ -324,72 +244,31 @@ export function Stores(props: { project: Project; actions: Actions }) {
     )
   }
   const saving = () =>
-    keyActions.add.isPending ||
-    added.add.isPending ||
+    accounts.save.isPending ||
     props.actions.setAppStore.isPending ||
     props.actions.setPlay.isPending ||
     (storeSheet.isOpen() &&
       (props.actions.checkAppStore.isPending ||
         props.actions.checkPlay.isPending))
-  const menu = (store: 'appStore' | 'play') => [
+  const menu = (store: Store) => [
     { title: 'Check now', onAct: () => void again(store) },
     { title: 'Change', onAct: () => open(store) },
     { title: 'Disconnect', onAct: () => void disconnect(store) },
   ]
 
   return (
-    <Section
-      title="Signing and stores"
-      action={{ verb: 'Add signing', onAct: () => setSigningSheet('new') }}
-    >
-      <For each={identities()} keyed={(identity) => identity.id}>
-        {(identity) => {
-          const line = createMemo(() => identityLine(identity(), nowSeconds()))
-          return (
-            <Row
-              state={line().bad ? 'bad' : undefined}
-              title={identity().name}
-              meta={line().text}
-            >
-              <Menu
-                label={`${identity().name} actions`}
-                items={[
-                  {
-                    title: 'Replace files',
-                    onAct: () => {
-                      setSigningSheet(identity())
-                    },
-                  },
-                  {
-                    title: 'Delete',
-                    onAct: () => void removeIdentity(identity()),
-                  },
-                ]}
-              />
-            </Row>
-          )
-        }}
-      </For>
-      <SigningSheet
-        open={signingSheet() !== undefined}
-        project={props.project}
-        replaces={replaced()}
-        onClose={() => setSigningSheet(undefined)}
-      />
+    <Section title="Stores">
       <StoreRow
         title="App Store"
         check={appStore()?.last_check}
         connected={Boolean(appStore())}
-        blocked={
-          seesEveryApp(session().role) ? undefined : 'An admin connects it'
-        }
         details={joinMeta(appStore()?.key.name, appStore()?.bundle_id)}
         actions={menu('appStore')}
         onConnect={() => open('appStore')}
       />
       <StoreRow
         title="Google Play"
-        check={play()?.last_check}
+        check={playCheck()}
         connected={Boolean(play())}
         details={joinMeta(play()?.package_name, play()?.service_account_secret)}
         actions={menu('play')}
@@ -397,13 +276,12 @@ export function Stores(props: { project: Project; actions: Actions }) {
       />
       <Sheet
         open={storeSheet.isOpen()}
-        title={storeDraft()?.store === 'appStore' ? 'App Store' : 'Google Play'}
+        title={STORES[storeDraft()?.store ?? 'appStore']}
         verb="Save"
         pending={saving()}
         error={storeSheet.error(
           [
-            keyActions.add,
-            added.add,
+            accounts.save,
             props.actions.setAppStore,
             props.actions.setPlay,
           ].find((sent) => sent.isError),
@@ -412,76 +290,32 @@ export function Stores(props: { project: Project; actions: Actions }) {
         onClose={storeSheet.close}
         onDone={() => void save()}
       >
-        <Show
-          when={storeDraft()?.store === 'appStore'}
-          fallback={
-            <>
-              <Field
-                kind="select"
-                label="Service account"
-                value={storeDraft()?.secret ?? ''}
-                options={secretChoices()}
-                onChange={storeSheet.field('secret')}
-              />
-              <Show when={storeDraft()?.secret === NEW}>
-                <Field
-                  kind="file"
-                  label="Service account .json"
-                  accept=".json"
-                  value={storeDraft()?.files ?? []}
-                  error={storeSheet.wrong('files')}
-                  onChange={storeSheet.field('files')}
-                />
-              </Show>
-              <Field
-                kind="code"
-                label="Package"
-                value={storeDraft()?.appId ?? ''}
-                placeholder="com.example.app"
-                onChange={storeSheet.field('appId')}
-              />
-            </>
-          }
-        >
-          <Field
-            kind="select"
-            label="Key"
-            value={storeDraft()?.keyId ?? ''}
-            options={keyChoices()}
-            onChange={storeSheet.field('keyId')}
+        <Field
+          kind="select"
+          label={apple() ? 'Key' : 'Service account'}
+          value={picked()}
+          options={choices()}
+          onChange={storeSheet.field('picked')}
+        />
+        <Show when={picked() === NEW}>
+          <AccountFields
+            apple={apple()}
+            typed={storeDraft()}
+            wrong={storeSheet.wrong}
+            onType={storeSheet.patch}
           />
-          <Show when={storeDraft()?.keyId === NEW}>
-            <Field
-              kind="code"
-              label="Key ID"
-              value={storeDraft()?.newKeyId ?? ''}
-              error={storeSheet.wrong('newKeyId')}
-              onChange={storeSheet.field('newKeyId')}
-            />
-            <Field
-              kind="code"
-              label="Issuer ID"
-              value={storeDraft()?.issuerId ?? ''}
-              error={storeSheet.wrong('issuerId')}
-              onChange={storeSheet.field('issuerId')}
-            />
-            <Field
-              kind="file"
-              label="Private key"
-              accept=".p8"
-              value={storeDraft()?.files ?? []}
-              error={storeSheet.wrong('files')}
-              onChange={storeSheet.field('files')}
-            />
-          </Show>
-          <Field
-            kind="code"
-            label="Bundle ID"
-            value={storeDraft()?.appId ?? ''}
-            placeholder="com.example.app"
-            onChange={storeSheet.field('appId')}
+          <WhoField
+            value={storeDraft()?.who}
+            onChange={storeSheet.field('who')}
           />
         </Show>
+        <Field
+          kind="code"
+          label={apple() ? 'Bundle ID' : 'Package'}
+          value={storeDraft()?.appId ?? ''}
+          placeholder="com.example.app"
+          onChange={storeSheet.field('appId')}
+        />
       </Sheet>
     </Section>
   )

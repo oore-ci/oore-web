@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { firebaseError, firebaseLine, NEW_ACCOUNT } from './firebase'
+import { NEW } from './credentials'
+import { firebaseError, firebaseLine } from './firebase'
 
 const edit = {
   secret: 'PLAY',
@@ -13,7 +14,7 @@ describe('connecting Firebase', () => {
     const wrongField = (more) => firebaseError({ ...edit, ...more })?.[0]
     expect(wrongField({})).toBe(undefined)
     expect(wrongField({ ios: '1:42:ios:0a1b', android: '' })).toBe(undefined)
-    expect(wrongField({ secret: NEW_ACCOUNT })).toBe('files')
+    expect(wrongField({ secret: NEW })).toBe('files')
     expect(wrongField({ android: ' ' })).toBe('android')
     expect(wrongField({ android: '1:42:ios:0a1b' })).toBe('android')
     expect(wrongField({ ios: 'com.example.app' })).toBe('ios')

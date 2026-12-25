@@ -1,5 +1,5 @@
-// Secrets of the whole instance, of an app or of one pipeline: listed by
-// name, never shown.
+// Secrets of the whole organization, of an app or of one pipeline: stored,
+// replaced and deleted, never shown.
 import {
   createInstanceSecret,
   createPipelineSecret,
@@ -11,105 +11,81 @@ import {
   rotatePipelineSecret,
   rotateProjectSecret,
 } from '@oore/client/operations'
-import {
-  listInstanceSecretsOptions,
-  listPipelineSecretsOptions,
-  listProjectSecretsOptions,
-} from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
-import { scoped } from './cache'
 import { client } from './client'
+import type { SecretScope } from './credentials'
 import { mutateAction } from './refresh'
 
-export type SecretScope =
-  | 'instance'
-  | { projectId: string }
-  | { pipelineId: string }
-
-function byScope<Made>(
-  where: SecretScope,
-  onInstance: () => Made,
-  onProject: (projectId: string) => Made,
-  onPipeline: (pipelineId: string) => Made,
-): Made {
-  if (where === 'instance') return onInstance()
-  return 'projectId' in where
-    ? onProject(where.projectId)
-    : onPipeline(where.pipelineId)
+interface Sent {
+  scope: SecretScope
+  name: string
+  value: string
 }
 
-export function useSecrets(scope: () => SecretScope) {
-  const listed = useQuery(() =>
-    byScope(
-      scope(),
-      () => scoped(listInstanceSecretsOptions({ client: client() })),
-      (project_id) =>
-        scoped(
-          listProjectSecretsOptions({ client: client(), path: { project_id } }),
-        ),
-      (pipeline_id) =>
-        scoped(
-          listPipelineSecretsOptions({
-            client: client(),
-            path: { pipeline_id },
-          }),
-        ),
-    ),
-  )
-  const add = mutateAction(
-    (body: { name: string; value: string }) =>
-      byScope(
-        scope(),
-        () => createInstanceSecret({ client: client(), body }),
-        (project_id) =>
-          createProjectSecret({ client: client(), path: { project_id }, body }),
-        (pipeline_id) =>
-          createPipelineSecret({
-            client: client(),
-            path: { pipeline_id },
-            body,
-          }),
-      ),
-    'Secrets',
-  )
-  const replace = mutateAction((sent: { name: string; value: string }) => {
-    const body = { value: sent.value }
-    return byScope(
-      scope(),
-      () =>
-        rotateInstanceSecret({
-          client: client(),
-          path: { name: sent.name },
-          body,
-        }),
-      (project_id) =>
-        rotateProjectSecret({
-          client: client(),
-          path: { project_id, name: sent.name },
-          body,
-        }),
-      (pipeline_id) =>
-        rotatePipelineSecret({
-          client: client(),
-          path: { pipeline_id, name: sent.name },
-          body,
-        }),
-    )
-  }, 'Secrets')
-  const remove = mutateAction(
-    (name: string) =>
-      byScope(
-        scope(),
-        () => deleteInstanceSecret({ client: client(), path: { name } }),
-        (project_id) =>
-          deleteProjectSecret({ client: client(), path: { project_id, name } }),
-        (pipeline_id) =>
-          deletePipelineSecret({
-            client: client(),
-            path: { pipeline_id, name },
-          }),
-      ),
-    'Secrets',
-  )
-  return { add, listed, remove, replace }
+export async function addSecret({ scope, ...body }: Sent): Promise<void> {
+  if (scope === 'instance') {
+    await createInstanceSecret({ client: client(), body })
+  } else if ('projectId' in scope) {
+    await createProjectSecret({
+      client: client(),
+      path: { project_id: scope.projectId },
+      body,
+    })
+  } else {
+    await createPipelineSecret({
+      client: client(),
+      path: { pipeline_id: scope.pipelineId },
+      body,
+    })
+  }
+}
+
+export async function replaceSecret(sent: Sent): Promise<void> {
+  const { name, scope } = sent
+  const body = { value: sent.value }
+  if (scope === 'instance') {
+    await rotateInstanceSecret({ client: client(), path: { name }, body })
+  } else if ('projectId' in scope) {
+    await rotateProjectSecret({
+      client: client(),
+      path: { project_id: scope.projectId, name },
+      body,
+    })
+  } else {
+    await rotatePipelineSecret({
+      client: client(),
+      path: { pipeline_id: scope.pipelineId, name },
+      body,
+    })
+  }
+}
+
+/** With `force` also when a store or Firebase still reads it. */
+export async function deleteSecret(
+  scope: SecretScope,
+  name: string,
+  force: boolean,
+): Promise<void> {
+  const query = { force }
+  if (scope === 'instance') {
+    await deleteInstanceSecret({ client: client(), path: { name }, query })
+  } else if ('projectId' in scope) {
+    await deleteProjectSecret({
+      client: client(),
+      path: { project_id: scope.projectId, name },
+      query,
+    })
+  } else {
+    await deletePipelineSecret({
+      client: client(),
+      path: { pipeline_id: scope.pipelineId, name },
+      query,
+    })
+  }
+}
+
+export function useSecrets() {
+  return {
+    add: mutateAction(addSecret, 'Secrets'),
+    replace: mutateAction(replaceSecret, 'Secrets'),
+  }
 }

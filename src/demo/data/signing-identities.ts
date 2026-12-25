@@ -136,6 +136,16 @@ export const profile = (
     : base
 }
 
+/** What two pipelines saved before their files said how they sign. */
+export const demoIosSigning = {
+  [PIPELINE_IDS.shopIos]: { enabled: true },
+  [PIPELINE_IDS.paymentsAll]: {
+    enabled: true,
+    identity_id: SIGNING_IDENTITY_IDS.coinAppStore,
+    shared_api_key_id: 'asc-key-example-team',
+  },
+}
+
 export const demoAndroidSigning = {
   [PIPELINE_IDS.shopAndroid]: {
     pipeline_id: PIPELINE_IDS.shopAndroid,

@@ -1,16 +1,13 @@
 import { demoReadiness } from '../data/readiness'
 import { demoApi } from './api'
 import * as z from 'zod'
-import { PIPELINE_IDS } from '../seed'
-import { SIGNING_IDENTITY_IDS } from '../data/signing-identities'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
-import { DEMO_SHARED_KEY_ID, demoState } from '../state'
+import { demoState } from '../state'
 import { demoPipelineWorkflows } from '../pipeline-workflows'
 import {
   demoRepositoryConfigFiles,
   withDemoHealth,
 } from '../repository-config-files'
-import { setDemoSharedKeyUsage } from './store-credentials'
 import {
   nowEpoch,
   deleteBuildsFor,
@@ -23,7 +20,6 @@ import {
   projectRead,
   uid,
 } from './helpers'
-import type { JsonObject } from '../json'
 import type {
   CreatePipelineRequest,
   ExportPipelineYamlRequest,
@@ -108,31 +104,8 @@ const updatePipelineSchema = z.toZod<UpdatePipelineRequest>()(
   }),
 )
 
-/** What two pipelines saved before their files said how they sign. */
-const savedIosSigning = new Map<string, JsonObject>([
-  [PIPELINE_IDS.shopIos, { enabled: true }],
-  [
-    PIPELINE_IDS.paymentsAll,
-    {
-      enabled: true,
-      identity_id: SIGNING_IDENTITY_IDS.coinAppStore,
-      shared_api_key_id: DEMO_SHARED_KEY_ID,
-    },
-  ],
-])
-
 export const demoAppStorePublishEnabled = (pipelineId: string): boolean =>
   demoState.appStoreConfigs.get(pipelineId)?.config.enabled === true
-
-export const demoPipelineIosSigning = (pipelineId: string): JsonObject =>
-  savedIosSigning.get(pipelineId) ?? {}
-
-setDemoSharedKeyUsage(
-  (keyId) =>
-    demoState.pipelines.filter(
-      (p) => demoPipelineIosSigning(p.id).shared_api_key_id === keyId,
-    ).length,
-)
 
 function findVisiblePipeline(request: Request, pipelineId: string) {
   const pipeline = demoState.pipelines.find((p) => p.id === pipelineId)
