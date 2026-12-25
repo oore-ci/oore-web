@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { answer, coming, unanswered } from './answer'
+import { answer, coming, known, unanswered } from './answer'
 
 const said = { isError: false, data: 3, dataUpdatedAt: 9 }
 const never = { isError: false, data: null, dataUpdatedAt: 9 }
@@ -37,4 +37,16 @@ test('a question that is not asked is not on its way', () => {
   expect(coming({ fetchStatus: 'fetching', isPending: true })).toBe(true)
   expect(coming({ fetchStatus: 'fetching', isPending: false })).toBe(false)
   expect(coming({ fetchStatus: 'idle', isPending: true })).toBe(false)
+})
+
+test('what can be shown now is never read while it is pending', () => {
+  const waits = {
+    isPending: true,
+    isError: false,
+    get data() {
+      throw new Error('read')
+    },
+  }
+  expect(known(waits)).toBeUndefined()
+  expect(known({ ...old, isPending: false })).toBe(3)
 })

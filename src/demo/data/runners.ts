@@ -1,4 +1,4 @@
-import { RUNNER_IDS, USER_IDS, ago } from '../seed'
+import { RUNNER_IDS, USER_IDS, ago, known } from '../seed'
 import type { Runner } from '@oore/client/models'
 
 const GIB = 1024 * 1024 * 1024
@@ -6,16 +6,8 @@ const MAX_CACHE = 53687091200
 
 type ToolCheck = NonNullable<Runner['toolchain']>[number]
 type Platform = NonNullable<ToolCheck['platforms']>[number]
-const TOOL_STATUS = new Map<string, ToolCheck['status']>([
-  ['ok', 'ok'],
-  ['missing', 'missing'],
-  ['warning', 'warning'],
-])
-const PLATS = new Map<string, Platform>([
-  ['android', 'android'],
-  ['ios', 'ios'],
-  ['macos', 'macos'],
-])
+const TOOL_STATUS = known<ToolCheck['status']>('ok', 'missing', 'warning')
+const PLATS = known<Platform>('android', 'ios', 'macos')
 
 const tools = (spec: string): Array<ToolCheck> =>
   spec
@@ -78,9 +70,6 @@ const MAC_BASE = {
   os: 'macos',
   os_version: '15.3',
   arch: 'arm64',
-  xcode: '15.4',
-  flutter: '3.24.3',
-  android_sdk: '34',
 }
 
 export const demoRunners: Array<Runner> = [

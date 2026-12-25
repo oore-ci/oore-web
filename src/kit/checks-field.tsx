@@ -7,19 +7,16 @@ import {
 import { Label } from '@ui-sdk/solid/label'
 import { For } from 'solid-js'
 import type { ChecksField } from './field'
-import { useTyped } from './sheet-form'
+import { useChange } from './sheet-form'
 
 export default function ChecksBox(props: { field: ChecksField }) {
-  const typed = useTyped()
+  const change = useChange(() => props.field)
   return (
     <CheckboxGroup
       class="hold"
       aria-label={props.field.label}
       value={props.field.value}
-      onValueChange={(next) => {
-        typed(props.field.value, next)
-        props.field.onChange(next)
-      }}
+      onValueChange={change}
     >
       <For each={props.field.options} keyed={(option) => option.id}>
         {(option) => (

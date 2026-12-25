@@ -1,6 +1,6 @@
 // Quick open, and the keys that go with it. It opens with a click, with Cmd or
 // Ctrl + K, or when a page asks. The command bar itself loads on first use, and
-// is on its way as soon as the pointer or the focus reaches the button.
+// is on its way as soon as the pointer reaches the button.
 import { useLocation, useNavigate } from '@solidjs/router'
 import { Button } from '@ui-sdk/solid/button'
 import { useShortcut, useShortcutHint } from '@ui-sdk/solid/shortcuts'

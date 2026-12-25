@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/solid-query'
 import type { StateName } from '../kit'
 import { optional, when } from './cache'
 import { client } from './client'
+import { joinMeta } from './words'
 
 const LEVEL = {
   block: 'bad',
@@ -37,13 +38,11 @@ export function findings(
       key: `${item.store} ${item.code}`,
       state: LEVEL[item.level],
       title: item.title,
-      meta: [
+      meta: joinMeta(
         item.store === 'app_store' ? 'App Store' : 'Google Play',
         item.detail,
         item.remembered && 'from its last refusal',
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      ),
       href: item.level === 'ok' ? undefined : (item.console_url ?? undefined),
     }))
 }

@@ -4,13 +4,7 @@ import type { SetupStatus } from '@oore/client/models'
 import { isLoopback } from './opening'
 import { refusal, refusalCode } from './refusal'
 
-export {
-  isLoopback,
-  openingAddress,
-  safeRedirect,
-  signInHref,
-  standsAlone,
-} from './opening'
+export { isLoopback, safeRedirect } from './opening'
 
 /** `elsewhere`: a local-only Oore opened from another machine. */
 export type Way = 'oidc' | 'local' | 'recovery' | 'trusted_proxy' | 'elsewhere'

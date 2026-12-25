@@ -23,7 +23,7 @@ import {
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { nowSeconds } from '../data/time'
-import { useEveryApp } from '../data/use-every-app'
+import { useAppList } from '../data/use-every-app'
 import { Bad, Page, Row, Section, type Fact, type MenuItem } from '../kit'
 import { ChannelSheet, useChannelSheet } from './channel-sheet'
 import { DetailRoute } from './detail-route'
@@ -38,7 +38,7 @@ function useChannelData(channelId: string) {
       }),
     ),
   )
-  const apps = useEveryApp()
+  const apps = useAppList()
   const sent = useQuery(() =>
     optional(
       listNotificationDeliveriesOptions({
@@ -52,8 +52,7 @@ function useChannelData(channelId: string) {
     return channel
       ? {
           channel,
-          apps: () =>
-            (apps.isSuccess ? answer(apps)?.projects : undefined) ?? [],
+          apps,
           deliveries: (): Array<NotificationDelivery> =>
             answer(sent)?.deliveries ?? [],
         }

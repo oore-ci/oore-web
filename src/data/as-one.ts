@@ -1,11 +1,5 @@
 // A large answer read as one thing.
-import { answer } from './answer'
-
-interface Asked<Answer> {
-  readonly isError: boolean
-  readonly data: Answer | undefined
-  readonly dataUpdatedAt: number
-}
+import { answer, type Asked } from './answer'
 
 /**
  * What a source last said, for a memo that goes through all of it. Each field
@@ -13,6 +7,6 @@ interface Asked<Answer> {
  * thousands. This watches when the source last answered; go through what it
  * returns inside `untrack`.
  */
-export function asOne<Answer>(source: Asked<Answer>, asked = true) {
+export function asOne<Answer>(source: Required<Asked<Answer>>, asked = true) {
   return asked && source.dataUpdatedAt >= 0 ? answer(source) : undefined
 }

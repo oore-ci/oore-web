@@ -18,11 +18,12 @@ import {
   listScopedDownloadTokensOptions,
   listTesterGroupsOptions,
 } from '@oore/client/solid-query'
-import { useMutation, useQuery } from '@tanstack/solid-query'
+import { useQuery } from '@tanstack/solid-query'
 import { optional, when } from './cache'
 import { client } from './client'
-import { mutateAction, refreshAsked } from './refresh'
+import { mutateAction, mutateActionAsked } from './refresh'
 import { session } from './session'
+import { unanswered, known } from './answer'
 
 const absolute = (address: string) =>
   new URL(address, session().instance.baseUrl).href
@@ -86,37 +87,27 @@ export function useFileLinks(
       wanted() && fileId() !== undefined,
     ),
   )
-  const again = () => refreshAsked('listScopedDownloadTokens')
-  const create = useMutation(() => {
-    const api = client()
-    return {
-      mutationFn: async (asked: {
-        fileId: string
-        lasts: string
-        once: boolean
-      }) => {
+  return {
+    links: () => (listed.isSuccess ? (listed.data?.tokens ?? []) : []),
+    create: mutateActionAsked(
+      async (asked: { fileId: string; lasts: string; once: boolean }) => {
         const made = await createScopedDownloadToken({
-          client: api,
+          client: client(),
           path: { artifact_id: asked.fileId },
           body: { ttl_secs: Number(asked.lasts), single_use: asked.once },
         })
         return absolute(made.download_url)
       },
-      onSuccess: again,
-    }
-  })
-  const revoke = useMutation(() => {
-    const api = client()
-    return {
-      mutationFn: (tokenId: string) =>
-        revokeScopedDownloadToken({ client: api, path: { token_id: tokenId } }),
-      onSuccess: again,
-    }
-  })
-  return {
-    links: () => (listed.isSuccess ? (listed.data?.tokens ?? []) : []),
-    create,
-    revoke,
+      'listScopedDownloadTokens',
+    ),
+    revoke: mutateActionAsked(
+      (tokenId: string) =>
+        revokeScopedDownloadToken({
+          client: client(),
+          path: { token_id: tokenId },
+        }),
+      'listScopedDownloadTokens',
+    ),
   }
 }
 
@@ -127,7 +118,10 @@ export function useLatestLinks(pipelineId: () => string) {
     optional(listLatestInstallLinksOptions({ client: client(), path: path() })),
   )
   return {
-    links: () => (listed.isSuccess ? (listed.data?.links ?? []) : []),
+    links: () => known(listed)?.links ?? [],
+    coming: () => listed.isPending,
+    failed: () => unanswered(listed),
+    retry: () => void listed.refetch(),
     create: mutateAction(
       (asked: { platform: BuildPlatform; branch: string }) =>
         createLatestInstallLink({
@@ -202,18 +196,14 @@ export function useScreenshot(buildId: () => string, noteId: () => string) {
       enabled: !!token,
       staleTime: Infinity,
       queryFn: async () => {
-        try {
-          const picture = await getBuildFeedbackScreenshot({
-            client: api,
-            path,
-            parseAs: 'blob',
-          })
-          return URL.createObjectURL(picture)
-        } catch {
-          return null
-        }
+        const picture = await getBuildFeedbackScreenshot({
+          client: api,
+          path,
+          parseAs: 'blob',
+        })
+        return URL.createObjectURL(picture)
       },
     }
   })
-  return () => (found.isSuccess ? (found.data ?? undefined) : undefined)
+  return { src: () => known(found), failed: () => unanswered(found) }
 }

@@ -72,14 +72,7 @@ export function scoped<TData, TKey extends QueryKey>(
     enabled,
     queryKey: scopedKey,
     queryFn: (context: QueryFunctionContext<QueryKey>) =>
-      queryFn({
-        client: context.client,
-        direction: context.direction,
-        meta: context.meta,
-        pageParam: context.pageParam,
-        queryKey,
-        signal: context.signal,
-      }),
+      queryFn({ ...context, queryKey }),
   }
 }
 

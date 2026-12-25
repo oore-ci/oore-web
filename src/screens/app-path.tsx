@@ -47,11 +47,7 @@ export function AppPath(props: {
   const save = async () => {
     const now = edit()
     if (!now) return
-    const wrong = stepError(now)
-    if (wrong) {
-      sheet.refuse(...wrong)
-      return
-    }
+    if (sheet.stopped(stepError(now))) return
     await sheet.submit(
       () =>
         actions.save.mutate({

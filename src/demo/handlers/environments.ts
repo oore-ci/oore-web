@@ -2,7 +2,7 @@ import { HttpResponse } from 'msw'
 import * as z from 'zod'
 import type { CreatePromotionRequest } from '@oore/client/models'
 import { approversSummary, playTrackStagesRollouts } from '../rules'
-import { ago, PIPELINE_IDS } from '../seed'
+import { PIPELINE_IDS } from '../seed'
 import { demoReadiness } from '../data/readiness'
 import type { DemoEnvironment, DemoPromotion } from '../data/environments'
 import type { DemoRelease } from '../data/releases'
@@ -11,6 +11,7 @@ import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
 import { demoApi } from './api'
 import {
+  nowEpoch,
   demoDelay,
   demoError,
   demoNotFound,
@@ -98,7 +99,7 @@ function promote(
   const inReview = appStore && env.track === 'app_store'
   const first =
     appStore || !playTrackStagesRollouts(env.track) ? 1 : (steps.at(0) ?? 1)
-  const now = ago(0)
+  const now = nowEpoch()
   const release: DemoRelease = {
     ...src,
     id: `rel-demo-promoted-${Date.now()}`,
@@ -109,7 +110,7 @@ function promote(
     next_step_at:
       first >= 1
         ? null
-        : ago(-3600 * (env.rollout_policy.interval_hours ?? 24)),
+        : nowEpoch() + 3600 * (env.rollout_policy.interval_hours ?? 24),
     policy: env.rollout_policy,
     crash_rate_threshold: env.rollout_policy.crash_rate_threshold,
     environment_id: env.id,
@@ -174,7 +175,7 @@ export const environmentHandlers = [
   demoApi.createProjectEnvironment(
     projectOnly('pipelines:write', 250, async ({ request }, pid) => {
       const body = await parseBody(request, environmentSchema)
-      const now = ago(0)
+      const now = nowEpoch()
       const made: DemoEnvironment = {
         id: uid('env-demo'),
         project_id: pid,
@@ -215,7 +216,7 @@ export const environmentHandlers = [
       env.approval_required = body.approval_required ?? env.approval_required
       env.submit_for_review = body.submit_for_review ?? env.submit_for_review
       env.rollout_policy = body.rollout_policy ?? env.rollout_policy
-      env.updated_at = ago(0)
+      env.updated_at = nowEpoch()
       return json(env)
     }),
   ),
@@ -238,7 +239,7 @@ export const environmentHandlers = [
       )
       if (!env) return demoNotFound('Environment')
       return json({
-        checked_at: ago(0),
+        checked_at: nowEpoch(),
         pipeline_id: PIPELINE_IDS.shopAndroid,
         preflight: 'auto',
         items: demoReadiness(env.store),
@@ -303,7 +304,7 @@ export const environmentHandlers = [
         409,
       )
     }
-    const now = ago(0)
+    const now = nowEpoch()
     const promo: DemoPromotion = {
       id: `promo-demo-${Date.now()}`,
       project_id: pid,
@@ -353,11 +354,11 @@ export const environmentHandlers = [
       }
       const body = decisionSchema.parse(await request.json().catch(() => ({})))
       promo.decided_by = persona.userId
-      promo.decided_at = ago(0)
+      promo.decided_at = nowEpoch()
       promo.decision_reason = body.reason
       if (op === 'rejectPromotion' || !env) {
         promo.state = 'rejected'
-        promo.updated_at = ago(0)
+        promo.updated_at = nowEpoch()
       } else {
         promote(promo, env, persona)
       }

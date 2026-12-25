@@ -1,6 +1,5 @@
 // Updating Oore: the web app and the backend ship from one release, so one
-// update leaves both on the same version. Pure rules, shared with the
-// React app's tests.
+// update leaves both on the same version. Pure rules.
 export interface RuntimeComponentRelease {
   version: string
   latest_version: string

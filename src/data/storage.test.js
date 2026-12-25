@@ -39,6 +39,23 @@ describe('the storage form', () => {
     })
   })
 
+  test('sends back what the page cannot show whole', () => {
+    const stored = {
+      ...policy,
+      artifact_ttl_days: 7,
+      max_artifact_size_bytes: 400_000,
+    }
+    const edit = storageEdit(settings, stored)
+    expect(cleanupBody({ ...edit, maxAgeDays: 14 })).toMatchObject({
+      max_age_days: 14,
+      artifact_ttl_days: 7,
+      max_artifact_size_bytes: 400_000,
+    })
+    expect(cleanupBody({ ...edit, maxSizeMb: 2 })).toMatchObject({
+      max_artifact_size_bytes: 2 * 1024 * 1024,
+    })
+  })
+
   test('counts what changed in each answer', () => {
     const before = storageEdit(settings, policy)
     const now = { ...before, folder: '/data', maxAgeDays: 14, keeps: [] }

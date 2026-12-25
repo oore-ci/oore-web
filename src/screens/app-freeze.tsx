@@ -17,17 +17,15 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
   const people = usePeople()
   const actions = useFreezeActions()
   const everyApp = () => seesEveryApp(session().role)
-  const sheet = useSheetDraft<{
-    reason: string
-    every: boolean
-    tried: boolean
-  }>(actions.freeze)
+  const sheet = useSheetDraft<{ reason: string; every: boolean }>(
+    actions.freeze,
+  )
 
-  const start = () => sheet.open({ reason: '', every: false, tried: false })
+  const start = () => sheet.open({ reason: '', every: false })
   const freeze = async () => {
-    sheet.patch({ tried: true })
     const draft = sheet.draft()
-    if (!draft || !draft.reason.trim()) return
+    if (!draft) return
+    if (!draft.reason.trim()) return sheet.refuse('reason', 'Say why')
     await sheet.submit(
       () =>
         actions.freeze.mutate({
@@ -80,11 +78,7 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
           kind="text"
           label="Why"
           value={sheet.draft()?.reason ?? ''}
-          error={
-            sheet.draft()?.tried && !sheet.draft()?.reason.trim()
-              ? 'Say why'
-              : undefined
-          }
+          error={sheet.wrong('reason')}
           onChange={sheet.field('reason')}
         />
         <Show when={everyApp()}>

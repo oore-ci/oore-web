@@ -14,6 +14,7 @@ import { BUILD_IDS, PIPELINE_IDS, PROJECT_IDS, USER_IDS, ago } from '../seed'
 import { demoState } from '../state'
 import { demoApi } from './api'
 import {
+  nowEpoch,
   buildOnly,
   demoDelay,
   demoError,
@@ -84,7 +85,7 @@ const downloadLinks: Array<ArtifactDownloadTokenSummary> = [
     created_by: USER_IDS.owner,
     created_by_email: OWNER,
     created_at: ago(2 * HOUR),
-    expires_at: ago(-22 * HOUR),
+    expires_at: nowEpoch() + 22 * HOUR,
     is_expired: false,
     is_revoked: false,
     is_used: true,
@@ -175,7 +176,7 @@ export const sharingHandlers = [
         group_name: group.name,
         message: body.message,
         recipients: group.members.map((member) => recipient(member.user_id)),
-        sent_at: ago(0),
+        sent_at: nowEpoch(),
         sent_by_email: getDemoPersonaFromRequest(request).email,
       }
       sharesOf.set(build.id, [share, ...shares(build.id)])
@@ -214,8 +215,8 @@ export const sharingHandlers = [
       prefix: id.slice(0, 7),
       created_by: persona.userId,
       created_by_email: persona.email,
-      created_at: ago(0),
-      expires_at: ago(-(body.ttl_secs ?? DAY)),
+      created_at: nowEpoch(),
+      expires_at: nowEpoch() + (body.ttl_secs ?? DAY),
       is_expired: false,
       is_revoked: false,
       is_used: false,
@@ -239,7 +240,7 @@ export const sharingHandlers = [
     )
     if (!link) return demoNotFound('Link')
     link.is_revoked = true
-    link.revoked_at = ago(0)
+    link.revoked_at = nowEpoch()
     return new HttpResponse(null, { status: 204 })
   }),
 
@@ -265,7 +266,7 @@ export const sharingHandlers = [
         platform: body.platform,
         branch: body.branch || null,
         prefix: id.slice(0, 7),
-        created_at: ago(0),
+        created_at: nowEpoch(),
         created_by_email: getDemoPersonaFromRequest(request).email,
         last_used_at: null,
         use_count: 0,
@@ -309,7 +310,7 @@ export const sharingHandlers = [
       author_name: demoState.users.find((user) => user.id === persona.userId)
         ?.display_name,
       has_screenshot: !!picture,
-      created_at: ago(0),
+      created_at: nowEpoch(),
     }
     if (picture) {
       const bytes = Uint8Array.from(

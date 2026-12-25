@@ -9,8 +9,9 @@ export const FINISHES_AFTER = 40
 /** How long it had been running by then. */
 const RAN_BEFORE = 215
 const FIRST_STEP = 34
-const LINES_BEFORE = 90
-const LINES_A_SECOND = 4
+// Together they last as long as the build: 62 + 40 × 3 = 13 modules × 14 tasks.
+const LINES_BEFORE = 62
+const LINES_A_SECOND = 3
 
 const MODULES =
   'app camera_android cloud_firestore connectivity_plus file_picker firebase_auth firebase_core google_maps image_picker_android mobile_scanner path_provider_android shared_preferences_android url_launcher_android'.split(

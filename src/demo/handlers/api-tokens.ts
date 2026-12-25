@@ -9,36 +9,16 @@ import {
   instanceOnly,
   issueDemoToken,
   json,
-  matchesQuery,
   paginate,
   parseBody,
+  tokenGrantSchema,
 } from './helpers'
 
-const createApiTokenSchema = z.object({
+const createApiTokenSchema = tokenGrantSchema.extend({
   name: z.string(),
   role: z.enum(['owner', 'admin', 'developer', 'qa_viewer']),
-  expires_at: z.number().optional(),
-  abilities: z
-    .array(
-      z.enum([
-        'read',
-        'read_admin',
-        'build',
-        'release_operate',
-        'release_manage',
-        'manage',
-      ]),
-    )
-    .optional(),
-  project_ids: z.array(z.string()).optional(),
   service_account_id: z.string().optional(),
-  approval_abilities: z
-    .array(z.enum(['build', 'release_operate', 'release_manage', 'manage']))
-    .optional(),
 })
-
-const tokenStatus = (t: (typeof demoState.apiTokens)[number]) =>
-  t.is_revoked ? 'revoked' : t.is_expired ? 'expired' : 'active'
 
 export const apiTokenHandlers = [
   demoApi.listApiTokens(async ({ request }) => {
@@ -56,32 +36,7 @@ export const apiTokenHandlers = [
         ? demoState.apiTokens
         : demoState.apiTokens.filter((t) => t.created_by === persona.userId)
     const sp = new URL(request.url).searchParams
-    const query = sp.get('q')
-    const sort = sp.get('sort') ?? 'created_at'
-    const dir = sp.get('direction') === 'asc' ? 1 : -1
-    const tokens = visible
-      .filter((t) =>
-        matchesQuery(query, [
-          t.name,
-          t.prefix,
-          t.role,
-          t.created_by_email,
-          tokenStatus(t),
-        ]),
-      )
-      .sort((l, r) => {
-        const cmp =
-          sort === 'name'
-            ? l.name.localeCompare(r.name)
-            : sort === 'role'
-              ? l.role.localeCompare(r.role)
-              : sort === 'status'
-                ? tokenStatus(l).localeCompare(tokenStatus(r))
-                : sort === 'last_used_at'
-                  ? (l.last_used_at ?? 0) - (r.last_used_at ?? 0)
-                  : l.created_at - r.created_at
-        return dir * cmp
-      })
+    const tokens = visible.toSorted((l, r) => r.created_at - l.created_at)
     const page = paginate(tokens, sp, 20, 100)
     return json({ tokens: page.items, total: page.total })
   }),

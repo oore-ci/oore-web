@@ -74,7 +74,6 @@ import { demoUsers } from './data/users'
 import { FLAGSHIPS, portfolio, solo } from './scenarios'
 import {
   BUILD_IDS,
-  DEMO_AUTH_EXPIRES_AT,
   DEMO_INSTANCE_ID,
   DEMO_USER_EMAIL,
   INTEGRATION_IDS,
@@ -83,6 +82,7 @@ import {
   RUNNER_IDS,
   USER_IDS,
   ago,
+  known,
 } from './seed'
 
 export const DEMO_SHARED_KEY_ID = 'asc-key-example-team'
@@ -119,16 +119,18 @@ export type DemoProject = Omit<
   | 'live_version'
   | 'platforms'
 >
-export type DemoScenario =
-  | 'operating'
-  | 'blocked'
-  | 'degraded'
-  | 'empty'
-  | 'portfolio'
-  | 'quiet'
-  | 'setup'
-  | 'solo'
-  | 'team'
+const SCENARIOS = [
+  'operating',
+  'blocked',
+  'degraded',
+  'empty',
+  'portfolio',
+  'quiet',
+  'setup',
+  'solo',
+  'team',
+] as const
+export type DemoScenario = (typeof SCENARIOS)[number]
 export interface DemoPersona {
   userId: string
   email: string
@@ -182,12 +184,7 @@ const ABILITIES = new Map<string, TokenAbility>([
   ['release_manage', 'release_manage'],
   ['manage', 'manage'],
 ])
-const ROLES = new Map<string, UserRole>([
-  ['owner', 'owner'],
-  ['admin', 'admin'],
-  ['developer', 'developer'],
-  ['qa_viewer', 'qa_viewer'],
-])
+const ROLES = known<UserRole>('owner', 'admin', 'developer', 'qa_viewer')
 const parseAbilities = (csv: string): Array<TokenAbility> =>
   csv.split(',').flatMap((k) => {
     const a = ABILITIES.get(k)
@@ -200,7 +197,7 @@ const ALL_MAINTAINER = {
   [P.nativePayments]: 'maintainer',
 } satisfies Partial<Record<string, ProjectRole>>
 
-const BASE_PERSONAS: Array<DemoPersona> = [
+export const DEMO_PERSONAS: Array<DemoPersona> = [
   {
     userId: U.owner,
     email: 'demo+owner@oore.build',
@@ -238,7 +235,6 @@ const BASE_PERSONAS: Array<DemoPersona> = [
     projectRoles: { [P.flutterShop]: 'viewer', [P.nativePayments]: 'viewer' },
   },
 ]
-export const DEMO_PERSONAS = BASE_PERSONAS
 
 const GENERATED_APPS = rows(`
 Rider|Customer app for booking and tracking rides
@@ -339,10 +335,7 @@ const EXTRA_STATUSES = new Map<string, Build['status']>([
   ['expired', 'expired'],
   ['queued', 'queued'],
 ])
-const EXTRA_TRIGGERS = new Map<string, Build['trigger_type']>([
-  ['schedule', 'schedule'],
-  ['api', 'api'],
-])
+const EXTRA_TRIGGERS = known<Build['trigger_type']>('schedule', 'api')
 const makeExtraBuilds = (): Array<Build> =>
   // id|proj|pipe|num|status|trigger|branch|queued|updated|finished|runner|policy
   rows(`
@@ -422,10 +415,7 @@ token-demo-005|Retired integration|oore_ret19e4b|qa_viewer|${U.owner}|demo+owner
     },
   )
 
-const RUNNER_STATUSES = new Map<string, Runner['status']>([
-  ['busy', 'busy'],
-  ['draining', 'draining'],
-])
+const RUNNER_STATUSES = known<Runner['status']>('busy', 'draining')
 const makeExtraRunners = (): Array<Runner> =>
   rows(`
 runner-demo-busy-003|mac-studio-busy|busy|8|${U.admin}|30|97,27,32,14,61|warning
@@ -437,7 +427,7 @@ runner-demo-draining-004|mac-mini-draining|draining|20|${U.owner}|25|12,6,16,188
         id,
         name,
         status: RUNNER_STATUSES.get(st) ?? 'busy',
-        capabilities: { os: 'macOS', arch: 'arm64', xcode: '15.4' },
+        capabilities: { os: 'macOS', arch: 'arm64' },
         labels: ['arm64', 'macos', 'macos-14', 'xcode-15'],
         custom_labels: [],
         metrics: {
@@ -525,7 +515,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     scenario,
   )
   const isSetup = scenario === 'setup'
-  const personas = clone(BASE_PERSONAS)
+  const personas = clone(DEMO_PERSONAS)
   const users: Array<User> = [
     ...clone(demoUsers),
     {
@@ -1039,7 +1029,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
           configuredAt: ago(D * 30),
         },
     retentionPolicy: clone(demoRetentionPolicy),
-    lastCleanup: clone(demoLastCleanup) || null,
+    lastCleanup: clone(demoLastCleanup),
     setupStatus,
     setupOwnerEmail: isSetup ? null : DEMO_USER_EMAIL,
     androidSigning: record<JsonObject>(empty ? {} : clone(demoAndroidSigning)),
@@ -1092,7 +1082,6 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     for (const r of state.runners) {
       r.status = r.id === RUNNER_IDS.macStudio ? 'draining' : 'offline'
     }
-    if (blocked) blocked.runner_policy_block_reason = 'repository_unavailable'
   }
   if (scenario === 'quiet') {
     // One app on a day when nothing is stuck: what a small team sees.
@@ -1144,17 +1133,6 @@ export function resetDemoState(
 }
 
 export function readDemoScenario(search: string): DemoScenario {
-  const c = new URLSearchParams(search).get('demoScenario')
-  return c === 'blocked' ||
-    c === 'degraded' ||
-    c === 'empty' ||
-    c === 'portfolio' ||
-    c === 'quiet' ||
-    c === 'setup' ||
-    c === 'solo' ||
-    c === 'team'
-    ? c
-    : 'operating'
+  const wanted = new URLSearchParams(search).get('demoScenario')
+  return SCENARIOS.find((scenario) => scenario === wanted) ?? 'operating'
 }
-
-export const demoSessionExpiresAt = (): number => DEMO_AUTH_EXPIRES_AT

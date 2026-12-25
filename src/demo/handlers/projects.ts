@@ -1,6 +1,5 @@
 import { demoApi } from './api'
 import * as z from 'zod'
-import { ago } from '../seed'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { requireDemoInstancePermission } from '../authorization'
 import { demoRepositoryConfigFiles } from '../repository-config-files'
@@ -9,6 +8,7 @@ import { demoState, type DemoProject } from '../state'
 import { demoAppStorePublishEnabled, demoPipelineIosSigning } from './pipelines'
 import { demoPlayPublishEnabled } from './secrets'
 import {
+  nowEpoch,
   deleteBuildsFor,
   demoDelay,
   demoError,
@@ -236,7 +236,7 @@ export const projectHandlers = [
   demoApi.createSampleProject(
     instanceOnly('projects:write', 1200, ({ request }) => {
       const persona = getDemoPersonaFromRequest(request)
-      const now = ago(0)
+      const now = nowEpoch()
       return addProject(
         {
           id: uid('proj-demo-sample'),
@@ -320,7 +320,7 @@ export const projectHandlers = [
         )
       }
       ;(demoState.projectRoles[projectId] ??= {})[user.id] = body.role
-      const now = ago(0)
+      const now = nowEpoch()
       return json(
         {
           member: projectMember(projectId, user, body.role, user.id, now, now),
@@ -353,7 +353,7 @@ export const projectHandlers = [
             body.role,
             user.id,
             user.created_at,
-            ago(0),
+            nowEpoch(),
           ),
         })
       },
@@ -392,7 +392,7 @@ export const projectHandlers = [
         }
       }
       const folder = path?.split('/').filter(Boolean).at(-1)
-      const now = ago(0)
+      const now = nowEpoch()
       return addProject(
         {
           id: uid('proj-demo-new'),
@@ -453,7 +453,7 @@ export const projectHandlers = [
       const repoId = z.string().safeParse(body.repository_id)
       const repo = repoId.success ? findRepository(repoId.data) : undefined
       if (repoId.success && !repo) return demoNotFound('Repository')
-      Object.assign(project, body, { updated_at: ago(0) })
+      Object.assign(project, body, { updated_at: nowEpoch() })
       if (body.description === '') project.description = null
       if (body.default_branch === '') project.default_branch = null
       if (repo) {

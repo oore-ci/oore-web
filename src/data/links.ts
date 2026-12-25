@@ -4,7 +4,6 @@
 // up at once.
 const REPAIRS = ['/settings/sources', '/settings/runners']
 export const links = {
-  home: (): string => '/',
   /** The list a thing would be in: "/builds" for a build. */
   listOf: (path: string): string => {
     const parts = path.split('/').slice(1, -1)
@@ -44,7 +43,6 @@ export const links = {
   release: (releaseId: string): string => `/releases/${releaseId}`,
   approvals: (): string => '/approvals',
   approval: (approvalId: string): string => `/approvals/${approvalId}`,
-  insights: (): string => '/insights',
   storesOver: (): string => '/insights?tab=stores&show=over',
   storesUnreadable: (): string => '/insights?tab=stores&show=unreadable',
   secrets: (): string => '/settings/secrets',

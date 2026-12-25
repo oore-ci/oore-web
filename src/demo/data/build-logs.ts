@@ -42,12 +42,7 @@ Running Gradle task 'assembleRelease'... 41.3s
 ✓ Built build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk (18.2 MB)
 ✓ Built build/app/outputs/flutter-apk/app-arm64-v8a-release.apk (19.1 MB)
 ✓ Built build/app/outputs/flutter-apk/app-x86_64-release.apk (19.4 MB)
-
-$ flutter test --coverage
-00:03 +12: All tests passed!
-Test coverage: 87.3%
-
-Build completed successfully.`,
+`,
   [18, 19, 20],
 )
 

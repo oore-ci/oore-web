@@ -1,7 +1,7 @@
 import { demoApi } from './api'
 import * as z from 'zod'
 import { demoReadiness } from '../data/readiness'
-import { ago, BUILD_IDS } from '../seed'
+import { BUILD_IDS } from '../seed'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
 import { demoRetention } from './testers'
@@ -183,7 +183,7 @@ function queueCloneBuild(
   overrides: Partial<Build>,
   eventReason?: string,
 ) {
-  const now = ago(0)
+  const now = nowEpoch()
   const next: Build = {
     ...build,
     id: uid(prefix),
@@ -369,7 +369,7 @@ export const buildHandlers = [
         history: ['portfolio', 'solo', 'team'].includes(demoState.scenario)
           ? []
           : demoState.pipelines,
-        now: ago(0),
+        now: nowEpoch(),
         offsetMinutes: Number(sp.get('utc_offset_minutes') ?? 0),
         pipelines: demoState.pipelines,
         projects: demoState.projects,
@@ -421,7 +421,7 @@ export const buildHandlers = [
       if (planned.error) return demoError(planned.error, 'invalid_workflow')
       const signingError = demoSigningError(pipeline, ref, planned.workflow)
       if (signingError) return demoError(signingError, 'invalid_signing')
-      const now = ago(0)
+      const now = nowEpoch()
       const build: Build = {
         id: uid('build-demo-new'),
         project_id: projectId,
@@ -459,7 +459,7 @@ export const buildHandlers = [
     buildOnly('builds:cancel', 300, ({ request }, build) => {
       const persona = getDemoPersonaFromRequest(request)
       const fromStatus = build.status
-      const now = ago(0)
+      const now = nowEpoch()
       build.status = 'canceled'
       build.finished_at = now
       build.updated_at = now
@@ -491,7 +491,7 @@ export const buildHandlers = [
         )
         const reason = body.reason?.trim() || undefined
         const approved = decision === 'approve'
-        const now = ago(0)
+        const now = nowEpoch()
         build.approval = {
           ...build.approval,
           state: approved ? 'approved' : 'rejected',

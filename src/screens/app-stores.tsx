@@ -39,6 +39,7 @@ import {
 } from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 import { SigningSheet } from './signing-sheet'
+import { joinMeta } from '../data/words'
 
 type Actions = ReturnType<typeof useAppActions>
 
@@ -261,11 +262,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
   const save = async () => {
     const draft = storeDraft()
     if (!draft) return
-    const stops = wrong(draft)
-    if (stops) {
-      storeSheet.refuse(...stops)
-      return
-    }
+    if (storeSheet.stopped(wrong(draft))) return
     await storeSheet.submit(
       async () => {
         const sent = await settle(draft)
@@ -386,9 +383,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
         blocked={
           seesEveryApp(session().role) ? undefined : 'An admin connects it'
         }
-        details={[appStore()?.key.name, appStore()?.bundle_id]
-          .filter(Boolean)
-          .join(' · ')}
+        details={joinMeta(appStore()?.key.name, appStore()?.bundle_id)}
         actions={menu('appStore')}
         onConnect={() => open('appStore')}
       />
@@ -396,9 +391,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
         title="Google Play"
         check={play()?.last_check}
         connected={Boolean(play())}
-        details={[play()?.package_name, play()?.service_account_secret]
-          .filter(Boolean)
-          .join(' · ')}
+        details={joinMeta(play()?.package_name, play()?.service_account_secret)}
         actions={menu('play')}
         onConnect={() => open('play')}
       />
