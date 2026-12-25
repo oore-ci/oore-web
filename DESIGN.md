@@ -73,7 +73,8 @@ people to learn the product again has to be worth more than that.
     what it stands for where it can, and has the same fact in text. Only
     `Chart` has a scale. A value against a limit is grey with the limit as a
     line, on one scale wherever two can be compared; only the number over its
-    limit is red. No gradients.
+    limit is red. `Calendar` is a month of links, and a list of the days that
+    have any where seven columns do not fit. No gradients.
 11. Motion answers a hand or shows what runs, and nothing else. It uses the
     three times and one curve in `kit.css`, moves only `translate`, `scale`
     and `opacity`, and can be turned around midway. What a key starts, what is
@@ -186,7 +187,7 @@ people to learn the product again has to be worth more than that.
 A screen that cannot be built from the kit is a reason to change the kit, in
 its own change: add the part, add its name to `kit.test.js`, and say in the
 pull request why the existing parts were not enough. Field kinds still to
-come, each with the first screen that needs it: multi and dates.
+come, with the first screen that needs it: multi.
 
 ## Checking a change
 

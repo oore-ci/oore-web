@@ -1,6 +1,10 @@
 import { demoApi } from './api'
 import * as z from 'zod'
-import type { ProjectRole, ReleaseAction } from '@oore/client/models'
+import type {
+  ProjectRole,
+  ReleaseAction,
+  ReleaseCalendarEntry,
+} from '@oore/client/models'
 import type { DemoRelease } from '../data/releases'
 import { demoStoreVitals } from '../data/store-vitals'
 import type { DemoPersona } from '../personas'
@@ -95,6 +99,69 @@ function stateActions(r: DemoRelease): Array<ReleaseAction> {
   }
 }
 
+const submittable = (release: DemoRelease) =>
+  release.store === 'app_store' &&
+  release.track === 'app_store' &&
+  (release.state === 'blocked' || release.state === 'rejected')
+
+const scheduleBodySchema = z.looseObject({ submit_at: z.number() })
+
+const scheduleHandler =
+  (change: (release: DemoRelease, email: string, at: number) => void) =>
+  async ({ params, request }: DemoCtx) => {
+    await demoDelay(250)
+    const persona = getDemoPersonaFromRequest(request)
+    const release = demoState.releases.find((c) => c.id === params.release_id)
+    if (!release || !getDemoProjectRole(persona, release.project_id))
+      return demoNotFound('Release')
+    if (!withReleaseContext(release, persona).can_schedule_submission)
+      return demoError('This version cannot be scheduled', 'forbidden', 403)
+    const body = scheduleBodySchema.safeParse(
+      await request.json().catch(() => null),
+    ).data
+    change(release, persona.email, body?.submit_at ?? 0)
+    return json(withReleaseContext(release, persona))
+  }
+
+/** What the daemon would have on its calendar for one release. */
+function calendarOf(release: DemoRelease): Array<ReleaseCalendarEntry> {
+  const entry = (
+    kind: ReleaseCalendarEntry['kind'],
+    at: number,
+  ): ReleaseCalendarEntry => ({
+    kind,
+    at,
+    project_id: release.project_id,
+    project_name:
+      demoState.projects.find((p) => p.id === release.project_id)?.name ??
+      'Unknown app',
+    release_id: release.id,
+    store: release.store,
+    track: release.track,
+    version_name: release.version_name,
+    release_state: release.state,
+  })
+  const schedule = release.submission_schedule
+  const live = (demoState.releaseHistory[release.id] ?? [])
+    .filter((h) => h.to_state === 'rolling' || h.to_state === 'complete')
+    .map((h) => h.at)
+  const reaches = ['app_store', 'production'].includes(release.track)
+  return [
+    ...(schedule
+      ? [
+          {
+            ...entry('submission', schedule.submit_at),
+            submission_status: schedule.status,
+          },
+        ]
+      : []),
+    ...(release.state === 'rolling' && release.next_step_at
+      ? [entry('rollout_step', release.next_step_at)]
+      : []),
+    ...(reaches && live.length > 0 ? [entry('live', Math.min(...live))] : []),
+  ]
+}
+
 export function withReleaseContext(release: DemoRelease, persona: DemoPersona) {
   const role = getDemoProjectRole(persona, release.project_id)
   const allowed = role ? ROLE_ACTIONS[role] : new Set<ReleaseAction>()
@@ -104,6 +171,7 @@ export function withReleaseContext(release: DemoRelease, persona: DemoPersona) {
       demoState.projects.find((p) => p.id === release.project_id)?.name ??
       'Unknown app',
     allowed_actions: stateActions(release).filter((a) => allowed.has(a)),
+    can_schedule_submission: allowed.has('resubmit') && submittable(release),
   }
 }
 
@@ -329,6 +397,37 @@ export const releaseHandlers = [
       release: withReleaseContext(release, persona),
       history: demoState.releaseHistory[release.id] ?? [],
     })
+  }),
+
+  demoApi.scheduleSubmission(
+    scheduleHandler((release, email, at) => {
+      release.submission_schedule = {
+        id: `subm-${release.id}`,
+        submit_at: at,
+        status: 'scheduled',
+        created_by_email: email,
+      }
+    }),
+  ),
+
+  demoApi.cancelSubmission(
+    scheduleHandler((release) => {
+      release.submission_schedule = null
+    }),
+  ),
+
+  demoApi.getReleaseCalendar(async ({ request }) => {
+    await demoDelay(200)
+    const persona = getDemoPersonaFromRequest(request)
+    const query = new URL(request.url).searchParams
+    const from = Number(query.get('from'))
+    const to = Number(query.get('to'))
+    const entries = demoState.releases
+      .filter((r) => getDemoProjectRole(persona, r.project_id))
+      .flatMap(calendarOf)
+      .filter((entry) => entry.at >= from && entry.at < to)
+      .toSorted((a, b) => a.at - b.at)
+    return json({ entries })
   }),
 
   ...ACTION_ROUTES.map(([op, action]) =>

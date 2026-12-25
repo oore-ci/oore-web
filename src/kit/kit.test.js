@@ -11,6 +11,7 @@ const PARTS = [
   'Badge', // a state in a word
   'ActButton', // a button that is an Act, where a row has more than one
   'Button',
+  'Calendar', // a month, with what falls on each day
   'Callout', // why a build failed, over its tabs
   'Chart', // days side by side, with their scale
   'Columns', // two of them, side by side

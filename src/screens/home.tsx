@@ -1,6 +1,14 @@
 // Home: what needs someone, then what is being built and what is on its way
 // to the stores, side by side.
-import { createMemo, createSignal, For, lazy, onSettled, Show } from 'solid-js'
+import {
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  Loading,
+  onSettled,
+  Show,
+} from 'solid-js'
 import { openRun } from '../data/find-open'
 import { links } from '../data/links'
 import { leading } from '../data/needs'
@@ -30,6 +38,7 @@ const RELEASES = 4
 
 // A tester has their own page: what to install, not what to fix.
 const TesterHome = lazy(() => import('./tester-home'))
+const ReleaseCalendar = lazy(() => import('./release-calendar'))
 
 export default function Home() {
   return (
@@ -83,6 +92,9 @@ function TeamHome() {
         <Columns sideFirst side={<Releases glance={glance} />}>
           <Builds glance={glance} />
         </Columns>
+        <Loading>
+          <ReleaseCalendar />
+        </Loading>
       </Page>
     </Show>
   )
