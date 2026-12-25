@@ -10,6 +10,7 @@ import type { App, StateName, Stop } from '../kit'
 import { testflightEnds } from './testflight-expiry'
 import { HOUR, ago, span } from './time'
 import { sentence } from './words'
+import { submissionLine } from './submission'
 
 const STATE = {
   uploading: 'Uploading',
@@ -290,7 +291,7 @@ function whenRolling(r: Release, now: number, frozen: boolean): string {
  */
 export function nextStep(r: Release, now: number, frozen = false): string {
   const apple = r.store === 'app_store'
-  const asked = askedOfStore(r)
+  const asked = askedOfStore(r) ?? submissionLine(r)
   if (asked) return asked
   if (r.state === 'blocked') {
     if (!apple) return 'Send it for review in Play Console'

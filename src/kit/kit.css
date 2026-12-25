@@ -641,6 +641,134 @@
   .box:empty {
     display: none;
   }
+  .cal {
+    container: cal / inline-size;
+    & > .cal-head {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 8px 8px var(--pad);
+      & > h3 {
+        flex: 1;
+        margin: 0;
+        font: inherit;
+        font-weight: 500;
+      }
+    }
+    .cal-back {
+      display: flex;
+      rotate: 180deg;
+    }
+    & > ol {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    & li {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 76px;
+      padding: 6px;
+      border: solid var(--line);
+      border-width: 1px 0 0 1px;
+      &:nth-child(7n + 1) {
+        border-left: 0;
+      }
+      &.out {
+        background: var(--side);
+      }
+    }
+    .cal-day {
+      color: var(--mute);
+      font-size: 12px;
+      line-height: 16px;
+    }
+    .now > .cal-day {
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .cal-name {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    & li > a {
+      display: flex;
+      gap: 6px;
+      border-radius: 6px;
+      color: inherit;
+      font-size: 12px;
+      line-height: 16px;
+      text-decoration: none;
+      & > .st {
+        flex: none;
+        width: 14px;
+        height: 16px;
+      }
+    }
+    .cal-words {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .cal-note {
+      color: var(--mute);
+    }
+    & > p {
+      margin: 0;
+      padding: 12px var(--pad);
+      border-top: 1px solid var(--line);
+      color: var(--mute);
+    }
+    & > .cal-names {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      color: var(--mute);
+      font-size: 12px;
+      line-height: 16px;
+      & > span {
+        padding: 0 6px 6px;
+      }
+    }
+  }
+  @container cal (width < 640px) {
+    .cal > .cal-names,
+    .cal > ol > .bare {
+      display: none;
+    }
+    .cal > ol {
+      display: block;
+    }
+    .cal > ol > li {
+      gap: 8px;
+      min-height: 0;
+      padding: 12px var(--pad);
+      border-width: 1px 0 0;
+      background: none;
+    }
+    .cal .cal-day > :first-child {
+      display: none;
+    }
+    .cal .cal-name {
+      position: static;
+      clip-path: none;
+      width: auto;
+      height: auto;
+    }
+    .cal li > a {
+      font-size: 14px;
+      line-height: 20px;
+      & > .st {
+        height: 20px;
+      }
+    }
+  }
   .part.tiled > .box {
     display: flex;
     flex-wrap: wrap;

@@ -17,10 +17,13 @@ import {
 } from '../data/release-decisions'
 import { useNarrow } from '../data/narrow'
 import { useFreezes } from '../data/promotion-actions'
+import { nameOf } from '../data/releases'
+import { submitsAt, useSubmissionActions } from '../data/submission'
 import { useOverlays, type Act, type MenuItem } from '../kit'
 import { useActionRunner } from './screen-helpers'
 
 const Raise = lazy(() => import('./release-raise'))
+const SubmitAt = lazy(() => import('./release-submit-at'))
 
 export function useReleaseActs() {
   const overlays = useOverlays()
@@ -33,6 +36,35 @@ export function useReleaseActs() {
   const [raising, setRaising] = createSignal<Release>()
   /** The sheet stays once it was opened, so that it can slide away. */
   const asked = createMemo((was) => Boolean(was) || raising() !== undefined)
+
+  const submission = useSubmissionActions()
+  const [timing, setTiming] = createSignal<Release>()
+  const timed = createMemo((was) => Boolean(was) || timing() !== undefined)
+  /** Choosing, moving and dropping the time it goes to App Review. */
+  const times = (release: Release): Array<MenuItem> => {
+    if (!release.can_schedule_submission) return []
+    const waits = submitsAt(release) !== undefined
+    return [
+      {
+        title: waits ? 'Change submission time' : 'Submit at a set time',
+        onAct: () => {
+          setTiming(() => release)
+        },
+      },
+      ...(waits
+        ? [
+            {
+              title: 'Cancel submission',
+              onAct: () =>
+                void runner.run(() => submission.cancel.mutate(release.id), {
+                  done: `${nameOf(release)} no longer goes to App Review by itself`,
+                  failed: 'Could not cancel the submission',
+                }),
+            },
+          ]
+        : []),
+    ]
+  }
 
   // The change is over once the lists were read again, so the button waits
   // until the row beside it says the new state.
@@ -103,30 +135,42 @@ export function useReleaseActs() {
       return beside ? act(release, beside) : undefined
     },
     /** Everything else the daemon allows. */
-    rest: (release: Release): Array<MenuItem> =>
-      items(release, pageOffers(release, narrow()).rest),
+    rest: (release: Release): Array<MenuItem> => [
+      ...items(release, pageOffers(release, narrow()).rest),
+      ...times(release),
+    ],
     /** At most two buttons, for a row, and what is left for its menu. */
     row: (release: Release) => {
       const { buttons, rest } = rowOffers(release, narrow())
       return {
         buttons: buttons.map((offer) => act(release, offer)),
-        rest: items(release, rest),
+        rest: [...items(release, rest), ...times(release)],
       }
     },
     /** Everything at once, for a table's menu. */
     menu: (release: Release): Array<MenuItem> => {
       const { lead, beside, rest } = offered(release)
-      return items(
-        release,
-        [lead, beside, ...rest].filter((offer) => offer !== undefined),
-      )
+      return [
+        ...items(
+          release,
+          [lead, beside, ...rest].filter((offer) => offer !== undefined),
+        ),
+        ...times(release),
+      ]
     },
     Sheet: () => (
-      <Show when={asked()}>
-        <Loading>
-          <Raise release={raising()} onClose={() => setRaising(undefined)} />
-        </Loading>
-      </Show>
+      <>
+        <Show when={asked()}>
+          <Loading>
+            <Raise release={raising()} onClose={() => setRaising(undefined)} />
+          </Loading>
+        </Show>
+        <Show when={timed()}>
+          <Loading>
+            <SubmitAt release={timing()} onClose={() => setTiming(undefined)} />
+          </Loading>
+        </Show>
+      </>
     ),
   }
 }
