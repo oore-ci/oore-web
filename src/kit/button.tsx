@@ -11,6 +11,8 @@ export interface Act {
   verb: string
   href?: string
   onAct?: () => void
+  /** In full for who cannot see the heading beside it: "Add person". */
+  says?: string
   pending?: boolean
   /** A small drawing before the verb. */
   icon?: IconName
@@ -43,6 +45,8 @@ export function Button(props: {
   expanded?: boolean
   /** It shows only a drawing; this is what it says. */
   label?: string
+  /** What it says in full, when the heading beside it says the rest. */
+  says?: string
   /** The single key that does the same, drawn on the button. */
   key?: string
   onClick?: () => void
@@ -67,7 +71,7 @@ export function Button(props: {
           // Busy keeps its place in the tab order and takes no press.
           disabled={props.pending}
           focusableWhenDisabled
-          aria-label={props.label}
+          aria-label={props.label ?? props.says}
           aria-busy={props.pending ? 'true' : undefined}
           aria-expanded={
             props.expanded === undefined
@@ -85,7 +89,7 @@ export function Button(props: {
     >
       <Root
         class={look()}
-        aria-label={props.label}
+        aria-label={props.label ?? props.says}
         render={(link) => <a {...link} href={props.href} />}
       >
         {props.children}
@@ -106,6 +110,7 @@ export function ActButton(props: {
       primary={props.primary}
       quiet={props.quiet}
       key={props.act.key}
+      says={props.act.says}
       href={props.act.href}
       pending={props.act.pending}
       onClick={() => props.act.onAct?.()}

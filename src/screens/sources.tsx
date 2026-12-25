@@ -158,7 +158,12 @@ export default function Sources() {
   return (
     <Page
       title="Sources"
-      action={{ verb: 'Connect source', icon: 'plus', onAct: open }}
+      action={{
+        verb: 'Connect',
+        says: 'Connect source',
+        icon: 'plus',
+        onAct: open,
+      }}
     >
       <Show
         when={sources().length > 0}

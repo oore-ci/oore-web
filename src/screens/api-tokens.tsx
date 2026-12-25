@@ -182,7 +182,12 @@ export default function ApiTokens() {
   return (
     <Page
       title="API tokens"
-      action={{ verb: 'Create token', icon: 'plus', onAct: open }}
+      action={{
+        verb: 'Create',
+        says: 'Create token',
+        icon: 'plus',
+        onAct: open,
+      }}
     >
       <Show when={made()}>
         {(token) => (

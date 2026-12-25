@@ -149,7 +149,7 @@ export function AddPipeline(props: {
     <Sheet
       open={props.open}
       title={`Add a pipeline to ${props.project.name}`}
-      verb={offer()?.runsNow ? 'Add and run build' : 'Add pipeline'}
+      verb={offer()?.runsNow ? 'Add and run build' : 'Add'}
       pending={add.isPending || run.isPending}
       error={
         add.isError

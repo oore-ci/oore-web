@@ -199,7 +199,8 @@ export default function Users() {
     <Page
       title="Users"
       action={{
-        verb: 'Invite user',
+        verb: 'Invite',
+        says: 'Invite user',
         icon: 'plus',
         onAct: () => open('person'),
       }}

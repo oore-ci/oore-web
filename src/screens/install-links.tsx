@@ -46,7 +46,7 @@ export function InstallLinks(props: { pipeline: Pipeline }) {
     <Section
       title="Links to the newest build"
       count={latest.links().length || undefined}
-      action={{ verb: 'New link', onAct: open }}
+      action={{ verb: 'New', says: 'New link', onAct: open }}
     >
       <For
         each={latest.links()}

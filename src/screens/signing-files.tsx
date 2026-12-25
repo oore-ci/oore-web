@@ -17,7 +17,7 @@ export function SigningFiles(props: { project: Project; known: Known }) {
   return (
     <Section
       title="Signing files"
-      action={{ verb: 'Add signing', icon: 'plus', onAct: open }}
+      action={{ verb: 'Add', says: 'Add signing', icon: 'plus', onAct: open }}
     >
       <Show when={props.known.came() && files().length === 0}>
         <Empty title="No signing files yet" />
