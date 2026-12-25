@@ -55,8 +55,6 @@ export function paginate<Item>(
   return {
     items: items.slice(offset, offset + limit),
     total: items.length,
-    limit,
-    offset,
   }
 }
 
@@ -238,17 +236,24 @@ export function deleteBuildsFor(predicate: (build: Build) => boolean): void {
   demoState.builds = kept
 }
 
-const ALL_ABILITIES: Array<TokenAbility> = [
-  'read',
-  'read_admin',
+const approvalAbility = z.enum([
   'build',
   'release_operate',
   'release_manage',
   'manage',
-]
+])
+const ability = z.enum(['read', 'read_admin', ...approvalAbility.options])
+
+/** What a token may do, as every form that makes one sends it. */
+export const tokenGrantSchema = z.object({
+  abilities: z.array(ability).optional(),
+  project_ids: z.array(z.string()).optional(),
+  expires_at: z.number().optional(),
+  approval_abilities: z.array(approvalAbility).optional(),
+})
 
 export function grantableAbilities(role: UserRole): Array<TokenAbility> {
-  if (role === 'owner' || role === 'admin') return ALL_ABILITIES
+  if (role === 'owner' || role === 'admin') return ability.options
   if (role === 'developer')
     return ['read', 'read_admin', 'build', 'release_operate', 'manage']
   return ['read']

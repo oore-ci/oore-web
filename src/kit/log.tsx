@@ -20,6 +20,7 @@ import {
   untrack,
 } from 'solid-js'
 import { copyText } from '../data/files'
+import { keep, kept } from '../data/look'
 import { Button } from './button'
 import { Icon } from './icon'
 import { useOverlays } from './overlays'
@@ -63,23 +64,6 @@ export interface LogMark {
   line: number
   /** The last one, when there is more than one. */
   to?: number
-}
-
-function keptWrap(): boolean {
-  try {
-    return localStorage.getItem(WRAP_KEY) !== 'off'
-  } catch {
-    return true
-  }
-}
-
-function keepWrap(on: boolean): void {
-  try {
-    if (on) localStorage.removeItem(WRAP_KEY)
-    else localStorage.setItem(WRAP_KEY, 'off')
-  } catch {
-    // Storage is blocked: the choice lasts until the page closes.
-  }
 }
 
 function sameBlock(
@@ -231,7 +215,6 @@ export function Log(props: {
   onHold?: (held: boolean) => void
   /** Goes to where the build writes now, when that is not here. */
   onLatest?: () => void
-  onDownload?: () => void
 }) {
   // Local view state resets itself when another log is shown: these are
   // signals derived from `of`, which only a change of its value resets: a
@@ -245,9 +228,9 @@ export function Log(props: {
     () => (of(), props.at, undefined),
   )
   const [stamps, setStamps] = createSignal(false)
-  const [wrap, putWrap] = createSignal(untrack(keptWrap))
+  const [wrap, putWrap] = createSignal(kept(WRAP_KEY) !== 'off')
   const setWrap = (on: boolean) => {
-    keepWrap(on)
+    keep(WRAP_KEY, on ? undefined : 'off')
     putWrap(on)
   }
   const controller = createScrollAreaController()
@@ -568,11 +551,6 @@ export function Log(props: {
           <Show when={lines().length > 0}>
             <Button quiet onClick={() => void copy()}>
               {range() ? `Copy ${counted(range()?.length ?? 0)}` : 'Copy'}
-            </Button>
-          </Show>
-          <Show when={props.onDownload}>
-            <Button quiet onClick={() => props.onDownload?.()}>
-              Download
             </Button>
           </Show>
         </div>

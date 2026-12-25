@@ -10,6 +10,7 @@ import type {
 } from '@oore/client/models'
 import { ago } from './time'
 import type { Wrong } from './wrong'
+import { wordsIn } from './words'
 
 export const KINDS: Array<{ id: NotificationChannelType; title: string }> = [
   { id: 'slack', title: 'Slack' },
@@ -146,13 +147,6 @@ export function editChannel(channel: NotificationChannel): ChannelEdit {
   }
 }
 
-function addresses(text: string): Array<string> {
-  return text
-    .split(/[,\s]+/)
-    .map((each) => each.trim())
-    .filter(Boolean)
-}
-
 /** What stops a channel from being saved, or nothing. */
 export function channelError(
   edit: ChannelEdit,
@@ -165,7 +159,7 @@ export function channelError(
     if (edit.host.trim() === '') return ['host', 'Type the SMTP host']
     if (edit.from.trim() === '')
       return ['from', 'Type the address it comes from']
-    if (addresses(edit.recipients).length === 0)
+    if (wordsIn(edit.recipients).length === 0)
       return ['recipients', 'Type who gets it']
     return undefined
   }
@@ -181,6 +175,15 @@ function chosen(edit: ChannelEdit): Array<string> {
   return edit.sends === 'all' ? [] : edit.events
 }
 
+const smtpOf = (edit: ChannelEdit) => ({
+  host: edit.host.trim(),
+  port: edit.port,
+  username: edit.username.trim(),
+  tls_mode: edit.tls,
+  from_address: edit.from.trim(),
+  recipients: wordsIn(edit.recipients),
+})
+
 export function createBody(
   edit: ChannelEdit,
 ): CreateNotificationChannelRequest {
@@ -193,15 +196,7 @@ export function createBody(
   if (edit.kind === 'email') {
     return {
       ...body,
-      smtp_config: {
-        host: edit.host.trim(),
-        port: edit.port,
-        username: edit.username.trim(),
-        password: edit.password,
-        tls_mode: edit.tls,
-        from_address: edit.from.trim(),
-        recipients: addresses(edit.recipients),
-      },
+      smtp_config: { ...smtpOf(edit), password: edit.password },
     }
   }
   return {
@@ -225,16 +220,8 @@ export function updateBody(
   if (edit.kind === 'email') {
     return {
       ...body,
-      smtp_config: {
-        host: edit.host.trim(),
-        port: edit.port,
-        username: edit.username.trim(),
-        // Sent only when a new one was typed.
-        password: edit.password || undefined,
-        tls_mode: edit.tls,
-        from_address: edit.from.trim(),
-        recipients: addresses(edit.recipients),
-      },
+      // The password is sent only when a new one was typed.
+      smtp_config: { ...smtpOf(edit), password: edit.password || undefined },
     }
   }
   return {

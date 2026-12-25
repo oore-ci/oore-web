@@ -8,7 +8,8 @@ import type {
 } from '@oore/client/models'
 import type { App, StateName, Stop } from '../kit'
 import { testflightEnds } from './testflight-expiry'
-import { ago, span } from './time'
+import { HOUR, ago, span } from './time'
+import { sentence } from './words'
 
 const STATE = {
   uploading: 'Uploading',
@@ -82,7 +83,7 @@ export function destination(r: Pick<Release, 'store' | 'track'>): string {
 export function trackTitle(r: Pick<Release, 'store' | 'track'>): string {
   if (r.store === 'app_store') return destination(r)
   const name = PLAY_TRACK.get(r.track) ?? r.track
-  return `${name[0].toUpperCase()}${name.slice(1)}`
+  return sentence(name)
 }
 
 /** Apple's word for what Oore calls approved: not all of it waits for you. */
@@ -320,13 +321,10 @@ export function nextStep(r: Release, now: number, frozen = false): string {
       return apple
         ? 'Nobody new can get it on the App Store'
         : 'Nobody new gets it until someone resumes it'
-    case 'complete': {
+    case 'complete':
       if (isReplaced(r)) return 'A newer version took its place'
-      const ends = testflightEnds(r)
-      if (ends !== undefined && ends <= now)
-        return 'Testers can no longer open it'
+      if (hasEnded(r, now)) return 'Testers can no longer open it'
       return isTesting(r) ? 'With every tester' : 'With everyone'
-    }
     case 'failed':
       return r.state_reason?.startsWith('No longer on')
         ? 'Discarded or replaced in Play Console'
@@ -389,26 +387,6 @@ export function moveLine(r: Release, now: number, frozen = false): string {
     : `${stateLabel(r, now)} ${back}. ${what}.`
 }
 
-/** The newest release on each track of each store, and the ones before. */
-export function byTrack(releases: ReadonlyArray<Release>) {
-  const seen = new Set<string>()
-  const current: Array<Release> = []
-  const earlier: Array<Release> = []
-  for (const r of releases.toSorted((a, b) => b.created_at - a.created_at)) {
-    const key = `${r.store}:${r.track}`
-    if (seen.has(key)) earlier.push(r)
-    else {
-      seen.add(key)
-      current.push(r)
-    }
-  }
-  return {
-    appStore: current.filter((r) => r.store === 'app_store'),
-    play: current.filter((r) => r.store === 'google_play'),
-    earlier,
-  }
-}
-
 /** The tracks of a store in the order a version moves along them. */
 const ALONG = ['internal', 'alpha', 'closed', 'beta', 'open', 'production']
 
@@ -418,43 +396,35 @@ function alongTrack(r: Release): number {
   return at === -1 ? 0 : at
 }
 
-/** Each store's tracks, with the version that stands on each. */
-export function lanesOf(releases: ReadonlyArray<Release>, now: number) {
-  const { appStore, play } = byTrack(releases)
-  const lane = (title: string, on: ReadonlyArray<Release>) => ({
-    title,
-    stops: on
-      .toSorted((a, b) => alongTrack(a) - alongTrack(b))
-      .map((release) => {
-        const line = releaseLine(release, now)
-        const share = percent(release.rollout_fraction)
-        const said =
-          line.share === undefined
-            ? line.said
-            : release.state === 'rolling' && !line.bad
-              ? share
-              : `${line.said} at ${share}`
-        return {
-          id: release.id,
-          release,
-          state: releaseDial(release, now),
-          share: release.rollout_fraction,
-          track: trackTitle(release).replace(' · ', ' '),
-          version: versionLabel(release),
-          said,
-          bad: line.bad,
-          next:
-            release.state === 'rolling' ||
-            release.state === 'blocked' ||
-            release.state === 'rejected'
-              ? (line.fact ?? '')
-              : span(now - release.updated_at),
-        }
-      }),
-  })
-  return [lane('App Store', appStore), lane('Google Play', play)].filter(
-    (each) => each.stops.length > 0,
-  )
+/** The newest release on each track of each store, the App Store's first. */
+export function inStores(releases: ReadonlyArray<Release>, now: number) {
+  const newest = new Map<string, Release>()
+  for (const r of releases.toSorted((a, b) => b.created_at - a.created_at)) {
+    const key = `${r.store}:${r.track}`
+    if (!newest.has(key)) newest.set(key, r)
+  }
+  return [...newest.values()]
+    .toSorted(
+      (a, b) => a.store.localeCompare(b.store) || alongTrack(a) - alongTrack(b),
+    )
+    .map((release) => {
+      const line = releaseLine(release, now)
+      const share = percent(release.rollout_fraction)
+      const said =
+        line.share === undefined
+          ? line.said
+          : release.state === 'rolling' && !line.bad
+            ? share
+            : `${line.said} at ${share}`
+      return {
+        id: release.id,
+        release,
+        state: releaseDial(release, now),
+        share: release.rollout_fraction,
+        said,
+        bad: line.bad,
+      }
+    })
 }
 
 export interface Standing {
@@ -792,11 +762,6 @@ export function placeOf(r: Pick<Release, 'store' | 'track'>): string {
   return r.track === 'production' ? 'Google Play' : trackTitle(r)
 }
 
-const OPEN_TO = new Map([
-  ['app_store', 'is live'],
-  ['production', 'is live'],
-])
-
 /** "In review" covers more at Apple than being looked at. */
 const APPLE_STANDS = new Map([
   ['IN_REVIEW', 'is in review'],
@@ -823,8 +788,7 @@ function doing(r: Release, now: number): string {
   if (r.state === 'complete') {
     if (isReplaced(r)) return 'was replaced'
     if (hasEnded(r, now)) return 'expired on TestFlight'
-    const live = OPEN_TO.get(r.track)
-    if (live) return live
+    if (!isTesting(r)) return 'is live'
     return r.store === 'app_store'
       ? 'is on TestFlight'
       : `is in ${PLAY_TRACK.get(r.track) ?? r.track}`
@@ -868,8 +832,6 @@ export const nameOf = (
   r: Pick<Release, 'project_name' | 'version_code' | 'version_name'>,
 ): string =>
   [r.project_name, r.version_name ?? versionLabel(r)].filter(Boolean).join(' ')
-
-const HOUR = 3600
 
 /** A release's way to everyone, a stop for each step it takes. */
 export function stopsOf(r: Release, now: number): Array<Stop> {

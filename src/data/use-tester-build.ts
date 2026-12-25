@@ -8,6 +8,7 @@ import {
 import { useMutation, useQuery } from '@tanstack/solid-query'
 import { optional, when } from './cache'
 import { client } from './client'
+import { keep, kept } from './look'
 import { registeringPoll } from './tester-build'
 
 /** What is new in a version, when someone wrote it down. */
@@ -32,21 +33,11 @@ export function useReleaseNotes(
 const registrationKey = (pipelineId: string) => `oore_device_${pipelineId}`
 
 /** The registration this browser started for a pipeline's Apple team. */
-export function keptRegistration(pipelineId: string): string | undefined {
-  try {
-    return localStorage.getItem(registrationKey(pipelineId)) ?? undefined
-  } catch {
-    return undefined
-  }
-}
+export const keptRegistration = (pipelineId: string): string | undefined =>
+  kept(registrationKey(pipelineId)) ?? undefined
 
-export function keepRegistration(pipelineId: string, id: string): void {
-  try {
-    localStorage.setItem(registrationKey(pipelineId), id)
-  } catch {
-    // Storage is blocked: followed until the page closes.
-  }
-}
+export const keepRegistration = (pipelineId: string, id: string): void =>
+  keep(registrationKey(pipelineId), id)
 
 /** Starts a registration: the answer names the profile to install. */
 export function useStartRegistration(pipelineId: () => string) {

@@ -12,7 +12,7 @@ import { links } from '../data/links'
 import { needsApps, type Membership } from '../data/memberships'
 import { useMembershipActions, useUserApps } from '../data/use-memberships'
 import { ago, nowSeconds, since } from '../data/time'
-import { useEveryApp } from '../data/use-every-app'
+import { useAppList } from '../data/use-every-app'
 import { useEveryUser } from '../data/use-every-user'
 import { useUserActions } from '../data/user-actions'
 import {
@@ -87,17 +87,13 @@ function UserPage(props: { user: User }) {
   const actions = useMembershipActions()
   const member = () => needsApps(user().role)
   const asked = useUserApps(() => user().id, member)
-  const everyApp = useEveryApp()
+  const everyApp = useAppList()
   // An older daemon takes a question per app, so the person is drawn first.
   const known = () => asked.isSuccess
   const mine = createMemo(() => (known() ? (answer(asked) ?? []) : []))
   const others = createMemo(() => {
     const has = new Set(mine().map((membership) => membership.app.id))
-    return appChoices(
-      (
-        (everyApp.isSuccess ? answer(everyApp) : undefined)?.projects ?? []
-      ).filter((app) => !has.has(app.id)),
-    )
+    return appChoices(everyApp().filter((app) => !has.has(app.id)))
   })
   const sheet = useSheetDraft<{ apps: Array<string>; role: ProjectRole }>(
     actions.grant,
@@ -174,10 +170,7 @@ function UserPage(props: { user: User }) {
   return (
     <Page
       title={userName(user())}
-      crumbs={[
-        { title: 'Users', href: links.users() },
-        { title: userName(user()) },
-      ]}
+      crumbs={[{ title: 'Users', href: links.users() }]}
       about={isService(user()) ? 'Service account' : 'Person'}
       facts={facts()}
       action={add()}

@@ -12,7 +12,6 @@ const INSTANCE_PERMISSIONS = {
     'pipelines:delete',
     'builds:write',
     'builds:cancel',
-    'artifacts:write',
     'api_tokens:write',
     'api_tokens:delete',
   ]),
@@ -29,14 +28,12 @@ const PROJECT_PERMISSIONS = {
     'pipelines:delete',
     'builds:write',
     'builds:cancel',
-    'artifacts:write',
   ]),
   developer: new Set([
     'pipelines:write',
     'pipelines:delete',
     'builds:write',
     'builds:cancel',
-    'artifacts:write',
   ]),
   viewer: new Set(),
 } satisfies Record<string, ReadonlySet<string>>

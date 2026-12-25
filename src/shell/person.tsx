@@ -6,7 +6,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/solid/menu'
 import { For } from 'solid-js'
 import { setTheme, theme, themeFrom } from '../data/look'
 import { THEME_CHOICES } from '../data/look-choices'
-import { userRole } from '../data/users'
+import { userName, userRole } from '../data/users'
 import { signOut } from '../data/sign-in-actions'
 import { Face } from '../kit/face'
 import { Icon } from '../kit/icon'
@@ -15,7 +15,7 @@ const DOCS = 'https://docs.oore.build'
 
 export default function Person(props: { user: User; named: boolean }) {
   const navigate = useNavigate()
-  const name = () => props.user.display_name?.trim() || props.user.email
+  const name = () => userName(props.user)
   const act = (id: string) => {
     if (id === 'account') navigate('/account')
     else if (id === 'docs') window.open(DOCS, '_blank', 'noopener')

@@ -4,15 +4,12 @@ import type {
   ArtifactDownloadTokenSummary,
   ArtifactInstall,
   BuildFeedback,
-  BuildPlatform,
   BuildShare,
   LatestInstallLink,
 } from '@oore/client/models'
 import type { StateName } from '../kit'
-import { ago } from './time'
-
-const HOUR = 3600
-const DAY = 24 * HOUR
+import { DAY, HOUR, ago } from './time'
+import { platformName } from './pipelines'
 
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
 
@@ -95,18 +92,9 @@ export function openLinks(
     }))
 }
 
-const PLATFORM = {
-  android: 'Android',
-  ios: 'iOS',
-  macos: 'macOS',
-} satisfies Record<BuildPlatform, string>
-
-export const platformName = (platform: BuildPlatform): string =>
-  PLATFORM[platform]
-
 export function latestLinkRow(link: LatestInstallLink, now: number) {
   return {
-    title: `${PLATFORM[link.platform]}, ${link.branch || 'any branch'}`,
+    title: `${platformName(link.platform)}, ${link.branch || 'any branch'}`,
     meta:
       link.use_count === 0
         ? 'Not opened yet'

@@ -34,7 +34,7 @@ import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
 import { AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
-import { useStoreCheck } from './app-health'
+import { AppHealth, useStoreCheck } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
 import { NeedRows } from './need-rows'
@@ -48,12 +48,10 @@ import {
   useActionRunner,
   useTabParam,
 } from './screen-helpers'
+import { joinMeta } from '../data/words'
 
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
-)
-const AppHealth = lazy(() =>
-  import('./app-health').then((module) => ({ default: module.AppHealth })),
 )
 const Stores = lazy(() =>
   import('./app-stores').then((module) => ({ default: module.Stores })),
@@ -211,14 +209,12 @@ function AppPage(props: { data: AppData }) {
   ])
   const meta = () => {
     const now = project()
-    return [
+    return joinMeta(
       now.default_branch,
       now.repository_full_name,
       now.live_version && `Live ${now.live_version}`,
       `Updated ${since(now.updated_at)}`,
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    )
   }
   const builds = () => buildsIn(detail().current_user_role)
   const runs = () => builds() && startable(pipelines()).length > 0

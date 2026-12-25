@@ -5,7 +5,7 @@ import type {
 } from '@oore/client/models'
 import { demoApi } from './api'
 import { demoState } from '../state'
-import { auditDetailTexts } from '../rules'
+import { parseAuditDetails } from '../../data/audit-log'
 import { demoDelay, json, matchesQuery, nowEpoch, paginate } from './helpers'
 
 const DAY = 86_400
@@ -74,10 +74,13 @@ function createNameResolver() {
   }
 
   return (entry: AuditLogEntry): AuditLogEntry => {
+    const details = parseAuditDetails(entry.details).fields.values()
     const ids = [
       ...new Set([
         ...(entry.resource_id ? [entry.resource_id] : []),
-        ...auditDetailTexts(entry.details),
+        ...[...details].flatMap((field) =>
+          field.kind === 'text' ? [field.text] : [],
+        ),
       ]),
     ]
     const build = ids

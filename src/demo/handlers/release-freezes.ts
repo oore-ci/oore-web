@@ -4,11 +4,10 @@ import type { BuildFailureHint, ReleaseFreeze } from '@oore/client/models'
 import { demoApi } from './api'
 import { requireDemoProjectPermission } from '../authorization'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
-import { BUILD_IDS, PIPELINE_IDS, PROJECT_IDS, ago } from '../seed'
+import { DAY, BUILD_IDS, PIPELINE_IDS, PROJECT_IDS, ago } from '../seed'
 import { demoState } from '../state'
 import { nowEpoch, demoDelay, demoError, json, parseBody } from './helpers'
 
-const DAY = 86_400
 const freezeSchema = z.object({
   project_id: z.string().nullish(),
   reason: z.string(),

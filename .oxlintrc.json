@@ -50,12 +50,7 @@
         "anti-slop/no-unknown-type-aliases": "error",
         "anti-slop/no-unsafe-dictionary-type": "error",
         "anti-slop/no-widen-then-assert": "error",
-        "anti-slop/require-safety-comment-for-type-assertion": "error"
-      }
-    },
-    {
-      "files": ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
-      "rules": {
+        "anti-slop/require-safety-comment-for-type-assertion": "error",
         "react/immutability": "off"
       }
     },

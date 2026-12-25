@@ -43,11 +43,7 @@ export function ReleaseNotes(props: {
   const save = async () => {
     const now = edit()
     if (!now) return
-    const wrong = notesError(now)
-    if (wrong) {
-      sheet.refuse(...wrong)
-      return
-    }
+    if (sheet.stopped(notesError(now))) return
     await sheet.submit(
       () => actions.save.mutate({ version: props.version, edit: now }),
       () => overlays.notify('Release notes saved'),

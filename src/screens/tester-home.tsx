@@ -12,6 +12,7 @@ import { Button, Empty, Page, Row, Section, Sheet } from '../kit'
 import { PhoneCode } from './phone-code'
 import { usePushToggle } from './push-toggle'
 import { useArtifactOpen } from './screen-helpers'
+import { joinMeta } from '../data/words'
 
 /** Earlier builds are for going back a few versions, not for browsing. */
 const EARLIER = 12
@@ -133,9 +134,7 @@ function Newest(props: {
   /** A phone that installs it has no use for the list of phones. */
   const meta = () =>
     (asked() ? afterInstall(device) : undefined) ??
-    [versionOf(props.build), mine() ? undefined : on(), since(ended())]
-      .filter(Boolean)
-      .join(' · ')
+    joinMeta(versionOf(props.build), mine() ? undefined : on(), since(ended()))
   const install = async (file: Artifact) => {
     if (await open(file, 'install')) setAsked(true)
   }

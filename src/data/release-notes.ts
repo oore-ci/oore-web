@@ -52,7 +52,7 @@ export function notesError(edit: NotesEdit): Wrong | undefined {
     : undefined
 }
 
-/** "Written by Alex, 2h ago" or where the text comes from. */
+/** "Edited 2h ago" or where the text comes from. */
 export function notesFrom(notes: VersionReleaseNotes, now: number): string {
   const when = ago(now - notes.updated_at)
   if (notes.source === 'repository') {

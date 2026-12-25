@@ -17,6 +17,7 @@ import { NeedRows } from './need-rows'
 import { ReadyApps } from './ready-apps'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
+import { useFolded } from './reactive-hooks'
 
 /** Short enough that the builds are on the screen too. */
 const NEEDS = 6
@@ -48,20 +49,9 @@ function TeamHome() {
     can(session().role, 'builds:write')
       ? { verb: 'Run build', icon: 'play', onAct: openRun }
       : undefined
-  const [every, setEvery] = createSignal(false)
-  const needs = () =>
-    every() ? glance.needs() : leading(glance.needs(), NEEDS)
-  const more = (): Act | undefined => {
-    const left = glance.needs().length - needs().length
-    return left > 0
-      ? {
-          verb: `${left} more`,
-          onAct: () => {
-            setEvery(true)
-          },
-        }
-      : undefined
-  }
+  const { shown: needs, rest: more } = useFolded(glance.needs, (all) =>
+    leading(all, NEEDS),
+  )
   // Counted as the page opens: adding an app does not turn the page around.
   const few = createMemo((was?: boolean) => was ?? glance.apps() <= FEW)
   return (

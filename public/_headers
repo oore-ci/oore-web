@@ -2,10 +2,6 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Fonts — immutable (content-hashed filenames)
-/assets/*.woff2
-  Cache-Control: public, max-age=31536000, immutable
-
 # HTML — always revalidate (picks up new asset hashes)
 /
   Cache-Control: public, max-age=0, must-revalidate

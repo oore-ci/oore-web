@@ -1,10 +1,13 @@
 import { demoReadiness } from '../data/readiness'
 import { demoApi } from './api'
 import * as z from 'zod'
-import { PIPELINE_IDS, ago } from '../seed'
-import { SIGNING_IDENTITY_IDS } from '../data/signing-identities'
+import { DAY, PIPELINE_IDS, ago } from '../seed'
+import {
+  profile as unsignedProfile,
+  SIGNING_IDENTITY_IDS,
+} from '../data/signing-identities'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
-import { demoState } from '../state'
+import { DEMO_SHARED_KEY_ID, demoState } from '../state'
 import { parseDemoJsonObject } from '../request'
 import { demoPipelineWorkflows } from '../pipeline-workflows'
 import {
@@ -12,7 +15,6 @@ import {
   withDemoHealth,
 } from '../repository-config-files'
 import {
-  DEMO_SHARED_KEY_ID,
   demoSharedKeySummary,
   setDemoSharedKeyUsage,
 } from './store-credentials'
@@ -137,9 +139,6 @@ const androidSigningRequestSchema =
   )
 const jsonObjectSchema = z.record(z.string(), z.json())
 
-const parseIntQuery = (v: string | null): number | null =>
-  v === null ? null : /^-?\d+$/.test(v) ? Number(v) : Number.NaN
-
 interface IosSigningFixtures {
   [pipelineId: string]: JsonObject | undefined
 }
@@ -186,7 +185,6 @@ const iosSigningByPipeline: IosSigningFixtures = {
   },
 }
 
-const DAY = 86_400
 const iosDevices = new Map<string, Array<RegisteredIosDevice>>([
   [
     PIPELINE_IDS.shopIos,
@@ -253,14 +251,6 @@ function pickedIdentity(
   return identity ? { identity } : null
 }
 
-const unsignedAndroid = (build_type: 'debug' | 'release') => ({
-  build_type,
-  enabled: false,
-  has_keystore: false,
-  has_store_password: false,
-  has_key_password: false,
-})
-
 const storedIosSigning = (id: string) =>
   iosSigningSummarySchema.parse(demoPipelineIosSigning(id))
 
@@ -313,40 +303,15 @@ function findVisiblePipeline(request: Request, pipelineId: string) {
 
 export const pipelineHandlers = [
   demoApi.listPipelines(
-    projectRead(150, ({ request }, projectId) => {
-      const sp = new URL(request.url).searchParams
-      const sort = sp.get('sort') ?? 'created_at'
-      if (sort !== 'created_at' && sort !== 'name')
-        return demoError('sort must be created_at or name', 'invalid_input')
-      const dir = sp.get('direction') ?? 'desc'
-      if (dir !== 'asc' && dir !== 'desc')
-        return demoError('direction must be asc or desc', 'invalid_input')
-      const reqLimit = parseIntQuery(sp.get('limit'))
-      const reqOffset = parseIntQuery(sp.get('offset'))
-      if (Number.isNaN(reqLimit) || Number.isNaN(reqOffset)) {
-        return demoError('limit and offset must be integers', 'invalid_input')
-      }
-      const search = sp.get('search')?.trim().toLowerCase()
-      const filtered = demoState.pipelines.filter(
-        (p) =>
-          p.project_id === projectId &&
-          (!search || p.name.toLowerCase().includes(search)),
-      )
-      const factor = dir === 'asc' ? 1 : -1
-      const sorted = [...filtered].sort((l, r) => {
-        const primary =
-          sort === 'name'
-            ? l.name.localeCompare(r.name, undefined, { sensitivity: 'base' })
-            : l.created_at - r.created_at
-        return (primary || l.id.localeCompare(r.id)) * factor
-      })
-      const offset = Math.max(0, reqOffset ?? 0)
-      const limit = Math.min(reqLimit ?? 50, 200)
-      const page =
-        limit < 0 ? sorted.slice(offset) : sorted.slice(offset, offset + limit)
+    projectRead(150, (_, projectId) => {
+      const pipelines = demoState.pipelines
+        .filter((p) => p.project_id === projectId)
+        .toSorted(
+          (l, r) => r.created_at - l.created_at || r.id.localeCompare(l.id),
+        )
       return json({
-        pipelines: page.map(withDemoHealth),
-        total: filtered.length,
+        pipelines: pipelines.map(withDemoHealth),
+        total: pipelines.length,
       })
     }),
   ),
@@ -442,8 +407,8 @@ export const pipelineHandlers = [
     return json(
       demoState.androidSigning[id] ?? {
         pipeline_id: id,
-        debug: unsignedAndroid('debug'),
-        release: unsignedAndroid('release'),
+        debug: unsignedProfile('debug'),
+        release: unsignedProfile('release'),
       },
     )
   }),
@@ -455,7 +420,7 @@ export const pipelineHandlers = [
       const signing: JsonObject = { pipeline_id: id }
       for (const buildType of ['debug', 'release'] as const) {
         const stored = jsonObjectSchema.safeParse(existing[buildType]).data ?? {
-          ...unsignedAndroid(buildType),
+          ...unsignedProfile(buildType),
         }
         const input = body[buildType]
         if (!input) {
@@ -490,15 +455,8 @@ export const pipelineHandlers = [
   demoApi.getPipelineIosSigning(async ({ params }) => {
     await demoDelay(150)
     const id = String(params.pipeline_id)
-    const data =
-      demoState.iosSigning[id] ??
-      (iosSigningByPipeline[id]
-        ? structuredClone(iosSigningByPipeline[id])
-        : undefined)
-    if (data) {
-      demoState.iosSigning[id] = data
-      return json(iosSigningResponse({ pipeline_id: id, ...data }))
-    }
+    const data = demoState.iosSigning[id] ?? iosSigningByPipeline[id]
+    if (data) return json(iosSigningResponse({ pipeline_id: id, ...data }))
     return json({
       pipeline_id: id,
       enabled: false,

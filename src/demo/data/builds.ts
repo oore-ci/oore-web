@@ -5,6 +5,7 @@ import {
   RUNNER_IDS,
   USER_IDS,
   ago,
+  known,
 } from '../seed'
 import type { Build, BuildEvent } from '@oore/client/models'
 
@@ -35,11 +36,7 @@ function step(
   }
 }
 
-const STEP_STATUSES = new Map<string, StepStatus>([
-  ['succeeded', 'succeeded'],
-  ['failed', 'failed'],
-  ['timed_out', 'timed_out'],
-])
+const STEP_STATUSES = known<StepStatus>('succeeded', 'failed', 'timed_out')
 
 function parseSteps(spec: string): Array<StepResult> {
   return spec.split(',').map((entry) => {

@@ -10,7 +10,7 @@ import { Button, Icon, Sheet, useOverlays } from '../kit'
 import { PhoneCode } from './phone-code'
 import { useArtifactOpen } from './screen-helpers'
 
-export function InstallButton(props: { file: Artifact; primary?: boolean }) {
+export function InstallButton(props: { file: Artifact }) {
   const { openingId, open } = useArtifactOpen()
   const overlays = useOverlays()
   const [showing, setShowing] = createSignal(false)
@@ -28,11 +28,7 @@ export function InstallButton(props: { file: Artifact; primary?: boolean }) {
   const close = () => setShowing(false)
   return (
     <>
-      <Button
-        primary={props.primary}
-        pending={openingId() === props.file.id}
-        onClick={press}
-      >
+      <Button pending={openingId() === props.file.id} onClick={press}>
         <Show
           when={mine()}
           fallback={device === 'other' ? 'Show code' : 'Other phone'}

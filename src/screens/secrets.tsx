@@ -48,10 +48,7 @@ export function Secrets(props: {
       () =>
         draft.editing
           ? actions.replace.mutate({ name: draft.editing, value: draft.value })
-          : actions.add.mutate({
-              name: draft.name.trim(),
-              value: draft.value,
-            }),
+          : actions.add.mutate({ name, value: draft.value }),
       () => overlays.notify(`${name} ${draft.editing ? 'replaced' : 'added'}`),
     )
   }

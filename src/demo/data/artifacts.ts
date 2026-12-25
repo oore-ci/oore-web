@@ -1,12 +1,7 @@
-import { BUILD_IDS, ago } from '../seed'
+import { BUILD_IDS, ago, known } from '../seed'
 import type { Artifact } from '@oore/client/models'
 
-const TYPES = new Map<string, Artifact['artifact_type']>([
-  ['generic', 'generic'],
-  ['aab', 'aab'],
-  ['ipa', 'ipa'],
-  ['apk', 'apk'],
-])
+const TYPES = known<Artifact['artifact_type']>('generic', 'aab', 'ipa', 'apk')
 
 const iosMeta = (
   bundle_identifier: string,

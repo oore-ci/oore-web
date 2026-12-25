@@ -1,8 +1,9 @@
 // Narrowing the builds list: to an app and its pipeline, a branch, a person,
 // how they were started, when, and any words. What was asked lives in the
 // address, so a filtered list can be shared and pinned.
-import { clockTime, moment } from './time'
+import { DAY, clockTime, moment } from './time'
 import { byEmail, type Named } from './users'
+import { joinMeta } from './words'
 
 type Word = string | Array<string> | undefined
 
@@ -127,7 +128,7 @@ export function askedLine(
     ? HOW_CHOICES.find((choice) => choice.id === asked.how)?.title
     : undefined
   return (
-    [
+    joinMeta(
       asked.q && `“${asked.q}”`,
       app,
       pipeline,
@@ -135,9 +136,7 @@ export function askedLine(
       asked.by && named(asked.by),
       how,
       periodLine(asked.from, asked.to, now),
-    ]
-      .filter(Boolean)
-      .join(' · ') || undefined
+    ) || undefined
   )
 }
 
@@ -175,7 +174,6 @@ export const HOW_CHOICES = [
 
 export const NOTHING_ASKED = askedFrom({})
 
-const DAY = 24 * 60 * 60
 export const ANYTIME = 'any'
 /** The time the address already asks for, when it is none of the usual. */
 export const AS_ASKED = 'asked'

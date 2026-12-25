@@ -1,10 +1,6 @@
 import * as z from 'zod'
 import type { AppStoreConnectKeySummary } from '@oore/client/models'
-import {
-  DEMO_SHARED_KEY_ID,
-  demoState,
-  type DemoAppStoreConnectKey,
-} from '../state'
+import { demoState, type DemoAppStoreConnectKey } from '../state'
 import { demoApi } from './api'
 import {
   nowEpoch,
@@ -15,8 +11,6 @@ import {
   json,
   safeParseBody,
 } from './helpers'
-
-export { DEMO_SHARED_KEY_ID }
 
 let countUsage: (keyId: string) => number = () => 0
 export const setDemoSharedKeyUsage = (counter: (keyId: string) => number) => {

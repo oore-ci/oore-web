@@ -26,6 +26,7 @@ import { Log, Page, Row, Section, type Act, type Fact } from '../kit'
 import { useDecision } from './approval-decision'
 import { DetailRoute } from './detail-route'
 import { Person } from './person'
+import { joinMeta } from '../data/words'
 
 /** The release, build or pipeline the call would touch, as it is now. */
 function Subject(props: { of: ReturnType<typeof useSubject> }) {
@@ -51,9 +52,7 @@ function Subject(props: { of: ReturnType<typeof useSubject> }) {
             <Row
               state={listState(build())}
               title={buildName(build())}
-              meta={[build().branch, build().context?.pipeline_name]
-                .filter(Boolean)
-                .join(' · ')}
+              meta={joinMeta(build().branch, build().context?.pipeline_name)}
               href={links.build(build().id)}
               when={since(build().queued_at)}
             />

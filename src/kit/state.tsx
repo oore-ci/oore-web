@@ -80,12 +80,10 @@ export function State(props: {
   is: StateName
   /** 0 to 1: how far a run is, or how many people have a release. */
   share?: number
-  label?: string
 }) {
   const share = () => Math.max(0, Math.min(1, props.share ?? 0))
   const moves = () => props.is === 'run' || props.is === 'rollout'
   const label = createMemo(() => {
-    if (props.label !== undefined) return props.label
     const word = said[props.is]
     return props.share !== undefined && moves()
       ? `${word}, ${percent(share())}`

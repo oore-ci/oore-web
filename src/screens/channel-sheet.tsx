@@ -2,7 +2,6 @@
 // fields its kind uses are asked for.
 import type { NotificationChannel } from '@oore/client/models'
 import { createEffect, createSignal, Show } from 'solid-js'
-import { answer } from '../data/answer'
 import { useChannelActions } from '../data/channel-actions'
 import {
   channelError,
@@ -14,7 +13,7 @@ import {
   type ChannelEdit,
 } from '../data/channels'
 import { refusal } from '../data/refusal'
-import { useEveryApp } from '../data/use-every-app'
+import { useAppList } from '../data/use-every-app'
 import { Field, Sheet, useOverlays } from '../kit'
 
 export function useChannelSheet() {
@@ -42,7 +41,7 @@ export function ChannelSheet(props: {
 }) {
   const overlays = useOverlays()
   const actions = useChannelActions()
-  const apps = useEveryApp()
+  const apps = useAppList()
   const edit = () => props.sheet.edit()
   const [stops, setStops] = createSignal<ReturnType<typeof channelError>>()
   const wrong = (key: keyof ChannelEdit) =>
@@ -210,13 +209,7 @@ export function ChannelSheet(props: {
         value={edit()?.app ?? ''}
         options={[
           { id: '', title: 'Every app' },
-          ...((apps.isSuccess ? answer(apps) : undefined)?.projects ?? []).map(
-            (app) => ({
-              id: app.id,
-              title: app.name,
-              app: true,
-            }),
-          ),
+          ...apps().map((app) => ({ id: app.id, title: app.name, app: true })),
         ]}
         onChange={(app) => change({ app })}
       />

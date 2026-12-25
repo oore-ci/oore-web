@@ -2,7 +2,8 @@
 // wiki page or a sticker on a test phone.
 import type { BuildPlatform, Pipeline } from '@oore/client/models'
 import { For, Show } from 'solid-js'
-import { latestLinkRow, platformName } from '../data/sharing'
+import { platformName } from '../data/pipelines'
+import { latestLinkRow } from '../data/sharing'
 import { useLatestLinks } from '../data/sharing-actions'
 import { nowSeconds } from '../data/time'
 import { Copy, Empty, Field, Menu, Row, Section, Sheet } from '../kit'

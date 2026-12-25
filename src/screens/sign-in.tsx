@@ -7,7 +7,7 @@ import { createSignal, lazy, onSettled, Show } from 'solid-js'
 import { scoped, spared, unsigned } from '../data/cache'
 import { client } from '../data/client'
 import { session } from '../data/session'
-import { chooseInstance } from '../data/session-edit'
+import { selectInstance } from '../data/session-edit'
 import {
   ELSEWHERE,
   isLoopback,
@@ -27,10 +27,6 @@ const DemoPeople =
     ? lazy(() => import('./demo-people'))
     : undefined
 
-export default function SignIn() {
-  return <Entry />
-}
-
 function Asked() {
   const status = useQuery(() =>
     spared(unsigned(scoped(getSetupStatusOptions({ client: client() })))),
@@ -45,7 +41,7 @@ function Asked() {
   )
 }
 
-const Entry = DemoPeople ?? Asked
+export default DemoPeople ?? Asked
 
 function SignInPage(props: { status: SetupStatus | undefined }) {
   const navigate = useNavigate()
@@ -60,7 +56,8 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
   const oores = useOtherOores((target) => {
     setRefused(undefined)
     // An Oore this browser is still signed in to needs no sign-in.
-    if (chooseInstance(target)) navigate(back() ?? '/', { replace: true })
+    if (selectInstance(target)?.token)
+      navigate(back() ?? '/', { replace: true })
   })
 
   const host = () => new URL(session().instance.baseUrl).host

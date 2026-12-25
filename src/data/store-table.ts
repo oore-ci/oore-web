@@ -11,6 +11,7 @@ import {
   type Reading,
 } from './health'
 import { ago } from './time'
+import { joinMeta } from './words'
 
 type Side = 'play' | 'apple'
 
@@ -283,12 +284,10 @@ export function storesLine(
     app.refreshed_at && !app.error ? [app.refreshed_at] : [],
   )
   return (
-    [
+    joinMeta(
       over > 0 && `${over} over a limit`,
       unreadable > 0 && `${unreadable} not readable`,
       reads.length > 0 && `Read ${ago(now - Math.min(...reads))}`,
-    ]
-      .filter(Boolean)
-      .join(' · ') || undefined
+    ) || undefined
   )
 }
