@@ -23,7 +23,10 @@ test('a Flutter app with no file is offered what builds without signing', () => 
   const found = offers([], flutter(['ios', 'android']))
   assert.deepEqual(
     found.map((offer) => [offer.title, offer.runsNow]),
-    [['Android test app', true]],
+    [
+      ['Android test app', true],
+      ['iOS app, unsigned', true],
+    ],
   )
   assert.deepEqual(offers([], { ...flutter(['android']), flutter: false }), [])
   assert.deepEqual(offers([], null), [])

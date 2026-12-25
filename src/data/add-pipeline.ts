@@ -1,6 +1,6 @@
 // What Add pipeline offers: the repository's pipeline files, and for a
-// Flutter app with none a starter for each platform that builds without
-// signing, from settings Oore keeps until the repository has a file.
+// Flutter app with none a starter per platform that needs no signing, which
+// builds from settings Oore keeps until the repository has a file.
 import type {
   BuildPlatform,
   CreatePipelineRequest,
@@ -22,6 +22,13 @@ const STARTERS: ReadonlyArray<Starter> = [
     title: 'Android test app',
     command: 'flutter build apk --debug',
     files: 'build/app/outputs/flutter-apk/*.apk',
+  },
+  // The runner builds it with --no-codesign, so it installs nowhere. An .ipa
+  // needs the signing its workflow file names.
+  {
+    platform: 'ios',
+    title: 'iOS app, unsigned',
+    files: 'build/ios/iphoneos/*.app',
   },
   {
     platform: 'macos',
