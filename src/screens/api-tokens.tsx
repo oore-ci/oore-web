@@ -1,13 +1,9 @@
 // API tokens: what tools and scripts sign in with. A new token's value is
 // shown once, right after it is made.
 import type { ApiTokenSummary } from '@oore/client/models'
-import { listApiTokensOptions } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
-import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, onSettled, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { scoped } from '../data/cache'
-import { client } from '../data/client'
 import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
@@ -32,6 +28,7 @@ import {
   type TokenEdit,
 } from '../data/tokens'
 import { useEveryApp } from '../data/use-every-app'
+import { useEveryToken } from '../data/use-every-token'
 import { useEveryUser } from '../data/use-every-user'
 import { isService, userName } from '../data/users'
 import {
@@ -51,7 +48,6 @@ import {
 } from '../kit'
 import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 
-const MOST = 100
 /** Reading is what every token can do, so it never asks first. */
 const ASKING = ABILITIES.filter(({ id }) => canAskFirst(id))
 
@@ -61,9 +57,7 @@ export default function ApiTokens() {
   const people = usePeople()
   const own = () => session().role
   const admin = () => seesEveryApp(own())
-  const listed = useQuery(() =>
-    scoped(listApiTokensOptions({ client: client(), query: { limit: MOST } })),
-  )
+  const listed = useEveryToken()
   const apps = useEveryApp()
   const everyApp = () =>
     (apps.isSuccess ? answer(apps) : undefined)?.projects ?? []

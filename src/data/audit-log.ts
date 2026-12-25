@@ -382,6 +382,7 @@ owner_created|became the owner of this instance
 owner_created_auto_local|became the owner of this instance
 owner_backfilled|became the owner of this instance
 user_activated|accepted their invitation
+user_identity_linked|signed in through the identity provider for the first time
 project_deleted|deleted an app
 external_access_trusted_proxy_settings_updated|updated the trusted proxy settings
 external_access_enabled|turned on external access

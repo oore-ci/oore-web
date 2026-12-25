@@ -23,6 +23,11 @@ export interface KeepEdit {
   builds: number
   sizeMb: number
   target: string
+  /** What only the API sets. It is sent back, or saving would erase it. */
+  kept: Pick<
+    UpdateProjectRetentionOverrideRequest,
+    'artifact_ttl_days' | 'keep_statuses'
+  >
 }
 
 export function keepEdit(now: EffectiveProjectRetentionResponse): KeepEdit {
@@ -37,6 +42,12 @@ export function keepEdit(now: EffectiveProjectRetentionResponse): KeepEdit {
     builds: own?.max_builds_per_project ?? 0,
     sizeMb: Math.round((own?.max_artifact_size_bytes ?? 0) / MB),
     target: now.effective.cleanup_target,
+    kept: {
+      ...(own?.artifact_ttl_days && {
+        artifact_ttl_days: own.artifact_ttl_days,
+      }),
+      ...(own?.keep_statuses && { keep_statuses: own.keep_statuses }),
+    },
   }
 }
 
@@ -45,8 +56,9 @@ export function keepBody(
   edit: KeepEdit,
 ): UpdateProjectRetentionOverrideRequest | undefined {
   if (edit.follows === 'same') return undefined
-  if (edit.follows === 'never') return { enabled: false }
+  if (edit.follows === 'never') return { ...edit.kept, enabled: false }
   return {
+    ...edit.kept,
     enabled: true,
     max_age_days: edit.days || null,
     max_builds_per_project: edit.builds || null,

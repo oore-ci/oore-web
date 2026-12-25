@@ -6,6 +6,7 @@ import type {
   DeviceRegistration,
 } from '@oore/client/models'
 import { listArtifactsOptions } from '@oore/client/solid-query'
+import type { JSX } from '@solidjs/web'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
@@ -50,6 +51,8 @@ function Registering(props: {
   id: string
   /** What the daemon said when it was started just now. */
   started: DeviceRegistration | undefined
+  /** The way to start over once this one can go nowhere. */
+  again: JSX.Element
 }) {
   const followed = useRegistration(() => props.id)
   const now = () =>
@@ -64,6 +67,10 @@ function Registering(props: {
     >
       <Show when={now().profile}>
         {(profile) => <Button href={profile()}>Get the profile</Button>}
+      </Show>
+      {/* It failed, expired or is gone, and never comes back from that. */}
+      <Show when={followed.isSuccess && !now().waiting && !now().done}>
+        {props.again}
       </Show>
     </Row>
   )
@@ -86,18 +93,21 @@ function ThisDevice(props: { pipelineId: string }) {
     setStarted(made)
     setFollowing(made.id)
   }
+  const button = () => (
+    <Button pending={start.isPending} onClick={() => void register()}>
+      Register
+    </Button>
+  )
   return (
     <Show
       when={following()}
       fallback={
         <Row title={thisAppleDevice()} meta={registering(undefined).line}>
-          <Button pending={start.isPending} onClick={() => void register()}>
-            Register
-          </Button>
+          {button()}
         </Row>
       }
     >
-      {(id) => <Registering id={id()} started={started()} />}
+      {(id) => <Registering id={id()} started={started()} again={button()} />}
     </Show>
   )
 }

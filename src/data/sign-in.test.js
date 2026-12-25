@@ -80,6 +80,10 @@ test('pages that moved keep their old addresses', () => {
   expect(movedPath('/projects/p1')).toBe('/apps/p1')
   expect(movedPath('/projects/p1/pipelines/pl1')).toBe('/apps/p1/pipelines/pl1')
   expect(movedPath('/projects/p1/pipelines/new')).toBe('/apps/p1')
+  expect(movedPath('/projects/p1/pipelines/l/edit')).toBe(
+    '/apps/p1/pipelines/l',
+  )
+  expect(movedPath('/apps/p1/pipelines/l/edit')).toBe('/apps/p1/pipelines/l')
   expect(movedPath('/settings/integrations')).toBe('/settings/sources')
   expect(movedPath('/settings/integrations/i1')).toBe('/settings/sources/i1')
   expect(movedPath('/settings/store-credentials')).toBe('/settings/secrets')

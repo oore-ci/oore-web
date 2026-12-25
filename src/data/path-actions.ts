@@ -6,7 +6,7 @@ import {
   updateProjectEnvironment,
 } from '@oore/client/operations'
 import { client } from './client'
-import { keyOf, policy, trackOf, type StepEdit } from './path'
+import { goesToReview, keyOf, policy, trackOf, type StepEdit } from './path'
 import { mutateAction } from './refresh'
 
 export function usePathActions(projectId: () => string) {
@@ -25,7 +25,7 @@ export function usePathActions(projectId: () => string) {
           track: trackOf(edit),
           approval_required: edit.approval,
           rollout_policy: policy(edit),
-          submit_for_review: edit.review,
+          submit_for_review: goesToReview(edit),
         }
         return edit.id
           ? change(edit.id, body)

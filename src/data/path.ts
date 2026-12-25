@@ -21,6 +21,8 @@ export const PLAY_TRACKS = [
   { id: 'open', title: 'Open testing' },
   { id: 'production', title: 'Production' },
 ]
+/** Google's own name for open testing, which a step can go by too. */
+const PLAY_OPEN = 'beta'
 /** The App Store itself; any other track is a TestFlight group's name. */
 export const APP_STORE = 'app_store'
 export const APPLE_TRACKS = [
@@ -80,7 +82,9 @@ export function stepEdit(step: ProjectEnvironment): StepEdit {
         : 'testflight'
       : known
         ? step.track
-        : 'closed',
+        : step.track === PLAY_OPEN
+          ? 'open'
+          : 'closed',
     group: group || (known || isApple(step.store) ? '' : step.track),
     approval: step.approval_required,
     shares: (steps ?? [1]).map((share) => round(share * PERCENT)).join(', '),
@@ -134,6 +138,10 @@ export function policy(edit: StepEdit): ReleasePolicy {
 }
 
 export const trackOf = (edit: StepEdit) => edit.group.trim() || edit.track
+
+/** Only an App Store step goes to review; the daemon refuses it elsewhere. */
+export const goesToReview = (edit: StepEdit): boolean =>
+  isApple(edit.store) && edit.track === APP_STORE && edit.review
 
 /** "Beta testers" is "beta-testers" to the daemon. */
 export function keyOf(name: string, taken: ReadonlyArray<string>): string {

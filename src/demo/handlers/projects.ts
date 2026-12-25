@@ -454,6 +454,8 @@ export const projectHandlers = [
       const repo = repoId.success ? findRepository(repoId.data) : undefined
       if (repoId.success && !repo) return demoNotFound('Repository')
       Object.assign(project, body, { updated_at: ago(0) })
+      if (body.description === '') project.description = null
+      if (body.default_branch === '') project.default_branch = null
       if (repo) {
         project.repository_full_name = repo.full_name
         project.repository_avatar_url = repo.avatar_url

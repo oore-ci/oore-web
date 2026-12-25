@@ -39,6 +39,7 @@ test('the form sends its own limits, none, or takes them away', () => {
     builds: 0,
     sizeMb: 0,
     target: 'artifacts_only',
+    kept: {},
   })
   expect(keepBody(edit)).toEqual({
     enabled: true,
@@ -49,4 +50,17 @@ test('the form sends its own limits, none, or takes them away', () => {
   })
   expect(keepBody({ ...edit, follows: 'never' })).toEqual({ enabled: false })
   expect(keepBody({ ...edit, follows: 'same' })).toBeUndefined()
+})
+
+test('saving keeps what only the API sets', () => {
+  const kept = { artifact_ttl_days: 7, keep_statuses: ['failed'] }
+  const edit = keepEdit({
+    effective: policy,
+    has_override: true,
+    override_fields: { project_id: 'p', enabled: true, ...kept },
+  })
+  expect(keepBody({ ...edit, days: 10 })).toMatchObject({
+    ...kept,
+    max_age_days: 10,
+  })
 })

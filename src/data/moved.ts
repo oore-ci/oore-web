@@ -19,6 +19,11 @@ export function movedPath(pathname: string): string | undefined {
   if (pathname === '/settings' || pathname === '/settings/') {
     return '/settings/general'
   }
+  // A pipeline was edited on a page of its own; its page does that now.
+  const edited = /^\/(?:projects|apps)(\/[^/]+\/pipelines\/[^/]+)\/edit$/.exec(
+    pathname,
+  )
+  if (edited) return `/apps${edited[1]}`
   for (const [from, to] of MOVED) {
     if (pathname === from) return to || '/'
     if (pathname.startsWith(`${from}/`)) {

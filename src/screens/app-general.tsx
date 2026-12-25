@@ -41,8 +41,9 @@ export function AppGeneral(props: {
       () =>
         props.actions.update.mutate({
           name: edit.name.trim(),
-          description: edit.description.trim() || null,
-          default_branch: edit.branch.trim() || null,
+          // Empty clears it; leaving it out would keep what it was.
+          description: edit.description.trim(),
+          default_branch: edit.branch.trim(),
           auto_add_pipelines: edit.adds,
         }),
       {
