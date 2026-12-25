@@ -34,6 +34,12 @@ const click = (name: string) => async (page: Page) => {
   await page.getByRole('button', { name, exact: true }).first().click()
 }
 
+/** Brings the words to the top of what is on screen. */
+const downTo = (words: string) => async (page: Page) => {
+  const found = page.locator('.page').getByText(words, { exact: true }).first()
+  await found.evaluate((element) => element.scrollIntoView())
+}
+
 const FLUTTER_SHOP = '/apps/proj-demo-001'
 const INTERNAL_ADMIN = '/apps/proj-demo-002'
 const IOS = `${FLUTTER_SHOP}/pipelines/pipe-demo-002`
@@ -355,10 +361,11 @@ export const VIEWS: Array<View> = [
     shows: 'text=ANRs',
   },
   {
-    name: 'Insights, builds on a phone',
+    name: 'Insights, apps on a phone',
     note: 'Whole app names, with how many builds passed under them',
-    path: '/insights?tab=builds',
+    path: '/insights',
     size: 'phone',
+    act: downTo('Build success'),
   },
   {
     name: 'Builds on a small phone',
@@ -367,16 +374,18 @@ export const VIEWS: Array<View> = [
     size: 'small',
   },
   {
-    name: 'Runners on a small phone',
+    name: 'Insights on a small phone',
     note: 'What a row says at its end stands under its words',
-    path: '/settings/runners',
+    path: '/insights',
     size: 'small',
+    act: downTo('Failures by pipeline'),
   },
   {
-    name: 'Release on a small phone',
-    note: 'The buttons share their lines evenly',
-    path: '/releases/apple/prel-sub-3',
+    name: 'App settings on a small phone',
+    note: 'The button stays at the end of its row',
+    path: `${FLUTTER_SHOP}?tab=settings`,
     size: 'small',
+    act: downTo('Logo'),
   },
   {
     name: 'What a tester sees',
