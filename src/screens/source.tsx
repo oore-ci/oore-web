@@ -12,6 +12,7 @@ import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
+import { leaveFor } from '../data/leaving'
 import { links } from '../data/links'
 import { session } from '../data/session'
 import { useSourceActions } from '../data/source-actions'
@@ -137,15 +138,16 @@ function SourcePage(props: { data: SourceData }) {
   const openToken = () => sheet.open({ token: '' })
 
   const authorize = async () => {
-    const said = await runner.run(
-      () =>
-        actions.authorize.mutate({
+    await runner.run(
+      async () => {
+        const said = await actions.authorize.mutate({
           integration_id: source().id,
           redirect_url: location.href,
-        }),
+        })
+        leaveFor(said.authorize_url)
+      },
       { failed: 'Could not start the authorization' },
     )
-    if (said) location.assign(said.authorize_url)
   }
   const sync = () =>
     runner.run(() => actions.sync.mutate(source().id), {
