@@ -138,6 +138,8 @@ people to learn the product again has to be worth more than that.
   wrap instead of being cut; a drawing, a second button or a long end drops
   under them. A table keeps its name and its state, and `Lines` says under
   them what the lost columns said (`phone`): a build its commit and its time.
+  Under 360 pixels what a row says at its end stands under its words. What a
+  finger presses is 40 pixels high or more, also where it is drawn smaller.
 - A code is drawn only where a phone can open it: `PhoneCode`. After Install
   the row says what the phone does next (`data/phone-code.ts`).
 - A number that is not there says why: too few users, not read yet, or the

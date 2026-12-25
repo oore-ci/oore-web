@@ -7,7 +7,7 @@ export interface View {
   /** One line: what to look for. */
   note: string
   path: string
-  size?: 'desk' | 'phone' | 'wall'
+  size?: 'desk' | 'phone' | 'small' | 'wall'
   /** Who looks, by first name. The owner, when nobody is named. */
   as?: 'Taylor'
   /** Text that lands late and has to be there first. */
@@ -32,6 +32,12 @@ const find = (words: string) => async (page: Page) => {
 
 const click = (name: string) => async (page: Page) => {
   await page.getByRole('button', { name, exact: true }).first().click()
+}
+
+/** Brings the words to the top of what is on screen. */
+const downTo = (words: string) => async (page: Page) => {
+  const found = page.locator('.page').getByText(words, { exact: true }).first()
+  await found.evaluate((element) => element.scrollIntoView())
 }
 
 const FLUTTER_SHOP = '/apps/proj-demo-001'
@@ -353,6 +359,33 @@ export const VIEWS: Array<View> = [
     path: `${FLUTTER_SHOP}?tab=health`,
     size: 'phone',
     shows: 'text=ANRs',
+  },
+  {
+    name: 'Insights, apps on a phone',
+    note: 'Whole app names, with how many builds passed under them',
+    path: '/insights',
+    size: 'phone',
+    act: downTo('Build success'),
+  },
+  {
+    name: 'Builds on a small phone',
+    note: 'A title takes a second line before it is cut',
+    path: '/builds',
+    size: 'small',
+  },
+  {
+    name: 'Insights on a small phone',
+    note: 'What a row says at its end stands under its words',
+    path: '/insights',
+    size: 'small',
+    act: downTo('Failures by pipeline'),
+  },
+  {
+    name: 'App settings on a small phone',
+    note: 'The button stays at the end of its row',
+    path: `${FLUTTER_SHOP}?tab=settings`,
+    size: 'small',
+    act: downTo('Logo'),
   },
   {
     name: 'What a tester sees',
