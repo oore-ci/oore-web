@@ -50,6 +50,11 @@ import {
 } from './screen-helpers'
 import { joinMeta } from '../data/words'
 
+const AppCredentials = lazy(() =>
+  import('./app-credentials').then((module) => ({
+    default: module.AppCredentials,
+  })),
+)
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
 )
@@ -189,6 +194,7 @@ const TABS = [
   'releases',
   'health',
   'stores',
+  'credentials',
   'settings',
 ] as const
 
@@ -334,6 +340,19 @@ function AppPage(props: { data: AppData }) {
               </>
             ),
           },
+        ]
+      : []),
+    ...(builds() || owns(detail())
+      ? [
+          {
+            id: 'credentials',
+            title: 'Credentials',
+            body: () => <AppCredentials project={project()} />,
+          },
+        ]
+      : []),
+    ...(owns(detail())
+      ? [
           {
             id: 'settings',
             title: 'Settings',

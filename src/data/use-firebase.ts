@@ -20,10 +20,12 @@ export function useFirebase(projectId: () => string) {
       (body: UpdateProjectFirebaseRequest) =>
         updateProjectFirebase({ client: client(), path: path(), body }),
       'App Stores',
+      'Secrets',
     ),
     clear: mutateAction<void, unknown>(
       () => deleteProjectFirebase({ client: client(), path: path() }),
       'App Stores',
+      'Secrets',
     ),
   }
 }

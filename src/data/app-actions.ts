@@ -101,10 +101,12 @@ export function useAppActions(projectId: () => string) {
           body,
         }),
       'App Stores',
+      'Secrets',
     ),
     clearAppStore: mutateAction<void, unknown>(
       () => deleteProjectAppStoreConnection({ client: client(), path: path() }),
       'App Stores',
+      'Secrets',
     ),
     setPlay: mutateAction(
       (body: UpdateProjectGooglePlayConnectionRequest) =>
@@ -114,6 +116,7 @@ export function useAppActions(projectId: () => string) {
           body,
         }),
       'App Stores',
+      'Secrets',
     ),
     /** Asks the store whether it takes the key; the app's row keeps the answer. */
     checkAppStore: mutateAction(
@@ -134,6 +137,7 @@ export function useAppActions(projectId: () => string) {
       () =>
         deleteProjectGooglePlayConnection({ client: client(), path: path() }),
       'App Stores',
+      'Secrets',
     ),
   }
 }

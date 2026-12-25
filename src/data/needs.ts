@@ -351,7 +351,7 @@ export function signingNeeds(
               profiles > 1 && `${profiles} profiles`,
             ),
         verb: 'Replace',
-        href: links.appSigning(first.projectId),
+        href: links.appCredentials(first.projectId),
         app: { id: first.projectId, name: app },
       } satisfies Need,
     ]

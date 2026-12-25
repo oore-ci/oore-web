@@ -102,7 +102,7 @@ test('resetDemoState isolates mutations across state stores', () => {
   assert.equal(demoState.appStoreConfigs.has('pip-custom'), false)
   assert.equal(demoState.secrets.length, initialSecretCount)
   assert.equal(demoState.releaseFreezes.size, 0)
-  assert.equal(demoState.appStoreConnectKeys.length, 1)
+  assert.equal(demoState.appStoreConnectKeys.length, 2)
   assert.equal(demoState.notificationPreferences.size, 0)
 })
 

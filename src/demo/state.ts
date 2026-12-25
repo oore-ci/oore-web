@@ -53,6 +53,7 @@ import { demoEnvironments, demoPromotions } from './data/environments'
 import { demoPipelines, makePipeline } from './data/pipelines'
 import {
   demoAndroidSigning,
+  demoIosSigning,
   demoSigningIdentities,
   demoWorkflowSettings,
 } from './data/signing-identities'
@@ -87,8 +88,13 @@ import {
 
 export const DEMO_SHARED_KEY_ID = 'asc-key-example-team'
 
+/** `email`: it holds a Google service account. */
+export type DemoSecret = SecretSummary & { email?: string }
+
 export interface DemoAppStoreConnectKey {
   id: string
+  /** The app that owns it, when it is not everyone's. */
+  project_id?: string
   name: string
   key_id: string
   issuer_id: string
@@ -766,8 +772,9 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     u: number,
     project_id?: string,
     pipeline_id?: string,
-  ): SecretSummary => {
-    const s: SecretSummary = {
+    email?: string,
+  ): DemoSecret => {
+    const s: DemoSecret = {
       name,
       scope,
       created_at: ago(c),
@@ -775,21 +782,65 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     }
     if (project_id) s.project_id = project_id
     if (pipeline_id) s.pipeline_id = pipeline_id
+    if (email) s.email = email
     return s
   }
-  const secrets: Array<SecretSummary> = [
-    secret('SENTRY_AUTH_TOKEN', 'instance', 30 * D, 12 * D),
-    secret('PLAY_SERVICE_ACCOUNT', 'instance', 40 * D, 40 * D),
+  const googleAccount = (
+    name: string,
+    created: number,
+    email: string,
+    project?: string,
+  ) =>
+    secret(
+      name,
+      project ? 'project' : 'instance',
+      created,
+      created,
+      project,
+      undefined,
+      email,
+    )
+  const appStoreConnectKeys: Array<DemoAppStoreConnectKey> = [
+    {
+      id: DEMO_SHARED_KEY_ID,
+      name: 'Example team key',
+      key_id: 'T8K2L4M6NP',
+      issuer_id: '69d2de96-0000-47e3-e053-0824d011072a',
+      created_at: ago(40 * D),
+      updated_at: ago(40 * D),
+    },
     ...(empty
       ? []
       : [
-          secret(
-            'PLAY_SERVICE_ACCOUNT',
-            'project',
+          {
+            id: 'asc-key-coin-contractor',
+            name: 'Coin contractor',
+            project_id: P.nativePayments,
+            key_id: 'R7W3Q9X1BD',
+            issuer_id: '57246542-96fe-1a63-e053-0824d011072a',
+            created_at: ago(210 * D),
+            updated_at: ago(210 * D),
+          },
+        ]),
+  ]
+  const secrets: Array<DemoSecret> = [
+    secret('SENTRY_AUTH_TOKEN', 'instance', 30 * D, 12 * D),
+    googleAccount('PLAY_SERVICE_ACCOUNT', 40 * D, PLAY_EMAIL),
+    ...(empty
+      ? []
+      : [
+          googleAccount(
+            'CRASHLYTICS_READER',
             9 * D,
-            9 * D,
+            'crash-reader@oore-demo.iam.gserviceaccount.com',
+          ),
+          googleAccount(
+            'PLAY_SERVICE_ACCOUNT_2',
+            200 * D,
+            'old-agency@shop-agency.iam.gserviceaccount.com',
             P.flutterShop,
           ),
+          secret('MAPS_API_KEY', 'project', 60 * D, 8 * D, P.flutterShop),
           secret(
             'SENTRY_AUTH_TOKEN',
             'pipeline',
@@ -1029,6 +1080,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     setupStatus,
     setupOwnerEmail: isSetup ? null : DEMO_USER_EMAIL,
     androidSigning: record<JsonObject>(empty ? {} : clone(demoAndroidSigning)),
+    iosSigning: record<JsonObject>(empty ? {} : clone(demoIosSigning)),
     signingIdentities: empty ? [] : clone(demoSigningIdentities),
     workflowSettings: record<Array<PipelineWorkflowSettings>>(
       empty ? {} : clone(demoWorkflowSettings),
@@ -1046,16 +1098,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     playConfigs,
     releaseFreezes: new Map<string, ReleaseFreeze>(),
     keptBuilds: new Set<string>(),
-    appStoreConnectKeys: [
-      {
-        id: DEMO_SHARED_KEY_ID,
-        name: 'Example team key',
-        key_id: 'T8K2L4M6NP',
-        issuer_id: '69d2de96-0000-47e3-e053-0824d011072a',
-        created_at: ago(40 * D),
-        updated_at: ago(40 * D),
-      },
-    ] satisfies Array<DemoAppStoreConnectKey>,
+    appStoreConnectKeys,
   }
 
   const blocked = state.builds.find(

@@ -1,15 +1,13 @@
 // The Firebase project an app reports its crashes to.
 import type { ProjectFirebaseConnection } from '@oore/client/models'
+import { NEW } from './credentials'
+import type { KeyEdit } from './store-keys'
 import { ago, nowSeconds } from './time'
 import type { Wrong } from './wrong'
 
-/** The choice that adds an account instead of taking one. */
-export const NEW_ACCOUNT = 'new'
-
-export interface FirebaseEdit {
-  /** The secret with the service account, or `NEW_ACCOUNT`. */
+export interface FirebaseEdit extends Omit<KeyEdit, 'store' | 'id' | 'name'> {
+  /** The secret with the service account, or `NEW`. */
   secret: string
-  files: Array<File>
   android: string
   ios: string
 }
@@ -22,9 +20,9 @@ export const appIdOf = (
 
 /** What stops a connection from being sent, or nothing. */
 export function firebaseError(
-  edit: FirebaseEdit,
+  edit: Pick<FirebaseEdit, 'secret' | 'files' | 'android' | 'ios'>,
 ): Wrong<FirebaseEdit> | undefined {
-  if (edit.secret === NEW_ACCOUNT && edit.files.length === 0) {
+  if (edit.secret === NEW && edit.files.length === 0) {
     return ['files', 'Pick the service account .json']
   }
   const [android, ios] = [edit.android.trim(), edit.ios.trim()]

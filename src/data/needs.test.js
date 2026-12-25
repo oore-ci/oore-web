@@ -549,9 +549,9 @@ test('signing a pipeline keeps itself is replaced in the app’s library too', (
     [
       [
         'Pay distribution certificate expires in 20 days',
-        '/apps/p1?tab=settings',
+        '/apps/p1?tab=credentials',
       ],
-      ['Pay Release signing expires in 20 days', '/apps/p1?tab=settings'],
+      ['Pay Release signing expires in 20 days', '/apps/p1?tab=credentials'],
     ],
   )
 })

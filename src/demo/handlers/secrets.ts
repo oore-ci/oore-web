@@ -1,15 +1,16 @@
 import { http } from 'msw'
 import * as z from 'zod'
-import type { SecretSummary } from '@oore/client/models'
 import {
   requireDemoInstancePermission,
   requireDemoProjectPermission,
 } from '../authorization'
-import { demoState } from '../state'
+import { demoSecretUses } from '../credentials'
+import { demoState, type DemoSecret } from '../state'
 import {
   demoDelay,
   demoError,
   demoNotFound,
+  forced,
   json,
   nowEpoch,
   parseBody,
@@ -28,7 +29,17 @@ type Scope =
   | { scope: 'project'; projectId: string }
   | { scope: 'pipeline'; pipelineId: string; projectId: string }
 
-const matches = (s: SecretSummary, scope: Scope) =>
+/** A Google service account is told by the email inside it. */
+function emailIn(value: string): string | undefined {
+  try {
+    return z.object({ client_email: z.string() }).parse(JSON.parse(value))
+      .client_email
+  } catch {
+    return undefined
+  }
+}
+
+const matches = (s: DemoSecret, scope: Scope) =>
   s.scope === scope.scope &&
   (scope.scope === 'instance' ||
     (scope.scope === 'project'
@@ -91,13 +102,14 @@ const secretHandlers = (base: string) => [
         )
       }
       const now = nowEpoch()
-      const secret: SecretSummary = {
+      const secret: DemoSecret = {
         name,
         scope: scope.scope,
         project_id: scope.scope === 'instance' ? undefined : scope.projectId,
         pipeline_id: scope.scope === 'pipeline' ? scope.pipelineId : undefined,
         created_at: now,
         updated_at: now,
+        email: emailIn(body.value),
       }
       demoState.secrets.push(secret)
       return json({ secret }, 201)
@@ -106,22 +118,32 @@ const secretHandlers = (base: string) => [
   http.put(
     `*${base}/:name`,
     scopedSecret(true, 200, async ({ params, request }, scope) => {
-      await parseBody(request, secretInputSchema)
+      const { value } = await parseBody(request, secretInputSchema)
       const secret = demoState.secrets.find(
         (s) => s.name === params.name && matches(s, scope),
       )
       if (!secret) return demoNotFound('Secret')
       secret.updated_at = nowEpoch()
+      secret.email = emailIn(value)
       return json({ secret })
     }),
   ),
   http.delete(
     `*${base}/:name`,
-    scopedSecret(true, 150, ({ params }, scope) => {
+    scopedSecret(true, 150, ({ params, request }, scope) => {
+      const name = String(params.name)
       const idx = demoState.secrets.findIndex(
-        (s) => s.name === params.name && matches(s, scope),
+        (s) => s.name === name && matches(s, scope),
       )
       if (idx < 0) return demoNotFound('Secret')
+      const uses = demoSecretUses(demoState.secrets[idx], true)
+      if (uses.length > 0 && !forced(request)) {
+        return demoError(
+          `${name} is the Google service account for ${uses.map((use) => use.project_name).join(', ')}. Pick another one there first, or delete it anyway with \`force\`: they stop working until they have a new one.`,
+          'secret_in_use',
+          409,
+        )
+      }
       demoState.secrets.splice(idx, 1)
       return json({ ok: true })
     }),

@@ -1,21 +1,20 @@
 // The Firebase project an app reports to. Oore reads its Crashlytics with a
 // service account, which may be the one Google Play uses.
-import { listProjectSecretsOptions } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
 import { createMemo, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { optional } from '../data/cache'
-import { client } from '../data/client'
+import {
+  useCredentialActions,
+  useCredentials,
+} from '../data/credential-actions'
+import { googleChoices, likely, NEW } from '../data/credentials'
 import {
   appIdOf,
   firebaseError,
   firebaseLine,
-  NEW_ACCOUNT,
   type FirebaseEdit,
 } from '../data/firebase'
 import { useFirebase } from '../data/use-firebase'
-import { useSecrets } from '../data/secret-actions'
-import { freeSecret, PLAY_SECRET } from '../data/store-keys'
+import { freeSecret, newKey } from '../data/store-keys'
 import {
   Bad,
   Button,
@@ -26,6 +25,7 @@ import {
   Sheet,
   useOverlays,
 } from '../kit'
+import { AccountFields, WhoField } from './account-fields'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 /** The settings of a project; Firebase asks which one. */
@@ -35,39 +35,29 @@ export function Firebase(props: { projectId: string }) {
   const overlays = useOverlays()
   const runner = useActionRunner()
   const { asked, save, clear } = useFirebase(() => props.projectId)
-  const secrets = useQuery(() =>
-    optional(
-      listProjectSecretsOptions({
-        client: client(),
-        path: { project_id: props.projectId },
-      }),
-    ),
-  )
-  const added = useSecrets(() => ({ projectId: props.projectId }))
+  const known = useCredentials(() => props.projectId)
+  const accounts = useCredentialActions()
   const connection = () => answer(asked)?.connection ?? undefined
   const line = createMemo(() => {
     const now = connection()
     return now && firebaseLine(now)
   })
-  const names = () =>
-    (answer(secrets)?.secrets ?? []).map((secret) => secret.name)
-  const accounts = () => {
-    const now = connection()?.service_account_secret
-    const known = names()
-    if (now && !known.includes(now)) known.unshift(now)
-    return [
-      ...known.map((name) => ({ id: name, title: name })),
-      { id: NEW_ACCOUNT, title: 'A new .json file' },
-    ]
-  }
-  const sheet = useSheetDraft<FirebaseEdit>(save, added.add)
+  const sheet = useSheetDraft<FirebaseEdit>(save, accounts.save)
+  /** The account in use, unless it was deleted: then another is wanted. */
+  const account = () =>
+    connection()?.service_account_secret_present
+      ? connection()?.service_account_secret
+      : undefined
+  const choices = () => googleChoices(known.all(), account())
+  /** What is connected, else the first that fits, else a new one. */
+  const picked = () => sheet.draft()?.secret || account() || likely(choices())
   const open = () => {
     const now = connection()
     sheet.open({
-      secret:
-        now?.service_account_secret ??
-        names().find((name) => name.startsWith(PLAY_SECRET)) ??
-        NEW_ACCOUNT,
+      secret: '',
+      who: 'app',
+      keyId: '',
+      issuerId: '',
       files: [],
       android: appIdOf(now, 'android'),
       ios: appIdOf(now, 'ios'),
@@ -75,15 +65,22 @@ export function Firebase(props: { projectId: string }) {
   }
   const send = async () => {
     const draft = sheet.draft()
-    if (!draft || sheet.stopped(firebaseError(draft))) return
+    if (!draft) return
+    let secret = picked()
+    if (sheet.stopped(firebaseError({ ...draft, secret }))) return
     await sheet.submit(
       async () => {
-        let secret = draft.secret
-        if (secret === NEW_ACCOUNT) {
-          secret = freeSecret(names())
-          await added.add.mutate({
-            name: secret,
-            value: await draft.files[0].text(),
+        if (secret === NEW) {
+          secret = await accounts.save.mutate({
+            edit: {
+              ...newKey('google_play'),
+              name: freeSecret(known.all()),
+              files: draft.files,
+            },
+            scope:
+              draft.who === 'everyone'
+                ? 'instance'
+                : { projectId: props.projectId },
           })
           // A second try starts from what the first one stored.
           sheet.patch({ secret })
@@ -141,9 +138,9 @@ export function Firebase(props: { projectId: string }) {
         open={sheet.isOpen()}
         title="Firebase"
         verb="Connect"
-        pending={save.isPending || added.add.isPending}
+        pending={save.isPending || accounts.save.isPending}
         error={sheet.error(
-          [added.add, save].find((sent) => sent.isError),
+          [accounts.save, save].find((sent) => sent.isError),
           'Could not connect Firebase',
         )}
         onClose={sheet.close}
@@ -152,19 +149,18 @@ export function Firebase(props: { projectId: string }) {
         <Field
           kind="select"
           label="Service account"
-          value={sheet.draft()?.secret ?? ''}
-          options={accounts()}
+          value={picked()}
+          options={choices()}
           onChange={sheet.field('secret')}
         />
-        <Show when={sheet.draft()?.secret === NEW_ACCOUNT}>
-          <Field
-            kind="file"
-            label="Service account .json"
-            accept=".json"
-            value={sheet.draft()?.files ?? []}
-            error={sheet.wrong('files')}
-            onChange={sheet.field('files')}
+        <Show when={picked() === NEW}>
+          <AccountFields
+            apple={false}
+            typed={sheet.draft()}
+            wrong={sheet.wrong}
+            onType={sheet.patch}
           />
+          <WhoField value={sheet.draft()?.who} onChange={sheet.field('who')} />
         </Show>
         <Field
           kind="code"

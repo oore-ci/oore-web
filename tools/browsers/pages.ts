@@ -12,6 +12,7 @@ export const PAGES = [
   `${APP}?tab=pipelines`,
   `${APP}?tab=releases`,
   `${APP}?tab=stores`,
+  `${APP}?tab=credentials`,
   `${APP}?tab=health`,
   `${APP}?tab=settings`,
   ANDROID,

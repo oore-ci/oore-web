@@ -5,7 +5,7 @@ import { requireDemoInstancePermission } from '../authorization'
 import { demoRepositoryConfigFiles } from '../repository-config-files'
 import { demoLogo, removeDemoLogo, uploadDemoLogo } from '../data/logos'
 import { demoState, type DemoProject } from '../state'
-import { demoAppStorePublishEnabled, demoPipelineIosSigning } from './pipelines'
+import { demoAppStorePublishEnabled } from './pipelines'
 import { demoPlayPublishEnabled } from './secrets'
 import {
   nowEpoch,
@@ -68,7 +68,7 @@ function demoSetupProgress(projectId: string) {
         (id) =>
           signingEnabledSchema.safeParse(demoState.androidSigning[id]?.release)
             .data?.enabled === true ||
-          signingEnabledSchema.safeParse(demoPipelineIosSigning(id)).data
+          signingEnabledSchema.safeParse(demoState.iosSigning[id]).data
             ?.enabled === true,
       ),
     store_publishing: pipeIds.some(
