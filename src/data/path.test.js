@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'bun:test'
-import { keyOf, newStep, sharesOf, stepEdit, stepError, stepLine } from './path'
+import {
+  goesToReview,
+  keyOf,
+  newStep,
+  policy,
+  sharesOf,
+  stepEdit,
+  stepError,
+  stepLine,
+  trackOf,
+} from './path'
 
 const beta = {
   id: 'env',
@@ -42,6 +52,19 @@ describe('a step of the path', () => {
     expect(
       stepEdit({ ...beta, store: 'app_store', track: 'Internal' }),
     ).toMatchObject({ track: 'testflight', group: 'Internal' })
+  })
+
+  test('keeps the rollout and the track of open testing by its other name', () => {
+    const edit = stepEdit({ ...beta, track: 'beta' })
+    expect(trackOf(edit)).toBe('beta')
+    expect(policy(edit).steps).toEqual([0.5, 1])
+  })
+
+  test('goes to review only in the App Store', () => {
+    expect(goesToReview(newStep())).toBe(false)
+    const apple = { ...newStep(), store: 'app_store', track: 'app_store' }
+    expect(goesToReview(apple)).toBe(true)
+    expect(goesToReview({ ...apple, track: 'testflight' })).toBe(false)
   })
 
   test('says what is missing, at the field it is missing from', () => {

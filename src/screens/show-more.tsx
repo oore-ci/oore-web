@@ -6,13 +6,15 @@ export function ShowMoreRow(props: {
   shown: number
   total: number
   pending: boolean
+  /** A page did not come; pressing asks for it again. */
+  failed?: boolean
   onMore: () => void
 }) {
   return (
     <Show when={props.shown < props.total}>
       <Row title={`${props.shown} of ${props.total}`}>
         <Button pending={props.pending} onClick={() => props.onMore()}>
-          Show more
+          {props.failed ? 'Try again' : 'Show more'}
         </Button>
       </Row>
     </Show>

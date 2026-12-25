@@ -132,6 +132,8 @@ export default function Users() {
   const [invited, setInvited] = createSignal<Array<string>>([])
   const [telling, setTelling] = createSignal(false)
 
+  /** Who this sheet made already, so trying again does not make them twice. */
+  const made = new Map<string, string>()
   const add = async () => {
     const now = adding()
     if (!now) return
@@ -154,11 +156,14 @@ export default function Users() {
         : actions.addService.mutate({ name, role: now.role })
     await sheet.submit(
       async () => {
-        const made = []
-        for (const name of names) made.push((await send(name)).user.id)
+        // An old refusal must not stand in for what this try says.
+        granting.grant.reset()
+        for (const name of names) {
+          if (!made.has(name)) made.set(name, (await send(name)).user.id)
+        }
         if (now.apps.length > 0 && needsApps(now.role)) {
           await granting.grant.mutate({
-            userIds: made,
+            userIds: names.flatMap((name) => made.get(name) ?? []),
             appIds: now.apps,
             role: now.role === 'developer' ? 'developer' : 'viewer',
           })
@@ -178,8 +183,10 @@ export default function Users() {
       : adding()?.what === 'service'
         ? actions.addService
         : actions.invite
-  const open = (what: Adding['what']) =>
+  const open = (what: Adding['what']) => {
+    made.clear()
     sheet.open({ what, name: '', role: 'developer', apps: [] })
+  }
   useAskedToAdd(() => open('person'))
 
   return (

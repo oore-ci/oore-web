@@ -62,6 +62,7 @@ ${4 * D + 3 * H}|${admin}|service_account_created|user|${deployBot}|{"name":"dep
 ${run(22 * M, developer, B.running2, P.nativePayments, PL.paymentsAll, 49, 'token-demo-003')}
 ${48 * M}|${admin}|artifact_install_link_generated|artifact_download_token|tok-demo-install-482|{"artifact_id":"art-002","platform":"android","token_prefix":"bbd83621","expires_at":${ago(-7 * D)}}
 ${login(52 * M, admin, EA)}
+${52 * M + 1}|${admin}|user_identity_linked|user|${admin}|
 ${clean(70 * M, 0, 1)}
 ${95 * M}|${owner}|role_changed|user|${qaViewer}|{"from_role":"qa_viewer","to_role":"developer","changed_by":"${EO}"}
 ${2 * H}|${admin}|build_sent_to_testers|build|${B.succeeded1}|{"group_id":"grp-demo-qa","recipients":12}|token-demo-002

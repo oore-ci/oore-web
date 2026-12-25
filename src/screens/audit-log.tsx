@@ -81,10 +81,20 @@ function AuditList(props: {
       return page.isSuccess && !page.isPlaceholderData ? page.data.entries : []
     }),
   )
+  /** The next page, or first the ones that did not come. */
+  const showMore = () => {
+    const missing = asked.filter((page) => page.isError)
+    if (missing.length === 0) more()
+    for (const page of missing) void page.refetch()
+  }
   const total = () => asked[0]?.data?.total ?? 0
   const loadingMore = () =>
     asked.some(
-      (page, index) => index > 0 && (page.isPending || page.isPlaceholderData),
+      (page, index) =>
+        index > 0 &&
+        (page.isPending ||
+          page.isPlaceholderData ||
+          (page.isError && page.isFetching)),
     )
   const days = createMemo(() => groupAuditEntries(entries()))
 
@@ -133,7 +143,8 @@ function AuditList(props: {
             shown={entries().length}
             total={total()}
             pending={loadingMore()}
-            onMore={more}
+            failed={asked.some((page) => page.isError)}
+            onMore={showMore}
           />
         </Show>
       </Section>
