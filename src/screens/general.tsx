@@ -108,6 +108,19 @@ function GeneralPage(props: {
     )
   }
 
+  const forgetAiKey = () =>
+    runner.confirmAndRun(
+      {
+        title: 'Remove the API key?',
+        consequence:
+          'Failed builds are not explained until you add another key.',
+        verb: 'Remove',
+        danger: true,
+      },
+      () => actions.forgetAiKey.mutate(props.ai?.provider),
+      { done: 'The API key is removed', failed: 'Could not remove the key' },
+    )
+
   const netSheet = useSheetDraft<NetworkEdit>(actions.network)
   const signInSheet = useSheetDraft<SignInEdit>(actions.signIn)
   const saveNetwork = async () => {
@@ -246,6 +259,16 @@ function GeneralPage(props: {
                   verb: 'Test the AI',
                   pending: actions.testAi.isPending,
                   onAct: () => void checkAi(),
+                }
+              : undefined
+          }
+          rest={
+            props.ai?.has_api_key && unsaved(before(), now()).ai === 0
+              ? {
+                  verb: 'Remove the API key',
+                  plain: true,
+                  pending: actions.forgetAiKey.isPending,
+                  onAct: () => void forgetAiKey(),
                 }
               : undefined
           }

@@ -30,6 +30,10 @@ const Router = createRouter({
       component: page(() => import('../screens/app')),
     },
     {
+      path: '/apps/:projectId/credentials/:credentialId',
+      component: page(() => import('../screens/credential')),
+    },
+    {
       path: '/apps/:projectId/pipelines/:pipelineId',
       component: page(() => import('../screens/pipeline')),
     },
@@ -57,6 +61,10 @@ const Router = createRouter({
     {
       path: '/settings/secrets',
       component: page(() => import('../screens/store-keys')),
+    },
+    {
+      path: '/settings/secrets/:credentialId',
+      component: page(() => import('../screens/credential')),
     },
     {
       path: '/settings/testers',

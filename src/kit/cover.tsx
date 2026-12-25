@@ -1,6 +1,6 @@
 // Kit: Cover. An app as a small square: its logo, or its letters in grey
 // where it has none.
-import { Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { letters } from './initials'
 import { logoOf, logos, loseLogo } from './logos'
 
@@ -17,7 +17,10 @@ export function Cover(props: {
 }) {
   const logo = () => logoOf(props.app)
   return (
-    <span class={['cover', props.size, { pic: logo() !== undefined }]}>
+    <span
+      class={['cover', props.size, { pic: logo() !== undefined }]}
+      title={props.quiet ? undefined : props.app.name}
+    >
       <Show
         when={logo()}
         fallback={
@@ -44,6 +47,30 @@ export function Cover(props: {
             onError={() => loseLogo(address())}
           />
         )}
+      </Show>
+    </span>
+  )
+}
+
+const MOST = 5
+
+/** Apps by their logos alone. Hovering one says its name. */
+export function Covers(props: { apps: ReadonlyArray<App> }) {
+  const rest = () => props.apps.slice(MOST)
+  return (
+    <span class="covers">
+      <For each={props.apps.slice(0, MOST)} keyed={(app) => app.id}>
+        {(app) => <Cover app={app()} />}
+      </For>
+      <Show when={rest().length > 0}>
+        <span
+          class="face more"
+          title={rest()
+            .map((app) => app.name)
+            .join(', ')}
+        >
+          +{rest().length}
+        </span>
       </Show>
     </span>
   )

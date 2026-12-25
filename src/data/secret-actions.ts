@@ -1,12 +1,9 @@
-// Secrets of the whole organization, of an app or of one pipeline: stored,
-// replaced and deleted, never shown.
+// Secrets of the whole organization, of an app or of one pipeline: stored and
+// replaced, never shown.
 import {
   createInstanceSecret,
   createPipelineSecret,
   createProjectSecret,
-  deleteInstanceSecret,
-  deletePipelineSecret,
-  deleteProjectSecret,
   rotateInstanceSecret,
   rotatePipelineSecret,
   rotateProjectSecret,
@@ -59,33 +56,4 @@ export async function replaceSecret(sent: Sent): Promise<void> {
   }
 }
 
-/** With `force` also when a store or Firebase still reads it. */
-export async function deleteSecret(
-  scope: SecretScope,
-  name: string,
-  force: boolean,
-): Promise<void> {
-  const query = { force }
-  if (scope === 'instance') {
-    await deleteInstanceSecret({ client: client(), path: { name }, query })
-  } else if ('projectId' in scope) {
-    await deleteProjectSecret({
-      client: client(),
-      path: { project_id: scope.projectId, name },
-      query,
-    })
-  } else {
-    await deletePipelineSecret({
-      client: client(),
-      path: { pipeline_id: scope.pipelineId, name },
-      query,
-    })
-  }
-}
-
-export function useSecrets() {
-  return {
-    add: mutateAction(addSecret, 'Secrets'),
-    replace: mutateAction(replaceSecret, 'Secrets'),
-  }
-}
+export const useSecretAdding = () => mutateAction(addSecret, 'Secrets')

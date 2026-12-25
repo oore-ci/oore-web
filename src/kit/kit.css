@@ -1061,6 +1061,10 @@
   .faces {
     display: inline-flex;
   }
+  .covers {
+    display: inline-flex;
+    gap: 4px;
+  }
   .faces .face + .face {
     margin-left: -6px;
     box-shadow: 0 0 0 2px var(--canvas);
@@ -3338,6 +3342,10 @@
         .x:has(.btn ~ .btn, .copy)
       ) {
       padding-left: 38px;
+    }
+    /* The menu stays beside the title, over the logos. */
+    .row:has(.covers) > .r {
+      order: 1;
     }
     /* A measured number ends the title's line, over its drawing. */
     .row:has(.measured) {

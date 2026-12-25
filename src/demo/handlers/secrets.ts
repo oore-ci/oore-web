@@ -4,20 +4,20 @@ import {
   requireDemoInstancePermission,
   requireDemoProjectPermission,
 } from '../authorization'
-import { demoSecretUses } from '../credentials'
 import { demoState, type DemoSecret } from '../state'
 import {
   demoDelay,
   demoError,
   demoNotFound,
-  forced,
   json,
   nowEpoch,
   parseBody,
   pipelineProjectId,
   requireProjectRead,
+  uid,
   type DemoCtx,
 } from './helpers'
+import { changedKey, releaseKey } from './credentials'
 
 const secretInputSchema = z.object({
   name: z.string().optional(),
@@ -103,6 +103,7 @@ const secretHandlers = (base: string) => [
       }
       const now = nowEpoch()
       const secret: DemoSecret = {
+        id: uid('secret'),
         name,
         scope: scope.scope,
         project_id: scope.scope === 'instance' ? undefined : scope.projectId,
@@ -112,6 +113,7 @@ const secretHandlers = (base: string) => [
         email: emailIn(body.value),
       }
       demoState.secrets.push(secret)
+      changedKey(request, secret.id)
       return json({ secret }, 201)
     }),
   ),
@@ -125,27 +127,17 @@ const secretHandlers = (base: string) => [
       if (!secret) return demoNotFound('Secret')
       secret.updated_at = nowEpoch()
       secret.email = emailIn(value)
+      changedKey(request, secret.id)
       return json({ secret })
     }),
   ),
   http.delete(
     `*${base}/:name`,
-    scopedSecret(true, 150, ({ params, request }, scope) => {
-      const name = String(params.name)
-      const idx = demoState.secrets.findIndex(
-        (s) => s.name === name && matches(s, scope),
+    scopedSecret(true, 150, ({ params }, scope) => {
+      const secret = demoState.secrets.find(
+        (s) => s.name === params.name && matches(s, scope),
       )
-      if (idx < 0) return demoNotFound('Secret')
-      const uses = demoSecretUses(demoState.secrets[idx], true)
-      if (uses.length > 0 && !forced(request)) {
-        return demoError(
-          `${name} is the Google service account for ${uses.map((use) => use.project_name).join(', ')}. Pick another one there first, or delete it anyway with \`force\`: they stop working until they have a new one.`,
-          'secret_in_use',
-          409,
-        )
-      }
-      demoState.secrets.splice(idx, 1)
-      return json({ ok: true })
+      return secret ? releaseKey(secret.id) : demoNotFound('Secret')
     }),
   ),
 ]

@@ -1,59 +1,43 @@
-// The secrets of the organization, an app or one pipeline: add, replace,
-// delete. An app also shows the ones it gets from the organization.
-import type { Credential } from '@oore/client/models'
+// The secrets of the organization, an app or one pipeline, and adding one. An
+// app also shows the ones it shares with every other.
 import { createMemo, For, Show } from 'solid-js'
 import type { Known } from '../data/credential-actions'
 import {
   isSecret,
+  isShared,
   ownFirst,
-  scopeOf,
-  secretLine,
   type SecretScope,
 } from '../data/credentials'
-import { useSecrets } from '../data/secret-actions'
+import { useSecretAdding } from '../data/secret-actions'
 import { secretNameError } from '../data/store-keys'
-import {
-  Empty,
-  Field,
-  Menu,
-  Mono,
-  Row,
-  Section,
-  Sheet,
-  useOverlays,
-} from '../kit'
-import { useCredentialRemoval } from './credential-removal'
+import { Empty, Field, Section, Sheet, useOverlays } from '../kit'
+import { CredentialRow } from './credential-row'
 import { Unread } from './empty-states'
 import { useAskedToAdd, useSheetDraft } from './screen-helpers'
-import { sharedRow } from './shared-badge'
 
 export function Secrets(props: {
   /** Where a new one goes. */
   scope: SecretScope
+  /** The app it is seen from, or nothing on the organization's page. */
+  projectId?: string
   known: Known
 }) {
   const overlays = useOverlays()
-  const actions = useSecrets()
-  const inApp = () => props.scope !== 'instance'
-  const remove = useCredentialRemoval(props.known, inApp)
+  const adding = useSecretAdding()
   const secrets = createMemo(() => {
     const { scope } = props
     const all = ownFirst(props.known.all())
+    if (scope === 'instance') {
+      return all.filter((each) => isSecret(each) && isShared(each))
+    }
     // A pipeline shows its own, also a Google account it was given.
-    return scope !== 'instance' && 'pipelineId' in scope
+    return 'pipelineId' in scope
       ? all.filter((each) => each.pipeline_id === scope.pipelineId)
       : all.filter(isSecret)
   })
-  const sheet = useSheetDraft<{
-    /** The one being replaced, absent while a new one is typed. */
-    editing: Credential | undefined
-    name: string
-    value: string
-  }>(actions.add, actions.replace)
-  const editing = () => sheet.draft()?.editing
-  const open = (secret?: Credential) =>
-    sheet.open({ editing: secret, name: secret?.name ?? '', value: '' })
-  useAskedToAdd(() => open(), 'secret')
+  const sheet = useSheetDraft<{ name: string; value: string }>(adding)
+  const open = () => sheet.open({ name: '', value: '' })
+  useAskedToAdd(open, 'secret')
   const save = async () => {
     const draft = sheet.draft()
     if (!draft) return
@@ -61,24 +45,16 @@ export function Secrets(props: {
     const wrong = secretNameError(name)
     if (wrong) return sheet.refuse('name', wrong)
     if (draft.value === '') return sheet.refuse('value', 'Add the value')
-    const { value } = draft
     await sheet.submit(
-      () =>
-        draft.editing
-          ? actions.replace.mutate({
-              scope: scopeOf(draft.editing),
-              name,
-              value,
-            })
-          : actions.add.mutate({ scope: props.scope, name, value }),
-      () => overlays.notify(`${name} ${draft.editing ? 'replaced' : 'added'}`),
+      () => adding.mutate({ scope: props.scope, name, value: draft.value }),
+      () => overlays.notify(`${name} added`),
     )
   }
 
   return (
     <Section
       title="Secrets"
-      action={{ verb: 'Add secret', icon: 'plus', onAct: () => open() }}
+      action={{ verb: 'Add secret', icon: 'plus', onAct: open }}
     >
       <Show when={props.known.came() && secrets().length === 0}>
         <Empty title="No secrets yet" />
@@ -87,50 +63,30 @@ export function Secrets(props: {
         {(again) => <Unread title="Secrets did not load" onRetry={again()} />}
       </Show>
       <For each={secrets()} keyed={(secret) => secret.id}>
-        {(secret) => {
-          const shared = () => sharedRow(secret(), inApp())
-          return (
-            <Row
-              title={<Mono>{secret().name}</Mono>}
-              meta={secretLine(secret())}
-              badge={shared()?.badge}
-              href={shared()?.href}
-              at={secret().updated_at}
-            >
-              <Show when={!shared()}>
-                <Menu
-                  label={`${secret().name} actions`}
-                  items={[
-                    { title: 'Replace', onAct: () => open(secret()) },
-                    { title: 'Delete', onAct: () => void remove(secret()) },
-                  ]}
-                />
-              </Show>
-            </Row>
-          )
-        }}
+        {(secret) => (
+          <CredentialRow
+            credential={secret()}
+            known={props.known}
+            projectId={props.projectId}
+          />
+        )}
       </For>
       <Sheet
         open={sheet.isOpen()}
-        title={editing() ? `Replace ${editing()?.name}` : 'Add secret'}
+        title="Add secret"
         verb="Save"
-        pending={actions.add.isPending || actions.replace.isPending}
-        error={sheet.error(
-          editing() ? actions.replace : actions.add,
-          'Could not save the secret',
-        )}
+        pending={adding.isPending}
+        error={sheet.error(adding, 'Could not save the secret')}
         onClose={sheet.close}
         onDone={() => void save()}
       >
-        <Show when={!editing()}>
-          <Field
-            kind="code"
-            label="Name"
-            value={sheet.draft()?.name ?? ''}
-            error={sheet.wrong('name')}
-            onChange={sheet.field('name')}
-          />
-        </Show>
+        <Field
+          kind="code"
+          label="Name"
+          value={sheet.draft()?.name ?? ''}
+          error={sheet.wrong('name')}
+          onChange={sheet.field('name')}
+        />
         <Field
           kind="secret"
           label="Value"

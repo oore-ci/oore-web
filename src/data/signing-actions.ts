@@ -1,11 +1,6 @@
-// Changing an app's signing library: adding an identity, replacing its
-// files, deleting it.
+// Adding a certificate or a keystore to an app's signing files.
 import type { CreateSigningIdentityRequest } from '@oore/client/models'
-import {
-  createSigningIdentity,
-  deleteSigningIdentity,
-  updateSigningIdentity,
-} from '@oore/client/operations'
+import { createSigningIdentity } from '@oore/client/operations'
 import { client } from './client'
 import { base64 } from './files'
 import { mutateAction } from './refresh'
@@ -47,35 +42,15 @@ async function body(
   }
 }
 
-export function useSigningActions(projectId: () => string) {
-  /** Adds an identity, or replaces the files of the one named. */
-  const save = mutateAction(
-    async (sent: { upload: IdentityUpload; replaces: string | undefined }) => {
-      const made = await body(sent.upload)
-      return sent.replaces
-        ? updateSigningIdentity({
-            client: client(),
-            path: { project_id: projectId(), identity_id: sent.replaces },
-            body: { name: made.name, android: made.android, ios: made.ios },
-          })
-        : createSigningIdentity({
-            client: client(),
-            path: { project_id: projectId() },
-            body: made,
-          })
-    },
-    'Projects',
-    'Pipeline Signing',
-  )
-  const remove = mutateAction(
-    (sent: { identityId: string; force: boolean }) =>
-      deleteSigningIdentity({
+export const useSigningAdding = (projectId: () => string) =>
+  mutateAction(
+    async (upload: IdentityUpload) =>
+      createSigningIdentity({
         client: client(),
-        path: { project_id: projectId(), identity_id: sent.identityId },
-        query: { force: sent.force },
+        path: { project_id: projectId() },
+        body: await body(upload),
       }),
     'Projects',
     'Pipeline Signing',
+    'Secrets',
   )
-  return { remove, save }
-}

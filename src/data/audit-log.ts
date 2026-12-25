@@ -407,7 +407,15 @@ api_token_created|created the API token {res:a token}|suf:role:r: role+pre:prefi
 api_token_revoked|revoked the API token {res:a token}
 app_store_connect_key_created|added the App Store Connect key {res:a key}
 app_store_connect_key_updated|updated the App Store Connect key {res:a key}
+app_store_connect_key_renamed|renamed an App Store Connect key to {res:a key}
+app_store_connect_key_moved|changed who can use the App Store Connect key {res:a key}
+app_store_connect_key_detached|removed the App Store Connect key {res:a key} from what used it
 app_store_connect_key_deleted|deleted the App Store Connect key {res:a key}
+signing_identity_created|added the signing files {name:name:a key} to {app}
+signing_identity_updated|changed the signing files {name:name:a key} of {app}
+signing_identity_renamed|renamed signing files of {app} to {name:name:a key}
+signing_identity_detached|removed the signing files {name:name:a key} from the pipelines of {app}
+signing_identity_deleted|deleted the signing files {name:name:a key} of {app}
 project_created|created the app {app}
 project_updated|updated the app {app}
 update_project_retention|set cleanup rules for {app}
@@ -568,6 +576,9 @@ TEMPLATES.set('direct_macos_runner_pause_updated', (c) => ({
 TEMPLATES.set('secret_created', secretTpl('added'))
 TEMPLATES.set('secret_rotated', secretTpl('rotated'))
 TEMPLATES.set('secret_deleted', secretTpl('deleted'))
+TEMPLATES.set('secret_renamed', secretTpl('renamed'))
+TEMPLATES.set('secret_moved', secretTpl('changed who can use'))
+TEMPLATES.set('secret_detached', secretTpl('stopped apps from using'))
 
 function fallbackSay(action: string): Array<AuditPart> {
   const words = action.split(/[_.-]+/).filter(Boolean)

@@ -5,7 +5,7 @@
 // Notice belongs to the shell, so it is not exported here.
 export { Callout, Columns, Stats, type Stat } from './layout'
 export { ActButton, Button, type Act } from './button'
-export type { App } from './cover'
+export { Covers, type App } from './cover'
 export { Badge, type StateName } from './state'
 export { Faces } from './face'
 export { Field } from './field'

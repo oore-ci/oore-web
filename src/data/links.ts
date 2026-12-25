@@ -44,6 +44,11 @@ export const links = {
   storesOver: (): string => '/insights?tab=stores&show=over',
   storesUnreadable: (): string => '/insights?tab=stores&show=unreadable',
   secrets: (): string => '/settings/secrets',
+  /** One key, among all of them or inside the app that uses it. */
+  credential: (id: string, projectId?: string): string =>
+    projectId
+      ? `/apps/${projectId}/credentials/${id}`
+      : `/settings/secrets/${id}`,
   general: (): string => '/settings/general',
   runners: (): string => '/settings/runners',
   runner: (runnerId: string): string => `/settings/runners/${runnerId}`,

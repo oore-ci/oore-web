@@ -3,10 +3,9 @@
 // with one.
 import type {
   Credential,
+  CredentialMention,
   CredentialUse,
-  SigningIdentity,
 } from '@oore/client/models'
-import { usedBy } from './signing'
 import { joinMeta } from './words'
 
 /** An app's own come before what the organization shares with it. */
@@ -43,6 +42,14 @@ export const isGoogle = (credential: Pick<Credential, 'kind'>): boolean =>
 export const isAppleKey = (credential: Pick<Credential, 'kind'>): boolean =>
   credential.kind === 'app_store_connect_key'
 
+export const isSigning = (credential: Pick<Credential, 'kind'>): boolean =>
+  credential.kind === 'android_keystore' ||
+  credential.kind === 'ios_distribution'
+
+/** Signing files a pipeline holds from before apps kept them in one place. */
+export const isLeftBehind = (credential: Credential): boolean =>
+  isSigning(credential) && Boolean(credential.pipeline_id)
+
 /** An account Oore signs in to a store with. */
 export const isAccount = (credential: Pick<Credential, 'kind'>): boolean =>
   isGoogle(credential) || isAppleKey(credential)
@@ -52,6 +59,14 @@ const PURPOSES = {
   firebase: 'Firebase',
   google_play: 'Google Play',
   signing: 'Signing',
+}
+
+export const KINDS = {
+  android_keystore: 'Android keystore',
+  app_store_connect_key: 'App Store Connect',
+  google_service_account: 'Google',
+  ios_distribution: 'iOS certificate',
+  secret: 'Secret',
 }
 
 const FEW = 3
@@ -71,34 +86,50 @@ function listed(names: ReadonlyArray<string>): string {
 const useName = (use: CredentialUse): string =>
   use.pipeline_name ?? PURPOSES[use.purpose]
 
-/** What uses it, from inside one app or over all of them. */
-export function usesLine(
-  uses: ReadonlyArray<CredentialUse>,
+/** What an app uses it for: "Used by Google Play and Firebase". */
+export function usesLine(uses: ReadonlyArray<CredentialUse>): string {
+  return uses.length === 0 ? '' : `Used by ${listed(uses.map(useName))}`
+}
+
+export interface AppUsing {
+  app: { id: string; name: string }
+  /** "Google Play", "Firebase" or a pipeline's name. */
+  what: Array<string>
+}
+
+/** The apps that use it, each once, with what for. */
+export function appsUsing(uses: ReadonlyArray<CredentialUse>): Array<AppUsing> {
+  const apps = new Map<string, AppUsing>()
+  for (const use of uses) {
+    const one = apps.get(use.project_id) ?? {
+      app: { id: use.project_id, name: use.project_name },
+      what: [],
+    }
+    one.what.push(useName(use))
+    apps.set(use.project_id, one)
+  }
+  return [...apps.values()]
+}
+
+/** "Google · oore-publisher@acme.iam.gserviceaccount.com · Used by Firebase". */
+export function credentialLine(
+  credential: Credential,
+  /** Over all apps their logos say who uses it. */
   inApp: boolean,
 ): string {
-  if (uses.length === 0) return ''
-  return `Used by ${listed(
-    uses.map((use) => (inApp ? useName(use) : use.project_name)),
-  )}`
-}
-
-/** "oore-publisher@acme.iam.gserviceaccount.com · Used by Google Play". */
-export function accountLine(credential: Credential, inApp: boolean): string {
   return joinMeta(
-    isAppleKey(credential) ? 'App Store Connect' : 'Google',
-    credential.detail,
+    !isSecret(credential) && KINDS[credential.kind],
+    credential.detail && credential.kind === 'android_keystore'
+      ? `alias ${credential.detail}`
+      : credential.detail,
+    credential.pipeline_name &&
+      (isLeftBehind(credential)
+        ? `Kept by ${credential.pipeline_name}`
+        : `Only in ${credential.pipeline_name}`),
     credential.overridden
       ? "The app's own is used"
-      : usesLine(credential.used_by ?? [], inApp),
+      : inApp && usesLine(credential.used_by ?? []),
   )
-}
-
-export function secretLine(credential: Credential): string {
-  return credential.overridden
-    ? "The app's own is used"
-    : credential.pipeline_name
-      ? `Only in ${credential.pipeline_name}`
-      : ''
 }
 
 /**
@@ -109,70 +140,141 @@ export function standIn(
   credential: Credential,
   known: ReadonlyArray<Credential>,
 ): Credential | undefined {
-  if (isAppleKey(credential) || isShared(credential)) return undefined
+  if (isAppleKey(credential) || isSigning(credential) || isShared(credential))
+    return undefined
   const wider = known.filter(
     (other) =>
       other.id !== credential.id &&
       other.name === credential.name &&
       !isAppleKey(other) &&
+      !isSigning(other) &&
       !other.pipeline_id,
   )
   const own = wider.find((other) => !isShared(other))
   return (credential.pipeline_id ? own : undefined) ?? wider.find(isShared)
 }
 
-export interface Deletion {
+/** What keeps it from being deleted: a wider secret can stand in for it. */
+export const holding = (
+  credential: Credential,
+  known: ReadonlyArray<Credential>,
+): Array<CredentialUse> =>
+  standIn(credential, known) ? [] : (credential.used_by ?? [])
+
+interface Question {
+  title: string
   consequence: string
-  /** Something stops working, and the question has said what. */
-  force: boolean
+  verb: string
 }
 
-/** What is lost with a credential, for the question before it goes. */
+/** "Google Play and Firebase of Shop", or the apps where there are more. */
+const stopped = (apps: ReadonlyArray<AppUsing>): string =>
+  apps.length === 1
+    ? `${listed(apps[0].what)} of ${apps[0].app.name}`
+    : listed(apps.map((each) => each.app.name))
+
+/** Before it is taken from one app, or from every app that uses it. */
+export function removalOf(
+  credential: Credential,
+  from: ReadonlyArray<AppUsing>,
+): Question {
+  const one = from.length === 1
+  const consequence = one
+    ? `This stops working until you pick another: ${stopped(from)}.`
+    : `These lose it until you pick another: ${stopped(from)}.`
+  return {
+    title: one
+      ? `Remove ${credential.name} from ${from[0].app.name}?`
+      : `Remove ${credential.name} from ${from.length} apps?`,
+    consequence: `${consequence} The key itself stays in Oore.`,
+    verb: one ? 'Remove' : 'Remove from all',
+  }
+}
+
+/** Asking to delete one in use offers to take it from its apps first. */
+export function blockedDeletion(
+  credential: Credential,
+  apps: ReadonlyArray<AppUsing>,
+): Question {
+  const one = apps.length === 1
+  return {
+    title: `${credential.name} is in use`,
+    consequence: `Remove it from ${stopped(apps)} first. What uses it stops working until you pick another. Then you can delete it.`,
+    verb: one ? `Remove from ${apps[0].app.name}` : 'Remove from all',
+  }
+}
+
+/** ".oore.yaml of Shop and .oore.release.yaml of Coin". */
+const filesLine = (files: ReadonlyArray<CredentialMention>): string =>
+  listed(files.map((file) => `${file.path} of ${file.project_name}`))
+
 export function deletionOf(
   credential: Credential,
   known: ReadonlyArray<Credential>,
-  inApp: boolean,
-): Deletion {
+): Question {
   const next = standIn(credential, known)
-  if (next) {
-    return {
-      consequence: isShared(next)
-        ? "The organization's secret of the same name takes over."
-        : "The app's secret of the same name takes over.",
-      force: false,
-    }
-  }
-  const uses = credential.used_by ?? []
-  if (uses.length > 0) {
-    const names = uses.map((use) =>
-      inApp ? useName(use) : `${useName(use)} of ${use.project_name}`,
-    )
-    return {
-      consequence: `It is in use. Until you pick another, this stops working: ${listed(names)}.`,
-      force: true,
-    }
-  }
-  return {
-    consequence: isAppleKey(credential)
-      ? 'No app or pipeline uses it.'
-      : 'Builds that read it fail until it is added again.',
-    force: false,
-  }
+  const files = filesLine(credential.named_in ?? [])
+  const consequence = next
+    ? isShared(next)
+      ? 'The shared secret of the same name takes over.'
+      : "The app's secret of the same name takes over."
+    : files
+      ? `Builds fail while a workflow file names it: ${files}.`
+      : isSecret(credential)
+        ? 'Builds that read it fail until it is added again.'
+        : 'Nothing uses it. Oore cannot bring it back.'
+  return { title: `Delete ${credential.name}?`, consequence, verb: 'Delete' }
 }
 
-/** The same for signing files, which pipelines pick by name. */
-export function signingDeletion(identity: SigningIdentity): Deletion {
-  const users = usedBy(identity)
-  return users.length > 0
+/**
+ * Workflow files that stop finding it once it has another name, or belongs to
+ * one app only. Oore cannot change them.
+ */
+export function changeWarning(
+  credential: Credential,
+  name: string,
+  who: string,
+): Question | undefined {
+  const files = credential.named_in ?? []
+  const lost =
+    name === credential.name
+      ? files.filter((file) => who !== EVERYONE && file.project_id !== who)
+      : files
+  return lost.length > 0
     ? {
-        consequence: `Until you pick another, these cannot sign: ${listed(users)}.`,
-        force: true,
+        title: `Change ${credential.name}?`,
+        consequence: `Builds fail until you change it in these files too: ${filesLine(lost)}.`,
+        verb: 'Change',
       }
-    : {
-        consequence: 'Its certificate or keystore is removed from Oore.',
-        force: false,
-      }
+    : undefined
 }
+
+/** What apps keep for themselves, under each app, where `words` are found. */
+export function byApp(
+  known: ReadonlyArray<Credential>,
+  words: string,
+): Array<{ app: { id: string; name: string }; keys: Array<Credential> }> {
+  const needle = words.trim().toLowerCase()
+  const apps = new Map<
+    string,
+    { app: { id: string; name: string }; keys: Array<Credential> }
+  >()
+  for (const each of known) {
+    const id = each.project_id
+    if (!id) continue
+    const name = each.project_name ?? id
+    const text = [each.name, name, each.detail, KINDS[each.kind]]
+    if (!text.join(' ').toLowerCase().includes(needle)) continue
+    const one = apps.get(id) ?? { app: { id, name }, keys: [] }
+    one.keys.push(each)
+    apps.set(id, one)
+  }
+  return [...apps.values()].toSorted((a, b) =>
+    a.app.name.localeCompare(b.app.name),
+  )
+}
+
+export const EVERYONE = 'everyone'
 
 /** The choice that adds a key or an account instead of taking one. */
 export const NEW = 'new'
@@ -182,8 +284,7 @@ interface Choice {
   title: string
 }
 
-const shared = (credential: Credential) =>
-  isShared(credential) && 'Organization'
+const shared = (credential: Credential) => isShared(credential) && 'Shared'
 
 /** The Google accounts an app can use, by the secret that holds each. */
 export function googleChoices(
@@ -220,5 +321,5 @@ export const likely = (choices: ReadonlyArray<Choice>): string =>
 
 export const WHO = [
   { id: 'app', title: 'This app' },
-  { id: 'everyone', title: 'Every app' },
+  { id: EVERYONE, title: 'Every app' },
 ]

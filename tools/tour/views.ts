@@ -206,20 +206,46 @@ export const VIEWS: Array<View> = [
     shows: 'text=Store accounts',
   },
   {
-    name: 'Delete a credential in use',
-    note: 'The question names what stops working',
-    path: `${FLUTTER_SHOP}?tab=credentials`,
+    name: 'Delete a key in use',
+    note: 'It has to leave its apps first; the question names them and offers it',
+    path: '/settings/secrets',
     act: async (page) => {
-      await click('android-release-keystore actions')(page)
+      await click('PLAY_SERVICE_ACCOUNT actions')(page)
       await page.getByRole('menuitem', { name: 'Delete' }).click()
     },
-    shows: 'text=Delete anyway',
+    shows: 'text=Remove from all',
   },
   {
     name: 'Secrets and credentials',
-    note: 'Several Google accounts, and the apps that use each',
+    note: 'What every app shares, with the logos of the apps that use each',
     path: '/settings/secrets',
     waits: 'SENTRY_AUTH_TOKEN',
+  },
+  {
+    name: 'Secrets and credentials on a phone',
+    note: 'The logos go under the name',
+    path: '/settings/secrets',
+    size: 'phone',
+    shows: 'text=SENTRY_AUTH_TOKEN',
+  },
+  {
+    name: 'Secrets and credentials, in apps',
+    note: "Every app's own keys in one place, to find and change",
+    path: '/settings/secrets?tab=apps',
+    shows: 'text=Coin contractor',
+  },
+  {
+    name: 'One key',
+    note: 'Every app and workflow file that uses it, and who changed it last',
+    path: '/settings/secrets/secret-PLAY_SERVICE_ACCOUNT',
+    shows: 'text=Named in workflow files',
+  },
+  {
+    name: 'Edit a certificate',
+    note: 'One profile can go, or be added, and the rest stay',
+    path: '/apps/proj-demo-003/credentials/sid-demo-coin-adhoc',
+    act: click('Edit'),
+    shows: 'text=Profiles to keep',
   },
   {
     name: 'App, health',

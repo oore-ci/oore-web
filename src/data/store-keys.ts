@@ -1,7 +1,7 @@
 // The accounts Oore signs in to the stores with: one Google service account
 // or App Store key as it is typed.
 import type { Credential } from '@oore/client/models'
-import { isAppleKey, PLAY_SECRET } from './credentials'
+import { PLAY_SECRET } from './credentials'
 import type { Wrong } from './wrong'
 
 export const STORES = [
@@ -11,8 +11,6 @@ export const STORES = [
 
 export interface KeyEdit {
   store: string
-  /** The one being changed; absent for a new one. */
-  id?: string
   /** Who can use a new one: 'app' or 'everyone'. */
   who: string
   name: string
@@ -24,19 +22,6 @@ export interface KeyEdit {
 
 export function newKey(store: string): KeyEdit {
   return { store, who: 'app', name: '', keyId: '', issuerId: '', files: [] }
-}
-
-export function editKey(credential: Credential): KeyEdit {
-  const apple = isAppleKey(credential)
-  return {
-    store: apple ? 'app_store' : 'google_play',
-    id: credential.id,
-    who: 'app',
-    name: credential.name,
-    keyId: (apple && credential.detail) || '',
-    issuerId: credential.issuer_id ?? '',
-    files: [],
-  }
 }
 
 /** The name for one more service account, beside the secrets there are. */
@@ -57,7 +42,7 @@ export const secretNameError = (name: string): string | undefined =>
 
 /** What stops a key from being saved, or nothing. */
 export function keyError(
-  edit: Pick<KeyEdit, 'store' | 'id' | 'name' | 'keyId' | 'issuerId'>,
+  edit: Pick<KeyEdit, 'store' | 'name' | 'keyId' | 'issuerId'>,
   picked: number,
 ): Wrong<KeyEdit> | undefined {
   if (edit.store === 'google_play') {
@@ -68,6 +53,5 @@ export function keyError(
   if (edit.name.trim() === '') return ['name', 'Name the key']
   if (edit.keyId.trim() === '') return ['keyId', 'Type the key ID']
   if (edit.issuerId.trim() === '') return ['issuerId', 'Type the issuer ID']
-  // A stored key keeps its file unless a new one is picked.
-  return picked === 0 && !edit.id ? ['files', 'Choose the .p8 file'] : undefined
+  return picked === 0 ? ['files', 'Choose the .p8 file'] : undefined
 }

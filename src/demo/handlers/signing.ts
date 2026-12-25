@@ -1,19 +1,19 @@
 import * as z from 'zod'
 import type {
   SigningIdentity,
-  SigningIdentityPipelineUse,
   SigningIdentityProfile,
 } from '@oore/client/models'
 import { SIGNING_IDENTITY_NAME } from '../rules'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
+import { withUses } from '../signing-uses'
 import { demoApi } from './api'
+import { changedKey, releaseKey } from './credentials'
 import {
   nowEpoch,
   demoDelay,
   demoError,
   demoNotFound,
-  forced,
   json,
   projectOnly,
   projectRead,
@@ -21,6 +21,7 @@ import {
   uid,
 } from './helpers'
 
+const DAY = 86_400
 const DEMO_TEAM_ID = 'A1B2C3D4E5'
 const BAD_NAME_MSG =
   "name must start with a letter or digit and use only letters, digits, '-' and '_' (max 64 chars)"
@@ -33,13 +34,17 @@ const androidSchema = z.object({
   key_alias: reqStr,
   key_password: reqStr,
 })
+const profilesSchema = z.array(
+  z.object({ profile_filename: reqStr, profile_base64: reqStr }),
+)
 const iosSchema = z.object({
   p12_filename: reqStr,
   p12_base64: reqStr,
   p12_password: z.string(),
-  profiles: z
-    .array(z.object({ profile_filename: reqStr, profile_base64: reqStr }))
-    .min(1, 'ios.profiles needs at least one provisioning profile'),
+  profiles: profilesSchema.min(
+    1,
+    'ios.profiles needs at least one provisioning profile',
+  ),
 })
 const createSchema = z.object({
   name: z.string(),
@@ -49,71 +54,18 @@ const createSchema = z.object({
 })
 const updateSchema = z.object({
   name: z.string().nullish(),
-  android: androidSchema.nullish(),
-  ios: iosSchema.nullish(),
+  android: androidSchema.partial().nullish(),
+  ios: z
+    .object({
+      p12_filename: reqStr,
+      p12_base64: reqStr,
+      p12_password: z.string(),
+      profiles: profilesSchema,
+      keep_bundle_ids: z.array(z.string()),
+    })
+    .partial()
+    .nullish(),
 })
-const pickSchema = z.object({
-  enabled: z.boolean().optional(),
-  identity_id: z.string().nullish(),
-})
-
-function withUses(identity: SigningIdentity) {
-  const pipes = demoState.pipelines.filter(
-    (p) => p.project_id === identity.project_id,
-  )
-  const used_by = pipes.flatMap((p) =>
-    (demoState.workflowSettings[p.id] ?? [])
-      .filter(
-        (e) =>
-          e.android_identity_id === identity.id ||
-          e.ios_identity_id === identity.id,
-      )
-      .map((e) => ({
-        pipeline_id: p.id,
-        pipeline_name: p.name,
-        workflow: e.workflow,
-      })),
-  )
-  const used_by_pipelines = pipes.flatMap((p) => {
-    const uses: Array<SigningIdentityPipelineUse> = []
-    for (const build_type of ['release', 'debug'] as const) {
-      const prof = pickSchema.safeParse(
-        demoState.androidSigning[p.id]?.[build_type],
-      ).data
-      if (prof?.enabled && prof.identity_id === identity.id) {
-        uses.push({ pipeline_id: p.id, pipeline_name: p.name, build_type })
-      }
-    }
-    const ios = pickSchema.safeParse(demoState.iosSigning[p.id]).data
-    if (ios?.enabled && ios.identity_id === identity.id) {
-      uses.push({ pipeline_id: p.id, pipeline_name: p.name })
-    }
-    return uses
-  })
-  return { ...identity, used_by, used_by_pipelines }
-}
-
-/** Pipelines that picked it sign no more until they have another. */
-function stopSigningWith(identity: SigningIdentity) {
-  for (const pipeline of demoState.pipelines) {
-    if (pipeline.project_id !== identity.project_id) continue
-    const android = demoState.androidSigning[pipeline.id]
-    for (const build_type of ['release', 'debug'] as const) {
-      const picked = pickSchema.safeParse(android?.[build_type]).data
-      if (android && picked?.identity_id === identity.id) {
-        android[build_type] = { build_type, enabled: false }
-      }
-    }
-    if (demoState.iosSigning[pipeline.id]?.identity_id === identity.id) {
-      delete demoState.iosSigning[pipeline.id]
-    }
-    for (const entry of demoState.workflowSettings[pipeline.id] ?? []) {
-      if (entry.android_identity_id === identity.id)
-        entry.android_identity_id = null
-      if (entry.ios_identity_id === identity.id) entry.ios_identity_id = null
-    }
-  }
-}
 
 function validateName(
   projectId: string,
@@ -133,6 +85,46 @@ function validateName(
         409,
       )
     : name
+}
+
+/** The demo cannot open a profile: its file name says whose it is. */
+function readProfile(file: { profile_filename: string }) {
+  const stem = file.profile_filename.replace(/\.mobileprovision$/i, '')
+  return {
+    bundle_id: stem.includes('.') ? stem : `com.acme.${stem}`,
+    profile_name: stem,
+    expires_at: nowEpoch() + 365 * DAY,
+  } satisfies SigningIdentityProfile
+}
+
+/** Only what is sent changes, like a new profile beside the stored ones. */
+function changeFiles(
+  identity: SigningIdentity,
+  { android, ios }: z.infer<typeof updateSchema>,
+): string | undefined {
+  if (android) {
+    identity.filename = android.keystore_filename ?? identity.filename
+    identity.key_alias = android.key_alias ?? identity.key_alias
+  }
+  if (!ios) return undefined
+  const added = (ios.profiles ?? []).map(readProfile)
+  const stays = (id: string) =>
+    ios.keep_bundle_ids?.includes(id) ?? ios.profiles === undefined
+  const profiles = [
+    ...(identity.profiles ?? []).filter(
+      (stored) =>
+        stays(stored.bundle_id) &&
+        !added.some((each) => each.bundle_id === stored.bundle_id),
+    ),
+    ...added,
+  ]
+  if (profiles.length === 0) return 'It needs at least one provisioning profile'
+  identity.profiles = profiles
+  if (ios.p12_filename) {
+    identity.filename = ios.p12_filename
+    identity.expires_at = nowEpoch() + 365 * DAY
+  }
+  return undefined
 }
 
 function summarize(
@@ -161,15 +153,8 @@ function summarize(
         'ios.profiles mixes ad hoc and App Store profiles; one identity exports one way',
     }
   }
-  const expires_at = nowEpoch() + 365 * 86_400
-  const profiles: Array<SigningIdentityProfile> = ios.profiles.map((p) => {
-    const stem = p.profile_filename.replace(/\.mobileprovision$/i, '')
-    return {
-      bundle_id: stem.includes('.') ? stem : `com.acme.${stem}`,
-      profile_name: stem,
-      expires_at,
-    }
-  })
+  const expires_at = nowEpoch() + 365 * DAY
+  const profiles = ios.profiles.map(readProfile)
   return {
     summary: {
       filename: ios.p12_filename,
@@ -186,7 +171,6 @@ const findIdentity = (projectId: string, id: string) =>
     (i) => i.project_id === projectId && i.id === id,
   )
 
-const DAY = 86_400
 const DEFAULT_DAYS = 30
 
 export const signingHandlers = [
@@ -271,6 +255,7 @@ export const signingHandlers = [
         updated_at: now,
       }
       demoState.signingIdentities.push(identity)
+      changedKey(request, identity.id)
       return json({ identity: withUses(identity) }, 201)
     }),
   ),
@@ -290,62 +275,22 @@ export const signingHandlers = [
           if (checked instanceof Response) return checked
           name = checked
         }
-        if (parsed.data.android || parsed.data.ios) {
-          const summarized = summarize(
-            identity.kind,
-            parsed.data.android,
-            parsed.data.ios,
-          )
-          if ('error' in summarized)
-            return demoError(summarized.error, 'invalid_input')
-          Object.assign(identity, {
-            filename: undefined,
-            key_alias: undefined,
-            team_id: undefined,
-            export_method: undefined,
-            expires_at: undefined,
-            profiles: undefined,
-            ...summarized.summary,
-          })
-        }
+        const wrong = changeFiles(identity, parsed.data)
+        if (wrong) return demoError(wrong, 'invalid_input')
         identity.name = name
         identity.updated_at = nowEpoch()
+        changedKey(request, identity.id)
         return json({ identity: withUses(identity) })
       },
     ),
   ),
 
   demoApi.deleteSigningIdentity(
-    projectOnly('pipelines:write', 300, ({ params, request }, projectId) => {
+    projectOnly('pipelines:write', 300, ({ params }, projectId) => {
       const identity = findIdentity(projectId, String(params.identity_id))
-      if (!identity) return demoNotFound('Signing identity')
-      const used = withUses(identity)
-      const force = forced(request)
-      if (!force && used.used_by_pipelines.length > 0) {
-        const names = [
-          ...new Set(used.used_by_pipelines.map((u) => u.pipeline_name)),
-        ]
-        return demoError(
-          `Pipelines sign with this identity: ${names.join(', ')}. Replace its files instead, or delete those pipelines first.`,
-          'identity_in_use',
-          409,
-        )
-      }
-      if (!force && used.used_by.length > 0) {
-        const list = used.used_by
-          .map((u) => `${u.pipeline_name} (${u.workflow})`)
-          .join(', ')
-        return demoError(
-          `Workflow settings use this identity: ${list}. Pick another there first.`,
-          'identity_in_use',
-          409,
-        )
-      }
-      stopSigningWith(identity)
-      demoState.signingIdentities = demoState.signingIdentities.filter(
-        (c) => c.id !== identity.id,
-      )
-      return json({ ok: true })
+      return identity
+        ? releaseKey(identity.id)
+        : demoNotFound('Signing identity')
     }),
   ),
 ]

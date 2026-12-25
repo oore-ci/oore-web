@@ -89,7 +89,14 @@ import {
 export const DEMO_SHARED_KEY_ID = 'asc-key-example-team'
 
 /** `email`: it holds a Google service account. */
-export type DemoSecret = SecretSummary & { email?: string }
+export type DemoSecret = SecretSummary & { id: string; email?: string }
+
+/** A workflow file that names a stored key or secret. */
+export interface DemoMention {
+  project_id: string
+  path: string
+  name: string
+}
 
 export interface DemoAppStoreConnectKey {
   id: string
@@ -505,6 +512,24 @@ demo-local|https://tools.example.dev/mcp/client.json|tools.example.dev|Example D
     }),
   )
 
+const demoKeyMentions: Array<DemoMention> = (
+  [
+    [
+      P.flutterShop,
+      '.oore.release.yaml',
+      ['android-release-keystore', 'MAPS_API_KEY', 'PLAY_SERVICE_ACCOUNT'],
+    ],
+    [
+      P.nativePayments,
+      '.oore/release.yaml',
+      ['coin-upload', 'coin-adhoc', 'coin-app-store', 'PLAY_SERVICE_ACCOUNT'],
+    ],
+    [P.internalAdmin, 'ci/oore.yaml', ['SENTRY_AUTH_TOKEN']],
+  ] as const
+).flatMap(([project_id, path, names]) =>
+  names.map((name) => ({ project_id, path, name })),
+)
+
 const makeProjectRoles = (personas: Array<DemoPersona>) => {
   const roles: Partial<Record<string, Record<string, ProjectRole>>> = {}
   for (const persona of personas) {
@@ -775,6 +800,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     email?: string,
   ): DemoSecret => {
     const s: DemoSecret = {
+      id: ['secret', pipeline_id ?? project_id, name].filter(Boolean).join('-'),
       name,
       scope,
       created_at: ago(c),
@@ -1095,6 +1121,12 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     ),
     appStoreConnections,
     secrets,
+    keyMentions: empty ? [] : demoKeyMentions,
+    /** Who last changed a stored key, by its ID, when it is not the owner. */
+    keyEditors: new Map<string, string>([
+      ['asc-key-coin-contractor', 'Morgan Lee'],
+      ['sid-demo-coin-adhoc', 'Jamie Park'],
+    ]),
     playConfigs,
     releaseFreezes: new Map<string, ReleaseFreeze>(),
     keptBuilds: new Set<string>(),
