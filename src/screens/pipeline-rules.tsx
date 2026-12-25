@@ -66,11 +66,7 @@ export function PipelineRules(props: {
   const save = async () => {
     const now = sheet.draft()
     if (!now) return
-    const wrong = ruleError(now, ahead)
-    if (wrong) {
-      sheet.refuse(...wrong)
-      return
-    }
+    if (sheet.stopped(ruleError(now, ahead))) return
     await sheet.submit(
       () => actions.update.mutate(ruleChanges(pipeline(), now, ahead)),
       () => overlays.notify(`${props.pipeline.name} saved`),

@@ -37,7 +37,7 @@ const THEME_KEY = 'theme'
 const LOOK_KEY = 'oore_appearance'
 
 /** What was kept under `key`, or nothing where storage is blocked. */
-function kept(key: string): string | null {
+export function kept(key: string): string | null {
   try {
     return localStorage.getItem(key)
   } catch {
@@ -45,7 +45,7 @@ function kept(key: string): string | null {
   }
 }
 
-function keep(key: string, value: string | undefined): void {
+export function keep(key: string, value: string | undefined): void {
   try {
     if (value === undefined) localStorage.removeItem(key)
     else localStorage.setItem(key, value)

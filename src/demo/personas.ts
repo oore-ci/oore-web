@@ -1,6 +1,7 @@
 import type { ProjectRole } from '@oore/client/models'
 import type { DemoPersona } from './state'
-import { DEMO_PERSONAS, demoSessionExpiresAt, demoState } from './state'
+import { DEMO_AUTH_EXPIRES_AT } from './seed'
+import { DEMO_PERSONAS, demoState } from './state'
 
 export { DEMO_PERSONAS, type DemoPersona }
 
@@ -38,7 +39,7 @@ export function getDemoProjectRole(
 export function getDemoSession(persona: DemoPersona) {
   return {
     session_token: persona.token,
-    expires_at: demoSessionExpiresAt(),
+    expires_at: DEMO_AUTH_EXPIRES_AT,
     user: {
       email: persona.email,
       oidc_subject: `demo::${persona.role}`,

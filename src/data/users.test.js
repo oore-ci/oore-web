@@ -45,12 +45,12 @@ describe('accounts in words', () => {
   })
 
   test('where an account can move', () => {
-    expect(otherRoles(user({})).map((role) => role.id)).toEqual([
-      'admin',
-      'qa_viewer',
-    ])
-    expect(otherRoles(user({ role: 'owner' }))).toEqual([])
-    expect(otherRoles(user({ status: 'disabled' }))).toEqual([])
+    const roles = (giver) => otherRoles(user({}), giver).map((role) => role.id)
+    expect(roles('owner')).toEqual(['admin', 'qa_viewer'])
+    // Only the owner makes an admin.
+    expect(roles('admin')).toEqual(['qa_viewer'])
+    expect(otherRoles(user({ role: 'owner' }), 'owner')).toEqual([])
+    expect(otherRoles(user({ status: 'disabled' }), 'owner')).toEqual([])
     expect(givenRole('admin')).toBe('admin')
     expect(givenRole('owner')).toBeUndefined()
   })

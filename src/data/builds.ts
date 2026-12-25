@@ -13,6 +13,7 @@ import type { App, StateName } from '../kit'
 import { took } from '../kit/took'
 import { stepTitle, type StepLog } from './steps'
 import { ago, moment, span } from './time'
+import { joinMeta } from './words'
 
 /** How a build's status reads as the one state glyph. */
 export function buildState(status: BuildStatus): StateName {
@@ -119,6 +120,13 @@ function ahead(queue: BuildQueueEstimate): string {
     : place
 }
 
+/** "16m 0s", once it has ended. */
+export function ranText(build: Build): string | undefined {
+  return build.started_at && build.finished_at
+    ? took((build.finished_at - build.started_at) * SECOND)
+    : undefined
+}
+
 /**
  * The one line under a build's title: where it stands and for how long.
  * `steps` names the step it is in, or the one it stopped at.
@@ -131,10 +139,7 @@ export function verdict(
 ): Verdict {
   const is = buildState(build.status)
   const when = ago(nowSeconds - (build.finished_at ?? build.updated_at))
-  const ran =
-    build.started_at && build.finished_at
-      ? took((build.finished_at - build.started_at) * SECOND)
-      : undefined
+  const ran = ranText(build)
   const stoppedAt = steps.find(
     (step) => step.status === 'failed' || step.status === 'timed_out',
   )?.title
@@ -266,10 +271,7 @@ export function outcome(build: Build, nowSeconds: number): Outcome {
     case 'succeeded':
       return {
         bad: undefined,
-        rest:
-          build.started_at && build.finished_at
-            ? `${took((build.finished_at - build.started_at) * SECOND)} · ${when}`
-            : when,
+        rest: joinMeta(ranText(build), when),
       }
     case 'canceled':
       return {

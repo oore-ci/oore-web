@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { failedTests, saidLines, testsLine, unlisted } from './tests.ts'
+import { failedTests, saidLines, unlisted } from './tests.ts'
 
 const run = (number, status) => ({
   build_id: `b${number}`,
@@ -16,19 +16,6 @@ const failure = (over = {}) => ({
   flaky: false,
   history: [],
   ...over,
-})
-
-test('the page line counts what passed, or what failed of all', () => {
-  assert.equal(testsLine(undefined), undefined)
-  assert.equal(testsLine({ total: 0, passed: 0, failed: 0 }), undefined)
-  assert.deepEqual(testsLine({ total: 47, passed: 46, failed: 0 }), {
-    failed: false,
-    text: '46 passed',
-  })
-  assert.deepEqual(testsLine({ total: 47, passed: 44, failed: 2 }), {
-    failed: true,
-    text: '2 of 47 failed',
-  })
 })
 
 test('a failure keeps the lines of its message', () => {

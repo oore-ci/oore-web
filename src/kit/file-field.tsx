@@ -1,10 +1,10 @@
 // Kit: the file kind of Field. Loaded on screens that upload files.
 import { FileInput, FileInputTrigger } from '@ui-sdk/solid/file-input'
 import type { FileField } from './field'
-import { useTyped } from './sheet-form'
+import { useChange } from './sheet-form'
 
 export default function FileBox(props: { field: FileField }) {
-  const typed = useTyped()
+  const change = useChange(() => props.field)
   const picked = () => props.field.value.map((file) => file.name).join(', ')
   return (
     <FileInput
@@ -12,10 +12,7 @@ export default function FileBox(props: { field: FileField }) {
       accept={props.field.accept}
       multiple={props.field.many}
       value={props.field.value}
-      onValueChange={(files) => {
-        typed(props.field.value, files)
-        props.field.onChange(files)
-      }}
+      onValueChange={change}
     >
       <FileInputTrigger class={['in w file', { mono: picked() !== '' }]}>
         {picked() || (props.field.many ? 'Choose files' : 'Choose a file')}

@@ -1,5 +1,5 @@
 // Reading a source that is allowed to fail.
-interface Asked<Answer> {
+export interface Asked<Answer> {
   readonly isError: boolean
   readonly data: Answer | undefined
   /** 0 until it has answered once. */
@@ -14,6 +14,14 @@ interface Asked<Answer> {
 export function answer<Answer>(source: Asked<Answer>, asked = true) {
   if (!asked || (source.isError && !source.dataUpdatedAt)) return undefined
   return source.data ?? undefined
+}
+
+/**
+ * The answer when there is one to show now. It never holds the page, and a
+ * later failure leaves what was read before.
+ */
+export function known<Answer>(source: Asked<Answer> & { isPending: boolean }) {
+  return source.isPending ? undefined : answer(source)
 }
 
 /** It was asked and never answered, so nobody knows. */

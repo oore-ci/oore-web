@@ -2,6 +2,7 @@
 // Both are this browser's own, one list per Oore.
 import { createMemo, createRoot, createSignal, untrack } from 'solid-js'
 import { placesFrom, withRecent, type KeptPlace } from './kept-places'
+import { keep, kept } from './look'
 import { session } from './session'
 
 /** What the pages and the command bar both call it. */
@@ -10,22 +11,6 @@ export const UNPIN = 'Unpin'
 
 const MOST_RECENT = 8
 
-function read(key: string): Array<KeptPlace> {
-  try {
-    return placesFrom(localStorage.getItem(key))
-  } catch {
-    return []
-  }
-}
-
-function write(key: string, places: ReadonlyArray<KeptPlace>): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(places))
-  } catch {
-    // Storage is blocked: the list lasts until the page closes.
-  }
-}
-
 /** A list kept for one person on the Oore that is open. */
 function shelf(name: string) {
   return createRoot(() => {
@@ -33,14 +18,14 @@ function shelf(name: string) {
       const { instance, userId } = session()
       return `${name}_${instance.id}_${userId ?? ''}`
     })
-    const [places, setPlaces] = createSignal(() => read(key()))
+    const [places, setPlaces] = createSignal(() => placesFrom(kept(key())))
     const change = (
       next: (now: Array<KeptPlace>) => Array<KeptPlace>,
     ): void => {
       setPlaces((now) => {
-        const kept = next(now)
-        write(untrack(key), kept)
-        return kept
+        const places = next(now)
+        keep(untrack(key), JSON.stringify(places))
+        return places
       })
     }
     return { places, change }

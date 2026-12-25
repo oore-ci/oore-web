@@ -24,7 +24,7 @@ import {
   safeParseBody,
   type DemoCtx,
 } from './helpers'
-import { demoAppPlaySecret } from './stores'
+import { demoAppPlaySecret, playTest } from './stores'
 
 const secretInputSchema = z.object({
   name: z.string().optional(),
@@ -193,40 +193,19 @@ function playCredentialsTest(
     (pipelineId === PIPELINE_IDS.shopAndroid
       ? 'build.oore.demo.shop'
       : undefined)
-  const email = 'oore-publisher@oore-demo.iam.gserviceaccount.com'
-  const base = { service_account_secret, checked_at: nowEpoch() }
   if (!secretVisible(service_account_secret, pipelineId)) {
     return {
-      ...base,
+      service_account_secret,
+      checked_at: nowEpoch(),
       ok: false,
       message: `No secret named ${service_account_secret} is visible to this pipeline. Add it to the pipeline, its project or the instance.`,
       package_name,
     }
   }
-  if (service_account_secret !== 'PLAY_SERVICE_ACCOUNT') {
-    return {
-      ...base,
-      ok: false,
-      message: `${service_account_secret} does not hold a Google service account JSON key. Store the whole key file downloaded from Google Cloud.`,
-      package_name,
-    }
-  }
-  if (!package_name) {
-    return {
-      ...base,
-      ok: false,
-      message:
-        'Google accepted the key, but Oore does not know which app to check yet. Set the expected package under Advanced, then test again.',
-      service_account_email: email,
-    }
-  }
-  return {
-    ...base,
-    ok: true,
-    message: `${email} can publish ${package_name} on Google Play.`,
-    package_name,
-    service_account_email: email,
-  }
+  return playTest(
+    { service_account_secret, package_name },
+    'Set the expected package under Advanced',
+  )
 }
 
 export const secretHandlersList = [

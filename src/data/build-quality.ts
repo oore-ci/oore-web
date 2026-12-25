@@ -8,6 +8,7 @@ import type {
 } from '@oore/client/models'
 import type { StateName } from '../kit'
 import { fileSize } from './files'
+import { counted } from './words'
 
 /** Under this a file did not really change. */
 const NOISE = 10 * 1024
@@ -24,8 +25,6 @@ export function sizeChange(
   if (!base || delta == null || Math.abs(delta) < NOISE) return undefined
   return `${fileSize(Math.abs(delta))} ${delta > 0 ? 'more' : 'less'} than #${base.build_number}`
 }
-
-const counted = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
 /** "3 warnings, 9 hints". */
 function countsLine(counts: AnalyzerCounts): string {

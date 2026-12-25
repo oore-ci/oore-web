@@ -29,7 +29,7 @@ const budget = json(
   }),
 )
 
-// Rule 8: a new runtime dependency is a decision, made by editing budget.json.
+// A runtime dependency is a decision, made by editing budget.json.
 const { dependencies } = json(
   `${app}package.json`,
   v.object({ dependencies: v.record(v.string(), v.string()) }),
@@ -97,7 +97,7 @@ if (entryKb > budget.entryGzipKb) {
   )
 }
 
-// Rule 2: one stylesheet.
+// One stylesheet.
 const assets = readdirSync(`${dist}assets`)
 const stylesheets = assets.filter((file) => file.endsWith('.css'))
 if (stylesheets.length !== 1) {

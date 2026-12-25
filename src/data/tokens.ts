@@ -6,9 +6,8 @@ import type {
   TokenAbility,
   UserRole,
 } from '@oore/client/models'
-import { span } from './time'
-
-const DAY = 86_400
+import { DAY, span } from './time'
+import { userRole } from './users'
 
 export const ABILITIES: Array<{ id: TokenAbility; title: string }> = [
   { id: 'read', title: 'Read' },
@@ -36,15 +35,10 @@ export const EXPIRIES = [
 ]
 
 /** Roles from the most a token can hold to the least. */
-const RANKED: Array<{ id: UserRole; title: string }> = [
-  { id: 'owner', title: 'Owner' },
-  { id: 'admin', title: 'Admin' },
-  { id: 'developer', title: 'Developer' },
-  { id: 'qa_viewer', title: 'Tester' },
-]
+const RANKED: Array<UserRole> = ['owner', 'admin', 'developer', 'qa_viewer']
 
 function rank(role: UserRole | undefined): number {
-  const at = RANKED.findIndex((each) => each.id === role)
+  const at = RANKED.findIndex((each) => each === role)
   return at === -1 ? RANKED.length - 1 : at
 }
 
@@ -54,7 +48,10 @@ function rank(role: UserRole | undefined): number {
  */
 export function tokenRoles(own: UserRole | undefined, account?: UserRole) {
   const ceiling = Math.max(rank(own), account ? rank(account) : 0)
-  return RANKED.slice(ceiling)
+  return RANKED.slice(ceiling).map((id) => ({
+    id,
+    title: userRole({ role: id }),
+  }))
 }
 
 interface TokenReach {
@@ -147,10 +144,6 @@ export function works(
   token: Pick<ApiTokenSummary, 'is_expired' | 'is_revoked'>,
 ): boolean {
   return !token.is_expired && !token.is_revoked
-}
-
-export function tokenRole(token: Pick<ApiTokenSummary, 'role'>) {
-  return RANKED.find((each) => each.id === token.role)?.title
 }
 
 /** "Build, read". The most it can do comes first, so a narrow column never hides it. */

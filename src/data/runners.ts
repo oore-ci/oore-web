@@ -9,6 +9,7 @@ import type {
 import * as v from 'valibot'
 import { fileSize } from './files'
 import { ago } from './time'
+import { joinMeta, wordsIn } from './words'
 
 const reported = v.object({
   os: v.optional(v.string()),
@@ -41,13 +42,11 @@ export function machine(runner: Pick<Runner, 'capabilities'>): string {
     (told.os === 'macos' && told.os_version
       ? `macOS ${told.os_version}`
       : [told.os, told.os_version].filter(Boolean).join(' '))
-  return [
+  return joinMeta(
     told.chip ?? told.arch,
     system,
     told.memory_gb ? `${told.memory_gb} GB` : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
 }
 
 export function runnerVersion(
@@ -135,7 +134,7 @@ export function runnerState(
   return runner.status === 'draining' ? 'wait' : 'ok'
 }
 
-/** "Building", "Offline 2h ago", "Finishing its builds". */
+/** "Building", "Offline, seen 2h ago", "Finishing its builds". */
 export function runnerStatus(runner: Runner, nowSeconds: number): string {
   switch (runner.status) {
     case 'online':
@@ -220,25 +219,6 @@ export function standsAt(runner: Runner): string {
   }[runner.status]
 }
 
-/** "CPU 42% · Memory 59% · 412.00 GB free", while the runner is up. */
-export function load(runner: Runner): string | undefined {
-  const metrics = runner.metrics
-  if (!metrics || !online(runner)) return undefined
-  const memory =
-    metrics.memory_total_bytes > 0
-      ? Math.round(
-          (metrics.memory_used_bytes / metrics.memory_total_bytes) * 100,
-        )
-      : 0
-  return [
-    `CPU ${Math.round(metrics.cpu_percent)}%`,
-    `Memory ${memory}%`,
-    freeDisk(runner),
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
 export interface Load {
   label: string
   /** 0 to 1. */
@@ -289,12 +269,10 @@ function builds(count: number): string {
 /** The whole fleet in a line: "2 of 3 online · 4 builds waiting". */
 export function fleet(listed: ListRunnersResponse): string {
   const waiting = listed.queued_total ?? 0
-  return [
+  return joinMeta(
     `${listed.online_total} of ${listed.total} online`,
     waiting > 0 ? `${builds(waiting)} waiting` : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
 }
 
 /** Builds no online runner can take, because of the labels they ask for. */
@@ -309,13 +287,6 @@ export function labelsText(runner: Pick<Runner, 'custom_labels'>): string {
   return (runner.custom_labels ?? []).join(', ')
 }
 
-export function labelsFrom(text: string): Array<string> {
-  return [
-    ...new Set(
-      text
-        .split(/[\s,]+/)
-        .map((label) => label.trim())
-        .filter(Boolean),
-    ),
-  ]
-}
+export const labelsFrom = (text: string): Array<string> => [
+  ...new Set(wordsIn(text)),
+]

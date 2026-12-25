@@ -9,7 +9,7 @@ import {
 import { useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { unanswered, answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -34,7 +34,7 @@ import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
 import { AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
-import { useStoreCheck } from './app-health'
+import { AppHealth, useStoreCheck } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
 import { NeedRows } from './need-rows'
@@ -48,12 +48,10 @@ import {
   useActionRunner,
   useTabParam,
 } from './screen-helpers'
+import { joinMeta } from '../data/words'
 
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
-)
-const AppHealth = lazy(() =>
-  import('./app-health').then((module) => ({ default: module.AppHealth })),
 )
 const Stores = lazy(() =>
   import('./app-stores').then((module) => ({ default: module.Stores })),
@@ -101,6 +99,9 @@ function useAppData(id: string) {
       ? {
           detail,
           pipelines: () => answer(asked)?.pipelines ?? [],
+          /** Set when the pipelines did not load. */
+          askAgain: () =>
+            unanswered(asked) ? () => void asked.refetch() : undefined,
           recent: () => answer(recent)?.builds ?? [],
           releases: () => answer(listed)?.releases ?? [],
         }
@@ -208,14 +209,12 @@ function AppPage(props: { data: AppData }) {
   ])
   const meta = () => {
     const now = project()
-    return [
+    return joinMeta(
       now.default_branch,
       now.repository_full_name,
       now.live_version && `Live ${now.live_version}`,
       `Updated ${since(now.updated_at)}`,
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    )
   }
   const builds = () => buildsIn(detail().current_user_role)
   const runs = () => builds() && startable(pipelines()).length > 0
@@ -291,6 +290,7 @@ function AppPage(props: { data: AppData }) {
         <Pipelines
           app={project()}
           pipelines={pipelines()}
+          onRetry={props.data.askAgain()}
           builds={props.data.recent()}
           add={adds()}
         />

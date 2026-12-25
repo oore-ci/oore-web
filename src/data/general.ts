@@ -17,6 +17,8 @@ import type {
   UpdateTrustedProxySettingsRequest,
 } from '@oore/client/models'
 import type { Wrong } from './wrong'
+import { host } from './sources'
+import { wordsIn } from './words'
 
 export const PROVIDERS: Array<{ id: AiProvider; title: string }> = [
   { id: 'anthropic', title: 'Anthropic' },
@@ -128,13 +130,6 @@ export function aiUse(
   return `${ai.calls_today} of ${ai.daily_limit} today`
 }
 
-function list(text: string): Array<string> {
-  return text
-    .split(/[,\s]+/)
-    .map((each) => each.trim())
-    .filter(Boolean)
-}
-
 export interface NetworkEdit {
   publicUrl: string
   /** Origins separated by commas. */
@@ -167,9 +162,9 @@ export function networkError(
   if (artifactUrl !== '' && !isWebAddress(artifactUrl)) {
     return ['artifactUrl', 'Start it with https://']
   }
-  const stray = list(edit.origins).find((origin) => !isWebAddress(origin))
+  const stray = wordsIn(edit.origins).find((origin) => !isWebAddress(origin))
   if (stray) return ['origins', `${stray} is not a web address`]
-  return list(edit.origins).length === 0
+  return wordsIn(edit.origins).length === 0
     ? ['origins', 'Type at least one origin']
     : undefined
 }
@@ -180,7 +175,7 @@ export function networkBody(
   return {
     public_url: edit.publicUrl.trim() || undefined,
     artifact_delivery_url: edit.artifactUrl.trim() || undefined,
-    allowed_origins: list(edit.origins),
+    allowed_origins: wordsIn(edit.origins),
   }
 }
 
@@ -188,13 +183,7 @@ export function networkBody(
 export function networkLine(
   settings: Pick<ExternalAccessNetworkSettings, 'public_url'>,
 ): string | undefined {
-  const url = settings.public_url
-  if (!url) return undefined
-  try {
-    return new URL(url).host
-  } catch {
-    return url
-  }
+  return settings.public_url ? host(settings.public_url) : undefined
 }
 
 export interface SignInEdit {
@@ -227,7 +216,7 @@ export function signInEdit(
 export function signInError(edit: SignInEdit): Wrong<SignInEdit> | undefined {
   if (edit.mode === 'trusted_proxy') {
     if (edit.header.trim() === '') return ['header', 'Type the email header']
-    return list(edit.proxies).length === 0
+    return wordsIn(edit.proxies).length === 0
       ? ['proxies', 'Type the proxy address range']
       : undefined
   }
@@ -251,7 +240,7 @@ export function oidcBody(edit: SignInEdit): ConfigureExternalAccessOidcRequest {
 export function proxyBody(edit: SignInEdit): UpdateTrustedProxySettingsRequest {
   return {
     user_email_header: edit.header.trim(),
-    trusted_proxy_cidrs: list(edit.proxies),
+    trusted_proxy_cidrs: wordsIn(edit.proxies),
     shared_secret: edit.sharedSecret.trim() || undefined,
   }
 }
@@ -266,12 +255,7 @@ export function signInLine(
   if (mode === 'trusted_proxy') {
     return proxy ? `${title} · ${proxy.user_email_header}` : title
   }
-  if (!oidc) return title
-  try {
-    return `${title} · ${new URL(oidc.issuer_url).host}`
-  } catch {
-    return `${title} · ${oidc.issuer_url}`
-  }
+  return oidc ? `${title} · ${host(oidc.issuer_url)}` : title
 }
 
 /** The readiness checks that stop external access from being turned on. */

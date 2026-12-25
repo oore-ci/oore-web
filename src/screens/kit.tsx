@@ -1,10 +1,9 @@
-// Every kit part on one screen, in the real shell. It is the first screen
-// of the new app and stays as the reference for the next ones.
+// Every kit part on one screen, in the real shell.
 import { listBuildsOptions } from '@oore/client/solid-query'
 import type { Build } from '@oore/client/models'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, createStore, Show, snapshot } from 'solid-js'
-import { buildState } from '../data/builds'
+import { buildState, ranText } from '../data/builds'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import {
@@ -23,7 +22,6 @@ import {
   Strip,
   Table,
   Tabs,
-  took,
   useOverlays,
   type Column,
 } from '../kit'
@@ -33,8 +31,6 @@ import {
   sampleSteps,
   sampleValues,
 } from './kit-sample'
-
-const SECOND = 1000
 
 const buildColumns: [Column<Build>, ...Array<Column<Build>>] = [
   {
@@ -49,10 +45,7 @@ const buildColumns: [Column<Build>, ...Array<Column<Build>>] = [
     title: 'Took',
     fit: true,
     keep: true,
-    cell: (build) =>
-      build.started_at && build.finished_at
-        ? took((build.finished_at - build.started_at) * SECOND)
-        : '',
+    cell: ranText,
   },
 ]
 

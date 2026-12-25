@@ -77,11 +77,13 @@ export function useUserMenu(actions: ReturnType<typeof useUserActions>) {
       : [{ title: 'Copy email', onAct: () => copy(user.email, 'Email copied') }]
     // Nobody changes their own role or shuts themselves out.
     if (user.role === 'owner' || user.id === session().userId) return email
+    // Only the owner changes an admin.
+    if (user.role === 'admin' && session().role !== 'owner') return email
     if (user.status === 'disabled') {
       return [{ title: 'Enable', onAct: () => void enable(user) }, ...email]
     }
     return [
-      ...otherRoles(user).map((role) => ({
+      ...otherRoles(user, session().role).map((role) => ({
         title: `Make ${role.title}`,
         onAct: () => void move(user, role.id, role.title),
       })),

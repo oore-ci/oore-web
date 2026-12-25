@@ -32,7 +32,6 @@ import { useVitals } from '../data/use-vitals'
 import {
   Bad,
   Badge,
-  Empty,
   Lines,
   Section,
   Strip,
@@ -40,7 +39,8 @@ import {
   Views,
   type Column,
 } from '../kit'
-import { Issues, Unread, useStoreCheck } from './app-health'
+import { Issues, useStoreCheck } from './app-health'
+import { NoStore, Unread } from './empty-states'
 import { useTabParam } from './screen-helpers'
 
 function Cell(props: {
@@ -116,7 +116,7 @@ const onPhone = (line: PhoneLine) => (
 )
 
 /** One app has one place to connect a store at; many have none in common. */
-function NoStore() {
+function NoStoreYet() {
   const asked = useQuery(() =>
     optional(listProjectsOptions({ client: client(), query: { limit: 2 } })),
   )
@@ -126,19 +126,7 @@ function NoStore() {
       ? apps[0]
       : undefined
   })
-  return (
-    <Empty
-      title="No store is connected"
-      action={
-        only()
-          ? {
-              verb: 'Connect a store',
-              href: links.appStores(only()?.id ?? ''),
-            }
-          : undefined
-      }
-    />
-  )
+  return <NoStore projectId={only()?.id} />
 }
 
 function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
@@ -236,9 +224,14 @@ export function InsightsStores() {
   return (
     <Show
       when={vitals.data !== null}
-      fallback={<Unread onRetry={() => void vitals.refetch()} />}
+      fallback={
+        <Unread
+          title="Store health did not load"
+          onRetry={() => void vitals.refetch()}
+        />
+      }
     >
-      <Show when={apps().length > 0} fallback={<NoStore />}>
+      <Show when={apps().length > 0} fallback={<NoStoreYet />}>
         <Stores apps={apps()} />
       </Show>
     </Show>

@@ -7,8 +7,9 @@ import { installs } from '../data/installs'
 import { links } from '../data/links'
 import { nowSeconds, since } from '../data/time'
 import { useBuildFiles } from '../data/use-tester-builds'
-import { Row, Section } from '../kit'
+import { Empty, Row, Section } from '../kit'
 import { InstallButton } from './install-button'
+import { joinMeta } from '../data/words'
 
 /** Builds looked through: an app often builds each platform on its own. */
 const LOOKED = 6
@@ -33,33 +34,39 @@ export function ReadyToInstall(props: { builds: ReadonlyArray<Build> }) {
 }
 
 function Newest(props: { good: ReadonlyArray<Build> }) {
-  const filesOf = useBuildFiles(() => props.good)
+  const files = useBuildFiles(() => props.good)
   const ready = createMemo(() =>
     PHONES.flatMap(({ kind, title }) => {
       for (const build of props.good) {
-        const file = filesOf(build.id).find(
-          (each: Artifact) =>
-            each.artifact_type === kind && installs(each, nowSeconds()),
-        )
+        const file = files
+          .of(build.id)
+          .find(
+            (each: Artifact) =>
+              each.artifact_type === kind && installs(each, nowSeconds()),
+          )
         if (file) return [{ title, file, build }]
       }
       return []
     }),
   )
   return (
-    <Show when={ready().length > 0}>
+    <Show when={ready().length > 0 || files.failed()}>
       <Section title="Ready to install">
+        <Show when={files.failed()}>
+          <Empty
+            title="The install files did not load"
+            action={{ verb: 'Try again', onAct: files.retry }}
+          />
+        </Show>
         <For each={ready()} keyed={(each) => each.title}>
           {(each) => (
             <Row
               title={each().title}
-              meta={[
+              meta={joinMeta(
                 each().file.name,
                 each().file.file_size && fileSize(each().file.file_size ?? 0),
                 since(each().file.created_at),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              )}
               href={links.build(each().build.id)}
             >
               <InstallButton file={each().file} />

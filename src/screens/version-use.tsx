@@ -9,7 +9,7 @@ import type {
 } from '@oore/client/models'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { versionLines } from '../data/health'
+import { phoneName, versionLines } from '../data/health'
 import { links } from '../data/links'
 import { useVersionUse } from '../data/use-version-use'
 import {
@@ -27,11 +27,6 @@ import {
   versionStats,
 } from '../data/version-use'
 import { Lines, Row, Section, Shares, Stats, Table } from '../kit'
-
-const PHONES = { google_play: 'Android', app_store: 'iPhone' } satisfies Record<
-  ReleaseStore,
-  string
->
 
 /** The answer, once it is there: no page waits for it. */
 function useKnown(projectId: () => string) {
@@ -157,7 +152,7 @@ export function BuildUse(props: {
         <For each={rows()} keyed={(row) => row.release.id}>
           {(row) => (
             <Row
-              title={PHONES[row().release.store]}
+              title={phoneName(row().release)}
               meta={row().under || undefined}
               href={links.release(row().release.id)}
               end={{ text: row().says }}
@@ -244,7 +239,7 @@ export function AppVersions(props: {
   return (
     <>
       <Spread
-        title={`${PHONES[props.store.store]} versions`}
+        title={`${phoneName(props.store)} versions`}
         store={props.store}
       />
       <UseTable store={props.store} rated={props.rated} />

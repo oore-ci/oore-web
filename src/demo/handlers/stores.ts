@@ -5,7 +5,6 @@ import type {
   ProjectStoreOverride,
   ProjectStoresResponse,
 } from '@oore/client/models'
-import { PROJECT_IDS, ago } from '../seed'
 import {
   demoState,
   type DemoAppStoreConnection,
@@ -25,6 +24,12 @@ import { demoSharedKeySummary } from './store-credentials'
 
 const PLAY_EMAIL = 'oore-publisher@oore-demo.iam.gserviceaccount.com'
 const NOT_INVITED = 'build.oore.demo.payments'
+
+/** It uploads to Google Play with the app's key, having none of its own. */
+const usesAppKey = (pipelineId: string) => {
+  const config = demoState.playConfigs.get(pipelineId)?.config
+  return config?.enabled === true && !config.service_account_secret
+}
 
 export const demoAppPlaySecret = (pipelineId: string) => {
   const pid = pipelineProjectId(pipelineId)
@@ -94,8 +99,9 @@ const sameAppStore = (
   bundleId: string | null,
 ) => !!s && s.key_id === keyId && (s.bundle_id ?? null) === bundleId
 
-function playTest(
+export function playTest(
   body: z.infer<typeof playSchema>,
+  whereToSet = 'Set the package name',
 ): GooglePlayCredentialsTestResponse {
   const base = {
     service_account_secret: body.service_account_secret,
@@ -112,8 +118,7 @@ function playTest(
     return {
       ...base,
       ok: false,
-      message:
-        'Google accepted the key, but Oore does not know which app to check yet. Set the package name, then test again.',
+      message: `Google accepted the key, but Oore does not know which app to check yet. ${whereToSet}, then test again.`,
       service_account_email: PLAY_EMAIL,
     }
   }
@@ -135,6 +140,22 @@ function playTest(
   }
 }
 
+const parsePlay = (request: Request) =>
+  safeParseBody(
+    request,
+    playSchema,
+    'invalid_input',
+    'Check the secret name and package name',
+  )
+
+const parseAppStore = (request: Request) =>
+  safeParseBody(
+    request,
+    appStoreSchema,
+    'invalid_input',
+    'Check the key and bundle ID',
+  )
+
 export const storeHandlers = [
   demoApi.getProjectStores(
     projectRead(120, (_, id) => json(storesResponse(id))),
@@ -142,19 +163,14 @@ export const storeHandlers = [
 
   demoApi.updateProjectGooglePlayConnection(
     projectOnly('pipelines:write', 200, async ({ request }, id) => {
-      const parsed = await safeParseBody(
-        request,
-        playSchema,
-        'invalid_input',
-        'Check the secret name and package name',
-      )
+      const parsed = await parsePlay(request)
       if ('error' in parsed) return parsed.error
       const prev = demoState.playConnections.get(id)
       demoState.playConnections.set(id, {
         service_account_secret: parsed.data.service_account_secret,
         package_name: parsed.data.package_name || null,
         last_check: samePlay(prev, parsed.data) ? prev?.last_check : undefined,
-        updated_at: ago(0),
+        updated_at: nowEpoch(),
       })
       return json(storesResponse(id))
     }),
@@ -162,9 +178,12 @@ export const storeHandlers = [
 
   demoApi.deleteProjectGooglePlayConnection(
     projectOnly('pipelines:write', 200, (_, id) => {
-      if (id === PROJECT_IDS.flutterShop) {
+      const user = demoState.pipelines.find(
+        (pipeline) => pipeline.project_id === id && usesAppKey(pipeline.id),
+      )
+      if (user) {
         return demoError(
-          'Android Release uploads to Google Play with this connection. Turn its uploads off first.',
+          `${user.name} uploads to Google Play with this connection. Turn its uploads off first.`,
           'store_connection_in_use',
           409,
         )
@@ -176,12 +195,7 @@ export const storeHandlers = [
 
   demoApi.testProjectGooglePlayConnection(
     projectOnly('pipelines:write', 700, async ({ request }, id) => {
-      const parsed = await safeParseBody(
-        request,
-        playSchema,
-        'invalid_input',
-        'Check the secret name and package name',
-      )
+      const parsed = await parsePlay(request)
       if ('error' in parsed) return parsed.error
       const result = playTest(parsed.data)
       const saved = demoState.playConnections.get(id)
@@ -192,12 +206,7 @@ export const storeHandlers = [
 
   demoApi.updateProjectAppStoreConnection(
     projectOnly('pipelines:write', 200, async ({ request }, id) => {
-      const parsed = await safeParseBody(
-        request,
-        appStoreSchema,
-        'invalid_input',
-        'Check the key and bundle ID',
-      )
+      const parsed = await parseAppStore(request)
       if ('error' in parsed) return parsed.error
       const keyId = parsed.data.app_store_connect_key_id
       if (!demoSharedKeySummary(keyId)) {
@@ -214,7 +223,7 @@ export const storeHandlers = [
         last_check: sameAppStore(prev, keyId, bundle)
           ? prev?.last_check
           : undefined,
-        updated_at: ago(0),
+        updated_at: nowEpoch(),
       })
       return json(storesResponse(id))
     }),
@@ -229,12 +238,7 @@ export const storeHandlers = [
 
   demoApi.testProjectAppStoreConnection(
     projectOnly('pipelines:write', 700, async ({ request }, id) => {
-      const parsed = await safeParseBody(
-        request,
-        appStoreSchema,
-        'invalid_input',
-        'Check the key and bundle ID',
-      )
+      const parsed = await parseAppStore(request)
       if ('error' in parsed) return parsed.error
       const keyId = parsed.data.app_store_connect_key_id
       const key = demoSharedKeySummary(keyId)
