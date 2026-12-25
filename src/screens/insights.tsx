@@ -62,18 +62,27 @@ import { Unread } from './empty-states'
 
 const UTC_OFFSET = -new Date().getTimezoneOffset()
 
+/** Beside the name on a phone, where the rate has no column. */
+const succeeded = (totals: ProjectBuildInsights['totals']) => {
+  const rate = passed(totals)
+  return rate && `${rate} succeeded`
+}
+
 const apps: [
   Column<ProjectBuildInsights>,
   ...Array<Column<ProjectBuildInsights>>,
 ] = [
   {
     title: 'App',
-    cell: (app) => app.project_name,
+    cell: (app) => (
+      <Lines phone={{ under: [succeeded(app.totals)] }}>
+        {app.project_name}
+      </Lines>
+    ),
     sort: (a, b) => a.project_name.localeCompare(b.project_name),
   },
   {
     title: 'Success rate',
-    keep: true,
     cell: (app) => passed(app.totals) ?? '–',
     sort: (a, b) => (a.totals.success_rate ?? 0) - (b.totals.success_rate ?? 0),
   },

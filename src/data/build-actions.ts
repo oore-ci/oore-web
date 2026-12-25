@@ -12,6 +12,7 @@ import {
   unkeepBuild,
 } from '@oore/client/operations'
 import { client } from './client'
+import { NOT_WEB, webAddress } from './leaving'
 import { mutateAction } from './refresh'
 import { session } from './session'
 
@@ -43,13 +44,23 @@ export function useBuildActions(buildId: () => string) {
   }
 }
 
+/** `link` as a whole address on the Oore in use, when a browser may open it. */
+function opened(link: string): string {
+  const { href, protocol } = new URL(link, session().instance.baseUrl)
+  // iPhones install through their own kind of address.
+  if (protocol !== 'itms-services:' && !webAddress(href)) {
+    throw new Error(NOT_WEB)
+  }
+  return href
+}
+
 /** A short-lived address the browser can download the file from. */
 export async function downloadAddress(artifactId: string): Promise<string> {
   const link = await generateDownloadLink({
     client: client(),
     path: { artifact_id: artifactId },
   })
-  return new URL(link.download_url, session().instance.baseUrl).href
+  return opened(link.download_url)
 }
 
 /**
@@ -61,5 +72,5 @@ export async function installAddress(artifactId: string): Promise<string> {
     client: client(),
     path: { artifact_id: artifactId },
   })
-  return new URL(link.install_url, session().instance.baseUrl).href
+  return opened(link.install_url)
 }

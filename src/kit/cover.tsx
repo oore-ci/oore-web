@@ -9,14 +9,24 @@ export interface App {
   name: string
 }
 
-export function Cover(props: { app: App; size?: 's' | 'l' }) {
+export function Cover(props: {
+  app: App
+  size?: 's' | 'l'
+  /** The name stands beside it, so a screen reader need not say it twice. */
+  quiet?: boolean
+}) {
   const logo = () => logoOf(props.app)
   return (
     <span class={['cover', props.size, { pic: logo() !== undefined }]}>
       <Show
         when={logo()}
         fallback={
-          <svg viewBox="0 0 64 64" role="img" aria-label={props.app.name}>
+          <svg
+            viewBox="0 0 64 64"
+            role={props.quiet ? undefined : 'img'}
+            aria-label={props.quiet ? undefined : props.app.name}
+            aria-hidden={props.quiet ? 'true' : undefined}
+          >
             {/* Letters that a logo is about to replace would only flicker. */}
             <Show when={logos()}>
               <text x="32" y="40.5" text-anchor="middle">
@@ -29,7 +39,7 @@ export function Cover(props: { app: App; size?: 's' | 'l' }) {
         {(address) => (
           <img
             src={address()}
-            alt={props.app.name}
+            alt={props.quiet ? '' : props.app.name}
             decoding="async"
             onError={() => loseLogo(address())}
           />

@@ -73,7 +73,8 @@ people to learn the product again has to be worth more than that.
     what it stands for where it can, and has the same fact in text. Only
     `Chart` has a scale. A value against a limit is grey with the limit as a
     line, on one scale wherever two can be compared; only the number over its
-    limit is red. No gradients.
+    limit is red. `Calendar` is a month of links, and a list of the days that
+    have any where seven columns do not fit. No gradients.
 11. Motion answers a hand or shows what runs, and nothing else. It uses the
     three times and one curve in `kit.css`, moves only `translate`, `scale`
     and `opacity`, and can be turned around midway. What a key starts, what is
@@ -137,6 +138,8 @@ people to learn the product again has to be worth more than that.
   wrap instead of being cut; a drawing, a second button or a long end drops
   under them. A table keeps its name and its state, and `Lines` says under
   them what the lost columns said (`phone`): a build its commit and its time.
+  Under 360 pixels what a row says at its end stands under its words. What a
+  finger presses is 40 pixels high or more, also where it is drawn smaller.
 - A code is drawn only where a phone can open it: `PhoneCode`. After Install
   the row says what the phone does next (`data/phone-code.ts`).
 - A number that is not there says why: too few users, not read yet, or the
@@ -184,7 +187,7 @@ people to learn the product again has to be worth more than that.
 A screen that cannot be built from the kit is a reason to change the kit, in
 its own change: add the part, add its name to `kit.test.js`, and say in the
 pull request why the existing parts were not enough. Field kinds still to
-come, each with the first screen that needs it: multi and dates.
+come, with the first screen that needs it: multi.
 
 ## Checking a change
 

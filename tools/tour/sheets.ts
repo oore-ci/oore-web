@@ -15,7 +15,9 @@ interface Compared extends Record<Theme, Pair> {
 
 const THEMES: Array<Theme> = ['dark', 'light']
 const PHONES = new Set(
-  VIEWS.filter((view) => view.size === 'phone').map((view) => view.name),
+  VIEWS.filter((view) => view.size === 'phone' || view.size === 'small').map(
+    (view) => view.name,
+  ),
 )
 /** Sharp text without a picture that is too heavy to open. */
 const SHARP = 2

@@ -10,16 +10,16 @@
 :root {
   color-scheme: light dark;
 
-  --canvas: light-dark(oklch(1 0 0), oklch(0.145 0 0));
-  --card: light-dark(oklch(1 0 0), oklch(0.205 0 0));
-  --side: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
-  --raised: light-dark(oklch(0.96 0 0), oklch(0.269 0 0));
-  --line: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 10%));
-  --pop: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --canvas: light-dark(#ffffff, #0a0a0a);
+  --card: light-dark(#ffffff, #171717);
+  --side: light-dark(#fafafa, #171717);
+  --raised: light-dark(#f2f2f2, #262626);
+  --line: light-dark(#e5e5e5, #ffffff1a);
+  --pop: light-dark(#ffffff, #171717);
 
-  --ink: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
-  --sub: light-dark(oklch(0.4 0 0), oklch(0.8 0 0));
-  --mute: light-dark(oklch(0.525 0 0), oklch(0.708 0 0));
+  --ink: light-dark(#0a0a0a, #fafafa);
+  --sub: light-dark(#484848, #bebebe);
+  --mute: light-dark(#6a6a6a, #a1a1a1);
 
   /* What a colour means. An app's own colours never mean any of this. */
   --ok: light-dark(oklch(0.42 0.13 150), oklch(0.72 0.13 150));
@@ -29,15 +29,15 @@
   --need: light-dark(oklch(0.43 0.11 75), oklch(0.78 0.12 85));
   --run: light-dark(oklch(0.47 0.14 255), oklch(0.74 0.13 255));
   --bar: light-dark(oklch(0.62 0.13 150), oklch(0.6 0.12 150));
-  --off: light-dark(oklch(0.8 0 0), oklch(0.42 0 0));
+  --off: light-dark(#bebebe, #4d4d4d);
   /* The outline of what can be filled in: 3 to 1 on the canvas. */
-  --edge: light-dark(oklch(0.62 0 0), oklch(0.6 0 0));
+  --edge: light-dark(#868686, #808080);
 
   --pri: light-dark(oklch(0.555 0.163 48.998), oklch(0.473 0.137 46.201));
   --glow: light-dark(oklch(0.555 0.163 48.998), oklch(0.68 0.16 50));
   --on-pri: oklch(0.987 0.022 95.277);
 
-  --log: light-dark(oklch(0.985 0 0), oklch(0.17 0 0));
+  --log: light-dark(#fafafa, #0f0f0f);
   --log-bad: light-dark(oklch(0.96 0.02 20), oklch(0.26 0.05 22));
   --on-log-bad: light-dark(oklch(0.5 0.2 27), oklch(0.78 0.13 22));
 
@@ -48,8 +48,8 @@
   --lift:
     0 0 0 1px var(--hair), 0 4px 6px -1px var(--shade),
     0 12px 32px -4px light-dark(#0000001f, #00000080);
-  --hair: light-dark(oklch(0 0 0 / 5%), oklch(1 0 0 / 10%));
-  --shade: oklch(0 0 0 / 10%);
+  --hair: light-dark(#0000000d, #ffffff1a);
+  --shade: #0000001a;
   --rest: 0 1px 3px var(--shade), 0 1px 2px -1px var(--shade);
 
   --text: 'DM Sans Variable', system-ui, sans-serif;
@@ -641,6 +641,93 @@
   .box:empty {
     display: none;
   }
+  .cal {
+    container: cal / inline-size;
+    color: var(--mute);
+    .cal-head {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 8px 8px var(--pad);
+      color: var(--ink);
+    }
+    h3 {
+      flex: 1;
+      font-weight: 500;
+    }
+    .cal-back {
+      display: flex;
+      rotate: 180deg;
+    }
+    .cal-names,
+    ol {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      font-size: 12px;
+      line-height: 16px;
+    }
+    .cal-names {
+      padding-bottom: 6px;
+      text-indent: 6px;
+    }
+    li {
+      min-height: 76px;
+      padding: 6px;
+      border: solid var(--line);
+      border-width: 1px 0 0 1px;
+    }
+    li:nth-child(7n + 1) {
+      border-left: 0;
+    }
+    .out {
+      background: var(--side);
+    }
+    .now > .cal-day {
+      color: var(--ink);
+      font-weight: 600;
+    }
+    a {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .st {
+      width: 14px;
+      height: 1lh;
+    }
+    .cal-words {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    b {
+      color: var(--ink);
+      font-weight: 400;
+    }
+    p {
+      padding: 12px var(--pad);
+      border-top: 1px solid var(--line);
+    }
+  }
+  @container cal (width < 640px) {
+    .cal :is(.cal-names, .bare, [aria-hidden='true']:not(svg)) {
+      display: none;
+    }
+    .cal ol {
+      display: block;
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .cal li {
+      min-height: 0;
+      padding: 12px var(--pad);
+      border-width: 1px 0 0;
+      background: none;
+    }
+    .cal .sr {
+      all: unset;
+    }
+  }
   .part.tiled > .box {
     display: flex;
     flex-wrap: wrap;
@@ -894,6 +981,7 @@
     padding: 24px;
     color: var(--mute);
     text-align: center;
+    text-wrap: balance;
   }
   /* Nothing there is said in bare words: no card, and no line around it. */
   .work > .empty,
@@ -1167,11 +1255,28 @@
   }
   @keyframes turns {
     to {
-      rotate: 1turn;
+      transform: scale(0.5) rotate(1turn);
     }
   }
-  .st.turns .arc {
-    animation: turns 3s linear infinite;
+  /* The whole mark turns, by `transform`, which costs the page nothing. By
+     `rotate` the page is drawn again for every frame. What turns is a picture
+     of the mark, so it is drawn at twice its size and shown at half: one of
+     its own size blurs on a plain screen. */
+  @media (prefers-reduced-motion: no-preference) {
+    .st.turns {
+      overflow: visible;
+      transform: scale(0.5);
+      animation: turns 3s linear infinite;
+      will-change: transform;
+    }
+    .st.turns .faint {
+      transform: scale(2);
+      transform-box: view-box;
+      transform-origin: center;
+    }
+    .st.turns .arc {
+      transform: rotate(-90deg) scale(2);
+    }
   }
   /* A run that ends while it is watched closes its ring and signs it. */
   @keyframes draws {
@@ -1625,6 +1730,7 @@
 
   /* ---- Shares: what part of a whole each thing has, a line for each. */
   .shares {
+    --names: 128px;
     padding: 24px 16px 14px;
     & .plot {
       position: relative;
@@ -1632,7 +1738,7 @@
     }
     & .rule {
       position: absolute;
-      inset-inline: 0 132px;
+      inset-inline: 0 calc(var(--names) + 4px);
       height: 0;
       line-height: 0;
       border-top: 1px solid var(--line);
@@ -1641,7 +1747,7 @@
     }
     & .area {
       position: absolute;
-      inset: 0 140px 0 44px;
+      inset: 0 calc(var(--names) + 12px) 0 44px;
       border-radius: 4px;
     }
     & svg {
@@ -1679,7 +1785,7 @@
     & .names {
       position: absolute;
       inset: 0 0 0 auto;
-      width: 128px;
+      width: var(--names);
       color: var(--mute);
       font-size: 12px;
       line-height: 16px;
@@ -1695,7 +1801,7 @@
       font-weight: 600;
     }
     & .said {
-      margin: 14px 140px 0 44px;
+      margin: 14px calc(var(--names) + 12px) 0 44px;
       color: var(--mute);
       font-size: 12px;
       line-height: 16px;
@@ -1862,6 +1968,13 @@
     }
     .hs {
       display: none;
+    }
+    /* Words wrap once instead of being cut: there is nowhere to hover. */
+    .tbl .lines2 > span:not(.hs, .tight, :has(.badge)) {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
     }
   }
   /* What a cell says only where columns have gone. */
@@ -3084,10 +3197,10 @@
       padding-left: 12px;
     }
     /* Where it came from is a tab, or the way back; the thing stays. */
-    .crumbs > a:not(:last-of-type) {
+    .crumbs > :is(a:not(:last-of-type), span:not(:last-child)) {
       display: none;
     }
-    .crumbs > a:not(:last-of-type) + .icon,
+    .crumbs > :is(a:not(:last-of-type), span:not(:last-child)) + .icon,
     .find > :not(.icon),
     .beside {
       display: none;
@@ -3292,15 +3405,24 @@
     .row:has(> .r.over) > .cell {
       min-width: 140px;
     }
-    /* Its numbers and its buttons share the line under its words. */
+    /* A lone button stays at the end, so it does not hang under the mark. */
+    .row:not(.set, .lined):has(> .x > .btn:only-child) > .cell {
+      min-width: min(38%, 150px);
+    }
+    /* Its numbers and its buttons share the line under its words, where the
+       two have room. */
     .row.lined > .cell {
       flex-basis: calc(100% - 38px);
     }
     .row.lined > .r {
-      flex: 1;
+      flex: 1 0 auto;
       gap: 4px;
       justify-content: flex-start;
       padding-left: 28px;
+    }
+    .row.lined > .x {
+      max-width: none;
+      margin-left: auto;
     }
     .row.lined > .x:empty {
       display: none !important;
@@ -3329,6 +3451,16 @@
     .values > div {
       grid-template-columns: 100px minmax(0, 1fr);
     }
+    .shares {
+      --names: 92px;
+      & .said {
+        margin-inline: 0;
+      }
+    }
+    .part-head .more {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
     .tools > .in {
       flex: 1 1 100%;
     }
@@ -3349,10 +3481,6 @@
     }
     [data-slot='tabs-tab'] {
       height: 40px;
-    }
-    .in {
-      height: 40px;
-      border-radius: 20px;
     }
     .views button {
       height: 30px;
@@ -3401,15 +3529,73 @@
     [data-slot='switch']::before {
       content: '';
       position: absolute;
-      inset: 50% -4px auto;
+      inset: 50% auto auto 50%;
+      width: max(100% + 8px, 44px);
       height: 44px;
-      translate: 0 -50%;
+      translate: -50% -50%;
     }
     .tabbar .btn::before {
-      inset-inline: 0;
+      width: 100%;
     }
     .ck {
       min-height: 36px;
+    }
+    .in {
+      height: 40px;
+      border-radius: 20px;
+    }
+    .side :is(.nav, .nav-title) {
+      height: 40px;
+    }
+    .topbar > .home,
+    .top > a {
+      margin-inline: -10px;
+      padding: 14px 10px;
+    }
+    .crumbs > a {
+      margin-block: -12px;
+      padding-block: 12px;
+    }
+    .values a {
+      padding-block: 7px;
+    }
+    .stage-row > a.t {
+      position: relative;
+      margin-block: -12px;
+      padding-block: 12px;
+    }
+    .fold {
+      min-height: 40px;
+    }
+    .todo {
+      min-height: 44px;
+      & .nm {
+        white-space: normal;
+      }
+    }
+  }
+  /* The smallest phones: a state goes under the words, on one line. */
+  @media (width < 360px) {
+    .row:not(.set) > .r.over {
+      flex: 1 0 100%;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      max-width: none;
+    }
+    .row:has(> .lead) > .r.over {
+      padding-left: 36px;
+    }
+    .row:not(.set, .wrap) > .cell > :is(.t, .m) {
+      -webkit-line-clamp: 4;
+    }
+    /* The errors to step through have a line of their own. */
+    .log-head .acts {
+      flex-wrap: wrap;
+    }
+    .log-head .acts > .search {
+      flex-basis: 100px;
     }
   }
 

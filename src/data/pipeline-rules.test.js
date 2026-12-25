@@ -112,6 +112,17 @@ test('size limits no field can show are kept and said', () => {
   ).toEqual([5, 5, 5])
 })
 
+test('the growth the page shows is also that of a kind without a rule', () => {
+  const rules = [{ kind: 'aab', max_bytes: null, max_increase_percent: 20 }]
+  const stored = { ...pipeline, size_budget: { mode: 'warn', rules } }
+  const edit = ruleEdit(stored, 'sizes', 0)
+  const sizes = new Map([['apk', 60]])
+  expect(ruleChanges(stored, { ...edit, sizes }, 0).size_budget.rules).toEqual([
+    { kind: 'aab', max_bytes: null, max_increase_percent: 20 },
+    { kind: 'apk', max_bytes: 60 * MB, max_increase_percent: 20 },
+  ])
+})
+
 test('rules in words, and nothing where there are none', () => {
   expect(approvalLine({ required: true })).toBe(
     'Every build waits for a maintainer',
