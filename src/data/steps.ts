@@ -80,7 +80,7 @@ export function stepState(status: string): StateName {
   }
 }
 
-const MARKER = '[oore-step] '
+export const MARKER = '[oore-step] '
 
 const markerSchema = v.pipe(
   v.string(),
@@ -99,6 +99,15 @@ function readMarker(content: string) {
   // A line that only looks like a marker is ordinary output.
   return marker.success ? marker.output : undefined
 }
+
+/** The step that this line starts. */
+export function startedStep(content: string): string | undefined {
+  const marker = readMarker(content)
+  return marker?.event === 'start' ? marker.name : undefined
+}
+
+export const isMarker = (content: string): boolean =>
+  readMarker(content) !== undefined
 
 export interface StepLog {
   name: string
@@ -253,6 +262,10 @@ export function timeline(
   return [...begun, ...ahead]
 }
 
+export function lastFailed(steps: ReadonlyArray<StepLog>): StepLog | undefined {
+  return steps.findLast(failed)
+}
+
 /**
  * The step whose log says why a build stopped: the one it failed at, or the
  * last one that wrote anything when that one wrote nothing.
@@ -266,7 +279,7 @@ export function leadStep(steps: ReadonlyArray<StepLog>): StepLog | undefined {
 
 /** What is left to say of a step that stopped without a word. */
 export function silentCause(steps: ReadonlyArray<StepLog>): string | undefined {
-  const at = steps.findLast(failed)
+  const at = lastFailed(steps)
   if (!at || at.lines.length > 0) return undefined
   const how = at.status === 'timed_out' ? 'ran out of time' : 'stopped'
   const code = at.result?.exit_code
@@ -475,6 +488,29 @@ export function testLine(
     if (line) return { step: step.name, line: line.n }
   }
   return undefined
+}
+
+/**
+ * Whether the lines of the step a build stopped at tell as much as its whole
+ * log: all that points into the log points into them.
+ */
+export function leadIsEnough(
+  steps: ReadonlyArray<StepLog>,
+  points: {
+    hint: Pick<BuildFailureHint, 'line' | 'sequence'> | null | undefined
+    test: { name: string; step: string } | undefined
+    /** An explanation quotes lines from anywhere. */
+    quotes: boolean
+  },
+): boolean {
+  const { hint, test, quotes } = points
+  const own = lastFailed(steps)?.lines ?? []
+  return (
+    own.length > 0 &&
+    !quotes &&
+    (!hint || own.some((chunk) => chunk.sequence === hint.sequence)) &&
+    (!test || testLine(steps, test)?.step === test.step)
+  )
 }
 
 /** Where the log holds a line somebody quotes, the last time it was written. */

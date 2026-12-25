@@ -10,7 +10,7 @@ import { demoNotesForBuild } from './release-notes'
 import { demoBuildWorkflow, demoSigningError } from '../pipeline-workflows'
 import { demoBuildInsights } from '../data/build-insights'
 import { demoLogOf } from '../data/build-logs'
-import { failureLine, leadStep, readLog } from '../../data/steps'
+import { failureLine, leadStep, readLog, startedStep } from '../../data/steps'
 import { moveFinishing } from '../finishing'
 import {
   buildOnly,
@@ -589,9 +589,21 @@ export const buildHandlers = [
     const sp = new URL(request.url).searchParams
     const after = Number(sp.get('after_sequence') ?? -1)
     const limit = Number(sp.get('limit')) || 1000
+    const step = sp.get('step')
+    const search = sp.get('search')?.toLowerCase()
+    const tail = Number(sp.get('tail'))
+    let at: string | undefined
+    const matching = allLogs.filter((line) => {
+      at = startedStep(line.content) ?? at
+      return (
+        (!step || at === step) &&
+        (!search || line.content.toLowerCase().includes(search))
+      )
+    })
+    const asked = matching.filter((line) => line.sequence > after)
     return json({
-      logs: allLogs.filter((l) => l.sequence > after).slice(0, limit),
-      total: allLogs.length,
+      logs: tail ? asked.slice(-tail) : asked.slice(0, limit),
+      total: matching.length,
     })
   }),
 
