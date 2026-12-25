@@ -223,11 +223,12 @@ export function Log(props: {
   // build that runs hands over a new object every second.
   const of = createMemo(() => props.of)
   const lines = createMemo(() => props.lines)
+  const named = createMemo(() => props.at)
   const [find, setFind] = createSignal(() => (of(), ''))
   const [unfolded, setUnfolded] = createSignal(() => (of(), false))
   /** The line somebody stepped to, until the address names another. */
   const [stepped, setStepped] = createSignal<number | undefined>(
-    () => (of(), props.at, undefined),
+    () => (of(), named(), undefined),
   )
   const [stamps, setStamps] = createSignal(false)
   const [wrap, putWrap] = createSignal(kept(WRAP_KEY) !== 'off')

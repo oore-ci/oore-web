@@ -493,6 +493,22 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Stay at a match in a log while it is written',
+    path: '/builds/build-demo-031?tab=logs',
+    act: async (page) => {
+      await page.locator('.ln').first().waitFor()
+      await page.getByRole('searchbox', { name: 'Find in log' }).fill('gradle')
+      await page.getByText(/^1 of \d+$/).waitFor()
+      const lines = page.getByText(/^\d+ lines$/)
+      const before = (await lines.textContent()) ?? ''
+      await page.waitForFunction(
+        (was) => document.querySelector('.log-head .m')?.textContent !== was,
+        before,
+      )
+      await page.getByText(/^1 of \d+$/).waitFor({ timeout: 1000 })
+    },
+  },
+  {
     name: 'Read back in a log while it is written',
     path: '/builds/build-demo-031?tab=logs',
     act: async (page) => {
