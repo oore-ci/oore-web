@@ -64,6 +64,17 @@ export const demoIntegrations: Array<Integration> = [
     created_at: ago(D * 30),
     updated_at: ago(D * 5),
   },
+  {
+    id: INTEGRATION_IDS.gitlabOauth,
+    provider: 'gitlab',
+    host_url: 'https://gitlab.acme.dev',
+    auth_mode: 'oauth_app',
+    status: 'active',
+    display_name: 'Acme GitLab',
+    created_by: USER_IDS.owner,
+    created_at: ago(D * 12),
+    updated_at: ago(D * 2),
+  },
 ]
 
 export const demoInstallations = {
@@ -78,6 +89,7 @@ export const demoInstallations = {
     },
   ],
   [INTEGRATION_IDS.gitlab]: [],
+  [INTEGRATION_IDS.gitlabOauth]: [],
 } satisfies Record<string, Array<IntegrationInstallation>>
 
 export const demoRepositories = {
@@ -88,5 +100,9 @@ export const demoRepositories = {
   ]),
   [INTEGRATION_IDS.gitlab]: makeRepos('', GL_AVATAR, [
     ['repo-003', '444', 'acme-corp/native-payments', 'main', true, 25, 3],
+  ]),
+  [INTEGRATION_IDS.gitlabOauth]: makeRepos('', GL_AVATAR, [
+    ['repo-005', '505', 'mobile/field-kit', 'main', true, 12, 2],
+    ['repo-006', '506', 'mobile/kiosk', 'main', true, 12, 4],
   ]),
 } satisfies Record<string, Array<IntegrationRepository>>
