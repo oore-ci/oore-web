@@ -2,6 +2,7 @@
 // and who is in it.
 import type {
   ProjectRole,
+  RepositoryConfigFilesResponse,
   UpdateProjectAppStoreConnectionRequest,
   UpdateProjectGooglePlayConnectionRequest,
   UpdateProjectRequest,
@@ -13,6 +14,7 @@ import {
   deleteProjectAppStoreConnection,
   deleteProjectGooglePlayConnection,
   removeProjectFavorite,
+  refreshRepositoryConfigFiles,
   removeProjectMember,
   testProjectAppStoreConnection,
   testProjectGooglePlayConnection,
@@ -58,6 +60,12 @@ export function useAppActions(projectId: () => string) {
       (body: UpdateProjectRequest) =>
         updateProject({ client: client(), path: path(), body }),
       'Projects',
+    ),
+    /** Reads the repository again, which adds pipelines for new files. */
+    look: mutateAction<void, RepositoryConfigFilesResponse>(
+      () => refreshRepositoryConfigFiles({ client: client(), path: path() }),
+      'Projects',
+      'Pipelines',
     ),
     remove: mutateAction<void, unknown>(
       () => deleteProject({ client: client(), path: path() }),

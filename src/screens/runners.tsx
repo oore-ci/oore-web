@@ -40,7 +40,13 @@ import {
 } from '../kit'
 
 const INSTALL = 'curl -fsSL https://oore.build/install | bash'
-const ENROLL = '~/.oore/bin/oore install --profile runner'
+const MAC = '~/.oore/bin/oore install --profile runner'
+/** The installer sets up a service on a Mac only, so Linux asks for its own. */
+const linux = (origin: string) =>
+  [
+    `~/.oore/bin/oore runner register --daemon-url ${origin} --token <token>`,
+    '~/.oore/bin/oore runner install-service',
+  ].join(' && ')
 
 /** What this machine can build, and what it lacks. */
 function Builds(props: { runner: Runner }) {
@@ -148,11 +154,17 @@ export default function Runners() {
           <Row title="Install Oore on the machine">
             <Copy value={INSTALL} label="Command" />
           </Row>
-          <Row title="Then make it a runner">
-            <Copy value={ENROLL} label="Command" />
-          </Row>
-          <Row title="Give it a token when it asks">
+          <Row title="Make a token for it">
             <Button href={links.newRunnerToken()}>Create token</Button>
+          </Row>
+          <Row title="On a Mac, it asks for the token">
+            <Copy value={MAC} label="Command for a Mac" />
+          </Row>
+          <Row title="On Linux, put the token in">
+            <Copy
+              value={linux(session().instance.baseUrl)}
+              label="Command for Linux"
+            />
           </Row>
         </Section>
       </Show>

@@ -9,6 +9,7 @@ import {
   logText,
   quotedLine,
   readLog,
+  releasesOf,
   silentCause,
   stepTitle,
   testLine,
@@ -287,4 +288,11 @@ test('the log opens on the line the daemon found, or on a better one', () => {
 
 test('a progress bar leaves only what it wrote last', () => {
   assert.equal(logText(lines('10%\r50%\r100%', 'done\r')), '100%\ndone')
+})
+
+test('releasing a rehearsal names every store it sends to', () => {
+  assert.deepEqual(releasesOf(['publish-play', 'publish-app-store']), [
+    { step: 'publish-play', to: 'Google Play and App Store Connect' },
+    { step: 'publish-app-store', to: 'App Store Connect' },
+  ])
 })

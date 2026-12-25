@@ -63,7 +63,9 @@ import {
   looseLog,
   quotedLine,
   readLog,
+  releasesOf,
   retryLabel,
+  type ReleaseTo,
   stepState,
   timeline,
   type LogSpot,
@@ -254,6 +256,19 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     })
     if (made) open(made.build, queued(made.build))
   }
+  /** Sends the files a rehearsal checked to the stores, for real. */
+  const release = async ({ step, to }: ReleaseTo) => {
+    const made = await runner.confirmAndRun(
+      {
+        title: `Release build #${build().build_number}?`,
+        consequence: `The files this rehearsal checked go to ${to}.`,
+        verb: 'Release',
+      },
+      () => actions.retryStep.mutate(step),
+      { failed: 'Could not release the build' },
+    )
+    if (made) open(made.build, queued(made.build))
+  }
   const approve = () =>
     void runner.run(() => actions.approve.mutate(), {
       done: 'Approved',
@@ -316,6 +331,11 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       onAct: () => void runAgain(),
     }
   }
+  const retryable = () => (writes() ? (props.detail.retryable_steps ?? []) : [])
+  /** A rehearsal's uploads are its release, not a retry. */
+  const mayRelease = () => (build().rehearsal ? releasesOf(retryable()) : [])
+  /** Once every check passed, releasing is what comes next. */
+  const leads = () => build().status === 'succeeded' && mayRelease().length > 0
   const first = (): Act | undefined => {
     if (waitsForApproval()) {
       return build().approval?.can_decide
@@ -325,6 +345,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
             onAct: approve,
           }
         : undefined
+    }
+    if (leads()) {
+      return {
+        verb: 'Release',
+        pending: actions.retryStep.isPending,
+        onAct: () => void release(mayRelease()[0]),
+      }
     }
     const file = mine()
     return (
@@ -340,9 +367,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     const commit = build().commit_sha
     const host = build().context?.repository_host_url
     const repository = build().context?.repository_full_name
-    // A rehearsal's uploads are offered as its release, not as a retry.
-    const retryable =
-      writes() && !build().rehearsal ? (props.detail.retryable_steps ?? []) : []
     return [
       ...(waitsForApproval() && writes()
         ? [{ title: 'Cancel build', onAct: () => void cancel() }]
@@ -350,7 +374,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       ...(mayAsk()
         ? [{ title: 'Explain with AI', onAct: () => void explain() }]
         : []),
-      ...retryable.map((step) => ({
+      ...mayRelease()
+        .slice(leads() ? 1 : 0)
+        .map((each) => ({
+          title: `Release to ${each.to}`,
+          onAct: () => void release(each),
+        })),
+      ...(build().rehearsal ? [] : retryable()).map((step) => ({
         title: `Retry ${retryLabel(step)}`,
         onAct: () => void retry(step),
       })),

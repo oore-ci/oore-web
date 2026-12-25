@@ -20,6 +20,31 @@ export function retryLabel(step: string): string {
   return RETRY_LABELS.get(step) ?? step
 }
 
+const STORES = new Map([
+  ['publish-play', 'Google Play'],
+  ['publish-app-store', 'App Store Connect'],
+])
+
+export interface ReleaseTo {
+  step: string
+  /** The stores this sends to: its own, and every one after it. */
+  to: string
+}
+
+/**
+ * The ways to release what a rehearsal checked. Oore runs the upload asked
+ * for and the ones after it, so the first sends to every store.
+ */
+export function releasesOf(steps: ReadonlyArray<string>): Array<ReleaseTo> {
+  return steps.map((step, index) => ({
+    step,
+    to: steps
+      .slice(index)
+      .map((each) => STORES.get(each) ?? each)
+      .join(' and '),
+  }))
+}
+
 /** Labels for the steps the runner adds around a pipeline's own steps. */
 const RUNNER_LABELS = new Map([
   ['checkout', 'Check out code'],

@@ -78,8 +78,8 @@ export default function ApiTokens() {
   const asking = () =>
     ASKING.filter((ability) => (edit()?.abilities ?? []).includes(ability.id))
 
-  const open = () =>
-    sheet.open(newToken(own() === 'qa_viewer' ? 'qa_viewer' : 'developer'))
+  // An owner's or admin's token with a lower role would open no apps.
+  const open = () => sheet.open(newToken(own() ?? 'developer'))
   // Runners sends people here for the token its setup asks for.
   const [search, setSearch] = useSearchParams<{ for?: string }>()
   onSettled(() => {
