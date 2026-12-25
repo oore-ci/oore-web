@@ -1,6 +1,7 @@
 // The path an app's builds take to everyone: its steps in order, who lets a
 // release through each one, and how fast it opens to people there.
 import type {
+  NotificationChannel,
   ProjectEnvironment,
   ReleasePolicy,
   ReleaseStore,
@@ -47,6 +48,10 @@ export interface StepEdit {
   /** In percent; 0 for no limit. */
   crashes: number
   review: boolean
+  /** The channel that hears about the step; '' for every matching one. */
+  channel: string
+  /** The channel it has now. Only a change is sent. */
+  channelNow: string
 }
 
 export const newStep = (): StepEdit => ({
@@ -60,6 +65,8 @@ export const newStep = (): StepEdit => ({
   hours: USUAL_HOURS,
   crashes: 0,
   review: true,
+  channel: '',
+  channelNow: '',
 })
 
 const isApple = (store: ReleaseStore) => store === 'app_store'
@@ -92,8 +99,36 @@ export function stepEdit(step: ProjectEnvironment): StepEdit {
     hours: hours ?? USUAL_HOURS,
     crashes: round((crashes ?? 0) * PERCENT),
     review: step.submit_for_review ?? false,
+    channel: step.notification_channel?.id ?? '',
+    channelNow: step.notification_channel?.id ?? '',
   }
 }
+
+/** Where a step's news can go: a channel for every app, or for this one. */
+export function channelOptions(
+  channels: ReadonlyArray<
+    Pick<NotificationChannel, 'enabled' | 'id' | 'name' | 'project_id'>
+  >,
+  projectId: string,
+  /** The channel the step has, which stays on the list whatever became of it. */
+  now?: ProjectEnvironment['notification_channel'],
+): Array<{ id: string; title: string }> {
+  const fits = channels.filter(
+    (channel) => !channel.project_id || channel.project_id === projectId,
+  )
+  const kept = now && !fits.some((channel) => channel.id === now.id)
+  return [
+    { id: '', title: 'Every matching channel' },
+    ...[...fits, ...(kept ? [now] : [])].map((channel) => ({
+      id: channel.id,
+      title: channel.enabled ? channel.name : `${channel.name} (turned off)`,
+    })),
+  ]
+}
+
+/** What to send for the channel: nothing while it stays the same. */
+export const channelSent = (edit: StepEdit): string | undefined =>
+  edit.channel === edit.channelNow ? undefined : edit.channel
 
 const round = (value: number) => Math.round(value * 100) / 100
 

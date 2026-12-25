@@ -80,7 +80,12 @@ export const demoNotificationChannels: Array<NotificationChannel> = [
     N.slack,
     'FlutterShop Slack',
     'slack',
-    ['failed', 'rollout_halted', 'release_approval_needed'],
+    [
+      'failed',
+      'rollout_halted',
+      'release_approval_needed',
+      'promotion_requested',
+    ],
     5,
     1,
     {

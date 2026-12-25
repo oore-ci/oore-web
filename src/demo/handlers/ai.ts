@@ -62,6 +62,7 @@ export const aiHandlers = [
       'error_hints',
       'signing_expiry',
       'user_projects',
+      'environment_channels',
     ]
     if (demoState.preferences.mcp_enabled) features.push('mcp')
     if (demoState.aiSettings.enabled) features.push('ai_explain')
