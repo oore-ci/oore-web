@@ -65,6 +65,7 @@ export const RUNNER_IDS = {
 export const INTEGRATION_IDS = {
   github: 'integ-demo-gh-001',
   gitlab: 'integ-demo-gl-001',
+  gitlabOauth: 'integ-demo-gl-002',
 } as const
 
 export const NOTIFICATION_CHANNEL_IDS = {

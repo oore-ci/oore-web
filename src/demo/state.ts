@@ -1175,6 +1175,9 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     // Nobody else is here, and nothing asks to be let in.
     const own: Partial<typeof state> = {
       ...solo(),
+      repositoryWorkflows: record<Array<RepositoryWorkflowPreview>>({
+        'proj-solo': [wf('.oore.yaml', ['android', 'ios'])],
+      }),
       apiTokens: [],
       appStoreConnectKeys: [],
       deviceLogins: [],

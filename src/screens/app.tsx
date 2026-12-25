@@ -28,6 +28,7 @@ import {
   type Act,
   type MenuItem,
   type Tab,
+  useOverlays,
 } from '../kit'
 import { AddPipeline } from './add-pipeline'
 import { useAppLogo } from './app-logo'
@@ -200,6 +201,7 @@ const TABS = [
 
 function AppPage(props: { data: AppData }) {
   const runner = useActionRunner()
+  const overlays = useOverlays()
   const detail = () => props.data.detail
   const project = () => detail().project
   const pipelines = () => props.data.pipelines()
@@ -252,6 +254,20 @@ function AppPage(props: { data: AppData }) {
       failed: 'Could not change that',
     })
   }
+  // Nothing tells Oore about a commit in a folder, so a person asks.
+  const look = async () => {
+    const read = await runner.run(() => actions.look.mutate(), {
+      failed: 'Could not read the repository',
+    })
+    if (!read) return
+    const count = read.files.length
+    overlays.notify(
+      read.error ??
+        (count === 0
+          ? 'No Oore files found'
+          : `${count} Oore ${count === 1 ? 'file' : 'files'} found`),
+    )
+  }
   const menu = (): Array<MenuItem> => [
     pinItem({ title: project().name, href: links.app(project().id) }),
     {
@@ -259,6 +275,9 @@ function AppPage(props: { data: AppData }) {
       onAct: () => void follow(),
     },
     ...(owns(detail()) ? [{ title: 'Change logo', onAct: logo.open }] : []),
+    ...(builds() && project().repository_provider === 'local_git'
+      ? [{ title: 'Look for Oore files', onAct: () => void look() }]
+      : []),
     ...freeze.menu(),
   ]
   const adds = (): Act | undefined =>

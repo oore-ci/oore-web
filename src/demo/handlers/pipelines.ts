@@ -136,6 +136,15 @@ export const pipelineHandlers = [
     ),
   ),
 
+  demoApi.refreshRepositoryConfigFiles(
+    projectRead(600, (_, projectId) =>
+      json({
+        ...demoRepositoryConfigFiles(projectId),
+        scanned_at: nowEpoch(),
+      }),
+    ),
+  ),
+
   demoApi.listPipelineWorkflows(async ({ params, request }) => {
     await demoDelay(200)
     const pipeline = findVisiblePipeline(request, String(params.pipeline_id))

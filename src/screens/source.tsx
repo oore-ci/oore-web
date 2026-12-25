@@ -271,7 +271,7 @@ function SourcePage(props: { data: SourceData }) {
                 <Show when={repository().is_private}>
                   <Chip>Private</Chip>
                 </Show>
-                <Show when={token()}>
+                <Show when={gitlab()}>
                   <Menu
                     label={`${repository().full_name} actions`}
                     items={[
