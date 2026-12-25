@@ -3,6 +3,7 @@
 import type { JSX } from '@solidjs/web'
 import { children, For, Show } from 'solid-js'
 import { ActButton, type Act } from './button'
+import { staying } from './focus'
 import { Badge, State, type StateName } from './state'
 
 /** Two columns on a wide panel, one under the other on a narrow one. */
@@ -89,7 +90,7 @@ export function Callout(props: {
       <Show when={props.acts?.length}>
         <div class="acts">
           <For each={props.acts} keyed={(act) => act.verb}>
-            {(act) => <ActButton act={act()} />}
+            {(act) => <ActButton act={staying(act())} />}
           </For>
         </div>
       </Show>

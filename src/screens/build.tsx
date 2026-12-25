@@ -240,6 +240,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const explanation = () => answer(told.found, stopped())
   const mayExplain = () => writes() && told.offered()
   const asking = () => told.explain.isPending
+  /**
+   * `asking` is read first: read after the explanation, its end draws the
+   * buttons beside this one again, and they lose the keyboard.
+   */
+  const mayAsk = createMemo(
+    () => !asking() && !explanation() && stopped() && mayExplain(),
+  )
   const explain = () =>
     runner.run(() => told.explain.mutate(true), {
       failed: 'Could not explain the build',
@@ -303,7 +310,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       ...(waitsForApproval() && writes()
         ? [{ title: 'Cancel build', onAct: () => void cancel() }]
         : []),
-      ...(stopped() && mayExplain() && !explanation() && !asking()
+      ...(mayAsk()
         ? [{ title: 'Explain with AI', onAct: () => void explain() }]
         : []),
       ...retryable.map((step) => ({
@@ -779,7 +786,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     if (stopped()) {
       return [
         { verb: 'Open the log', onAct: openLog },
-        ...(mayExplain() && !explanation() && !asking()
+        ...(mayAsk()
           ? [{ verb: 'Explain with AI', onAct: () => void explain() }]
           : []),
       ]
