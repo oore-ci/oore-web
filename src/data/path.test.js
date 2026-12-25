@@ -94,3 +94,36 @@ test('a name becomes a key nothing else has', () => {
   expect(keyOf('2nd', [])).toBe('nd')
   expect(keyOf('***', [])).toBe('step')
 })
+
+test('releases an App Store step early only within limits someone typed', () => {
+  const store = {
+    ...beta,
+    store: 'app_store',
+    track: 'app_store',
+    rollout_policy: { steps: [0.01, 1], interval_hours: 24 },
+  }
+  expect(stepEdit(store).early).toBe(false)
+  expect(policy(stepEdit(store)).phased_release_policy).toBeUndefined()
+
+  const early = { ...stepEdit(store), early: true }
+  expect(stepError(early)?.[0]).toBe('earlyHangs')
+  expect(stepError({ ...early, earlyHangs: 2 })?.[0]).toBe('earlyLaunch')
+  const whole = { ...early, earlyHangs: 2, earlyLaunch: 800 }
+  expect(stepError(whole)).toBeUndefined()
+  expect(stepError({ ...whole, earlyDay: 1 })?.[0]).toBe('earlyDay')
+  expect(stepError({ ...whole, shares: '100' })?.[0]).toBe('shares')
+
+  const saved = { ...store, rollout_policy: policy(whole) }
+  expect(saved.rollout_policy.phased_release_policy).toEqual({
+    min_day: 3,
+    max_hang_rate: 2,
+    max_launch_time_ms: 800,
+  })
+  expect(stepEdit(saved)).toEqual(whole)
+  expect(stepLine(saved)).toEndWith('to everyone from day 3 when healthy')
+  // Google Play has no such thing, whatever the sheet held before.
+  expect(
+    policy({ ...whole, store: 'google_play', track: 'production' })
+      .phased_release_policy,
+  ).toBeUndefined()
+})

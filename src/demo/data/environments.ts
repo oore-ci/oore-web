@@ -4,7 +4,7 @@ import type {
 } from '@oore/client/models'
 import { BUILD_IDS, PROJECT_IDS, USER_IDS, ago, known } from '../seed'
 import { ENVIRONMENT_IDS } from './environment-ids'
-import { RELEASE_IDS } from './releases'
+import { EARLY, RELEASE_IDS } from './releases'
 
 /** Stored environments; the handlers add latest_release. */
 export type DemoEnvironment = Omit<ProjectEnvironment, 'latest_release'>
@@ -62,6 +62,7 @@ const ENV_EXTRA = new Map<string, Partial<DemoEnvironment>>([
         steps: [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1],
         interval_hours: 24,
         approval: 'none',
+        phased_release_policy: EARLY,
       },
       submit_for_review: true,
     },

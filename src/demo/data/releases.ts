@@ -24,6 +24,11 @@ const DEFAULT_POLICY = {
   crash_rate_threshold: 0.02,
   approval: 'none' as const,
 }
+export const EARLY = {
+  min_day: 3,
+  max_hang_rate: 2,
+  max_launch_time_ms: 800,
+}
 const FULL_POLICY = { ...DEFAULT_POLICY, steps: [1] }
 const PACKAGES = new Map<string, string>([
   [PROJECT_IDS.flutterShop, 'build.oore.demo.shop'],
@@ -129,6 +134,15 @@ const EXTRA = new Map<string, Partial<DemoRelease>>([
       policy: {
         ...DEFAULT_POLICY,
         steps: [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1],
+        phased_release_policy: EARLY,
+      },
+      phased_release: {
+        state: 'active',
+        day: 4,
+        percent: 10,
+        read_at: ago(60 * 6),
+        policy_note:
+          'hang rate of version 2.4.0 is 3.1 s/hr, over the limit of 2.0',
       },
     },
   ],

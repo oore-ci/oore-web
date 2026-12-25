@@ -9,7 +9,7 @@ import type {
 import type { App, StateName, Stop } from '../kit'
 import { testflightEnds } from './testflight-expiry'
 import { HOUR, ago, span } from './time'
-import { sentence } from './words'
+import { joinMeta, sentence } from './words'
 
 const STATE = {
   uploading: 'Uploading',
@@ -270,8 +270,56 @@ function whenRejected(r: Release): string {
     : 'Answer in App Store Connect, or send a new build'
 }
 
+/** "Day 4 of 7", in Apple's phased release. */
+function phasedDay(r: Release): string | undefined {
+  const day = r.phased_release?.day
+  return day ? `Day ${day} of 7` : undefined
+}
+
+function heldAt(r: Release): string {
+  const at = `at ${percent(r.rollout_fraction)}`
+  const day = r.phased_release?.day
+  return day ? `on day ${day} of 7 ${at}` : at
+}
+
+/** Apple's phased release and what Oore does with it, as a release's facts. */
+export function phasedFacts(
+  r: Release,
+): Array<{ label: string; value: string }> {
+  const phased = r.phased_release
+  if (!phased) return []
+  const day = phasedDay(r)
+  const policy = r.policy.phased_release_policy
+  return [
+    {
+      label: 'Phased release',
+      value: day
+        ? joinMeta(day, phased.percent != null && `${phased.percent}%`)
+        : 'Not started',
+    },
+    ...(policy
+      ? [
+          {
+            label: 'Everyone early',
+            value: joinMeta(
+              `From day ${policy.min_day ?? 3}`,
+              `hangs up to ${policy.max_hang_rate} s/hr`,
+              `launch up to ${policy.max_launch_time_ms} ms`,
+            ),
+          },
+        ]
+      : []),
+    ...(policy && phased.policy_note
+      ? [{ label: 'Why not yet', value: sentence(phased.policy_note) }]
+      : []),
+  ]
+}
+
 function whenRolling(r: Release, now: number, frozen: boolean): string {
-  if (r.store === 'app_store') return 'Apple raises it a step each day'
+  if (r.store === 'app_store') {
+    const day = phasedDay(r)
+    return day ? `${day}, raised daily` : 'Apple raises it a step each day'
+  }
   if (r.auto_rollout === false) return 'Raise it when ready'
   if (r.next_fraction == null) return 'Waiting to complete'
   const target = percent(r.next_fraction)
@@ -316,7 +364,7 @@ export function nextStep(r: Release, now: number, frozen = false): string {
     case 'paused':
       return isDraft(r)
         ? 'Nobody has it until someone starts it'
-        : `Held at ${percent(r.rollout_fraction)} until resumed`
+        : `Held ${heldAt(r)} until resumed`
     case 'halted':
       return apple
         ? 'Nobody new can get it on the App Store'

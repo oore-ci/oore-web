@@ -34,6 +34,13 @@ const policySchema = z.object({
   steps: z.array(z.number()).optional(),
   interval_hours: z.number().optional(),
   crash_rate_threshold: z.number().nullish(),
+  phased_release_policy: z
+    .object({
+      min_day: z.number().optional(),
+      max_hang_rate: z.number(),
+      max_launch_time_ms: z.number(),
+    })
+    .nullish(),
 })
 const environmentSchema = z.object({
   key: z.string(),
