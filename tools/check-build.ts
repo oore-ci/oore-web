@@ -87,6 +87,33 @@ const collect = (key: string) => {
 for (const [key, chunk] of Object.entries(manifest)) {
   if (chunk.isEntry) collect(key)
 }
+// The entry names every other file, so each change to the app renames it. A
+// file that imports it is renamed too, and downloaded again for nothing.
+const entries = Object.keys(manifest).filter((key) => manifest[key]?.isEntry)
+const tied = Object.values(manifest).filter((chunk) =>
+  chunk.imports?.some((key) => entries.includes(key)),
+)
+if (tied.length > 0) {
+  fail(
+    `${tied.length} files import the entry. Add what they need from it to the "first" group in vite.config.ts.`,
+  )
+}
+// Files that import each other can run before what they need has. Joining
+// small ones, as vite.config.ts does, can bring that about.
+const reaches = (from: string, seen = new Set<string>()): Set<string> => {
+  for (const next of manifest[from]?.imports ?? []) {
+    if (seen.has(next)) continue
+    seen.add(next)
+    reaches(next, seen)
+  }
+  return seen
+}
+const circular = Object.keys(manifest).filter((key) => reaches(key).has(key))
+if (circular.length > 0) {
+  fail(
+    `${circular.length} files import each other. Another entriesAwareMergeThreshold in vite.config.ts parts them.`,
+  )
+}
 const entryKb = [...first].reduce(
   (total, file) => total + gzipKb(`${dist}${file}`),
   0,
