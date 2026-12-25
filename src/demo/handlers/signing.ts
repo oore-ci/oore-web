@@ -6,10 +6,10 @@ import type {
 } from '@oore/client/models'
 import { SIGNING_IDENTITY_NAME } from '../rules'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
-import { ago } from '../seed'
 import { demoState } from '../state'
 import { demoApi } from './api'
 import {
+  nowEpoch,
   demoDelay,
   demoError,
   demoNotFound,
@@ -139,7 +139,7 @@ function summarize(
         'ios.profiles mixes ad hoc and App Store profiles; one identity exports one way',
     }
   }
-  const expires_at = ago(-365 * 86_400)
+  const expires_at = nowEpoch() + 365 * 86_400
   const profiles: Array<SigningIdentityProfile> = ios.profiles.map((p) => {
     const stem = p.profile_filename.replace(/\.mobileprovision$/i, '')
     return {
@@ -172,7 +172,7 @@ export const signingHandlers = [
     await demoDelay(200)
     const persona = getDemoPersonaFromRequest(request)
     const days = new URL(request.url).searchParams.get('days') ?? DEFAULT_DAYS
-    const until = ago(-Number(days) * DAY)
+    const until = nowEpoch() + Number(days) * DAY
     const signing = demoState.signingIdentities.flatMap((identity) => {
       const project = demoState.projects.find(
         (each) => each.id === identity.project_id,
@@ -238,7 +238,7 @@ export const signingHandlers = [
       )
       if ('error' in summarized)
         return demoError(summarized.error, 'invalid_input')
-      const now = ago(0)
+      const now = nowEpoch()
       const identity: SigningIdentity = {
         id: uid('sid-demo'),
         project_id: projectId,
@@ -287,7 +287,7 @@ export const signingHandlers = [
           })
         }
         identity.name = name
-        identity.updated_at = ago(0)
+        identity.updated_at = nowEpoch()
         return json({ identity: withUses(identity) })
       },
     ),

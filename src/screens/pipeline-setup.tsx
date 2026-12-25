@@ -19,7 +19,7 @@ import {
 import { useNavigate } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, Match, Show, Switch } from 'solid-js'
-import { answer } from '../data/answer'
+import { unanswered, answer } from '../data/answer'
 import {
   type AppleSigning,
   appleKey,
@@ -247,6 +247,11 @@ export function PipelineSetup(props: {
   const open = (which: Part) => {
     const [i, a, s, p] = [iosNow(), androidNow(), appStoreNow(), playNow()]
     if (which === 'play' && !playSecret()) {
+      if (stores.isPending || unanswered(stores)) {
+        overlays.notify('The app’s stores did not load yet')
+        if (unanswered(stores)) void stores.refetch()
+        return
+      }
       navigate(links.appStores(props.project.id))
       return
     }

@@ -100,6 +100,13 @@ export function switchInstance(
   if (saveChoice(target)) location.replace('/')
 }
 
+/** The same page, loaded for another saved Oore. Says whether it is saved. */
+export function reloadFor(id: string): boolean {
+  const saved = saveChoice({ id })
+  if (saved) location.reload()
+  return saved
+}
+
 export type SignInWay = 'oidc' | 'local' | 'recovery' | 'trusted_proxy'
 
 /** What the daemon answers a sign-in with. */

@@ -26,6 +26,8 @@ export function Pipelines(props: {
   /** The app's builds, newest first. */
   builds: Array<Build>
   add?: Act
+  /** Given when they did not load. */
+  onRetry?: () => void
 }) {
   const runs = createMemo(() => byPipeline(props.builds))
   const runsOf = (pipeline: Pipeline) => runs().get(pipeline.id) ?? []
@@ -95,7 +97,19 @@ export function Pipelines(props: {
   return (
     <Show
       when={props.pipelines.length > 0}
-      fallback={<Empty title="No pipelines yet" action={props.add} />}
+      fallback={
+        <Show
+          when={props.onRetry}
+          fallback={<Empty title="No pipelines yet" action={props.add} />}
+        >
+          {(retry) => (
+            <Empty
+              title="The pipelines did not load"
+              action={{ verb: 'Try again', onAct: retry() }}
+            />
+          )}
+        </Show>
+      }
     >
       <Section title="Pipelines" action={props.add} bare>
         <Table

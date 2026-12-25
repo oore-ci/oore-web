@@ -90,6 +90,28 @@ test('one part is sent, the rest stays', () => {
   expect(starts.trigger_config.branches).toEqual(['main'])
 })
 
+test('size limits no field can show are kept and said', () => {
+  const rules = [
+    { kind: 'aab', max_bytes: 1.5 * MB, max_increase_percent: 0 },
+    { kind: 'apk', max_bytes: null, max_increase_percent: 20 },
+    { kind: 'ipa', max_increase_bytes: 2 * MB },
+  ]
+  const stored = { ...pipeline, size_budget: { mode: 'warn', rules } }
+  const edit = ruleEdit(stored, 'sizes', 0)
+  const sent = ruleChanges(stored, { ...edit, fails: true }, 0).size_budget
+  expect(sent.mode).toBe('fail')
+  for (const rule of rules)
+    expect(sent.rules).toContainEqual(expect.objectContaining(rule))
+  expect(sizesLine({ mode: 'warn', rules: [rules[2]] })).toBe(
+    '2 MB bigger at most, warns',
+  )
+  expect(
+    ruleChanges(stored, { ...edit, growth: 5 }, 0).size_budget.rules.map(
+      (rule) => rule.max_increase_percent,
+    ),
+  ).toEqual([5, 5, 5])
+})
+
 test('rules in words, and nothing where there are none', () => {
   expect(approvalLine({ required: true })).toBe(
     'Every build waits for a maintainer',

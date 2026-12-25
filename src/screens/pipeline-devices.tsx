@@ -8,7 +8,7 @@ import {
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { For, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { unanswered, coming, answer } from '../data/answer'
 import { optional, when } from '../data/cache'
 import { client } from '../data/client'
 import {
@@ -87,8 +87,21 @@ export function PipelineDevices(props: { pipeline: Pipeline }) {
             : undefined
         }
       >
-        <Show when={devices().length === 0}>
-          <Empty title="No devices yet" />
+        <Show when={devices().length === 0 && !coming(listed)}>
+          <Show
+            when={!unanswered(listed)}
+            fallback={
+              <Empty
+                title="The devices did not load"
+                action={{
+                  verb: 'Try again',
+                  onAct: () => void listed.refetch(),
+                }}
+              />
+            }
+          >
+            <Empty title="No devices yet" />
+          </Show>
         </Show>
         <For each={devices()} keyed={(device) => device.id}>
           {(device) => (

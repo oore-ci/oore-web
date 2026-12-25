@@ -187,8 +187,8 @@ export function SentTo(props: { releases: ReadonlyArray<Release> }) {
               title={destination(release())}
               href={links.release(release().id)}
               badge={{
-                is: releaseDial(release()),
-                text: stateLabel(release()),
+                is: releaseDial(release(), nowSeconds()),
+                text: stateLabel(release(), nowSeconds()),
               }}
             />
           )}

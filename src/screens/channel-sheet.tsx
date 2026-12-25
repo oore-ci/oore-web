@@ -18,16 +18,21 @@ import { useEveryApp } from '../data/use-every-app'
 import { Field, Sheet, useOverlays } from '../kit'
 
 export function useChannelSheet() {
+  /** It stays while the sheet closes, so the form does not change on the way. */
   const [edit, setEdit] = createSignal<ChannelEdit>()
+  const [isOpen, setOpen] = createSignal(false)
   /** What the stored channel already holds, so its secrets say so. */
   const [stored, setStored] = createSignal<NotificationChannel>()
   return {
     edit,
     setEdit,
     stored,
+    isOpen,
+    close: () => setOpen(false),
     open: (next: ChannelEdit, before?: NotificationChannel) => {
       setStored(before)
       setEdit(next)
+      setOpen(true)
     },
   }
 }
@@ -43,7 +48,7 @@ export function ChannelSheet(props: {
   const wrong = (key: keyof ChannelEdit) =>
     stops()?.[0] === key ? stops()?.[1] : undefined
   createEffect(
-    () => edit() !== undefined,
+    () => props.sheet.isOpen(),
     (open) => {
       if (!open) return
       actions.save.reset()
@@ -57,7 +62,7 @@ export function ChannelSheet(props: {
   const close = () => {
     setStops(undefined)
     actions.save.reset()
-    props.sheet.setEdit(undefined)
+    props.sheet.close()
   }
   const save = async () => {
     const now = edit()
@@ -78,7 +83,7 @@ export function ChannelSheet(props: {
 
   return (
     <Sheet
-      open={edit() !== undefined}
+      open={props.sheet.isOpen()}
       title={edit()?.id ? 'Edit channel' : 'Add channel'}
       verb="Save"
       pending={actions.save.isPending}

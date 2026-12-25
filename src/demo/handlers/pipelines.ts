@@ -18,6 +18,7 @@ import {
 } from './store-credentials'
 import { demoAppHasAppStoreKey } from './stores'
 import {
+  nowEpoch,
   deleteBuildsFor,
   demoDelay,
   demoError,
@@ -161,7 +162,7 @@ const iosSigningByPipeline: IosSigningFixtures = {
         profile_filename: 'FlutterShop_AdHoc.mobileprovision',
         profile_uuid: 'A1B2C3D4-E5F6-7890-ABCD-EF1234567890',
         profile_name: 'FlutterShop Ad Hoc',
-        expires_at: ago(-365 * 86400),
+        expires_at: nowEpoch() + 365 * 86400,
       },
     ],
     updated_at: ago(86400 * 3),
@@ -382,7 +383,7 @@ export const pipelineHandlers = [
   demoApi.createPipeline(
     projectOnly('pipelines:write', 300, async ({ request }, projectId) => {
       const body = await parseBody(request, createPipelineSchema)
-      const now = ago(0)
+      const now = nowEpoch()
       const pipeline: Pipeline = {
         id: uid('pipe-demo-new'),
         project_id: projectId,
@@ -419,7 +420,7 @@ export const pipelineHandlers = [
       if (!pipeline) return demoNotFound('Pipeline')
       Object.assign(pipeline, body, {
         config_path_explicit: true,
-        updated_at: ago(0),
+        updated_at: nowEpoch(),
       })
       return json({ pipeline: withDemoHealth(pipeline) })
     }),
@@ -470,7 +471,7 @@ export const pipelineHandlers = [
         const profile: JsonObject = {
           ...stored,
           enabled: input.enabled ?? false,
-          updated_at: ago(0),
+          updated_at: nowEpoch(),
         }
         if (picked?.identity) {
           profile.identity_id = picked.identity.id
@@ -543,7 +544,7 @@ export const pipelineHandlers = [
         pipeline_id: id,
         ...existing,
         ...changes,
-        updated_at: ago(0),
+        updated_at: nowEpoch(),
       }
       if (picked) {
         if (picked.identity) {
@@ -590,8 +591,8 @@ export const pipelineHandlers = [
         udid: body.udid.toUpperCase(),
         platform: 'IOS',
         status: 'ENABLED',
-        added_at: ago(0),
-        last_synced_at: ago(0),
+        added_at: nowEpoch(),
+        last_synced_at: nowEpoch(),
       }
       iosDevices.set(id, [device, ...devicesOf(id)])
       return json({ pipeline_id: id, device, profile_sync_triggered: true })
@@ -628,7 +629,7 @@ export const pipelineHandlers = [
       const pipeline = demoState.pipelines.find((each) => each.id === id)
       const platforms = pipeline?.execution_config.platforms ?? []
       return json({
-        checked_at: ago(0),
+        checked_at: nowEpoch(),
         pipeline_id: id,
         preflight: 'auto',
         items: [
@@ -669,7 +670,7 @@ export const pipelineHandlers = [
       }
       demoState.appStoreConfigs.set(id, {
         config: parsed.data,
-        updated_at: ago(0),
+        updated_at: nowEpoch(),
       })
       return json(appStoreResponse(id))
     }),

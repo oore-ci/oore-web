@@ -113,7 +113,7 @@ const hasEnded = (r: Release, now: number): boolean =>
   r.state === 'complete' && (testflightEnds(r) ?? now + 1) <= now
 
 /** The state in a word or two; the store's own while it reviews. */
-export function stateLabel(r: Release, now = 0): string {
+export function stateLabel(r: Release, now: number): string {
   if (r.state === 'blocked') return STATE.blocked
   if (storeError(r)) return 'Needs attention'
   if (r.awaiting_approval) return 'Waiting for approval'
@@ -158,7 +158,7 @@ const rolls = (r: Release): boolean =>
   r.state === 'rolling' && !storeError(r) && !r.awaiting_approval
 
 /** The release as a Dial: the disc is as large as the share that has it. */
-export function releaseDial(r: Release, now = 0): StateName {
+export function releaseDial(r: Release, now: number): StateName {
   if (r.state === 'halted' || r.state === 'paused') return r.state
   if (rolls(r)) return 'rollout'
   const is = releaseState(r)
@@ -437,7 +437,7 @@ export function lanesOf(releases: ReadonlyArray<Release>, now: number) {
         return {
           id: release.id,
           release,
-          state: releaseDial(release),
+          state: releaseDial(release, now),
           share: release.rollout_fraction,
           track: trackTitle(release).replace(' · ', ' '),
           version: versionLabel(release),
@@ -896,7 +896,7 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
                 ? 'held'
                 : 'now',
           note: held
-            ? stateLabel(r)
+            ? stateLabel(r, now)
             : since === 'now'
               ? 'Just now'
               : `For ${since}`,
@@ -932,7 +932,7 @@ export function stopsOf(r: Release, now: number): Array<Stop> {
         : {
             title,
             is: bad ? 'stop' : waits ? 'held' : 'now',
-            note: bad || waits ? stateLabel(r) : since,
+            note: bad || waits ? stateLabel(r, now) : since,
           },
   )
 }

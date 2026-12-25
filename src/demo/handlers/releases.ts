@@ -1,13 +1,13 @@
 import { demoApi } from './api'
 import * as z from 'zod'
 import type { ProjectRole, ReleaseAction } from '@oore/client/models'
-import { ago } from '../seed'
 import type { DemoRelease } from '../data/releases'
 import { demoStoreVitals } from '../data/store-vitals'
 import type { DemoPersona } from '../personas'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
 import {
+  nowEpoch,
   demoDelay,
   demoError,
   demoNotFound,
@@ -174,7 +174,7 @@ const releaseActionHandler =
       await request.json().catch(() => ({})),
     )
     const next = applyAction(release, action, body.fraction)
-    const now = ago(0)
+    const now = nowEpoch()
     ;(demoState.releaseHistory[release.id] ??= []).unshift({
       id: `relh-demo-${Date.now()}`,
       at: now,
@@ -207,7 +207,7 @@ const releaseActionHandler =
     release.next_step_at =
       release.next_fraction == null
         ? null
-        : ago(-3600 * (release.policy.interval_hours ?? 24))
+        : nowEpoch() + 3600 * (release.policy.interval_hours ?? 24)
     release.updated_at = now
     return json(withReleaseContext(release, persona))
   }
