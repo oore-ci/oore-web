@@ -47,5 +47,8 @@
   "overrides": {
     "vite": "8.2.4"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.4",
+  "patchedDependencies": {
+    "@tanstack/solid-query@6.0.0-rc.6": "tools/patches/@tanstack%2Fsolid-query@6.0.0-rc.6.patch"
+  }
 }

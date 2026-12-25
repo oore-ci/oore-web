@@ -254,9 +254,11 @@ function budgetOf(pipeline: Pipeline, edit: RuleEdit): SizeBudget {
         ...rule,
         kind,
         max_bytes: bytesOf(edit.sizes.get(kind) ?? 0, rule?.max_bytes),
-        max_increase_percent: sameGrowth
-          ? (rule?.max_increase_percent ?? null)
-          : edit.growth || null,
+        // A kind without a rule takes the number the page shows for it.
+        max_increase_percent:
+          rule && sameGrowth
+            ? (rule.max_increase_percent ?? null)
+            : edit.growth || null,
       }
     },
   )

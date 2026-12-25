@@ -18,6 +18,7 @@ import {
   type Reading,
   type VersionLine,
 } from '../data/health'
+import { webAddress } from '../data/leaving'
 import { links } from '../data/links'
 import { ago, nowSeconds } from '../data/time'
 import { useCheckStores, useVitals } from '../data/use-vitals'
@@ -225,7 +226,7 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
   // The words stay while the sheet slides away.
   const shown = createMemo<Issue | undefined>((last) => props.issue ?? last)
   const open = () => {
-    const url = shown()?.url
+    const url = webAddress(shown()?.url)
     if (url) window.open(url, '_blank', 'noopener')
     props.onClose()
   }

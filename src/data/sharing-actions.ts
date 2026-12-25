@@ -120,7 +120,7 @@ export function useLatestLinks(pipelineId: () => string) {
   return {
     links: () => known(listed)?.links ?? [],
     coming: () => listed.isPending,
-    failed: () => unanswered(listed),
+    failed: () => !listed.isPending && unanswered(listed),
     retry: () => void listed.refetch(),
     create: mutateAction(
       (asked: { platform: BuildPlatform; branch: string }) =>
@@ -205,5 +205,8 @@ export function useScreenshot(buildId: () => string, noteId: () => string) {
       },
     }
   })
-  return { src: () => known(found), failed: () => unanswered(found) }
+  return {
+    src: () => known(found),
+    failed: () => !found.isPending && unanswered(found),
+  }
 }

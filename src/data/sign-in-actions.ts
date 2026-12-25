@@ -9,6 +9,7 @@ import {
 } from '@oore/client/operations'
 import { cache } from './cache'
 import { client } from './client'
+import { leaveFor } from './leaving'
 import { queryHasTag } from './live-events'
 import { session } from './session'
 import {
@@ -67,7 +68,7 @@ export async function signIn(
   sessionStorage.setItem(OIDC_FLOW_KEY, 'auth')
   if (given.back) sessionStorage.setItem(BACK, given.back)
   else sessionStorage.removeItem(BACK)
-  location.assign(started.authorization_url)
+  leaveFor(started.authorization_url)
   return false
 }
 

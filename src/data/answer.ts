@@ -24,7 +24,11 @@ export function known<Answer>(source: Asked<Answer> & { isPending: boolean }) {
   return source.isPending ? undefined : answer(source)
 }
 
-/** It was asked and never answered, so nobody knows. */
+/**
+ * It was asked and never answered, so nobody knows. Like `answer` it holds
+ * the page while the first answer is on its way; a part of a page that joins
+ * later checks `isPending` first.
+ */
 export function unanswered(source: Asked<unknown>, asked = true): boolean {
   if (!asked) return false
   return source.isError ? !source.dataUpdatedAt : source.data === null

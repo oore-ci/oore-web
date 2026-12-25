@@ -84,3 +84,28 @@ test('colours live in the tokens and nowhere else', () => {
   const rules = read('./kit.css').replaceAll(/:root[^{]*\{[^}]*\}/g, '')
   assert.deepEqual(rules.match(/#[0-9a-f]{3,8}\b/gi), null)
 })
+
+// What never ends must be the browser's to move without the page, or an open
+// tab draws itself again sixty times a second. `rotate` is not: a turn is
+// written as a `transform`.
+test('what moves without end costs the page nothing', () => {
+  const css = read('./kit.css').replaceAll(/\/\*[\s\S]*?\*\//g, '')
+  const endless = [
+    ...css.matchAll(/([^{};]+)\{[^{}]*animation:\s*([\w-]+)[^;]*\binfinite\b/g),
+  ].map(([, selector, name]) => ({ selector: selector.trim(), name }))
+  assert.deepEqual(endless, [
+    { selector: '.badge i', name: 'beats' },
+    { selector: '.st.turns', name: 'turns' },
+    { selector: '.going::before', name: 'going' },
+  ])
+  for (const { name } of endless) {
+    const [, body] = css.match(
+      new RegExp(`@keyframes ${name} \\{((?:[^{}]*\\{[^{}]*\\})*)`),
+    )
+    const moved = [...body.matchAll(/([\w-]+):/g)].map(([, what]) => what)
+    assert.ok(moved.length > 0)
+    for (const what of moved) {
+      assert.match(what, /^(transform|translate|scale|opacity)$/, name)
+    }
+  }
+})

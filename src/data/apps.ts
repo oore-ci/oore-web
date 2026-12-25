@@ -5,9 +5,40 @@ import type {
   BuildStatus,
   Project,
   ProjectBuildInsights,
+  UpdateProjectRequest,
 } from '@oore/client/models'
 import { platformName } from './pipelines'
 import { joinMeta } from './words'
+
+export interface AppEdit {
+  name: string
+  description: string
+  branch: string
+  adds: boolean
+}
+
+export const appEdit = (project: Project): AppEdit => ({
+  name: project.name,
+  description: project.description ?? '',
+  branch: project.default_branch ?? '',
+  adds: project.auto_add_pipelines,
+})
+
+/**
+ * What is sent for it. Empty clears an answer and leaving it out keeps it.
+ * An older daemon stores the empty one, and then no longer falls back to the
+ * branch of the repository, so it is sent only where there was something.
+ */
+export function appBody(was: AppEdit, now: AppEdit): UpdateProjectRequest {
+  const changed = (key: 'branch' | 'description') =>
+    now[key].trim() === was[key] ? undefined : now[key].trim()
+  return {
+    name: now.name.trim(),
+    description: changed('description'),
+    default_branch: changed('branch'),
+    auto_add_pipelines: now.adds,
+  }
+}
 
 export interface AppLine {
   project: Project
