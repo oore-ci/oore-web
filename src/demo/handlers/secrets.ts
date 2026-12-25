@@ -1,7 +1,6 @@
 import { http } from 'msw'
 import * as z from 'zod'
 import type {
-  GooglePlayCredentialsTestResponse as GooglePlayCredentialsTest,
   PipelineGooglePlayPublishResponse as GooglePlayPublishResponse,
   SecretSummary,
 } from '@oore/client/models'
@@ -9,7 +8,6 @@ import {
   requireDemoInstancePermission,
   requireDemoProjectPermission,
 } from '../authorization'
-import { PIPELINE_IDS } from '../seed'
 import { demoState } from '../state'
 import {
   demoDelay,
@@ -24,15 +22,11 @@ import {
   safeParseBody,
   type DemoCtx,
 } from './helpers'
-import { demoAppPlaySecret, playTest } from './stores'
+import { demoAppPlaySecret } from './stores'
 
 const secretInputSchema = z.object({
   name: z.string().optional(),
   value: z.string().min(1),
-})
-const playCredentialsTestSchema = z.object({
-  service_account_secret: z.string(),
-  package_name: z.string().nullish(),
 })
 const playConfigSchema = z.object({
   enabled: z.boolean(),
@@ -182,32 +176,6 @@ function playResponse(pipelineId: string): GooglePlayPublishResponse {
   }
 }
 
-function playCredentialsTest(
-  pipelineId: string,
-  body: z.infer<typeof playCredentialsTestSchema>,
-): GooglePlayCredentialsTest {
-  const service_account_secret = body.service_account_secret.trim()
-  const package_name =
-    body.package_name?.trim() ||
-    demoState.playConfigs.get(pipelineId)?.config.package_name ||
-    (pipelineId === PIPELINE_IDS.shopAndroid
-      ? 'build.oore.demo.shop'
-      : undefined)
-  if (!secretVisible(service_account_secret, pipelineId)) {
-    return {
-      service_account_secret,
-      checked_at: nowEpoch(),
-      ok: false,
-      message: `No secret named ${service_account_secret} is visible to this pipeline. Add it to the pipeline, its project or the instance.`,
-      package_name,
-    }
-  }
-  return playTest(
-    { service_account_secret, package_name },
-    'Set the expected package under Advanced',
-  )
-}
-
 export const secretHandlersList = [
   ...secretHandlers('/v1/secrets'),
   ...secretHandlers('/v1/projects/:projectId/secrets'),
@@ -249,22 +217,6 @@ export const secretHandlersList = [
         updated_at: nowEpoch(),
       })
       return json(playResponse(id))
-    },
-  ),
-  http.post(
-    '*/v1/pipelines/:pipelineId/publish/google-play/test-credentials',
-    async ({ params, request }) => {
-      await demoDelay(600)
-      const id = z.string().parse(params.pipelineId)
-      const denied = requirePipelinePermission(request, id, 'pipelines:write')
-      if (denied) return denied
-      const result = playCredentialsTest(
-        id,
-        await parseBody(request, playCredentialsTestSchema),
-      )
-      if (secretVisible(result.service_account_secret, id))
-        demoState.playChecks.set(id, result)
-      return json(result)
     },
   ),
 ]
