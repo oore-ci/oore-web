@@ -2,7 +2,14 @@ import type {
   EnvironmentPromotion,
   ProjectEnvironment,
 } from '@oore/client/models'
-import { BUILD_IDS, PROJECT_IDS, USER_IDS, ago, known } from '../seed'
+import {
+  BUILD_IDS,
+  NOTIFICATION_CHANNEL_IDS,
+  PROJECT_IDS,
+  USER_IDS,
+  ago,
+  known,
+} from '../seed'
 import { ENVIRONMENT_IDS } from './environment-ids'
 import { RELEASE_IDS } from './releases'
 
@@ -46,6 +53,11 @@ const ENV_EXTRA = new Map<string, Partial<DemoEnvironment>>([
     E.shopProduction,
     {
       approval_required: true,
+      notification_channel: {
+        id: NOTIFICATION_CHANNEL_IDS.slack,
+        name: 'FlutterShop Slack',
+        enabled: true,
+      },
       rollout_policy: {
         steps: [0.01, 0.05, 0.2, 0.5, 1],
         interval_hours: 24,

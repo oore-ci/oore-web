@@ -42,6 +42,7 @@ const environmentSchema = z.object({
   track: z.string(),
   approval_required: z.boolean().optional(),
   submit_for_review: z.boolean().optional(),
+  notification_channel_id: z.string().nullish(),
   rollout_policy: policySchema.nullish(),
 })
 const environmentEditSchema = z.object({
@@ -50,12 +51,21 @@ const environmentEditSchema = z.object({
   position: z.number().nullish(),
   approval_required: z.boolean().nullish(),
   submit_for_review: z.boolean().nullish(),
+  notification_channel_id: z.string().nullish(),
   rollout_policy: policySchema.nullish(),
 })
 const decisionSchema = z.object({ reason: z.string().nullish() })
 
 const findEnv = (id: string | null | undefined) =>
   demoState.environments.find((e) => e.id === id)
+const channelOf = (id: string | null | undefined) => {
+  const channel = demoState.notificationChannels.find((c) => c.id === id)
+  return (
+    channel && { id: channel.id, name: channel.name, enabled: channel.enabled }
+  )
+}
+const seesChannels = (p: DemoPersona) =>
+  p.role === 'owner' || p.role === 'admin'
 const emailOf = (id: string | undefined) =>
   id ? demoState.users.find((u) => u.id === id)?.email : undefined
 
@@ -158,6 +168,10 @@ export const environmentHandlers = [
             .sort((a, b) => b.created_at - a.created_at)[0]
           return {
             ...e,
+            // Read again, as the channel may have changed or gone.
+            notification_channel: seesChannels(persona)
+              ? channelOf(e.notification_channel?.id)
+              : undefined,
             latest_release: latest
               ? withReleaseContext(latest, persona)
               : undefined,
@@ -190,6 +204,7 @@ export const environmentHandlers = [
         rollout_policy: body.rollout_policy ?? { steps: [1] },
         promotable: true,
         submit_for_review: body.submit_for_review ?? false,
+        notification_channel: channelOf(body.notification_channel_id),
         created_at: now,
         updated_at: now,
       }
@@ -216,6 +231,9 @@ export const environmentHandlers = [
       env.approval_required = body.approval_required ?? env.approval_required
       env.submit_for_review = body.submit_for_review ?? env.submit_for_review
       env.rollout_policy = body.rollout_policy ?? env.rollout_policy
+      if (body.notification_channel_id != null) {
+        env.notification_channel = channelOf(body.notification_channel_id)
+      }
       env.updated_at = nowEpoch()
       return json(env)
     }),

@@ -7,8 +7,10 @@ import type { Beside } from './as-of'
 import { cache, optional } from './cache'
 import { client } from './client'
 
-/** All of these came with one release of the daemon. */
-export type Feature = 'signing_expiry' | 'user_projects'
+export type Feature =
+  | 'environment_channels'
+  | 'signing_expiry'
+  | 'user_projects'
 
 /** A daemon learns something new only when it is updated. */
 const STALE_MS = 60 * 60_000

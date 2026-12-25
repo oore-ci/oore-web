@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  channelOptions,
+  channelSent,
   goesToReview,
   keyOf,
   newStep,
@@ -23,6 +25,39 @@ const beta = {
     crash_rate_threshold: 0.02,
   },
 }
+
+describe('the channel of a step', () => {
+  const channel = (id, more) => ({ id, name: id, enabled: true, ...more })
+
+  test('is one that may hear about the app', () => {
+    const titles = channelOptions(
+      [
+        channel('everyone'),
+        channel('ours', { project_id: 'app', enabled: false }),
+        channel('theirs', { project_id: 'other' }),
+      ],
+      'app',
+    ).map((option) => option.title)
+    expect(titles).toEqual([
+      'Every matching channel',
+      'everyone',
+      'ours (turned off)',
+    ])
+  })
+
+  test('stays on the list when it moved to another app', () => {
+    const now = channel('theirs', { project_id: 'other' })
+    expect(channelOptions([now], 'app', now).at(-1)?.id).toBe('theirs')
+  })
+
+  test('is sent only when it changes', () => {
+    const edit = stepEdit({ ...beta, notification_channel: channel('a') })
+    expect(channelSent(edit)).toBe(undefined)
+    expect(channelSent({ ...edit, channel: '' })).toBe('')
+    expect(channelSent({ ...newStep(), channel: 'b' })).toBe('b')
+    expect(channelSent(newStep())).toBe(undefined)
+  })
+})
 
 describe('a step of the path', () => {
   test('says its track, who lets releases through and how it opens', () => {

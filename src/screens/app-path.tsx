@@ -6,6 +6,7 @@ import { For, Show } from 'solid-js'
 import {
   APPLE_TRACKS,
   APP_STORE,
+  channelOptions,
   isStaged,
   newStep,
   PLAY_TRACKS,
@@ -15,8 +16,10 @@ import {
   STORES,
   type StepEdit,
 } from '../data/path'
-import { usePathActions } from '../data/path-actions'
+import { usePathActions, useStepChannels } from '../data/path-actions'
+import { seesEveryApp } from '../data/permissions'
 import { useTracks } from '../data/promotion-actions'
+import { session } from '../data/session'
 import {
   Empty,
   Field,
@@ -85,6 +88,11 @@ export function AppPath(props: {
       : []),
     { title: 'Delete step', onAct: () => void remove(step) },
   ]
+  const channels = useStepChannels(
+    () => sheet.isOpen() && seesEveryApp(session().role),
+  )
+  const channelNow = () =>
+    steps().find((step) => step.id === edit()?.id)?.notification_channel
   const apple = () => edit()?.store === 'app_store'
   const staged = () => {
     const now = edit()
@@ -218,6 +226,21 @@ export function AppPath(props: {
             value={edit()?.approval ?? false}
             onChange={sheet.field('approval')}
           />
+          <Show when={channels()}>
+            {(listed) => (
+              <Field
+                kind="select"
+                label="Notifies"
+                value={edit()?.channel ?? ''}
+                options={channelOptions(
+                  listed(),
+                  props.projectId,
+                  channelNow(),
+                )}
+                onChange={sheet.field('channel')}
+              />
+            )}
+          </Show>
         </Sheet>
       </Section>
     </Show>
