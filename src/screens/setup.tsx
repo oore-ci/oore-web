@@ -152,9 +152,6 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
     setChoosing(undefined)
   }
 
-  const ok: StateName = 'ok'
-  const waiting: StateName = 'wait'
-
   return (
     <Switch
       fallback={<Page title="Set up Oore" meta={host()} state={line()} />}
@@ -210,7 +207,7 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
         <Page
           title="Set up Oore"
           meta={host()}
-          state={line() ?? { is: waiting, text: 'Waiting for the terminal' }}
+          state={line() ?? { is: 'wait', text: 'Waiting for the terminal' }}
           menu={flow.back}
         >
           <Section title="In the terminal">
@@ -239,11 +236,11 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
           state={
             finishedHere()
               ? {
-                  is: ok,
+                  is: 'ok',
                   text: 'Set up',
                   meta: 'oore setup carries on in the terminal',
                 }
-              : { is: ok, text: 'Already set up' }
+              : { is: 'ok', text: 'Already set up' }
           }
           action={
             session().token

@@ -1,38 +1,19 @@
-import * as z from 'zod'
 import type { UserRole } from '@oore/client/models'
 import { demoApi } from './api'
 import { getDemoPersonaFromRequest } from '../personas'
-import { ago } from '../seed'
 import { demoState, type DemoMcpOAuthRequest } from '../state'
 import {
+  nowEpoch,
   checkAbilityEscalation,
   demoError,
   grantableAbilities,
   instanceOnly,
   issueDemoToken,
   json,
+  tokenGrantSchema,
 } from './helpers'
 
 const ISSUER = 'https://oore.example.com'
-const approveBody = z.object({
-  abilities: z
-    .array(
-      z.enum([
-        'read',
-        'read_admin',
-        'build',
-        'release_operate',
-        'release_manage',
-        'manage',
-      ]),
-    )
-    .optional(),
-  project_ids: z.array(z.string()).optional(),
-  expires_at: z.number().optional(),
-  approval_abilities: z
-    .array(z.enum(['build', 'release_operate', 'release_manage', 'manage']))
-    .optional(),
-})
 
 const findReq = (id: string) =>
   demoState.mcpOAuthRequests.find((c) => c.request === id)
@@ -84,7 +65,9 @@ export const mcpOAuthHandlers = [
       const found = findReq(String(params.request))
       if (!found) return notFound()
       if (found.status !== 'pending') return notPending()
-      const body = approveBody.parse(await request.json().catch(() => ({})))
+      const body = tokenGrantSchema.parse(
+        await request.json().catch(() => ({})),
+      )
       const escalated = checkAbilityEscalation(
         body.abilities,
         grantableAbilities(persona.role),
@@ -97,7 +80,7 @@ export const mcpOAuthHandlers = [
         role: persona.role,
         createdBy: persona.userId,
         createdByEmail: persona.email,
-        expiresAt: body.expires_at ?? ago(-90 * 86400),
+        expiresAt: body.expires_at ?? nowEpoch() + 90 * 86400,
         abilities: body.abilities,
         approvalAbilities: body.approval_abilities,
         projectIds: body.project_ids,

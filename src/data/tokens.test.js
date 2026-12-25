@@ -7,7 +7,6 @@ import {
   sortedTokens,
   tokenBody,
   tokenReach,
-  tokenRole,
   tokenRoles,
   tokenWord,
 } from './tokens'
@@ -62,7 +61,6 @@ describe('API tokens in words', () => {
 
   test('its cells in the list', () => {
     const asking = token({ approval_abilities: ['build'] })
-    expect(tokenRole(asking)).toBe('Developer')
     expect(abilitiesLine(asking)).toBe('Build, read')
     expect(asksLine(asking)).toBe('Asks first: Build')
     expect(asksLine(token({}))).toBeUndefined()

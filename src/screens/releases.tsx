@@ -36,6 +36,7 @@ import { useVitals } from '../data/use-vitals'
 import { useStoreCheck } from './app-health'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
+import { Unread } from './empty-states'
 
 /** Over this many apps, what goes by itself is a table to look through. */
 const FEW_APPS = 12
@@ -89,7 +90,7 @@ const STATE: Column<Release> = {
     </>
   ),
   sort: (a, b) =>
-    stateLabel(a).localeCompare(stateLabel(b)) ||
+    stateLabel(a, nowSeconds()).localeCompare(stateLabel(b, nowSeconds())) ||
     a.rollout_fraction - b.rollout_fraction,
 }
 /** Under "Live" only another state is worth a word. */
@@ -180,16 +181,6 @@ function Live(props: { releases: Array<Release>; unread: number }) {
         />
       </Section>
     </Show>
-  )
-}
-
-/** A source that failed says so in words, and only for itself. */
-function Unread(props: { title: string; onRetry: () => void }) {
-  return (
-    <Empty
-      title={props.title}
-      action={{ verb: 'Try again', onAct: () => props.onRetry() }}
-    />
   )
 }
 

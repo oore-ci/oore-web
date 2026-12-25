@@ -2,6 +2,7 @@
 // what a tester sees first.
 import type { Artifact, Build } from '@oore/client/models'
 import * as v from 'valibot'
+import { joinMeta } from './words'
 
 /**
  * `webview`: an iPhone browser inside another app, which may swallow the
@@ -93,12 +94,10 @@ export function installsOn(
   nowSeconds: number,
 ): string {
   const ready = files.filter((file) => installs(file, nowSeconds))
-  return [
+  return joinMeta(
     ready.some((file) => file.artifact_type === 'apk') ? 'Android' : undefined,
     ready.some((file) => file.artifact_type === 'ipa') ? 'iOS' : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
 }
 
 /**

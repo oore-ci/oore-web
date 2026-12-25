@@ -1,7 +1,7 @@
 // Who is on this instance: people, then the service accounts tools use.
 import type { User, UserRole } from '@oore/client/models'
 import { createMemo, createSignal, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { answer, known } from '../data/answer'
 import { appChoices } from '../data/apps'
 import { links } from '../data/links'
 import { needsApps, reach, uncounted } from '../data/memberships'
@@ -9,18 +9,19 @@ import { useMembershipActions, useMemberships } from '../data/use-memberships'
 import { useUserActions } from '../data/user-actions'
 import {
   emailsIn,
-  GIVEN_ROLES,
   givenRole,
   invitedLine,
   isService,
   joinedAt,
   notEmail,
+  rolesGivenBy,
   split,
   userRole,
   userEmail,
   userName,
   userStanding,
 } from '../data/users'
+import { session } from '../data/session'
 import { useEveryApp } from '../data/use-every-app'
 import { signInAddress } from '../data/sign-in-address'
 import { useEveryUser } from '../data/use-every-user'
@@ -236,7 +237,7 @@ export default function Users() {
           kind="select"
           label="Role"
           value={adding()?.role ?? 'developer'}
-          options={GIVEN_ROLES}
+          options={rolesGivenBy(session().role)}
           onChange={(next) => {
             const role = givenRole(next)
             if (role) sheet.patch({ role })
@@ -247,10 +248,7 @@ export default function Users() {
             kind="checks"
             label="Apps"
             value={adding()?.apps ?? []}
-            options={appChoices(
-              (everyApp.isSuccess ? answer(everyApp) : undefined)?.projects ??
-                [],
-            )}
+            options={appChoices(known(everyApp)?.projects ?? [])}
             onChange={sheet.field('apps')}
           />
         </Show>

@@ -2,6 +2,7 @@
 // itself. The tab's title, the command bar and the recent list read it, so
 // no screen has to tell them.
 import { createSignal } from 'solid-js'
+import { joinMeta } from '../data/words'
 
 /** One thing the page offers, whether it is its button or in its menu. */
 export interface PageAct {
@@ -43,12 +44,10 @@ export const [asOf, setAsOf] = createSignal<string>()
 
 /** "62% · #142 · FlutterShop · Oore". */
 export function tabTitle(page: OnScreen | undefined): string {
-  return [
+  return joinMeta(
     page?.progress,
     page?.name,
     page?.app === page?.name ? undefined : page?.app,
     'Oore',
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
 }

@@ -3,7 +3,7 @@
 import type { ApiTokenSummary } from '@oore/client/models'
 import { useSearchParams } from '@solidjs/router'
 import { createMemo, createSignal, onSettled, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { known } from '../data/answer'
 import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
@@ -21,16 +21,15 @@ import {
   tokenBody,
   tokenLife,
   tokenReach,
-  tokenRole,
   tokenRoles,
   tokenWord,
   works,
   type TokenEdit,
 } from '../data/tokens'
-import { useEveryApp } from '../data/use-every-app'
+import { useAppList } from '../data/use-every-app'
 import { useEveryToken } from '../data/use-every-token'
 import { useEveryUser } from '../data/use-every-user'
-import { isService, userName } from '../data/users'
+import { isService, userName, userRole } from '../data/users'
 import {
   Badge,
   Copy,
@@ -58,13 +57,11 @@ export default function ApiTokens() {
   const own = () => session().role
   const admin = () => seesEveryApp(own())
   const listed = useEveryToken()
-  const apps = useEveryApp()
-  const everyApp = () =>
-    (apps.isSuccess ? answer(apps) : undefined)?.projects ?? []
+  const everyApp = useAppList()
   // Only admins may list accounts, so only they offer a service account.
   const accounts = useEveryUser(admin)
   const services = createMemo(() =>
-    ((accounts.isSuccess ? answer(accounts) : undefined)?.users ?? []).filter(
+    (known(accounts)?.users ?? []).filter(
       (user) => isService(user) && user.status !== 'disabled',
     ),
   )
@@ -139,7 +136,7 @@ export default function ApiTokens() {
         title: 'Acts as',
         grow: 2,
         cell: (token) => (
-          <Lines sub={tokenRole(token)}>
+          <Lines sub={userRole(token)}>
             {people.named(token.created_by_email)}
           </Lines>
         ),

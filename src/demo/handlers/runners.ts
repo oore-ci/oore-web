@@ -1,9 +1,9 @@
 import { demoApi } from './api'
 import { HttpResponse, http } from 'msw'
 import * as z from 'zod'
-import { ago } from '../seed'
 import { demoState } from '../state'
 import {
+  nowEpoch,
   demoDelay,
   demoNotFound,
   instanceOnly,
@@ -81,7 +81,7 @@ export const runnerHandlers = [
           (a, b) => a.localeCompare(b),
         )
       }
-      Object.assign(runner, body, { updated_at: ago(0) })
+      Object.assign(runner, body, { updated_at: nowEpoch() })
       return json({ runner })
     }),
   ),
@@ -91,7 +91,7 @@ export const runnerHandlers = [
     instanceOnly('runners:write', 200, ({ params }) => {
       const runner = demoState.runners.find((r) => r.id === params.runner_id)
       if (!runner) return demoNotFound('Runner')
-      const now = ago(0)
+      const now = nowEpoch()
       Object.assign(runner, { cache_purge_requested_at: now, updated_at: now })
       return json({ runner })
     }),

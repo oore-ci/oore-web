@@ -2,11 +2,9 @@ import type {
   EnvironmentPromotion,
   ProjectEnvironment,
 } from '@oore/client/models'
-import { BUILD_IDS, PROJECT_IDS, USER_IDS, ago } from '../seed'
+import { BUILD_IDS, PROJECT_IDS, USER_IDS, ago, known } from '../seed'
 import { ENVIRONMENT_IDS } from './environment-ids'
 import { RELEASE_IDS } from './releases'
-
-export { ENVIRONMENT_IDS }
 
 /** Stored environments; the handlers add latest_release. */
 export type DemoEnvironment = Omit<ProjectEnvironment, 'latest_release'>
@@ -101,10 +99,7 @@ ${E.shopAppStore}|app-store|App Store|app_store|app_store|20
     }
   })
 
-const P_STATES = new Map<string, DemoPromotion['state']>([
-  ['pending', 'pending'],
-  ['completed', 'completed'],
-])
+const P_STATES = known<DemoPromotion['state']>('pending', 'completed')
 
 export const demoPromotions: Array<DemoPromotion> = `
 promo-demo-003|${BUILD_IDS.succeeded7}|145|2.5.0|${E.shopQa}|${RELEASE_IDS.shopInternalNext}|internal||pending|1800|1800|${USER_IDS.developer}|||Order tracking passed internal QA

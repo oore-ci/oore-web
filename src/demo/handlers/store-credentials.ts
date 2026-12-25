@@ -1,13 +1,9 @@
 import * as z from 'zod'
 import type { AppStoreConnectKeySummary } from '@oore/client/models'
-import { ago } from '../seed'
-import {
-  DEMO_SHARED_KEY_ID,
-  demoState,
-  type DemoAppStoreConnectKey,
-} from '../state'
+import { demoState, type DemoAppStoreConnectKey } from '../state'
 import { demoApi } from './api'
 import {
+  nowEpoch,
   demoDelay,
   demoError,
   demoNotFound,
@@ -15,8 +11,6 @@ import {
   json,
   safeParseBody,
 } from './helpers'
-
-export { DEMO_SHARED_KEY_ID }
 
 let countUsage: (keyId: string) => number = () => 0
 export const setDemoSharedKeyUsage = (counter: (keyId: string) => number) => {
@@ -71,7 +65,7 @@ export const storeCredentialHandlers = [
           409,
         )
       }
-      const now = ago(0)
+      const now = nowEpoch()
       const key: DemoAppStoreConnectKey = {
         id: crypto.randomUUID(),
         name: parsed.data.name,
@@ -104,7 +98,7 @@ export const storeCredentialHandlers = [
         key.name = parsed.data.name ?? key.name
         key.key_id = parsed.data.key_id ?? key.key_id
         key.issuer_id = parsed.data.issuer_id ?? key.issuer_id
-        key.updated_at = ago(0)
+        key.updated_at = nowEpoch()
         return json({ key: demoSharedKeySummary(key.id) })
       },
     ),

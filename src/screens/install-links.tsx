@@ -2,7 +2,8 @@
 // wiki page or a sticker on a test phone.
 import type { BuildPlatform, Pipeline } from '@oore/client/models'
 import { For, Show } from 'solid-js'
-import { latestLinkRow, platformName } from '../data/sharing'
+import { platformName } from '../data/pipelines'
+import { latestLinkRow } from '../data/sharing'
 import { useLatestLinks } from '../data/sharing-actions'
 import { nowSeconds } from '../data/time'
 import { Copy, Empty, Field, Menu, Row, Section, Sheet } from '../kit'
@@ -50,7 +51,21 @@ export function InstallLinks(props: { pipeline: Pipeline }) {
       <For
         each={latest.links()}
         keyed={(link) => link.id}
-        fallback={<Empty title="No links yet" />}
+        fallback={
+          <Show
+            when={!latest.failed()}
+            fallback={
+              <Empty
+                title="The links did not load"
+                action={{ verb: 'Try again', onAct: latest.retry }}
+              />
+            }
+          >
+            <Show when={!latest.coming()}>
+              <Empty title="No links yet" />
+            </Show>
+          </Show>
+        }
       >
         {(link) => {
           const row = () => latestLinkRow(link(), nowSeconds())

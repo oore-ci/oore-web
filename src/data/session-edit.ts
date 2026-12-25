@@ -18,13 +18,13 @@ import {
   type Session,
 } from './session'
 
-/** Every Oore this browser has been pointed at, the one in use first. */
 /** `randomUUID` is missing on a plain http address, where Oore often runs. */
 const newId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('')
 
+/** Every Oore this browser has been pointed at, the one in use first. */
 export function savedInstances(): Array<Instance> {
   try {
     const active = session().instance.id
@@ -81,16 +81,6 @@ export function selectInstance(
 }
 
 /**
- * Points the app at another saved Oore, or at a new one by its address.
- * Says whether this browser is still signed in to it.
- */
-export function chooseInstance(
-  target: { id: string } | { baseUrl: string },
-): boolean {
-  return selectInstance(target)?.token !== undefined
-}
-
-/**
  * The same choice made by someone signed in: the page is loaded afresh, so
  * nothing of the Oore they leave stays in memory.
  */
@@ -98,6 +88,13 @@ export function switchInstance(
   target: { id: string } | { baseUrl: string },
 ): void {
   if (saveChoice(target)) location.replace('/')
+}
+
+/** The same page, loaded for another saved Oore. Says whether it is saved. */
+export function reloadFor(id: string): boolean {
+  const saved = saveChoice({ id })
+  if (saved) location.reload()
+  return saved
 }
 
 export type SignInWay = 'oidc' | 'local' | 'recovery' | 'trusted_proxy'

@@ -35,6 +35,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@tanstack/solid-query@6.0.0-rc.6": "tools/patches/@tanstack%2Fsolid-query@6.0.0-rc.6.patch",
+  },
   "overrides": {
     "vite": "8.2.4",
   },

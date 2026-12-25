@@ -3,10 +3,10 @@
 import type { Build, BuildPlatform, BuildStatus } from '@oore/client/models'
 import * as v from 'valibot'
 // The file itself, not the kit's index: this module also runs in tests.
-import { took } from '../kit/took'
 import { BLOCK_REASON, inWords, isGoing } from './builds'
 import { platformName } from './pipelines'
 import type { Named } from './users'
+import { joinMeta, sentence } from './words'
 
 const STATUS = {
   queued: 'Queued',
@@ -54,8 +54,6 @@ export const shortSha = (build: Build): string | undefined =>
 export const branchOf = (build: Build): string | undefined =>
   build.branch ?? build.trigger_ref ?? undefined
 
-const sentence = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`
-
 /** How it was started: "Tag push", "Manual", "API". */
 export function startedBy(build: Build): string {
   const how = inWords(build.trigger_event ?? build.trigger_type)
@@ -70,21 +68,12 @@ export function startedLine(build: Build, named: Named): string {
   const by = build.trigger_actor && named(build.trigger_actor)
   const author = build.commit_author && named(build.commit_author)
   const pushed = ['push', 'tag_push'].includes(build.trigger_event ?? '')
-  return [startedBy(build), !(pushed && by === author) && by]
-    .filter(Boolean)
-    .join(' · ')
+  return joinMeta(startedBy(build), !(pushed && by === author) && by)
 }
 
 /** Its pipeline, with the workflow where that has a name. */
 export const laneOf = (build: Build): string =>
   [build.context?.pipeline_name, build.workflow].filter(Boolean).join(' · ')
-
-/** "16m 0s", once it has ended. */
-export function ranText(build: Build): string | undefined {
-  return build.started_at && build.finished_at
-    ? took((build.finished_at - build.started_at) * 1000)
-    : undefined
-}
 
 const named = v.fallback(
   v.array(v.picklist(['android', 'ios', 'macos'] satisfies BuildPlatform[])),

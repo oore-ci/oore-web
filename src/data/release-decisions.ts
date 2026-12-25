@@ -171,7 +171,7 @@ export function rowOffers(r: Release, narrow = false) {
   }
 }
 
-const consoleOf = (r: Pick<Release, 'store'>) =>
+export const consoleOf = (r: Pick<Release, 'store'>) =>
   isApple(r) ? 'App Store Connect' : 'Play Console'
 
 const VERBS = {
@@ -392,106 +392,64 @@ export function questionOf(
   r: Release,
   action: ReleaseAction,
 ): Question | undefined {
-  const asked = questionAbout(r, action)
-  return (
-    asked && {
-      ...asked,
-      consequence: `${destination(r)}. ${asked.consequence}`,
-    }
-  )
+  const consequence = consequenceOf(r, action)
+  if (!consequence) return undefined
+  const asks =
+    action === 'mark_sent_for_review'
+      ? `Did you send ${nameOf(r)} for review`
+      : action === 'mark_rejected'
+        ? `Did Google reject ${nameOf(r)}`
+        : nameAct(r, action)
+  return {
+    title: `${asks}?`,
+    consequence: `${destination(r)}. ${consequence}`,
+    verb: verbOf(r, action),
+    danger: action === 'halt' || action === 'mark_rejected',
+  }
 }
 
-function questionAbout(
-  r: Release,
-  action: ReleaseAction,
-): Question | undefined {
-  const name = nameOf(r)
-  const verb = verbOf(r, action)
+function consequenceOf(r: Release, action: ReleaseAction): string | undefined {
   switch (action) {
     case 'raise':
     case 'retry':
       return undefined
     case 'halt':
-      return {
-        title: `Halt ${name}?`,
-        consequence: [
-          `${shareSentence(r)} People who have it keep it. Nobody new gets it.`,
-          crashSays(r),
-        ]
-          .filter(Boolean)
-          .join(' '),
-        verb,
-        danger: true,
-      }
+      return [
+        `${shareSentence(r)} People who have it keep it. Nobody new gets it.`,
+        crashSays(r),
+      ]
+        .filter(Boolean)
+        .join(' ')
     case 'pause':
-      return { title: `Pause ${name}?`, consequence: pauses(r), verb }
+      return pauses(r)
     case 'resume':
-      return {
-        title: isDraft(r) ? `Start ${name}?` : `Resume ${name}?`,
-        consequence: resumes(r),
-        verb,
-      }
+      return resumes(r)
     case 'complete':
-      return {
-        title: `${nameAct(r, action)}?`,
-        consequence: [
-          `It is at ${percent(r.rollout_fraction)} now.`,
-          crashSays(r),
-          'You cannot halt it here afterwards.',
-        ]
-          .filter(Boolean)
-          .join(' '),
-        verb,
-      }
+      return [
+        `It is at ${percent(r.rollout_fraction)} now.`,
+        crashSays(r),
+        'You cannot halt it here afterwards.',
+      ]
+        .filter(Boolean)
+        .join(' ')
     case 'approve':
-      return { title: `Approve ${name}?`, consequence: approves(r), verb }
+      return approves(r)
     case 'release_now':
-      return {
-        title: `Release ${name} now?`,
-        consequence:
-          'It goes live once Apple has processed it. You cannot halt it here.',
-        verb,
-      }
+      return 'It goes live once Apple has processed it. You cannot halt it here.'
     case 'resubmit':
-      return {
-        title: isPulled(r) ? `Submit ${name} for review?` : `Resubmit ${name}?`,
-        consequence: `${versionLabel(r)} goes back unchanged. New code needs a new build.`,
-        verb,
-      }
+      return `${versionLabel(r)} goes back unchanged. New code needs a new build.`
     case 'pull_from_review':
-      return {
-        title: `Pull ${name} from review?`,
-        consequence:
-          r.state === 'approved'
-            ? 'It loses its approval. Submitting it again starts a new review.'
-            : 'It leaves the queue. Submitting it again starts a new review.',
-        verb,
-      }
+      return r.state === 'approved'
+        ? 'It loses its approval. Submitting it again starts a new review.'
+        : 'It leaves the queue. Submitting it again starts a new review.'
     case 'mark_sent_for_review':
-      return {
-        title: `Did you send ${name} for review?`,
-        consequence: marksSent(r),
-        verb,
-      }
+      return marksSent(r)
     case 'mark_rejected':
-      return {
-        title: `Did Google reject ${name}?`,
-        consequence: 'Oore stops following it. You cannot undo this here.',
-        verb,
-        danger: true,
-      }
+      return 'Oore stops following it. You cannot undo this here.'
     case 'attach_schedule':
-      return {
-        title: `Let Oore roll out ${name}?`,
-        consequence: attaches(r),
-        verb,
-      }
+      return attaches(r)
     case 'detach_schedule':
-      return {
-        title: `Stop the steps of ${name}?`,
-        consequence: detaches(r),
-        verb,
-      }
+      return detaches(r)
   }
 }
 

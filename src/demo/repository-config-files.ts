@@ -4,6 +4,7 @@ import type {
   RepositoryConfigFile,
   RepositoryConfigFilesResponse,
 } from '@oore/client/models'
+import { pipelineRepositoryFile } from './rules'
 import { ago } from './seed'
 import { demoState } from './state'
 
@@ -44,20 +45,6 @@ export function demoSuggestedName(path: string): string {
   return words ? words[0].toUpperCase() + words.slice(1) : 'Default'
 }
 
-function candidates(configPath: string): Array<string> {
-  const path = configPath.trim()
-  return path === '.oore.yaml' ? [path, '.oore.yml'] : [path]
-}
-
-function resolve(
-  files: ReadonlyArray<{ path: string }>,
-  configPath: string,
-): string | undefined {
-  return candidates(configPath).find((path) =>
-    files.some((file) => file.path === path),
-  )
-}
-
 function defaultBranch(projectId: string): string | undefined {
   return (
     demoState.projects.find((project) => project.id === projectId)
@@ -87,7 +74,8 @@ export function demoRepositoryConfigFiles(
       suggested_name: demoSuggestedName(file.path),
       pipelines: pipelines
         .filter(
-          (pipeline) => resolve(discovered, pipeline.config_path) === file.path,
+          (pipeline) =>
+            pipelineRepositoryFile(discovered, pipeline)?.path === file.path,
         )
         .map((pipeline) => ({ id: pipeline.id, name: pipeline.name })),
       seen_at: ago(86400 * 2),
@@ -111,8 +99,7 @@ function demoHealth(pipeline: Pipeline): PipelineHealth | undefined {
     commit_sha: DEMO_COMMIT,
     checked_at: lastScan(pipeline.project_id),
   }
-  const path = resolve(discovered, pipeline.config_path)
-  const file = discovered.find((candidate) => candidate.path === path)
+  const file = pipelineRepositoryFile(discovered, pipeline)
   if (!file) {
     return {
       ...base,

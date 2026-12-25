@@ -15,6 +15,10 @@ export const GIVEN_ROLES: Array<{ id: UserRole; title: string }> = [
   { id: 'qa_viewer', title: ROLE.qa_viewer },
 ]
 
+/** Those the person signed in can give: only the owner makes an admin. */
+export const rolesGivenBy = (giver: UserRole | undefined) =>
+  GIVEN_ROLES.filter((role) => role.id !== 'admin' || giver === 'owner')
+
 export function userRole(user: Pick<User, 'role'>): string {
   return ROLE[user.role]
 }
@@ -85,10 +89,13 @@ export function invitedLine(emails: ReadonlyArray<string>): string {
 }
 
 /** The roles an account could move to from the one it has. */
-export function otherRoles(user: Pick<User, 'role' | 'status'>) {
+export function otherRoles(
+  user: Pick<User, 'role' | 'status'>,
+  giver: UserRole | undefined,
+) {
   return user.role === 'owner' || user.status === 'disabled'
     ? []
-    : GIVEN_ROLES.filter((role) => role.id !== user.role)
+    : rolesGivenBy(giver).filter((role) => role.id !== user.role)
 }
 
 /** Emails as people paste them: a line each, or commas between. */

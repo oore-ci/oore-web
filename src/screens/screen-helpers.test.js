@@ -52,33 +52,27 @@ test('useSheetDraft resets mutations on open, accumulates synchronous fields, an
 
   try {
     assert.equal(sheet.isOpen(), false)
-    sheet.setMissing('Previous warning')
+    sheet.refuse('host', 'Previous warning')
     sheet.open({ host: '', port: 80 })
     flush()
 
     assert.equal(resetsA, 1)
     assert.equal(resetsB, 1)
     assert.equal(sheet.isOpen(), true)
-    assert.equal(sheet.missing(), undefined)
+    assert.equal(sheet.wrong('host'), undefined)
 
     sheet.field('host')('gitlab.team')
     sheet.field('port')(443)
     flush()
     assert.deepEqual(sheet.draft(), { host: 'gitlab.team', port: 443 })
 
-    sheet.setMissing('Host is required')
+    sheet.refuse('host', 'Host is required')
     flush()
-    assert.equal(
-      sheet.error(
-        { isError: true, error: new Error('Server boom') },
-        'Fallback',
-      ),
-      'Host is required',
-    )
+    assert.equal(sheet.wrong('host'), 'Host is required')
 
     sheet.patch({ host: 'git.team' })
     flush()
-    assert.equal(sheet.missing(), undefined)
+    assert.equal(sheet.wrong('host'), undefined)
     assert.equal(
       sheet.error(
         { isError: true, error: new Error('Server boom') },

@@ -11,9 +11,8 @@ import type {
 } from '@oore/client/models'
 import type { Stat } from '../kit'
 import { took } from '../kit/took'
-import { dateName } from './time'
-
-const DAY = 86_400
+import { DAY, dateName } from './time'
+import { joinMeta } from './words'
 
 export const PERIODS = [7, 30, 90] as const
 export type Period = (typeof PERIODS)[number]
@@ -24,7 +23,7 @@ export function periodTitle(days: number): string {
 
 /** The share of finished builds that passed: "91%". */
 export function passed(totals: BuildOutcomeTotals): string | undefined {
-  return totals.success_rate === null || totals.success_rate === undefined
+  return totals.success_rate == null
     ? undefined
     : `${Math.round(totals.success_rate * 100)}%`
 }
@@ -152,14 +151,12 @@ export function periodLine(
 ): string {
   const { finished } = insights?.totals ?? {}
   const rate = insights && passed(insights.totals)
-  return [
+  return joinMeta(
     finished !== undefined &&
       `${finished} ${finished === 1 ? 'build' : 'builds'}`,
     rate && `${rate} succeeded`,
     `${dateName(now - (days - 1) * DAY)} to ${dateName(now)}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
 }
 
 /** Apps with the most builds first. */

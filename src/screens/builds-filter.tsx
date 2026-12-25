@@ -32,7 +32,7 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { nowSeconds } from '../data/time'
-import { useEveryApp } from '../data/use-every-app'
+import { useAppList } from '../data/use-every-app'
 import { Field, Sheet, type Act, type MenuItem } from '../kit'
 import { pinItem, useSheetDraft } from './screen-helpers'
 
@@ -51,9 +51,7 @@ export function useBuildsFilter() {
   const sheet = useSheetDraft<Draft>()
   const names = usePeople()
   const edit = sheet.draft
-  const listed = useEveryApp()
-  const apps = () =>
-    (listed.isSuccess ? listed.data : undefined)?.projects ?? []
+  const apps = useAppList()
   const started = useQuery(() =>
     when(
       optional(

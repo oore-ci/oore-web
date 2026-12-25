@@ -2,6 +2,7 @@
 import { listProjectsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo } from 'solid-js'
+import { known } from './answer'
 import { cache, scoped, when } from './cache'
 import { client } from './client'
 import { PAGE, readEveryApp } from './every-app'
@@ -31,6 +32,12 @@ export function everyApp() {
  */
 export function useEveryApp(wanted: () => boolean = () => true) {
   return useQuery(() => when(everyApp(), wanted()))
+}
+
+/** The apps, for a screen that draws without them until they are known. */
+export function useAppList() {
+  const listed = useEveryApp()
+  return () => known(listed)?.projects ?? []
 }
 
 /**

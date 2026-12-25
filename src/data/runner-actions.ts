@@ -1,5 +1,6 @@
 // Changing a runner: its name, the labels it answers to, how many builds
 // it takes at once, its caches, and removing it.
+import type { UpdateRunnerRequest } from '@oore/client/models'
 import {
   deleteRunner,
   purgeRunnerCaches,
@@ -27,11 +28,8 @@ export function useRunnerActions(runnerId: () => string) {
       'Runners',
     ),
     update: mutateAction(
-      (body: {
-        name: string
-        custom_labels: Array<string>
-        max_concurrent_builds: number
-      }) => updateRunner({ client: client(), path: path(), body }),
+      (body: UpdateRunnerRequest) =>
+        updateRunner({ client: client(), path: path(), body }),
       'Runners',
     ),
   }

@@ -6,7 +6,6 @@ import type { JSX } from '@solidjs/web'
 import {
   branchOf,
   platformsText,
-  ranText,
   shortSha,
   laneOf,
   startedLine,
@@ -14,11 +13,12 @@ import {
   statusWord,
   versionText,
 } from '../data/build-cells'
-import { listState } from '../data/builds'
+import { listState, ranText } from '../data/builds'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { since } from '../data/time'
 import { Badge, Lines, Mono, Table, type Column, type Finder } from '../kit'
+import { joinMeta } from '../data/words'
 
 function Status(props: { build: Build }) {
   return (
@@ -100,12 +100,10 @@ export function BuildTable(props: {
                   : (build.context?.project_name ?? undefined),
               under: [
                 build.commit_title ?? undefined,
-                [
+                joinMeta(
                   props.pipeline === false ? undefined : laneOf(build),
                   branchOf(build),
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
+                ),
               ],
             }}
           >

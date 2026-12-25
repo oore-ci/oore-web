@@ -8,7 +8,7 @@ import {
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { For, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { unanswered, coming, answer } from '../data/answer'
 import { optional, when } from '../data/cache'
 import { client } from '../data/client'
 import {
@@ -63,11 +63,7 @@ export function PipelineDevices(props: { pipeline: Pipeline }) {
   const register = async () => {
     const now = sheet.draft()
     if (!now) return
-    const wrong = deviceError(now, devices())
-    if (wrong) {
-      sheet.refuse(...wrong)
-      return
-    }
+    if (sheet.stopped(deviceError(now, devices()))) return
     await sheet.submit(
       () => add.mutate({ name: now.name.trim(), udid: now.udid.trim() }),
       (made) => overlays.notify(`${made.device.name} gets the next build`),
@@ -87,8 +83,21 @@ export function PipelineDevices(props: { pipeline: Pipeline }) {
             : undefined
         }
       >
-        <Show when={devices().length === 0}>
-          <Empty title="No devices yet" />
+        <Show when={devices().length === 0 && !coming(listed)}>
+          <Show
+            when={!unanswered(listed)}
+            fallback={
+              <Empty
+                title="The devices did not load"
+                action={{
+                  verb: 'Try again',
+                  onAct: () => void listed.refetch(),
+                }}
+              />
+            }
+          >
+            <Empty title="No devices yet" />
+          </Show>
         </Show>
         <For each={devices()} keyed={(device) => device.id}>
           {(device) => (

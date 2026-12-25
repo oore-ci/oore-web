@@ -6,6 +6,7 @@ import type {
   TokenAbility,
 } from '@oore/client/models'
 import { ABILITIES, abilityTitle, canAskFirst, EXPIRIES } from './tokens'
+import { isLoopback } from './opening'
 
 const DAY = 86_400
 const CODE_LENGTH = 8
@@ -106,8 +107,6 @@ export function outcome(status: DeviceLoginStatus): Outcome | undefined {
   return status === 'expired' ? 'expired' : 'denied'
 }
 
-const LOCAL = ['localhost', '127.0.0.1', '[::1]']
-
 /**
  * Whether the browser may be sent to `target`: HTTPS, or HTTP on this
  * computer. The daemon only answers such addresses; this is a second check
@@ -117,5 +116,5 @@ export function safeReturn(target: string): boolean {
   if (!URL.canParse(target)) return false
   const url = new URL(target)
   if (url.protocol === 'https:') return true
-  return url.protocol === 'http:' && LOCAL.includes(url.hostname)
+  return url.protocol === 'http:' && isLoopback(url.hostname)
 }

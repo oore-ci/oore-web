@@ -8,18 +8,13 @@ import type {
   PipelineWorkflowSummary,
 } from '@oore/client/models'
 import { platformName } from './pipelines'
-import { expiryBand } from './signing-expiry'
-
-const DAY = 86_400
+import { expiryBand, expiryWords } from './signing-expiry'
+import { joinMeta } from './words'
 
 export interface SetupLine {
   text: string
   /** It stops builds or will soon, so the row is drawn as broken. */
   bad?: boolean
-}
-
-function days(count: number): string {
-  return count === 1 ? '1 day' : `${count} days`
 }
 
 export function iosSigningLine(
@@ -34,12 +29,8 @@ export function iosSigningLine(
   const ends = signing.p12_expires_at
   const band = ends ? expiryBand(ends, nowSeconds) : null
   if (!ends || !band) return { text: `${who} · ${how}` }
-  const left = Math.ceil((ends - nowSeconds) / DAY)
   return {
-    text:
-      band === 'expired'
-        ? `${who} · ${how} · certificate expired`
-        : `${who} · ${how} · certificate expires in ${days(left)}`,
+    text: joinMeta(who, how, expiryWords('certificate', ends, nowSeconds)),
     bad: band !== 'month',
   }
 }

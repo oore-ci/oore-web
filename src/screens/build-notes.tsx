@@ -5,8 +5,18 @@ import { MOST_PICTURE, noteAbout, phoneOf } from '../data/sharing'
 import { base64 } from '../data/files'
 import { useNotes, useScreenshot, useWriteNote } from '../data/sharing-actions'
 import { since } from '../data/time'
-import { Field, Row, Section, Sheet, Shot, useOverlays, type Act } from '../kit'
+import {
+  Empty,
+  Field,
+  Row,
+  Section,
+  Sheet,
+  Shot,
+  useOverlays,
+  type Act,
+} from '../kit'
 import { useSheetDraft } from './screen-helpers'
+import { joinMeta } from '../data/words'
 
 function Note(props: { note: BuildFeedback }) {
   const picture = useScreenshot(
@@ -14,7 +24,14 @@ function Note(props: { note: BuildFeedback }) {
     () => props.note.id,
   )
   return (
-    <Show when={picture()}>
+    <Show
+      when={picture.src()}
+      fallback={
+        <Show when={picture.failed()}>
+          <Empty title="The screenshot did not load" />
+        </Show>
+      }
+    >
       {(src) => <Shot src={src()} label="Screenshot of the app" />}
     </Show>
   )
@@ -35,12 +52,10 @@ export function TesterNotes(props: { buildId: string; action?: Act }) {
               wrap
               face={note().author_name ?? note().author_email}
               title={note().message}
-              meta={[
+              meta={joinMeta(
                 note().author_name ?? note().author_email,
                 noteAbout(note()),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              )}
               drawing={
                 <Show when={note().has_screenshot}>
                   <Note note={note()} />

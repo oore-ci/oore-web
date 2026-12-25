@@ -8,6 +8,7 @@ import type {
 } from '@oore/client/models'
 import type { StateName } from '../kit'
 import type { Wrong } from './wrong'
+import { joinMeta } from './words'
 
 export const KINDS: Array<{ id: ScmProvider; title: string }> = [
   { id: 'github', title: 'GitHub' },
@@ -27,13 +28,10 @@ export const SIGN_INS = [
 export function sourceName(
   source: Pick<Integration, 'display_name' | 'provider'>,
 ): string {
-  return (
-    source.display_name ||
-    (KINDS.find((each) => each.id === source.provider)?.title ?? 'Source')
-  )
+  return source.display_name || sourceKindTitle(source) || 'Source'
 }
 
-function host(url: string): string {
+export function host(url: string): string {
   try {
     return new URL(url).host || url
   } catch {
@@ -41,17 +39,14 @@ function host(url: string): string {
   }
 }
 
-/** "GitLab · gitlab.acme.dev". A folder shows its path instead. */
+/** "GitLab · gitlab.acme.dev". A folder is just "Local folder". */
 export function sourceLine(
   source: Pick<Integration, 'host_url' | 'provider'>,
 ): string {
-  const kind = KINDS.find((each) => each.id === source.provider)?.title
-  return [
-    kind,
+  return joinMeta(
+    sourceKindTitle(source),
     source.provider === 'local_git' ? undefined : host(source.host_url),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
 }
 
 type Standing = Pick<

@@ -19,7 +19,7 @@ import {
 import { useNavigate } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, Match, Show, Switch } from 'solid-js'
-import { answer } from '../data/answer'
+import { unanswered, answer } from '../data/answer'
 import {
   type AppleSigning,
   appleKey,
@@ -45,6 +45,7 @@ import { Button, Field, Mono, Row, Section, Sheet, useOverlays } from '../kit'
 import { PipelineBuilds } from './pipeline-builds'
 import { useSheetDraft } from './screen-helpers'
 import { SigningSheet } from './signing-sheet'
+import { joinMeta } from '../data/words'
 
 type Part = 'android' | 'appStore' | 'ios' | 'play'
 
@@ -212,9 +213,7 @@ export function PipelineSetup(props: {
   const secretNames = () =>
     (answer(secrets)?.secrets ?? []).map((secret) => secret.name)
   const file = () =>
-    [props.pipeline.config_path, props.pipeline.workflow]
-      .filter(Boolean)
-      .join(' · ')
+    joinMeta(props.pipeline.config_path, props.pipeline.workflow)
   const identities = (kind: 'android_keystore' | 'ios_distribution') =>
     (answer(library, props.edits)?.identities ?? [])
       .filter((identity) => identity.kind === kind)
@@ -247,6 +246,11 @@ export function PipelineSetup(props: {
   const open = (which: Part) => {
     const [i, a, s, p] = [iosNow(), androidNow(), appStoreNow(), playNow()]
     if (which === 'play' && !playSecret()) {
+      if (stores.isPending || unanswered(stores)) {
+        overlays.notify('The app’s stores did not load yet')
+        if (unanswered(stores)) void stores.refetch()
+        return
+      }
       navigate(links.appStores(props.project.id))
       return
     }

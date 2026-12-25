@@ -3,8 +3,13 @@ import { HttpResponse } from 'msw'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
 import * as z from 'zod'
-import { ago } from '../seed'
-import { demoDelay, demoError, parseBody, projectOnly } from './helpers'
+import {
+  nowEpoch,
+  demoDelay,
+  demoError,
+  parseBody,
+  projectOnly,
+} from './helpers'
 
 import type { Build, VersionReleaseNotes } from '@oore/client/models'
 
@@ -18,16 +23,15 @@ const notesSchema = z.object({
 const notFound = (version: string) =>
   demoError(`No release notes for ${version} yet`, 'not_found', 404)
 
+const findNotes = (projectId: string, version: string) =>
+  demoState.releaseNotes.find(
+    (notes) => notes.project_id === projectId && notes.version_name === version,
+  )
+
 /** The notes every build of `build`'s app version shares. */
 export function demoNotesForBuild(build: Build): VersionReleaseNotes | null {
   if (!build.version_name) return null
-  return (
-    demoState.releaseNotes.find(
-      (notes) =>
-        notes.project_id === build.project_id &&
-        notes.version_name === build.version_name,
-    ) ?? null
-  )
+  return findNotes(build.project_id, build.version_name) ?? null
 }
 
 export const releaseNotesHandlers = [
@@ -37,10 +41,7 @@ export const releaseNotesHandlers = [
     const versionName = String(params.version_name)
     const persona = getDemoPersonaFromRequest(request)
     if (!getDemoProjectRole(persona, projectId)) return notFound(versionName)
-    const notes = demoState.releaseNotes.find(
-      (entry) =>
-        entry.project_id === projectId && entry.version_name === versionName,
-    )
+    const notes = findNotes(projectId, versionName)
     return notes ? HttpResponse.json(notes) : notFound(versionName)
   }),
 
@@ -54,7 +55,7 @@ export const releaseNotesHandlers = [
         text: body.text,
         locales: body.locales ?? [],
         source: 'manual',
-        updated_at: ago(0),
+        updated_at: nowEpoch(),
         updated_by: getDemoPersonaFromRequest(request).email,
       }
       demoState.releaseNotes = [

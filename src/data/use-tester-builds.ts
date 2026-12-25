@@ -9,6 +9,7 @@ import { scoped } from './cache'
 import { client } from './client'
 import { newestPerApp } from './installs'
 import { session } from './session'
+import { unanswered, known } from './answer'
 
 /** Enough to reach back past a busy day of failed and running builds. */
 const WINDOW = 100
@@ -39,30 +40,28 @@ export function useBuildFiles(builds: () => ReadonlyArray<Build>) {
       queryKey: [instance.id, 'build-files', ids],
       enabled: !!token && ids !== '',
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        try {
-          const answer = await listBuildArtifacts({
-            client: api,
-            body: { build_ids: ids.split(' ').filter(Boolean) },
-            signal,
-          })
-          return answer.artifacts
-        } catch {
-          if (signal.aborted) throw signal.reason
-          // Without the files a build still opens; it just offers no install.
-          return []
-        }
+        const { artifacts } = await listBuildArtifacts({
+          client: api,
+          body: { build_ids: ids.split(' ').filter(Boolean) },
+          signal,
+        })
+        return artifacts
       },
     }
   })
   const byBuild = createMemo(() => {
     const grouped = new Map<string, Array<Artifact>>()
-    if (!files.isSuccess) return grouped
-    for (const file of files.data) {
+    for (const file of known(files) ?? []) {
       const list = grouped.get(file.build_id)
       if (list) list.push(file)
       else grouped.set(file.build_id, [file])
     }
     return grouped
   })
-  return (buildId: string) => byBuild().get(buildId) ?? []
+  return {
+    of: (buildId: string) => byBuild().get(buildId) ?? [],
+    /** Without the files a build still opens; it just offers no install. */
+    failed: () => unanswered(files),
+    retry: () => void files.refetch(),
+  }
 }

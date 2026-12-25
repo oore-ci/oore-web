@@ -1,15 +1,11 @@
+import { isLoopback } from '../data/opening'
+
 const READ_ONLY_REASON = 'Action not allowed on demo.'
 
 export const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true'
 
 export function isLocalDemoHost(hostname: string): boolean {
-  return (
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === '0.0.0.0' ||
-    hostname === '[::1]' ||
-    hostname === '::1'
-  )
+  return hostname === '0.0.0.0' || isLoopback(hostname)
 }
 
 export function isDemoMutationAllowed(

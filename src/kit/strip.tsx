@@ -94,8 +94,6 @@ export function Strip(props: {
   tall?: boolean
   /** Marks that are values: where their limit is drawn, 0 to 1. */
   limit?: number
-  /** What stands before a wide one: "Last 24 hours". */
-  name?: string
 }) {
   const navigate = useNavigate()
   const [at, setAt] = createSignal<number>()
@@ -160,9 +158,6 @@ export function Strip(props: {
         ]}
         style={{ '--marks': props.wide ? props.marks.length : undefined }}
       >
-        <Show when={props.name}>
-          <b>{props.name}</b>
-        </Show>
         <a
           href={(mark() ?? newest())?.href}
           // A drawing that leads nowhere is a picture, not half a link.

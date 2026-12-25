@@ -6,6 +6,7 @@ import type {
   ReleaseStore,
 } from '@oore/client/models'
 import { percent, trackTitle } from './releases'
+import { joinMeta } from './words'
 
 const PERCENT = 100
 const USUAL_HOURS = 24
@@ -161,7 +162,7 @@ export function stepLine(step: ProjectEnvironment): string {
   const crashes = step.rollout_policy.crash_rate_threshold
   const edit = stepEdit(step)
   const track = trackTitle(step)
-  const line = [
+  const line = joinMeta(
     // A step that is named after its track does not name it twice.
     track
       .split(' · ')
@@ -172,8 +173,6 @@ export function stepLine(step: ProjectEnvironment): string {
       steps.length > 1 &&
       `${steps.map(percent).join(', ')} every ${step.rollout_policy.interval_hours ?? USUAL_HOURS}h`,
     crashes && `stops at ${percent(crashes)} crashes`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
   return `${line.slice(0, 1).toUpperCase()}${line.slice(1)}`
 }

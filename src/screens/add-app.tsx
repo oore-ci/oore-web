@@ -117,10 +117,7 @@ export function AddApp(props: {
       verb="Add app"
       pending={add.isPending}
       error={add.isError ? addAppRefusal(add.error) : undefined}
-      onClose={() => {
-        resetDraft()
-        props.onClose()
-      }}
+      onClose={() => props.onClose()}
       onDone={() => void done()}
     >
       <Show

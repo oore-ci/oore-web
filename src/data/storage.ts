@@ -60,6 +60,18 @@ export interface StorageEdit {
   every: string
   keeps: Array<string>
   reportOnly: boolean
+  /** What the page cannot show whole. It is sent back, or saving erases it. */
+  kept: Pick<RetentionPolicy, 'artifact_ttl_days' | 'max_artifact_size_bytes'>
+}
+
+/** A size in MB as bytes. Untouched, it is sent back as it was stored. */
+export function bytesOf(
+  mb: number,
+  before: number | null | undefined,
+): number | null {
+  return Math.round((before ?? 0) / MB) === mb
+    ? (before ?? null)
+    : mb * MB || null
 }
 
 export function storageEdit(
@@ -82,6 +94,10 @@ export function storageEdit(
     every: String(policy.cleanup_interval_secs),
     keeps: [...policy.keep_statuses].sort(),
     reportOnly: policy.dry_run,
+    kept: {
+      artifact_ttl_days: policy.artifact_ttl_days,
+      max_artifact_size_bytes: policy.max_artifact_size_bytes,
+    },
   }
 }
 
@@ -109,7 +125,7 @@ const CLEANUP = [
 function differs(
   before: StorageEdit,
   now: StorageEdit,
-  keys: ReadonlyArray<keyof StorageEdit>,
+  keys: ReadonlyArray<Exclude<keyof StorageEdit, 'kept'>>,
 ): number {
   return keys.filter((key) => String(before[key]) !== String(now[key])).length
 }
@@ -169,7 +185,11 @@ export function cleanupBody(edit: StorageEdit): UpdateRetentionPolicyRequest {
     enabled: edit.cleans,
     max_age_days: edit.maxAgeDays || null,
     max_builds_per_project: edit.maxBuilds || null,
-    max_artifact_size_bytes: edit.maxSizeMb ? edit.maxSizeMb * MB : null,
+    max_artifact_size_bytes: bytesOf(
+      edit.maxSizeMb,
+      edit.kept.max_artifact_size_bytes,
+    ),
+    artifact_ttl_days: edit.kept.artifact_ttl_days,
     cleanup_target: edit.target,
     cleanup_interval_secs: Number(edit.every),
     keep_statuses: edit.keeps,
