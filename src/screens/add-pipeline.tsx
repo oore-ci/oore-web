@@ -1,6 +1,5 @@
 // Add pipeline: build from one of the repository's pipeline files, or for a
-// Flutter app from a starter, whose first build starts at once when it needs
-// no signing.
+// Flutter app from a starter, whose first build starts at once.
 import type { Project } from '@oore/client/models'
 import { createPipeline } from '@oore/client/operations'
 import {
@@ -117,7 +116,7 @@ export function AddPipeline(props: {
       )
       return
     }
-    const { runsNow = false, signsFirst = false } = offer() ?? {}
+    const runsNow = offer()?.runsNow ?? false
     let pipelineId: string
     try {
       pipelineId = (await add.mutate(body)).pipeline.id
@@ -125,9 +124,7 @@ export function AddPipeline(props: {
       // The sheet stays open and says so.
       return
     }
-    const made = signsFirst
-      ? links.pipelineSetup(props.project.id, pipelineId)
-      : links.pipeline(props.project.id, pipelineId)
+    const made = links.pipeline(props.project.id, pipelineId)
     if (!runsNow) {
       onFlush(() => props.onClose())
       navigate(made)

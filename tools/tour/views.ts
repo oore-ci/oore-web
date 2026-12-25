@@ -202,9 +202,9 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Pipeline, setup',
-    note: 'When it starts, who approves, what the stores say, and test devices',
+    note: 'When it starts, who approves, and what the stores say',
     path: `${IOS}?tab=setup`,
-    shows: 'text=Test devices',
+    shows: 'text=What the stores say',
   },
   {
     name: 'Run a build',

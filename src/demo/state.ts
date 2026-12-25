@@ -664,15 +664,6 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
 
   const PLAY_EMAIL = 'oore-publisher@oore-demo.iam.gserviceaccount.com'
   const NOT_INVITED = 'build.oore.demo.payments'
-  const shopPlayCheck: GooglePlayCredentialsTestResponse = {
-    ok: true,
-    service_account_secret: 'PLAY_SERVICE_ACCOUNT',
-    message: `${PLAY_EMAIL} can publish build.oore.demo.shop on Google Play.`,
-    package_name: 'build.oore.demo.shop',
-    service_account_email: PLAY_EMAIL,
-    checked_at: ago(2 * H),
-  }
-
   const testerGroups = new Map<string, TesterGroup>()
   const appStoreConfigs = new Map<
     string,
@@ -684,7 +675,6 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     string,
     { config: GooglePlayPublishConfig; updated_at: number }
   >()
-  const playChecks = new Map<string, GooglePlayCredentialsTestResponse>()
 
   if (!empty) {
     for (const [id, name, ids, c, u] of [
@@ -719,7 +709,14 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     playConnections.set(P.flutterShop, {
       service_account_secret: 'PLAY_SERVICE_ACCOUNT',
       package_name: 'build.oore.demo.shop',
-      last_check: shopPlayCheck,
+      last_check: {
+        ok: true,
+        service_account_secret: 'PLAY_SERVICE_ACCOUNT',
+        message: `${PLAY_EMAIL} can publish build.oore.demo.shop on Google Play.`,
+        package_name: 'build.oore.demo.shop',
+        service_account_email: PLAY_EMAIL,
+        checked_at: ago(2 * H),
+      },
       updated_at: ago(5 * D),
     })
     playConnections.set(P.nativePayments, {
@@ -760,7 +757,6 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
       },
       updated_at: ago(5 * D),
     })
-    playChecks.set(PIPELINE_IDS.shopAndroid, { ...shopPlayCheck })
   }
 
   const secret = (
@@ -1033,7 +1029,6 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     setupStatus,
     setupOwnerEmail: isSetup ? null : DEMO_USER_EMAIL,
     androidSigning: record<JsonObject>(empty ? {} : clone(demoAndroidSigning)),
-    iosSigning: record<JsonObject>(),
     signingIdentities: empty ? [] : clone(demoSigningIdentities),
     workflowSettings: record<Array<PipelineWorkflowSettings>>(
       empty ? {} : clone(demoWorkflowSettings),
@@ -1049,7 +1044,6 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     appStoreConnections,
     secrets,
     playConfigs,
-    playChecks,
     releaseFreezes: new Map<string, ReleaseFreeze>(),
     keptBuilds: new Set<string>(),
     appStoreConnectKeys: [

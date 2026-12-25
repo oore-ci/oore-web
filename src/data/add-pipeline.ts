@@ -1,6 +1,6 @@
 // What Add pipeline offers: the repository's pipeline files, and for a
-// Flutter app with none a starter per platform, which builds from settings
-// Oore keeps until the repository has a file.
+// Flutter app with none a starter for each platform that builds without
+// signing, from settings Oore keeps until the repository has a file.
 import type {
   BuildPlatform,
   CreatePipelineRequest,
@@ -14,8 +14,6 @@ interface Starter {
   /** Left out where the runner's own build command is the right one. */
   command?: string
   files: string
-  /** Builds without signing, so its first build can start at once. */
-  runsNow: boolean
 }
 
 const STARTERS: ReadonlyArray<Starter> = [
@@ -24,19 +22,11 @@ const STARTERS: ReadonlyArray<Starter> = [
     title: 'Android test app',
     command: 'flutter build apk --debug',
     files: 'build/app/outputs/flutter-apk/*.apk',
-    runsNow: true,
-  },
-  {
-    platform: 'ios',
-    title: 'iOS test app',
-    files: 'build/ios/ipa/*.ipa',
-    runsNow: false,
   },
   {
     platform: 'macos',
     title: 'macOS app',
     files: 'build/macos/Build/Products/Release/*.app',
-    runsNow: true,
   },
 ]
 
@@ -49,8 +39,6 @@ export interface Offer {
   /** The file's workflows, when a push can ask for more than one. */
   workflows: Array<string>
   runsNow: boolean
-  /** Has to be signed before it builds, so its setup comes next. */
-  signsFirst: boolean
   /** Absent for a file. */
   starter?: Starter
 }
@@ -71,7 +59,6 @@ export function offers(
       name: file.suggested_name,
       workflows: file.workflows.length > 1 ? file.workflows : [],
       runsNow: false,
-      signsFirst: false,
     }))
   const platforms = detection?.flutter ? detection.platforms : []
   const starters = STARTERS.filter((starter) =>
@@ -81,8 +68,7 @@ export function offers(
     title: starter.title,
     name: starter.title,
     workflows: [],
-    runsNow: starter.runsNow,
-    signsFirst: !starter.runsNow,
+    runsNow: true,
     starter,
   }))
   return [...found, ...starters]

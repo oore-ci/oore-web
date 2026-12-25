@@ -1,5 +1,4 @@
-// One pipeline: its file, what starts it, how it signs and publishes, and
-// its builds.
+// One pipeline: its file, what starts it, and its builds.
 import type {
   Build,
   Pipeline,
@@ -9,7 +8,6 @@ import type {
 } from '@oore/client/models'
 import { exportPipelineYaml } from '@oore/client/operations'
 import {
-  getPipelineIosSigningOptions,
   getPipelineOptions,
   getProjectOptions,
   listBuildsOptions,
@@ -20,7 +18,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { isGoing } from '../data/builds'
-import { optional, scoped, when } from '../data/cache'
+import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { copyText } from '../data/files'
 import { usePublishReadiness } from '../data/readiness'
@@ -52,7 +50,6 @@ import {
 } from '../kit'
 import { BuildRow } from './build-row'
 import { InstallLinks } from './install-links'
-import { PipelineDevices } from './pipeline-devices'
 import { PipelineRules } from './pipeline-rules'
 import { PipelineSetup } from './pipeline-setup'
 import { Findings } from './readiness'
@@ -89,11 +86,7 @@ function Setup(props: {
   )
   return (
     <>
-      <PipelineSetup
-        pipeline={props.pipeline}
-        project={props.project}
-        edits={props.edits}
-      />
+      <PipelineSetup pipeline={props.pipeline} edits={props.edits} />
       <PipelineRules
         pipeline={props.pipeline}
         project={props.project}
@@ -101,7 +94,6 @@ function Setup(props: {
       />
       <Findings title="What the stores say" items={ready()} />
       <Show when={props.edits}>
-        <PipelineDevices pipeline={props.pipeline} />
         <InstallLinks pipeline={props.pipeline} />
       </Show>
     </>
@@ -192,45 +184,15 @@ function PipelinePage(props: {
   const [tab, setTab] = useTabParam(TABS, 'overview')
   const edits = () => buildsIn(props.projectRole)
   const wrong = () => trouble(pipeline())
-  // Said only for settings Oore keeps: a file may bring its own signing.
-  const signs = () =>
-    edits() &&
-    ownBuild(pipeline()) !== undefined &&
-    pipeline().execution_config.platforms.includes('ios')
-  const signing = useQuery(() =>
-    when(
-      optional(
-        getPipelineIosSigningOptions({
-          client: client(),
-          path: { pipeline_id: pipeline().id },
-        }),
-      ),
-      signs(),
-    ),
-  )
-  const needsSigning = () =>
-    signs() && signing.isSuccess && signing.data?.enabled === false
   const state = () => {
     const what = wrong()
     if (what) return { is: 'bad' as const, text: what }
-    if (needsSigning()) {
-      return { is: 'need' as const, text: 'Needs signing before it can build' }
-    }
     return pipeline().enabled ? undefined : { is: 'none' as const, text: 'Off' }
   }
   const action = (): Act | undefined =>
     edits() && pipeline().enabled
       ? { verb: 'Run build', icon: 'play', onAct: () => setRunning(true) }
       : undefined
-
-  /** What leads to the first build: signing, where it cannot do without. */
-  const first = (): Act | undefined =>
-    needsSigning() && edits()
-      ? {
-          verb: 'Set up signing',
-          href: links.pipelineSetup(props.project.id, pipeline().id),
-        }
-      : action()
 
   const turn = (on: boolean) =>
     runner.run(() => actions.update.mutate({ enabled: on }), {
@@ -341,7 +303,7 @@ function PipelinePage(props: {
           nothing={
             props.detail.build_count ? 'Builds did not load' : 'No builds yet'
           }
-          run={props.detail.build_count ? undefined : first()}
+          run={props.detail.build_count ? undefined : action()}
         />
       ),
     },

@@ -1,37 +1,26 @@
 import { demoReadiness } from '../data/readiness'
 import { demoApi } from './api'
 import * as z from 'zod'
-import { DAY, PIPELINE_IDS, ago } from '../seed'
-import {
-  profile as unsignedProfile,
-  SIGNING_IDENTITY_IDS,
-} from '../data/signing-identities'
+import { PIPELINE_IDS } from '../seed'
+import { SIGNING_IDENTITY_IDS } from '../data/signing-identities'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { DEMO_SHARED_KEY_ID, demoState } from '../state'
-import { parseDemoJsonObject } from '../request'
 import { demoPipelineWorkflows } from '../pipeline-workflows'
 import {
   demoRepositoryConfigFiles,
   withDemoHealth,
 } from '../repository-config-files'
-import {
-  demoSharedKeySummary,
-  setDemoSharedKeyUsage,
-} from './store-credentials'
-import { demoAppHasAppStoreKey } from './stores'
+import { setDemoSharedKeyUsage } from './store-credentials'
 import {
   nowEpoch,
   deleteBuildsFor,
   demoDelay,
-  demoError,
   demoNotFound,
   json,
   parseBody,
   pipelineOnly,
-  pipelineProjectId,
   projectOnly,
   projectRead,
-  safeParseBody,
   uid,
 } from './helpers'
 import type { JsonObject } from '../json'
@@ -39,8 +28,6 @@ import type {
   CreatePipelineRequest,
   ExportPipelineYamlRequest,
   Pipeline,
-  RegisteredIosDevice,
-  UpdatePipelineAndroidSigningRequest,
   UpdatePipelineRequest,
 } from '@oore/client/models'
 
@@ -121,177 +108,31 @@ const updatePipelineSchema = z.toZod<UpdatePipelineRequest>()(
   }),
 )
 
-const androidSigningInputSchema = z.object({
-  enabled: z.boolean().optional(),
-  identity_id: z.string().nullish(),
-  keystore_filename: z.string().nullish(),
-  keystore_base64: z.string().nullish(),
-  store_password: z.string().nullish(),
-  key_alias: z.string().nullish(),
-  key_password: z.string().nullish(),
-})
-const androidSigningRequestSchema =
-  z.toZod<UpdatePipelineAndroidSigningRequest>()(
-    z.object({
-      debug: androidSigningInputSchema.nullish(),
-      release: androidSigningInputSchema.nullish(),
-    }),
-  )
-const jsonObjectSchema = z.record(z.string(), z.json())
-
-interface IosSigningFixtures {
-  [pipelineId: string]: JsonObject | undefined
-}
-const iosSigningByPipeline: IosSigningFixtures = {
-  [PIPELINE_IDS.shopIos]: {
-    enabled: true,
-    mode: 'api',
-    export_method: 'ad_hoc',
-    team_id: 'A1B2C3D4E5',
-    bundle_ids: ['com.example.fluttershop'],
-    has_p12: false,
-    has_p12_password: false,
-    has_api_key: true,
-    api_key_id: 'K9X7Y2Z1AB',
-    api_issuer_id: '57246542-96fe-1a63-e053-0824d011072a',
-    provisioning_profiles: [
-      {
-        bundle_id: 'com.example.fluttershop',
-        has_profile: true,
-        profile_filename: 'FlutterShop_AdHoc.mobileprovision',
-        profile_uuid: 'A1B2C3D4-E5F6-7890-ABCD-EF1234567890',
-        profile_name: 'FlutterShop Ad Hoc',
-        expires_at: nowEpoch() + 365 * 86400,
-      },
-    ],
-    updated_at: ago(86400 * 3),
-  },
-  [PIPELINE_IDS.paymentsAll]: {
-    enabled: true,
-    mode: 'manual',
-    export_method: 'app_store',
-    team_id: 'A1B2C3D4E5',
-    bundle_ids: ['com.acme.coin', 'com.acme.coin.widgets'],
-    identity_id: SIGNING_IDENTITY_IDS.coinAppStore,
-    identity_name: 'coin-app-store',
-    has_p12: false,
-    has_p12_password: false,
-    has_api_key: true,
-    api_key_id: 'M3N4P5Q6RS',
-    api_issuer_id: '69d2de96-0000-47e3-e053-0824d011072a',
-    shared_api_key_id: DEMO_SHARED_KEY_ID,
-    provisioning_profiles: [],
-    updated_at: ago(86400 * 7),
-  },
-}
-
-const iosDevices = new Map<string, Array<RegisteredIosDevice>>([
+/** What two pipelines saved before their files said how they sign. */
+const savedIosSigning = new Map<string, JsonObject>([
+  [PIPELINE_IDS.shopIos, { enabled: true }],
   [
-    PIPELINE_IDS.shopIos,
-    (
-      [
-        ['Mina’s iPhone 16', '00008140-001A2B3C4D5E6F70', 9],
-        ['QA iPhone 13', '00008110-000A34E10C9B801E', 64],
-        ['QA iPad Pro', '00008103-001C59D02E91001E', 64],
-        ['Old iPhone 8', '4c8f1b2de37a9056bb1c7e0d42f9a86350ed17c4', 410],
-      ] as const
-    ).map(([name, udid, days], index) => ({
-      id: `ios-device-seed-${index}`,
-      name,
-      udid,
-      platform: 'IOS',
-      status: days > 365 ? 'DISABLED' : 'ENABLED',
-      added_at: ago(days * DAY),
-      last_synced_at: ago(DAY),
-    })),
+    PIPELINE_IDS.paymentsAll,
+    {
+      enabled: true,
+      identity_id: SIGNING_IDENTITY_IDS.coinAppStore,
+      shared_api_key_id: DEMO_SHARED_KEY_ID,
+    },
   ],
 ])
-const devicesOf = (id: string) => iosDevices.get(id) ?? []
 
 export const demoAppStorePublishEnabled = (pipelineId: string): boolean =>
   demoState.appStoreConfigs.get(pipelineId)?.config.enabled === true
 
-const appStoreConfigSchema = z.object({
-  enabled: z.boolean(),
-  destination: z.enum(['testflight', 'app_store']),
-  testflight_groups: z.array(z.string().min(1).max(128)).max(20),
-  release_notes: z
-    .array(z.object({ locale: z.string().min(1), whats_new: z.string() }))
-    .max(40),
-  uses_non_exempt_encryption: z.boolean(),
-  submit_for_review: z.boolean(),
-  phased_release: z.boolean(),
-  release_type: z.enum(['after_approval', 'manual', 'scheduled']).optional(),
-  earliest_release_date: z.string().nullish(),
-  release_notes_dir: z.string().nullish(),
-  listing_dir: z.string().nullish(),
-  cancel_previous_submission: z.boolean().optional(),
-  preflight: z.enum(['auto', 'block', 'warn', 'off']).optional(),
-  upload_with_signing_key: z.boolean().optional(),
-})
-const iosSigningSummarySchema = z.object({
-  enabled: z.boolean().optional(),
-  export_method: z.string().optional(),
-  has_api_key: z.boolean().optional(),
-  shared_api_key_id: z.string().optional(),
-})
-
 export const demoPipelineIosSigning = (pipelineId: string): JsonObject =>
-  demoState.iosSigning[pipelineId] ?? iosSigningByPipeline[pipelineId] ?? {}
-
-function pickedIdentity(
-  projectId: string | null,
-  id: string | null | undefined,
-) {
-  if (id == null) return undefined
-  if (id === '') return { identity: undefined }
-  const identity = demoState.signingIdentities.find(
-    (c) => c.project_id === projectId && c.id === id,
-  )
-  return identity ? { identity } : null
-}
-
-const storedIosSigning = (id: string) =>
-  iosSigningSummarySchema.parse(demoPipelineIosSigning(id))
+  savedIosSigning.get(pipelineId) ?? {}
 
 setDemoSharedKeyUsage(
   (keyId) =>
     demoState.pipelines.filter(
-      (p) => storedIosSigning(p.id).shared_api_key_id === keyId,
+      (p) => demoPipelineIosSigning(p.id).shared_api_key_id === keyId,
     ).length,
 )
-
-function iosSigningResponse(data: JsonObject) {
-  const { shared_api_key_id: sharedKeyId, ...rest } = data
-  const id = z.string().safeParse(sharedKeyId).data
-  const sharedKey = id ? demoSharedKeySummary(id) : undefined
-  return sharedKey ? { ...rest, shared_api_key: sharedKey } : rest
-}
-
-function appStoreResponse(pipelineId: string) {
-  const signing = storedIosSigning(pipelineId)
-  const saved = demoState.appStoreConfigs.get(pipelineId)
-  return {
-    pipeline_id: pipelineId,
-    config: saved?.config ?? {
-      enabled: false,
-      destination: 'testflight' as const,
-      testflight_groups: [],
-      release_notes: [],
-      uses_non_exempt_encryption: false,
-      submit_for_review: false,
-      phased_release: false,
-    },
-    updated_at: saved?.updated_at,
-    has_api_key:
-      (demoAppHasAppStoreKey(pipelineId) &&
-        !saved?.config.upload_with_signing_key) ||
-      !!signing.has_api_key ||
-      !!signing.shared_api_key_id,
-    app_store_export:
-      (signing.enabled ?? false) && signing.export_method === 'app_store',
-  }
-}
 
 function findVisiblePipeline(request: Request, pipelineId: string) {
   const pipeline = demoState.pipelines.find((p) => p.id === pipelineId)
@@ -396,164 +237,7 @@ export const pipelineHandlers = [
       demoState.pipelines = demoState.pipelines.filter((p) => p.id !== id)
       deleteBuildsFor((b) => b.pipeline_id === id)
       delete demoState.androidSigning[id]
-      delete demoState.iosSigning[id]
       return json({ ok: true })
-    }),
-  ),
-
-  demoApi.getPipelineAndroidSigning(async ({ params }) => {
-    await demoDelay(150)
-    const id = String(params.pipeline_id)
-    return json(
-      demoState.androidSigning[id] ?? {
-        pipeline_id: id,
-        debug: unsignedProfile('debug'),
-        release: unsignedProfile('release'),
-      },
-    )
-  }),
-
-  demoApi.updatePipelineAndroidSigning(
-    pipelineOnly('pipelines:write', 300, async ({ request }, id) => {
-      const body = await parseBody(request, androidSigningRequestSchema)
-      const existing = demoState.androidSigning[id] ?? {}
-      const signing: JsonObject = { pipeline_id: id }
-      for (const buildType of ['debug', 'release'] as const) {
-        const stored = jsonObjectSchema.safeParse(existing[buildType]).data ?? {
-          ...unsignedProfile(buildType),
-        }
-        const input = body[buildType]
-        if (!input) {
-          signing[buildType] = stored
-          continue
-        }
-        const picked = pickedIdentity(pipelineProjectId(id), input.identity_id)
-        if (picked === null)
-          return demoError(
-            "The signing identity is not in this app's signing library",
-            'invalid_input',
-          )
-        const profile: JsonObject = {
-          ...stored,
-          enabled: input.enabled ?? false,
-          updated_at: nowEpoch(),
-        }
-        if (picked?.identity) {
-          profile.identity_id = picked.identity.id
-          profile.identity_name = picked.identity.name
-        } else if (picked) {
-          delete profile.identity_id
-          delete profile.identity_name
-        }
-        signing[buildType] = profile
-      }
-      demoState.androidSigning[id] = signing
-      return json(signing)
-    }),
-  ),
-
-  demoApi.getPipelineIosSigning(async ({ params }) => {
-    await demoDelay(150)
-    const id = String(params.pipeline_id)
-    const data = demoState.iosSigning[id] ?? iosSigningByPipeline[id]
-    if (data) return json(iosSigningResponse({ pipeline_id: id, ...data }))
-    return json({
-      pipeline_id: id,
-      enabled: false,
-      mode: 'manual',
-      export_method: 'ad_hoc',
-      team_id: null,
-      bundle_ids: [],
-      has_p12: false,
-      has_p12_password: false,
-      has_api_key: false,
-      api_key_id: null,
-      api_issuer_id: null,
-      provisioning_profiles: [],
-    })
-  }),
-
-  demoApi.updatePipelineIosSigning(
-    pipelineOnly('pipelines:write', 300, async ({ request }, id) => {
-      const body = await parseDemoJsonObject(request)
-      const existing = demoPipelineIosSigning(id)
-      const methodChanged =
-        body.export_method != null &&
-        body.export_method !== (existing.export_method ?? 'ad_hoc')
-      const {
-        shared_api_key_id: rawSharedKeyId,
-        identity_id: rawIdentityId,
-        ...changes
-      } = body
-      const sharedKeyId = z.string().optional().parse(rawSharedKeyId)
-      const picked =
-        changes.mode === 'manual'
-          ? pickedIdentity(
-              pipelineProjectId(id),
-              z.string().nullish().parse(rawIdentityId),
-            )
-          : { identity: undefined }
-      if (picked === null)
-        return demoError(
-          "The signing identity is not in this app's signing library",
-          'invalid_input',
-        )
-      const merged: JsonObject = {
-        pipeline_id: id,
-        ...existing,
-        ...changes,
-        updated_at: nowEpoch(),
-      }
-      if (picked) {
-        if (picked.identity) {
-          merged.identity_id = picked.identity.id
-          merged.identity_name = picked.identity.name
-        } else {
-          delete merged.identity_id
-          delete merged.identity_name
-        }
-      }
-      const identity = picked?.identity
-      if (identity) {
-        merged.team_id = identity.team_id ?? null
-        merged.export_method = identity.export_method ?? 'ad_hoc'
-        merged.bundle_ids = (identity.profiles ?? []).map((p) => p.bundle_id)
-      } else if (merged.identity_id) {
-        merged.team_id = existing.team_id ?? null
-        merged.export_method = existing.export_method ?? 'ad_hoc'
-        merged.bundle_ids = existing.bundle_ids ?? []
-      }
-      if (sharedKeyId === '') delete merged.shared_api_key_id
-      else if (sharedKeyId) merged.shared_api_key_id = sharedKeyId
-      if (methodChanged) merged.provisioning_profiles = []
-      demoState.iosSigning[id] = merged
-      return json(iosSigningResponse(merged))
-    }),
-  ),
-
-  demoApi.listPipelineIosDevices(
-    pipelineOnly('pipelines:write', 150, (_, id) =>
-      json({ pipeline_id: id, devices: devicesOf(id) }),
-    ),
-  ),
-
-  demoApi.registerPipelineIosDevice(
-    pipelineOnly('pipelines:write', 900, async ({ request }, id) => {
-      const body = await parseBody(
-        request,
-        z.object({ name: z.string(), udid: z.string() }),
-      )
-      const device: RegisteredIosDevice = {
-        id: `ios-device-${devicesOf(id).length + 1}`,
-        name: body.name,
-        udid: body.udid.toUpperCase(),
-        platform: 'IOS',
-        status: 'ENABLED',
-        added_at: nowEpoch(),
-        last_synced_at: nowEpoch(),
-      }
-      iosDevices.set(id, [device, ...devicesOf(id)])
-      return json({ pipeline_id: id, device, profile_sync_triggered: true })
     }),
   ),
 
@@ -598,45 +282,5 @@ export const pipelineHandlers = [
         ],
       })
     }),
-  ),
-
-  demoApi.getPipelineAppStorePublish(async ({ params }) => {
-    await demoDelay(120)
-    return json(appStoreResponse(String(params.pipeline_id)))
-  }),
-
-  demoApi.updatePipelineAppStorePublish(
-    pipelineOnly('pipelines:write', 200, async ({ request }, id) => {
-      const parsed = await safeParseBody(
-        request,
-        appStoreConfigSchema,
-        'invalid_publish_config',
-      )
-      if ('error' in parsed) return parsed.error
-      const current = appStoreResponse(id)
-      if (parsed.data.enabled && !current.app_store_export) {
-        return demoError(
-          'App Store publishing needs iOS signing with the App Store export method.',
-          'invalid_publish_config',
-        )
-      }
-      if (parsed.data.enabled && !current.has_api_key) {
-        return demoError(
-          "Connect App Store Connect in the app's Stores, or add an API key in iOS signing, before publishing",
-          'invalid_publish_config',
-        )
-      }
-      demoState.appStoreConfigs.set(id, {
-        config: parsed.data,
-        updated_at: nowEpoch(),
-      })
-      return json(appStoreResponse(id))
-    }),
-  ),
-
-  demoApi.syncPipelineIosSigning(
-    pipelineOnly('pipelines:write', 500, (_, id) =>
-      json({ pipeline_id: id, updated_profiles: 1, warnings: [] }),
-    ),
   ),
 ]

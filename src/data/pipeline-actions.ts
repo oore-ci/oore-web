@@ -1,21 +1,6 @@
 // What a person can change about a pipeline.
-import type {
-  AppStorePublishConfig,
-  GooglePlayPublishConfig,
-  Pipeline,
-  UpdatePipelineAndroidSigningRequest,
-  UpdatePipelineIosSigningRequest,
-  UpdatePipelineRequest,
-} from '@oore/client/models'
-import {
-  deletePipeline,
-  syncPipelineIosSigning,
-  updatePipeline,
-  updatePipelineAndroidSigning,
-  updatePipelineAppStorePublish,
-  updatePipelineGooglePlayPublish,
-  updatePipelineIosSigning,
-} from '@oore/client/operations'
+import type { Pipeline, UpdatePipelineRequest } from '@oore/client/models'
+import { deletePipeline, updatePipeline } from '@oore/client/operations'
 import { client } from './client'
 import { mutateAction, mutateRemoval } from './refresh'
 
@@ -58,46 +43,6 @@ export function usePipelineActions(pipelineId: () => string) {
       () => deletePipeline({ client: client(), path: path() }),
       'Pipelines',
       'Projects',
-    ),
-    setAndroid: mutateAction(
-      (body: UpdatePipelineAndroidSigningRequest) =>
-        updatePipelineAndroidSigning({ client: client(), path: path(), body }),
-      'Pipeline Signing',
-      'Projects',
-    ),
-    setAppStore: mutateAction(
-      (body: AppStorePublishConfig) =>
-        updatePipelineAppStorePublish({ client: client(), path: path(), body }),
-      'Pipelines',
-      'Pipeline Publishing',
-    ),
-    setIos: mutateAction(
-      async (body: UpdatePipelineIosSigningRequest) => {
-        const api = client()
-        const saved = await updatePipelineIosSigning({
-          client: api,
-          path: path(),
-          body,
-        })
-        // Signing Oore manages needs its certificate and profiles from App
-        // Store Connect before a build, and Apple's refusal belongs here.
-        if (body.enabled && body.mode === 'api') {
-          await syncPipelineIosSigning({ client: api, path: path() })
-        }
-        return saved
-      },
-      'Pipeline Signing',
-      'Projects',
-    ),
-    setPlay: mutateAction(
-      (body: GooglePlayPublishConfig) =>
-        updatePipelineGooglePlayPublish({
-          client: client(),
-          path: path(),
-          body,
-        }),
-      'Pipelines',
-      'Pipeline Publishing',
     ),
     update: mutateAction(
       (body: UpdatePipelineRequest) =>

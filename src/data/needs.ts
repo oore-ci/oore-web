@@ -351,9 +351,7 @@ export function signingNeeds(
               profiles > 1 && `${profiles} profiles`,
             ),
         verb: 'Replace',
-        href: first.pipelineId
-          ? links.pipelineSetup(first.projectId, first.pipelineId)
-          : links.appSigning(first.projectId),
+        href: links.appSigning(first.projectId),
         app: { id: first.projectId, name: app },
       } satisfies Need,
     ]
