@@ -12,6 +12,7 @@ import {
 } from '@oore/client/operations'
 import { cache } from './cache'
 import { client, clientWith } from './client'
+import { leaveFor } from './leaving'
 import { queryHasTag } from './live-events'
 import { session } from './session'
 import { SESSION_OVER, type Access } from './setup'
@@ -100,7 +101,7 @@ export async function proveOwner(): Promise<void> {
   sessionStorage.setItem(OIDC_STATE_KEY, started.state)
   sessionStorage.setItem(OIDC_INSTANCE_KEY, session().instance.id)
   sessionStorage.setItem(OIDC_FLOW_KEY, 'setup_owner')
-  location.assign(started.authorization_url)
+  leaveFor(started.authorization_url)
 }
 
 export async function finishSetup(): Promise<void> {

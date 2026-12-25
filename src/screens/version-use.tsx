@@ -10,6 +10,7 @@ import type {
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { phoneName, versionLines } from '../data/health'
+import { webAddress } from '../data/leaving'
 import { links } from '../data/links'
 import { useVersionUse } from '../data/use-version-use'
 import {
@@ -67,7 +68,7 @@ function NewIssues(props: { of: VersionUse }) {
             <Row
               title={issue().subtitle || issue().title}
               meta={issue().subtitle ? issue().title : undefined}
-              href={issue().url ?? undefined}
+              href={webAddress(issue().url)}
               badge={
                 issue().regressed
                   ? { is: 'need', text: 'Came back' }

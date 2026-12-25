@@ -11,6 +11,7 @@ import { onSettled, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
+import { leaveFor } from '../data/leaving'
 import { links } from '../data/links'
 import { session } from '../data/session'
 import { useSourceActions } from '../data/source-actions'
@@ -135,7 +136,7 @@ export default function Sources() {
           webhook_url: urls().githubWebhook,
           redirect_url: `${location.origin}${links.sources()}`,
         })
-        location.assign(said.create_url)
+        leaveFor(said.create_url)
         return
       }
       if (now.kind === 'gitlab') {

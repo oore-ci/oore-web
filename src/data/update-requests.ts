@@ -53,12 +53,17 @@ async function launcher<Schema extends v.GenericSchema>(
   signal?: AbortSignal,
 ): Promise<v.InferOutput<Schema>> {
   const query = search?.size ? `?${search}` : ''
+  // Asked from inside a query, where a tracked read would be lost.
+  const { instance, token } = untrack(session)
+  const headers = new Headers()
+  // The launcher proxies the Oore on this origin. Another Oore's token is
+  // not for it to see.
+  if (token && new URL(instance.baseUrl).origin === location.origin) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
   const response = await fetch(`/__oore_web_update${query}`, {
     method,
-    // Asked from inside a query, where a tracked read would be lost.
-    headers: {
-      Authorization: `Bearer ${untrack(() => session().token) ?? ''}`,
-    },
+    headers,
     cache: 'no-store',
     signal,
   })
