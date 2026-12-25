@@ -1192,7 +1192,9 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    animation: beats 2s ease-in-out infinite;
+    /* In steps, because the browser draws the page again on every change, for
+       as long as a run goes on. */
+    animation: beats 2s steps(8) infinite;
   }
   @keyframes beats {
     50% {
