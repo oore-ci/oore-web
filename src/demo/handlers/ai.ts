@@ -1,8 +1,6 @@
+import { vUpdateAiSettingsRequest } from '@oore/client/valibot'
 import * as z from 'zod'
-import type {
-  BuildExplanation,
-  UpdateAiSettingsRequest,
-} from '@oore/client/models'
+import type { BuildExplanation } from '@oore/client/models'
 import { demoApi } from './api'
 import { getDemoPersonaFromRequest } from '../personas'
 import { demoState } from '../state'
@@ -18,16 +16,6 @@ import {
 } from './helpers'
 
 const ANSWER_MS = 3500
-const updateSchema = z.toZod<UpdateAiSettingsRequest>()(
-  z.object({
-    enabled: z.boolean().nullish(),
-    auto_explain: z.boolean().nullish(),
-    provider: z.enum(['anthropic', 'openai_compatible']).nullish(),
-    model: z.string().nullish(),
-    base_url: z.string().nullish(),
-    api_key: z.string().nullish(),
-  }),
-)
 const explainSchema = z.object({ refresh: z.boolean().optional() })
 
 function settle(explanation: BuildExplanation): BuildExplanation {
@@ -88,7 +76,7 @@ export const aiHandlers = [
           403,
         )
       }
-      const body = await parseBody(request, updateSchema)
+      const body = await parseBody(request, vUpdateAiSettingsRequest)
       const cur = demoState.aiSettings
       const provider = body.provider ?? cur.provider
       const moved =

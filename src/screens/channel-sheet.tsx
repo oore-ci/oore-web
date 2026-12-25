@@ -1,37 +1,32 @@
 // The form for a notification channel: new, or one being changed. Only the
 // fields its kind uses are asked for.
 import type { NotificationChannel } from '@oore/client/models'
-import { createEffect, createSignal, Show } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { useChannelActions } from '../data/channel-actions'
 import {
   channelError,
-  channelKind,
   EVENTS,
   KINDS,
   SENDS,
   TLS,
   type ChannelEdit,
 } from '../data/channels'
-import { refusal } from '../data/refusal'
 import { useAppList } from '../data/use-every-app'
 import { Field, Sheet, useOverlays } from '../kit'
+import { useSheetDraft } from './screen-helpers'
 
 export function useChannelSheet() {
-  /** It stays while the sheet closes, so the form does not change on the way. */
-  const [edit, setEdit] = createSignal<ChannelEdit>()
-  const [isOpen, setOpen] = createSignal(false)
+  const actions = useChannelActions()
+  const sheet = useSheetDraft<ChannelEdit>(actions.save)
   /** What the stored channel already holds, so its secrets say so. */
   const [stored, setStored] = createSignal<NotificationChannel>()
   return {
-    edit,
-    setEdit,
+    ...sheet,
+    save: actions.save,
     stored,
-    isOpen,
-    close: () => setOpen(false),
     open: (next: ChannelEdit, before?: NotificationChannel) => {
       setStored(before)
-      setEdit(next)
-      setOpen(true)
+      sheet.open(next)
     },
   }
 }
@@ -40,42 +35,15 @@ export function ChannelSheet(props: {
   sheet: ReturnType<typeof useChannelSheet>
 }) {
   const overlays = useOverlays()
-  const actions = useChannelActions()
   const apps = useAppList()
-  const edit = () => props.sheet.edit()
-  const [stops, setStops] = createSignal<ReturnType<typeof channelError>>()
-  const wrong = (key: keyof ChannelEdit) =>
-    stops()?.[0] === key ? stops()?.[1] : undefined
-  createEffect(
-    () => props.sheet.isOpen(),
-    (open) => {
-      if (!open) return
-      actions.save.reset()
-      setStops(undefined)
-    },
-  )
-  const change = (next: Partial<ChannelEdit>) => {
-    setStops(undefined)
-    props.sheet.setEdit((now) => (now ? { ...now, ...next } : now))
-  }
-  const close = () => {
-    setStops(undefined)
-    actions.save.reset()
-    props.sheet.close()
-  }
+  const { draft: edit, field, save: saving, wrong } = props.sheet
   const save = async () => {
     const now = edit()
-    if (!now) return
-    const found = channelError(now)
-    setStops(found)
-    if (found) return
-    try {
-      await actions.save.mutate(now)
-      close()
-      overlays.notify(`${now.name.trim()} ${now.id ? 'saved' : 'added'}`)
-    } catch {
-      // The sheet stays open and says so.
-    }
+    if (!now || props.sheet.stopped(channelError(now))) return
+    await props.sheet.submit(
+      () => saving.mutate(now),
+      () => overlays.notify(`${now.name.trim()} ${now.id ? 'saved' : 'added'}`),
+    )
   }
   const kind = () => edit()?.kind ?? 'slack'
   const posts = () => kind() !== 'email'
@@ -85,13 +53,9 @@ export function ChannelSheet(props: {
       open={props.sheet.isOpen()}
       title={edit()?.id ? 'Edit channel' : 'Add channel'}
       verb="Save"
-      pending={actions.save.isPending}
-      error={
-        actions.save.isError
-          ? refusal(actions.save.error, 'Could not save the channel')
-          : undefined
-      }
-      onClose={close}
+      pending={saving.isPending}
+      error={props.sheet.error(saving, 'Could not save the channel')}
+      onClose={props.sheet.close}
       onDone={() => void save()}
     >
       <Show when={!edit()?.id}>
@@ -100,10 +64,7 @@ export function ChannelSheet(props: {
           label="Kind"
           value={kind()}
           options={KINDS}
-          onChange={(next) => {
-            const picked = channelKind(next)
-            if (picked) change({ kind: picked })
-          }}
+          onChange={field('kind')}
         />
       </Show>
       <Field
@@ -111,7 +72,7 @@ export function ChannelSheet(props: {
         label="Name"
         value={edit()?.name ?? ''}
         error={wrong('name')}
-        onChange={(name) => change({ name })}
+        onChange={field('name')}
       />
       <Show when={posts()}>
         <Field
@@ -120,7 +81,7 @@ export function ChannelSheet(props: {
           value={edit()?.url ?? ''}
           stored={props.sheet.stored()?.has_url}
           error={wrong('url')}
-          onChange={(url) => change({ url })}
+          onChange={field('url')}
         />
       </Show>
       <Show when={kind() === 'webhook'}>
@@ -129,7 +90,7 @@ export function ChannelSheet(props: {
           label="Signing secret"
           value={edit()?.secret ?? ''}
           stored={props.sheet.stored()?.has_secret}
-          onChange={(secret) => change({ secret })}
+          onChange={field('secret')}
         />
       </Show>
       <Show when={kind() === 'slack'}>
@@ -138,13 +99,13 @@ export function ChannelSheet(props: {
           label="Bot token"
           value={edit()?.secret ?? ''}
           stored={props.sheet.stored()?.has_secret}
-          onChange={(secret) => change({ secret })}
+          onChange={field('secret')}
         />
         <Field
           kind="code"
           label="Release channel ID"
           value={edit()?.slackChannel ?? ''}
-          onChange={(slackChannel) => change({ slackChannel })}
+          onChange={field('slackChannel')}
         />
       </Show>
       <Show when={kind() === 'email'}>
@@ -154,36 +115,33 @@ export function ChannelSheet(props: {
           like="url"
           value={edit()?.host ?? ''}
           error={wrong('host')}
-          onChange={(host) => change({ host })}
+          onChange={field('host')}
         />
         <Field
           kind="number"
           label="Port"
           value={edit()?.port ?? 587}
-          onChange={(port) => change({ port })}
+          onChange={field('port')}
         />
         <Field
           kind="select"
           label="Security"
           value={edit()?.tls ?? 'start_tls'}
           options={TLS}
-          onChange={(next) => {
-            const tls = TLS.find((each) => each.id === next)
-            if (tls) change({ tls: tls.id })
-          }}
+          onChange={field('tls')}
         />
         <Field
           kind="text"
           label="Username"
           value={edit()?.username ?? ''}
-          onChange={(username) => change({ username })}
+          onChange={field('username')}
         />
         <Field
           kind="secret"
           label="Password"
           value={edit()?.password ?? ''}
           stored={props.sheet.stored()?.has_smtp_config}
-          onChange={(password) => change({ password })}
+          onChange={field('password')}
         />
         <Field
           kind="text"
@@ -191,7 +149,7 @@ export function ChannelSheet(props: {
           like="emails"
           value={edit()?.from ?? ''}
           error={wrong('from')}
-          onChange={(from) => change({ from })}
+          onChange={field('from')}
         />
         <Field
           kind="text"
@@ -200,7 +158,7 @@ export function ChannelSheet(props: {
           placeholder="a@team.dev, b@team.dev"
           value={edit()?.recipients ?? ''}
           error={wrong('recipients')}
-          onChange={(recipients) => change({ recipients })}
+          onChange={field('recipients')}
         />
       </Show>
       <Field
@@ -211,14 +169,14 @@ export function ChannelSheet(props: {
           { id: '', title: 'Every app' },
           ...apps().map((app) => ({ id: app.id, title: app.name, app: true })),
         ]}
-        onChange={(app) => change({ app })}
+        onChange={field('app')}
       />
       <Field
         kind="select"
         label="Sends"
         value={edit()?.sends ?? 'all'}
         options={SENDS}
-        onChange={(sends) => change({ sends })}
+        onChange={field('sends')}
       />
       <Show when={edit()?.sends === 'some'}>
         <Field
@@ -227,7 +185,7 @@ export function ChannelSheet(props: {
           value={edit()?.events ?? []}
           options={EVENTS}
           error={wrong('events')}
-          onChange={(events) => change({ events })}
+          onChange={field('events')}
         />
       </Show>
     </Sheet>

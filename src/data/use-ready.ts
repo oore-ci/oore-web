@@ -1,13 +1,9 @@
 // Asking for the files behind Home's "Ready to install".
 import type { Build, Project } from '@oore/client/models'
-import { listBuildArtifacts } from '@oore/client/operations'
-import { useQuery } from '@tanstack/solid-query'
 import { createMemo } from 'solid-js'
-import { spared } from './cache'
-import { client } from './client'
+import { useFilesOfBuilds } from './files-of-builds'
 import { thisDevice } from './installs'
 import { goodBuilds, readyToInstall, type Ready } from './ready'
-import { session } from './session'
 import { nowSeconds } from './time'
 
 /**
@@ -24,27 +20,7 @@ export function useReady(
       .map((build) => build.id)
       .join(' '),
   )
-  const files = useQuery(() => {
-    const api = client()
-    const asked = ids()
-    const { instance, token } = session()
-    return spared({
-      queryKey: [
-        instance.id,
-        { _id: 'readyFiles', tags: ['Artifacts'] },
-        asked,
-      ],
-      enabled: !!token && asked !== '',
-      queryFn: async ({ signal }) => {
-        const answer = await listBuildArtifacts({
-          client: api,
-          body: { build_ids: asked.split(' ') },
-          signal,
-        })
-        return answer.artifacts
-      },
-    })
-  })
+  const files = useFilesOfBuilds(ids)
   const device = thisDevice()
   return createMemo((shown?: Array<Ready>) => {
     if (ids() === '') return []

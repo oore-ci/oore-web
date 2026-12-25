@@ -1,13 +1,13 @@
 // A list of builds as a table: looked through by words, and a page at a time.
-import type { Build, ListBuildsData } from '@oore/client/models'
+import type { ListBuildsData } from '@oore/client/models'
 import { listBuildsOptions } from '@oore/client/solid-query'
 import type { JSX } from '@solidjs/web'
-import { keepPreviousData, useQueries } from '@tanstack/solid-query'
 import { createMemo, Show } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { Button } from '../kit'
 import { BuildTable } from './build-table'
+import { usePagedQueries } from './paged-queries'
 import { usePagedList, useWords } from './screen-helpers'
 
 const PAGE = 50
@@ -40,45 +40,23 @@ export function BuildList(props: {
     q: looked.words() || undefined,
   }))
   // Another filter is another list: it starts at its first page again.
-  const { pages, more } = usePagedList(() => JSON.stringify(filter()), 'rows')
-  const asked = useQueries(() => ({
-    queries: Array.from({ length: pages() }, (_, page) => ({
-      ...scoped(
+  const {
+    rows: builds,
+    total,
+    showMore,
+    loadingMore,
+    failed,
+  } = usePagedQueries(
+    usePagedList(() => JSON.stringify(filter()), 'rows'),
+    (page) =>
+      scoped(
         listBuildsOptions({
           client: client(),
           query: { ...filter(), limit: PAGE, offset: page * PAGE },
         }),
       ),
-      // The rows stay while others are looked for, so nothing blinks and the
-      // line being typed in keeps the cursor.
-      placeholderData: keepPreviousData,
-    })),
-  }))
-  // The first page is waited for; later ones join the list as they land.
-  const builds = createMemo(() => {
-    const read = asked.flatMap((page, index): Array<Build> => {
-      if (index === 0) return page.data?.builds ?? []
-      return page.isSuccess && !page.isPlaceholderData ? page.data.builds : []
-    })
-    // A build that began between two pages moves the rest down one, so the
-    // last of a page comes again as the first of the next.
-    return [...new Map(read.map((build) => [build.id, build])).values()]
-  })
-  /** The next page, or first the ones that did not come. */
-  const showMore = () => {
-    const missing = asked.filter((page) => page.isError)
-    if (missing.length === 0) more()
-    for (const page of missing) void page.refetch()
-  }
-  const total = () => asked[0]?.data?.total ?? 0
-  const loadingMore = () =>
-    asked.some(
-      (page, index) =>
-        index > 0 &&
-        (page.isPending ||
-          page.isPlaceholderData ||
-          (page.isError && page.isFetching)),
-    )
+    (answer) => answer.builds,
+  )
 
   return (
     <BuildTable
@@ -96,7 +74,7 @@ export function BuildList(props: {
     >
       <Show when={builds().length < total()}>
         <Button pending={loadingMore()} onClick={showMore}>
-          {asked.some((page) => page.isError) ? 'Try again' : 'Show more'}
+          {failed() ? 'Try again' : 'Show more'}
         </Button>
       </Show>
     </BuildTable>

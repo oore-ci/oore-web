@@ -1,14 +1,13 @@
 // What a tester's Home lists: each app's newest good build with the files
 // that install, then the earlier ones.
 import type { Artifact, Build } from '@oore/client/models'
-import { listBuildArtifacts } from '@oore/client/operations'
 import { listBuildsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo } from 'solid-js'
 import { scoped } from './cache'
 import { client } from './client'
+import { useFilesOfBuilds } from './files-of-builds'
 import { newestPerApp } from './installs'
-import { session } from './session'
 import { unanswered, known } from './answer'
 
 /** Enough to reach back past a busy day of failed and running builds. */
@@ -32,23 +31,7 @@ export function useBuildFiles(builds: () => ReadonlyArray<Build>) {
       .map((build) => build.id)
       .join(' '),
   )
-  const files = useQuery(() => {
-    const ids = asked()
-    const api = client()
-    const { instance, token } = session()
-    return {
-      queryKey: [instance.id, 'build-files', ids],
-      enabled: !!token && ids !== '',
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const { artifacts } = await listBuildArtifacts({
-          client: api,
-          body: { build_ids: ids.split(' ').filter(Boolean) },
-          signal,
-        })
-        return artifacts
-      },
-    }
-  })
+  const files = useFilesOfBuilds(asked)
   const byBuild = createMemo(() => {
     const grouped = new Map<string, Array<Artifact>>()
     for (const file of known(files) ?? []) {

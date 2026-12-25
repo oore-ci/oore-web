@@ -1,3 +1,4 @@
+import { vCreateBuildRequest } from '@oore/client/valibot'
 import { demoApi } from './api'
 import * as z from 'zod'
 import { demoReadiness } from '../data/readiness'
@@ -29,25 +30,11 @@ import {
 import type {
   Build,
   BuildReleaseOutcome,
-  CreateBuildRequest,
   ReleaseState,
   ReleaseStore,
 } from '@oore/client/models'
 
 const approvalDecisionSchema = z.object({ reason: z.string().nullish() })
-const createBuildRequestSchema = z.toZod<CreateBuildRequest>()(
-  z.object({
-    pipeline_id: z.string(),
-    branch: z.string().nullish(),
-    commit_sha: z.string().nullish(),
-    changelog: z.string().nullish(),
-    store_notes: z.string().nullish(),
-    platforms: z.array(z.enum(['android', 'ios', 'macos'])).nullish(),
-    trigger_ref: z.string().nullish(),
-    workflow: z.string().nullish(),
-    rehearsal: z.boolean().nullish(),
-  }),
-)
 const DEMO_TRIGGER_TYPES = new Set(['manual', 'api', 'schedule'])
 const artifactQuerySchema = z.object({ build_ids: z.array(z.string()) })
 
@@ -358,7 +345,7 @@ export const buildHandlers = [
   demoApi.createBuild(
     projectOnly('builds:write', 400, async ({ request }, projectId) => {
       const persona = getDemoPersonaFromRequest(request)
-      const body = await parseBody(request, createBuildRequestSchema)
+      const body = await parseBody(request, vCreateBuildRequest)
       const pipeline = demoState.pipelines.find(
         (c) => c.id === body.pipeline_id && c.project_id === projectId,
       )

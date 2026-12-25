@@ -12,6 +12,7 @@ import { readDemoScenario, resetDemoState } from '../demo/state'
 import { isDemoMutationBlocked, READ_ONLY_REASON } from '../demo/demo-mode'
 import { client, guardRequests } from './client'
 import { keptKey, restoreSession } from './session'
+import { startSession } from './session-edit'
 import { standsAlone } from './opening'
 
 function seedInstance(): void {
@@ -30,23 +31,6 @@ function seedInstance(): void {
       },
       version: 0,
     }),
-  )
-}
-
-/** The demo opens signed in as its owner; the daemon's Local Only login. */
-async function signInAsOwner(): Promise<void> {
-  const data = await localLogin({ client: client(), body: {} })
-  localStorage.setItem(
-    `oore_auth_token_${DEMO_INSTANCE_ID}`,
-    data.session_token,
-  )
-  localStorage.setItem(
-    `oore_auth_expires_${DEMO_INSTANCE_ID}`,
-    String(data.expires_at),
-  )
-  localStorage.setItem(
-    `oore_auth_user_${DEMO_INSTANCE_ID}`,
-    JSON.stringify(data.user),
   )
 }
 
@@ -91,7 +75,6 @@ export async function enableDemo(): Promise<void> {
   const restored = restoreSession()
   // Someone who signed out and stayed on the sign-in page picks a person.
   if (!restored.token && !standsAlone(location.pathname)) {
-    await signInAsOwner()
-    restoreSession()
+    startSession(await localLogin({ client: client(), body: {} }), 'local')
   }
 }

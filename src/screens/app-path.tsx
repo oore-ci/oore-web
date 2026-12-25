@@ -151,15 +151,13 @@ export function AppPath(props: {
               label="Store"
               value={edit()?.store ?? 'google_play'}
               options={STORES}
-              onChange={(next) => {
-                const store = STORES.find((each) => each.id === next)?.id
-                if (!store) return
+              onChange={(store) =>
                 sheet.patch({
                   store,
                   track: store === 'app_store' ? 'testflight' : 'internal',
                   group: '',
                 })
-              }}
+              }
             />
           </Show>
           <Field

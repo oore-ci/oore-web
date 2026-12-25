@@ -45,7 +45,7 @@ interface GeneratedOptions<TData, TKey extends QueryKey> {
   queryKey: TKey
 }
 
-interface ScopedOptions<TData> {
+export interface ScopedOptions<TData> {
   /** False while signed out: nothing is asked without a session. */
   enabled: boolean
   queryFn?: QueryFunction<TData, QueryKey> | SkipToken

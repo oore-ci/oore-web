@@ -1,4 +1,5 @@
-// What a role may do, mirroring crates/oored/rbac_policy.csv. It decides
+// What a role may do, mirroring crates/oored/rbac_policy.csv in
+// oore-ci/oore, with the checks the daemon makes in code. It decides
 // what the interface offers and asks for; the daemon enforces the policy.
 import type { ProjectRole, UserRole } from '@oore/client/models'
 

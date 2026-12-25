@@ -35,7 +35,7 @@ function Face(props: { option: Option }) {
   )
 }
 
-function Choices(props: { options: Array<Option> }) {
+function Choices(props: { options: ReadonlyArray<Option> }) {
   return (
     <ComboboxContent sideOffset={4}>
       <ComboboxEmpty>Nothing matches</ComboboxEmpty>

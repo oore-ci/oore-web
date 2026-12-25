@@ -1,11 +1,11 @@
 // The audit log: who did what, by day, newest first.
-import type { AuditLogCategory, AuditLogEntry } from '@oore/client/models'
+import type { AuditLogCategory } from '@oore/client/models'
 import {
   getAuditLogActivityOptions,
   listAuditLogsOptions,
 } from '@oore/client/solid-query'
 import { useSearchParams } from '@solidjs/router'
-import { keepPreviousData, useQueries, useQuery } from '@tanstack/solid-query'
+import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import {
@@ -33,6 +33,7 @@ import {
   type Mark,
 } from '../kit'
 import { AuditEntry } from './audit-entry'
+import { usePagedQueries } from './paged-queries'
 import { usePagedList, useTabParam, useWords } from './screen-helpers'
 import { ShowMoreRow } from './show-more'
 
@@ -61,41 +62,23 @@ function AuditList(props: {
     q: looked.words() || undefined,
   }))
   // Another question starts at its first page again.
-  const { pages, more } = usePagedList(() => JSON.stringify(query()))
-  const asked = useQueries(() => ({
-    queries: Array.from({ length: pages() }, (_, page) => ({
-      ...scoped(
+  const {
+    rows: entries,
+    total,
+    showMore,
+    loadingMore,
+    failed,
+  } = usePagedQueries(
+    usePagedList(() => JSON.stringify(query())),
+    (page) =>
+      scoped(
         listAuditLogsOptions({
           client: client(),
           query: { ...query(), limit: PAGE, offset: page * PAGE },
         }),
       ),
-      // The rows stay while others are looked for.
-      placeholderData: keepPreviousData,
-    })),
-  }))
-  // The first page is waited for; later ones join the list as they land.
-  const entries = createMemo(() =>
-    asked.flatMap((page, index): Array<AuditLogEntry> => {
-      if (index === 0) return page.data?.entries ?? []
-      return page.isSuccess && !page.isPlaceholderData ? page.data.entries : []
-    }),
+    (answer) => answer.entries,
   )
-  /** The next page, or first the ones that did not come. */
-  const showMore = () => {
-    const missing = asked.filter((page) => page.isError)
-    if (missing.length === 0) more()
-    for (const page of missing) void page.refetch()
-  }
-  const total = () => asked[0]?.data?.total ?? 0
-  const loadingMore = () =>
-    asked.some(
-      (page, index) =>
-        index > 0 &&
-        (page.isPending ||
-          page.isPlaceholderData ||
-          (page.isError && page.isFetching)),
-    )
   const days = createMemo(() => groupAuditEntries(entries()))
 
   const narrowed = () =>
@@ -143,7 +126,7 @@ function AuditList(props: {
             shown={entries().length}
             total={total()}
             pending={loadingMore()}
-            failed={asked.some((page) => page.isError)}
+            failed={failed()}
             onMore={showMore}
           />
         </Show>

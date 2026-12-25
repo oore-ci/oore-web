@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { appChoices } from '../data/apps'
-import { APP_ROLES, roleTitle, rolesFor } from '../data/app-actions'
+import { roleTitle, rolesFor } from '../data/app-actions'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -237,10 +237,7 @@ function UserPage(props: { user: User }) {
           label="Role"
           value={sheet.draft()?.role ?? 'viewer'}
           options={roles()}
-          onChange={(next) => {
-            const role = APP_ROLES.find((each) => each.id === next)?.id
-            if (role) sheet.patch({ role })
-          }}
+          onChange={sheet.field('role')}
         />
         <Field
           kind="checks"

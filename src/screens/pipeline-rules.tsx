@@ -178,11 +178,8 @@ function Starts(props: PartProps & { events: boolean }) {
         kind="select"
         label="On a schedule"
         value={props.edit.every}
-        options={[...TIMES]}
-        onChange={(id) => {
-          const every = TIMES.find((time) => time.id === id)?.id
-          if (every) props.sheet.patch({ every })
-        }}
+        options={TIMES}
+        onChange={props.sheet.field('every')}
       />
       <Show when={timed()}>
         <Field

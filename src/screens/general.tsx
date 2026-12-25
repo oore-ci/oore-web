@@ -262,10 +262,7 @@ function GeneralPage(props: {
               label="Provider"
               value={now().provider}
               options={PROVIDERS}
-              onChange={(next) => {
-                const picked = PROVIDERS.find((each) => each.id === next)
-                if (picked) set('provider')(picked.id)
-              }}
+              onChange={set('provider')}
             />
             <Show when={now().provider === 'openai_compatible'}>
               <Field
@@ -347,10 +344,7 @@ function GeneralPage(props: {
           label="People sign in with"
           value={signInSheet.draft()?.mode ?? 'oidc'}
           options={SIGN_INS}
-          onChange={(next) => {
-            const picked = SIGN_INS.find((each) => each.id === next)
-            if (picked) signInSheet.patch({ mode: picked.id })
-          }}
+          onChange={signInSheet.field('mode')}
         />
         <Show
           when={signInSheet.draft()?.mode === 'trusted_proxy'}

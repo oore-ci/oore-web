@@ -1,10 +1,9 @@
+import {
+  vCreateNotificationChannelRequest,
+  vUpdateNotificationChannelRequest,
+} from '@oore/client/valibot'
 import { demoApi } from './api'
-import * as z from 'zod'
-import type {
-  CreateNotificationChannelRequest,
-  NotificationChannel,
-  UpdateNotificationChannelRequest,
-} from '@oore/client/models'
+import type { NotificationChannel } from '@oore/client/models'
 import { demoState } from '../state'
 import {
   demoDelay,
@@ -16,57 +15,6 @@ import {
   parseBody,
   uid,
 } from './helpers'
-
-const smtpTlsModeSchema = z.enum(['none', 'start_tls', 'tls'])
-const smtpConfigSchema = z.object({
-  from_address: z.string(),
-  host: z.string(),
-  password: z.string(),
-  port: z.number(),
-  recipients: z.array(z.string()),
-  tls_mode: smtpTlsModeSchema,
-  username: z.string(),
-})
-const slackMentionsSchema = z.array(
-  z.object({ identity: z.string(), member_id: z.string() }),
-)
-const createChannelSchema = z.toZod<CreateNotificationChannelRequest>()(
-  z.object({
-    name: z.string(),
-    channel_type: z.enum(['webhook', 'mattermost', 'email', 'slack']),
-    enabled: z.boolean().optional(),
-    events: z.array(z.string()).optional(),
-    project_id: z.string().nullish(),
-    url: z.string().nullish(),
-    secret: z.string().nullish(),
-    smtp_config: smtpConfigSchema.nullish(),
-    slack_mentions: slackMentionsSchema.optional(),
-    slack_channel_id: z.string().nullish(),
-  }),
-)
-const updateChannelSchema = z.toZod<UpdateNotificationChannelRequest>()(
-  z.object({
-    name: z.string().nullish(),
-    enabled: z.boolean().nullish(),
-    events: z.array(z.string()).nullish(),
-    project_id: z.string().nullish(),
-    url: z.string().nullish(),
-    secret: z.string().nullish(),
-    smtp_config: z
-      .object({
-        from_address: z.string().nullish(),
-        host: z.string().nullish(),
-        password: z.string().nullish(),
-        port: z.number().nullish(),
-        recipients: z.array(z.string()).nullish(),
-        tls_mode: smtpTlsModeSchema.nullish(),
-        username: z.string().nullish(),
-      })
-      .nullish(),
-    slack_mentions: slackMentionsSchema.nullish(),
-    slack_channel_id: z.string().nullish(),
-  }),
-)
 
 function urlHost(value?: string | null): string | undefined {
   if (!value) return undefined
@@ -96,7 +44,7 @@ export const notificationHandlers = [
 
   demoApi.createNotificationChannel(
     instanceOnly('instance_settings:write', 300, async ({ request }) => {
-      const body = await parseBody(request, createChannelSchema)
+      const body = await parseBody(request, vCreateNotificationChannelRequest)
       const now = nowEpoch()
       const smtp = body.smtp_config
       const channel: NotificationChannel = {
@@ -148,7 +96,7 @@ export const notificationHandlers = [
           (c) => c.id === params.id,
         )
         if (idx === -1) return demoNotFound('Channel')
-        const body = await parseBody(request, updateChannelSchema)
+        const body = await parseBody(request, vUpdateNotificationChannelRequest)
         const prev = demoState.notificationChannels[idx]
         const s = body.smtp_config
         const ps = prev.smtp_summary
