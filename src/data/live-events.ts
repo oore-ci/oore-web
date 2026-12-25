@@ -64,6 +64,11 @@ export function reconnectDelay(attempt: number) {
   return Math.min(1_000 * 2 ** Math.max(0, attempt - 1), MAX_RECONNECT_DELAY_MS)
 }
 
+/** Up to half less, so that not everyone comes back in the same moment. */
+export function jittered(ms: number) {
+  return ms * (0.5 + Math.random() / 2)
+}
+
 /** Coalesces tags from bursts of events into one invalidation. */
 export function createTagBatcher(
   onFlush: (tags: Set<string>) => void,

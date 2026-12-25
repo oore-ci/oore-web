@@ -1,6 +1,7 @@
 // Keeps cached answers fresh from `GET /v1/events`. A build, release or
 // runner event marks the queries with its tags stale; the ones on screen
 // refetch. While the stream is down, queries poll at their own pace.
+import { isOoreApiError } from '@oore/client/client'
 import { streamLiveEvents } from '@oore/client/events'
 import type { BuildChangedEvent } from '@oore/client/models'
 import { createSignal, untrack } from 'solid-js'
@@ -9,6 +10,7 @@ import { client } from './client'
 import {
   ALL_LIVE_TAGS,
   createTagBatcher,
+  jittered,
   LIVE_FALLBACK_POLL_MS,
   queryHasTag,
   reconnectDelay,
@@ -18,8 +20,10 @@ import { shareLive } from './live-tabs'
 import { look } from './look'
 import { doubt } from './reach'
 import { endSession, session } from './session'
+import { BEGIN_MS, SILENT_MS, unlessSilent } from './silence'
 
 const RESTART_MS = 1500
+const UNAUTHORIZED = 401
 
 const [connected, setConnected] = createSignal(false)
 
@@ -38,11 +42,6 @@ function say(event: BuildChangedEvent): void {
   if (!ENDED.has(event.status) || !untrack(look).tells) return
   if (!document.hidden || Notification.permission !== 'granted') return
   void import('./tell').then((tell) => tell.tellOf(event))
-}
-
-// The generated SSE client reports HTTP failures as plain errors.
-function isUnauthorizedStreamError(cause: unknown): boolean {
-  return cause instanceof Error && /^SSE failed: 401\b/.test(cause.message)
 }
 
 /**
@@ -77,8 +76,11 @@ export function followLiveEvents(): () => void {
         client: stream,
         signal: quit.signal,
         onSseError: (cause) => {
-          rejected ||= isUnauthorizedStreamError(cause)
+          rejected ||= isOoreApiError(cause) && cause.status === UNAUTHORIZED
         },
+        fetch: unlessSilent(stream, {
+          beginMs: hasConnected ? BEGIN_MS : SILENT_MS,
+        }),
       })) {
         if (quit.signal.aborted) return
         if (event.type === 'ready') {
@@ -110,7 +112,10 @@ export function followLiveEvents(): () => void {
     }
     // It may be a restart, which is over in a moment.
     setTimeout(() => void doubt(), RESTART_MS)
-    retryTimer = setTimeout(() => void connect(quit), reconnectDelay(attempt))
+    retryTimer = setTimeout(
+      () => void connect(quit),
+      jittered(reconnectDelay(attempt)),
+    )
   }
 
   const changed = (tags: Array<string>) => {
