@@ -5,6 +5,7 @@ import * as v from 'valibot'
 import type { Mark } from '../kit'
 import { fileSize as formatFileSize } from './files'
 import { dateName, LANGUAGE } from './time'
+import { joinMeta } from './words'
 
 /** How far back the log is read. The first is how it opens. */
 export const AUDIT_PERIODS = [
@@ -669,12 +670,10 @@ export function auditDayLabel(
 export function auditDayLine(day: AuditDay): string {
   const entries = day.rows.flatMap((row) => [row.entry, ...row.repeats])
   const wrong = entries.filter((entry) => auditProblem(entry.action)).length
-  return [
+  return joinMeta(
     plural(entries.length, 'event'),
     wrong > 0 ? plural(wrong, 'problem') : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
 }
 
 /** A month of days as the marks of a strip. */
@@ -694,12 +693,9 @@ export function activityLine(
   days: number,
 ): string | undefined {
   if (!activity || activity.total === 0) return undefined
-  return [
+  return joinMeta(
     plural(activity.total, 'event'),
     plural(activity.actors, 'person'),
     activity.problems > 0 ? plural(activity.problems, 'problem') : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-    .concat(` in ${days} days`)
+  ).concat(` in ${days} days`)
 }

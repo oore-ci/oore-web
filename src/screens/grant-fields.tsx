@@ -4,7 +4,7 @@ import type { TokenAbility } from '@oore/client/models'
 import { Show } from 'solid-js'
 import { GRANT_EXPIRIES, grantChoices, type GrantEdit } from '../data/grants'
 import { canAskFirst } from '../data/tokens'
-import { useEveryApp } from '../data/use-every-app'
+import { useAppList } from '../data/use-every-app'
 import { Field } from '../kit'
 
 export function GrantFields(props: {
@@ -12,12 +12,8 @@ export function GrantFields(props: {
   available: Array<TokenAbility>
   onChange: (next: Partial<GrantEdit>) => void
 }) {
-  const listed = useEveryApp()
-  // The form shows at once; the apps join it when they are known.
-  const apps = () =>
-    ((listed.isSuccess ? listed.data : undefined)?.projects ?? []).map(
-      (app) => ({ id: app.id, title: app.name }),
-    )
+  const listed = useAppList()
+  const apps = () => listed().map((app) => ({ id: app.id, title: app.name }))
   const choices = () => grantChoices(props.available)
   const asking = () =>
     choices().filter(

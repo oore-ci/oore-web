@@ -1,9 +1,7 @@
 // An app's signing library: the certificates and keystores its pipelines
 // sign with.
 import type { SigningIdentity, SigningIdentityKind } from '@oore/client/models'
-import { signingExpiries } from './signing-expiry'
-
-const DAY = 86_400
+import { expiryWords, signingExpiries } from './signing-expiry'
 
 export const SIGNING_KINDS: Array<{ id: SigningIdentityKind; title: string }> =
   [
@@ -42,12 +40,7 @@ export function identityLine(
   const soonest = signingExpiries([identity], nowSeconds)[0]
   if (!soonest) return { text: parts.join(' · '), bad: false }
   const what = soonest.what.startsWith('Profile') ? 'a profile' : 'certificate'
-  const left = Math.ceil((soonest.expiresAt - nowSeconds) / DAY)
-  parts.push(
-    soonest.band === 'expired'
-      ? `${what} expired`
-      : `${what} expires in ${left === 1 ? '1 day' : `${left} days`}`,
-  )
+  parts.push(expiryWords(what, soonest.expiresAt, nowSeconds))
   return { text: parts.join(' · '), bad: soonest.band !== 'month' }
 }
 

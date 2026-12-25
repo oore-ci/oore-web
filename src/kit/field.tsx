@@ -17,7 +17,7 @@ import { Switch, SwitchThumb } from '@ui-sdk/solid/switch'
 import { Textarea } from '@ui-sdk/solid/textarea'
 import type { JSX } from '@solidjs/web'
 import { createSignal, lazy, Loading, Show } from 'solid-js'
-import { useTyped } from './sheet-form'
+import { useChange } from './sheet-form'
 import { FEW } from './table-rows'
 
 export interface Option {
@@ -125,7 +125,7 @@ const PickerBox = lazy(() => import('./picker-field'))
 const KEYS = { email: 'email', emails: 'email', url: 'url' } as const
 
 function TextBox(props: { field: TextField }) {
-  const typed = useTyped()
+  const change = useChange(() => props.field)
   /** Words are helped along; addresses, names of branches and ids are not. */
   const exact = () =>
     props.field.kind === 'code' || props.field.like !== undefined
@@ -139,10 +139,7 @@ function TextBox(props: { field: TextField }) {
       inputmode={props.field.like && KEYS[props.field.like]}
       placeholder={props.field.placeholder}
       value={props.field.value}
-      onValueChange={(next) => {
-        typed(props.field.value, next)
-        props.field.onChange(next)
-      }}
+      onValueChange={change}
       onKeyDown={(event) => {
         if (event.key === 'Enter') props.field.onEnter?.()
       }}
@@ -151,32 +148,26 @@ function TextBox(props: { field: TextField }) {
 }
 
 function LongBox(props: { field: TextField }) {
-  const typed = useTyped()
+  const change = useChange(() => props.field)
   return (
     <Textarea
       class="in w long"
       rows={5}
       placeholder={props.field.placeholder}
       value={props.field.value}
-      onValueChange={(next) => {
-        typed(props.field.value, next)
-        props.field.onChange(next)
-      }}
+      onValueChange={change}
     />
   )
 }
 
 function SecretBox(props: { field: SecretField }) {
-  const typed = useTyped()
+  const change = useChange(() => props.field)
   return (
     <PasswordInput
       class="hold"
       autoComplete="off"
       value={props.field.value}
-      onValueChange={(next) => {
-        typed(props.field.value, next)
-        props.field.onChange(next)
-      }}
+      onValueChange={change}
     >
       <PasswordInputControl
         class="in w mono"

@@ -10,12 +10,7 @@ import {
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { action, createOptimistic, createSignal, Show } from 'solid-js'
-import {
-  accountLine,
-  BUILD_EVENTS,
-  buildEvents,
-  personName,
-} from '../data/account'
+import { accountLine, BUILD_EVENTS, buildEvents } from '../data/account'
 import { useAccountActions } from '../data/account-actions'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
@@ -29,6 +24,7 @@ import { Field, Page, Section, useOverlays } from '../kit'
 import { AccountLook } from './account-look'
 import { useOtherOores } from './other-oores'
 import { useActionRunner } from './screen-helpers'
+import { userName } from '../data/users'
 
 export default function Account() {
   const me = useQuery(() => scoped(getMeOptions({ client: client() })))
@@ -96,7 +92,7 @@ function AccountPage(props: {
 
   return (
     <Page
-      title={personName(props.user)}
+      title={userName(props.user)}
       meta={accountLine(props.user)}
       menu={[oores.item]}
       action={{

@@ -1,5 +1,6 @@
 // A pipeline in a line: what starts it, and what is wrong with its file.
 import type { Pipeline, Project } from '@oore/client/models'
+import { sentence } from './words'
 
 const EVENTS = new Map([
   ['push', 'pushes'],
@@ -39,8 +40,8 @@ export function triggers(pipeline: Pipeline, sendsEvents: boolean): string {
           ),
         )
   const where = branches.length > 0 ? ` to ${branches.join(', ')}` : ''
-  const sentence = `${when.charAt(0).toUpperCase()}${when.slice(1)}${where}`
-  return scheduled ? `${sentence}, ${scheduled}` : sentence
+  const said = `${sentence(when)}${where}`
+  return scheduled ? `${said}, ${scheduled}` : said
 }
 
 const PLATFORMS = new Map([

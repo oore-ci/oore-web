@@ -9,6 +9,7 @@ import {
   untrack,
 } from 'solid-js'
 import { refusal } from '../data/refusal'
+import type { Act } from '../kit'
 
 export interface SheetResettable {
   reset: () => void
@@ -207,6 +208,22 @@ export function usePagedList(resetKey?: () => string, key?: string) {
     )
   }
   return { pages, more }
+}
+
+/** The first of a list, and what shows the rest: "4 more". */
+export function useFolded<Item>(
+  all: () => ReadonlyArray<Item>,
+  first: (all: ReadonlyArray<Item>) => ReadonlyArray<Item>,
+) {
+  const [every, setEvery] = createSignal(false)
+  const shown = () => (every() ? all() : first(all()))
+  const rest = (): Act | undefined => {
+    const left = all().length - shown().length
+    return left > 0
+      ? { verb: `${left} more`, onAct: () => void setEvery(true) }
+      : undefined
+  }
+  return { shown, rest }
 }
 
 /** Long enough that a word is asked for once, not a letter at a time. */

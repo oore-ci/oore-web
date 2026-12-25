@@ -1,4 +1,3 @@
-import * as z from 'zod'
 import type { UserRole } from '@oore/client/models'
 import { demoApi } from './api'
 import { getDemoPersonaFromRequest } from '../personas'
@@ -11,6 +10,7 @@ import {
   instanceOnly,
   issueDemoToken,
   json,
+  tokenGrantSchema,
 } from './helpers'
 
 const norm = (code: string) => code.replace(/[^a-z]/gi, '').toUpperCase()
@@ -34,23 +34,6 @@ const notPending = () =>
     409,
   )
 
-const approveBody = z.object({
-  abilities: z
-    .array(
-      z.enum([
-        'read',
-        'read_admin',
-        'build',
-        'release_operate',
-        'release_manage',
-        'manage',
-      ]),
-    )
-    .optional(),
-  project_ids: z.array(z.string()).optional(),
-  expires_at: z.number().optional(),
-})
-
 export const deviceLoginHandlers = [
   demoApi.getDeviceLogin(
     instanceOnly('api_tokens:write', 150, ({ params, request }) => {
@@ -67,7 +50,9 @@ export const deviceLoginHandlers = [
       const found = findReq(String(params.user_code))
       if (!found) return notFound()
       if (found.status !== 'pending') return notPending()
-      const body = approveBody.parse(await request.json().catch(() => ({})))
+      const body = tokenGrantSchema.parse(
+        await request.json().catch(() => ({})),
+      )
       const escalated = checkAbilityEscalation(
         body.abilities,
         grantableAbilities(persona.role),

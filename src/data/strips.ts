@@ -7,7 +7,8 @@ import { took } from '../kit/took'
 import { buildState, isGoing } from './builds'
 import { links } from './links'
 import { ranFor } from './pace'
-import { ago, clockTime, dayName, span } from './time'
+import { DAY, ago, clockTime, dayName, span } from './time'
+import { counted } from './words'
 
 /** The runs one pipeline's strip shows. */
 export const RUNS = 30
@@ -78,15 +79,12 @@ export function runMarks(
   return shown.map((build) => runMark(build, longest, now))
 }
 
-const counted = (count: number, one: string) =>
-  `${count} ${count === 1 ? one : `${one}s`}`
-
+const failedIn = (builds: ReadonlyArray<Build>): number =>
+  builds.filter((build) => buildState(build.status) === 'bad').length
 /** "Last 30 builds, 2 failed": the strip in a sentence. */
 export function runsLine(builds: ReadonlyArray<Build>, most = RUNS): string {
   const shown = builds.slice(0, most)
-  const failed = shown.filter(
-    (build) => buildState(build.status) === 'bad',
-  ).length
+  const failed = failedIn(shown)
   const last = shown.length === 1 ? 'Last build' : `Last ${shown.length} builds`
   return failed ? `${last}, ${failed} failed` : last
 }
@@ -134,9 +132,7 @@ export function dayMarks(
     if (slot.length === 0) {
       return { is: 'none', size: 0, title: `${window} · no builds` }
     }
-    const failed = slot.filter(
-      (build) => buildState(build.status) === 'bad',
-    ).length
+    const failed = failedIn(slot)
     const said = failed
       ? `${counted(slot.length, 'build')}, ${failed} failed`
       : counted(slot.length, 'build')
@@ -149,8 +145,6 @@ export function dayMarks(
     }
   })
 }
-
-const DAY = 24 * 60 * 60
 
 const ended = (day: BuildInsightsDay) => day.succeeded + day.failed + day.other
 
@@ -187,9 +181,7 @@ export function periodMarks(
 /** "31 builds · 2 failed". */
 export function ranLine(builds: ReadonlyArray<Build>): string {
   if (builds.length === 0) return 'No builds'
-  const failed = builds.filter(
-    (build) => buildState(build.status) === 'bad',
-  ).length
+  const failed = failedIn(builds)
   const line = counted(builds.length, 'build')
   return failed ? `${line} · ${failed} failed` : line
 }

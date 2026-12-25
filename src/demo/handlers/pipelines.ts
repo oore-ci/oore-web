@@ -1,8 +1,11 @@
 import { demoReadiness } from '../data/readiness'
 import { demoApi } from './api'
 import * as z from 'zod'
-import { PIPELINE_IDS, ago } from '../seed'
-import { SIGNING_IDENTITY_IDS } from '../data/signing-identities'
+import { DAY, PIPELINE_IDS, ago } from '../seed'
+import {
+  profile as unsignedProfile,
+  SIGNING_IDENTITY_IDS,
+} from '../data/signing-identities'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { DEMO_SHARED_KEY_ID, demoState } from '../state'
 import { parseDemoJsonObject } from '../request'
@@ -182,7 +185,6 @@ const iosSigningByPipeline: IosSigningFixtures = {
   },
 }
 
-const DAY = 86_400
 const iosDevices = new Map<string, Array<RegisteredIosDevice>>([
   [
     PIPELINE_IDS.shopIos,
@@ -248,14 +250,6 @@ function pickedIdentity(
   )
   return identity ? { identity } : null
 }
-
-const unsignedAndroid = (build_type: 'debug' | 'release') => ({
-  build_type,
-  enabled: false,
-  has_keystore: false,
-  has_store_password: false,
-  has_key_password: false,
-})
 
 const storedIosSigning = (id: string) =>
   iosSigningSummarySchema.parse(demoPipelineIosSigning(id))
@@ -413,8 +407,8 @@ export const pipelineHandlers = [
     return json(
       demoState.androidSigning[id] ?? {
         pipeline_id: id,
-        debug: unsignedAndroid('debug'),
-        release: unsignedAndroid('release'),
+        debug: unsignedProfile('debug'),
+        release: unsignedProfile('release'),
       },
     )
   }),
@@ -426,7 +420,7 @@ export const pipelineHandlers = [
       const signing: JsonObject = { pipeline_id: id }
       for (const buildType of ['debug', 'release'] as const) {
         const stored = jsonObjectSchema.safeParse(existing[buildType]).data ?? {
-          ...unsignedAndroid(buildType),
+          ...unsignedProfile(buildType),
         }
         const input = body[buildType]
         if (!input) {
@@ -461,15 +455,8 @@ export const pipelineHandlers = [
   demoApi.getPipelineIosSigning(async ({ params }) => {
     await demoDelay(150)
     const id = String(params.pipeline_id)
-    const data =
-      demoState.iosSigning[id] ??
-      (iosSigningByPipeline[id]
-        ? structuredClone(iosSigningByPipeline[id])
-        : undefined)
-    if (data) {
-      demoState.iosSigning[id] = data
-      return json(iosSigningResponse({ pipeline_id: id, ...data }))
-    }
+    const data = demoState.iosSigning[id] ?? iosSigningByPipeline[id]
+    if (data) return json(iosSigningResponse({ pipeline_id: id, ...data }))
     return json({
       pipeline_id: id,
       enabled: false,

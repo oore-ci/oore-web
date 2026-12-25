@@ -1,5 +1,5 @@
 // A list of builds as a table: looked through by words, and a page at a time.
-import type { Build } from '@oore/client/models'
+import type { Build, ListBuildsData } from '@oore/client/models'
 import { listBuildsOptions } from '@oore/client/solid-query'
 import type { JSX } from '@solidjs/web'
 import { keepPreviousData, useQueries } from '@tanstack/solid-query'
@@ -12,18 +12,10 @@ import { usePagedList, useWords } from './screen-helpers'
 
 const PAGE = 50
 
-export interface BuildFilter {
-  status?: string
-  mine?: boolean
-  project_id?: string
-  pipeline_id?: string
-  branch?: string
-  actor?: string
-  trigger?: string
-  q?: string
-  created_after?: number
-  created_before?: number
-}
+export type BuildFilter = Omit<
+  NonNullable<ListBuildsData['query']>,
+  'limit' | 'offset'
+>
 
 export function BuildList(props: {
   filter: BuildFilter

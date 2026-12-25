@@ -16,6 +16,17 @@ export function expiryBand(
   return null
 }
 
+/** "certificate expired", "a profile expires in 5 days". */
+export function expiryWords(
+  what: string,
+  expiresAt: number,
+  nowSeconds: number,
+): string {
+  const left = Math.ceil((expiresAt - nowSeconds) / DAY)
+  if (left <= 0) return `${what} expired`
+  return `${what} expires in ${left === 1 ? '1 day' : `${left} days`}`
+}
+
 /** The day one certificate or profile ends. */
 export interface SigningDate {
   key: string

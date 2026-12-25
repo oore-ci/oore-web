@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { accountLine, buildEvents, personName } from './account'
+import { accountLine, buildEvents } from './account'
+import { userName } from './users'
 
 test('a person goes by their name, or their email without one', () => {
   const named = {
@@ -12,9 +13,9 @@ test('a person goes by their name, or their email without one', () => {
     email: 'sam@example.com',
     role: 'developer',
   }
-  expect(personName(named)).toBe('Alex Chen')
+  expect(userName(named)).toBe('Alex Chen')
   expect(accountLine(named)).toBe('alex@example.com · Owner')
-  expect(personName(unnamed)).toBe('sam@example.com')
+  expect(userName(unnamed)).toBe('sam@example.com')
   expect(accountLine(unnamed)).toBe('Developer')
 })
 

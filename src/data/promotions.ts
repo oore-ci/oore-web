@@ -11,6 +11,7 @@ import type {
 import { refusal, refusalCode } from './refusal'
 import { ago } from './time'
 import { byEmail, type Named } from './users'
+import { joinMeta } from './words'
 
 type Track = Pick<
   ProjectEnvironment,
@@ -139,13 +140,11 @@ export function promotionsOf(
         promotion.state === 'completed'
           ? `Promoted to ${promotion.environment_name}`
           : `Promotion to ${promotion.environment_name} ${STANDS[promotion.state]}`,
-      meta: [
+      meta: joinMeta(
         named(promotion.requested_by_email ?? ''),
         promotion.reason,
         promotion.error ?? promotion.decision_reason,
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      ),
       releaseId: promotion.release_id ?? undefined,
       decides: promotion.state === 'pending' && promotion.can_decide,
       open: open(promotion),
@@ -181,12 +180,10 @@ export function freezeLine(
   const what = freeze.project_id ? 'Releases are' : 'Every app’s releases are'
   return {
     text: `${what} frozen: ${freeze.reason}`,
-    meta: [
+    meta: joinMeta(
       named(freeze.created_by_email ?? ''),
       ago(nowSeconds - freeze.created_at),
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    ),
   }
 }
 

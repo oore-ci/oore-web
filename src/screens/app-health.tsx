@@ -22,7 +22,6 @@ import { links } from '../data/links'
 import { ago, nowSeconds } from '../data/time'
 import { useCheckStores, useVitals } from '../data/use-vitals'
 import {
-  Empty,
   Lines,
   Meter,
   Mono,
@@ -36,6 +35,9 @@ import {
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
 import { AppVersions, ConnectFirebase, useCounted } from './version-use'
+import { joinMeta } from '../data/words'
+import { NoStore, Unread } from './empty-states'
+import { useFolded } from './reactive-hooks'
 
 const FIRST = 10
 
@@ -54,23 +56,13 @@ export function useStoreCheck(projectId: () => string | undefined) {
   })
 }
 
-/** Nobody knows how the apps do: the answer did not come. */
-export function Unread(props: { onRetry: () => void }) {
-  return (
-    <Empty
-      title="Store health did not load"
-      action={{ verb: 'Try again', onAct: () => props.onRetry() }}
-    />
-  )
-}
-
 /**
  * "Was 0.52% · limit 1.09%", "Was 0.35% · 79% of limit 0.47%", "Over the 1.09%
  * limit since 1 Dec · was 1.02%", "2.4.0, was 700 ms in 2.3.0".
  */
 function beside(reading: Reading): string | undefined {
   if (reading.limit) {
-    const said = [
+    const said = joinMeta(
       reading.overSince &&
         `over the ${reading.limit} limit ${reading.overSince}`,
       reading.was && `was ${reading.was}`,
@@ -78,9 +70,7 @@ function beside(reading: Reading): string | undefined {
         (reading.over || !limitLine(reading)
           ? `limit ${reading.limit}`
           : `${limitLine(reading)} ${reading.limit}`),
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    )
     return `${said.charAt(0).toUpperCase()}${said.slice(1)}`
   }
   const { version, before } = reading
@@ -97,9 +87,7 @@ function Rate(props: { line: VersionLine; rate: string | undefined }) {
 
 /** "Crashes 0.61% · ANRs 0.38%", for a phone. */
 const ratesLine = ({ crashes, anrs }: VersionLine): string =>
-  [crashes && `Crashes ${crashes}`, anrs && `ANRs ${anrs}`]
-    .filter(Boolean)
-    .join(' · ')
+  joinMeta(crashes && `Crashes ${crashes}`, anrs && `ANRs ${anrs}`)
 
 /** Who has which version, and how that version does. Newest first. */
 function Versions(props: { lines: ReadonlyArray<VersionLine> }) {
@@ -149,15 +137,13 @@ function Store(props: {
   }
   const span = () => {
     const at = props.app.refreshed_at
-    return [
+    return joinMeta(
       measured().length > 0 &&
         (props.app.store === 'app_store'
           ? 'By version'
           : daysLine([props.app])),
       at && !props.app.error && `Read ${ago(nowSeconds() - at)}`,
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    )
   }
   const versions = createMemo(() => versionLines(props.app.versions))
   const counted = useCounted(
@@ -283,18 +269,11 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
 
 /** Crashes and ANRs, the ones most people meet first. */
 export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
-  const [every, setEvery] = createSignal(false)
   const [opened, setOpened] = createSignal<Issue>()
-  const shown = () => (every() ? props.issues : props.issues.slice(0, FIRST))
-  const rest = (): Act | undefined =>
-    props.issues.length > shown().length
-      ? {
-          verb: `${props.issues.length - shown().length} more`,
-          onAct: () => {
-            setEvery(true)
-          },
-        }
-      : undefined
+  const { shown, rest } = useFolded(
+    () => props.issues,
+    (issues) => issues.slice(0, FIRST),
+  )
   return (
     <Show when={props.issues.length > 0}>
       <Section
@@ -317,12 +296,10 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
               meta={
                 <Place
                   of={
-                    [
+                    joinMeta(
                       props.apps ? issue().app.project_name : undefined,
                       issue().versions,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || undefined
+                    ) || undefined
                   }
                   at={issue().location}
                 />
@@ -358,22 +335,17 @@ export function AppHealth(props: {
   return (
     <Show
       when={!failed()}
-      fallback={<Unread onRetry={() => void vitals.refetch()} />}
+      fallback={
+        <Unread
+          title="Store health did not load"
+          onRetry={() => void vitals.refetch()}
+        />
+      }
     >
       <Show
         when={apps().length > 0}
         fallback={
-          <Empty
-            title="No store is connected"
-            action={
-              props.connects
-                ? {
-                    verb: 'Connect a store',
-                    href: links.appStores(props.projectId),
-                  }
-                : undefined
-            }
-          />
+          <NoStore projectId={props.connects ? props.projectId : undefined} />
         }
       >
         <For

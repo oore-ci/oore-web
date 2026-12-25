@@ -15,6 +15,7 @@ import {
   appOf,
   historyReason,
   historyTitle,
+  isStaged,
   moveLine,
   nameOf,
   nextInLine,
@@ -48,6 +49,8 @@ import { Person } from './person'
 import { ReleaseNotes } from './release-notes'
 import { ReleaseUse } from './version-use'
 import { usePromotion } from './release-promote'
+import { joinMeta } from '../data/words'
+import { consoleOf } from '../data/release-decisions'
 
 /** The same as the app's own list asks for, so it is asked once. */
 const MOST = 200
@@ -62,14 +65,8 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
   const crumbs = (): Array<Crumb> => [
     { title: 'Releases', href: links.releases() },
   ]
-  const console = () =>
-    release().store === 'app_store' ? 'App Store Connect' : 'Play Console'
   const facts = (): Array<Fact> => {
     const now = release()
-    const staged =
-      now.state === 'rolling' ||
-      now.state === 'paused' ||
-      now.state === 'halted'
     const build = now.build_id ? links.build(now.build_id) : undefined
     const plan = schedule(now)
     const ends = testflightEnds(now)
@@ -77,7 +74,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
       { label: 'Version', value: versionLabel(now) },
       { label: 'Goes to', value: placeOf(now) },
       { label: 'Sent', value: <When at={now.created_at} /> },
-      ...(staged && plan ? [{ label: 'Schedule', value: plan }] : []),
+      ...(isStaged(now) && plan ? [{ label: 'Schedule', value: plan }] : []),
       ...(build
         ? [
             {
@@ -108,7 +105,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
               label: 'Store',
               value: (
                 <a href={now.console_url} target="_blank" rel="noreferrer">
-                  {console()}
+                  {consoleOf(release())}
                 </a>
               ),
             },
@@ -184,7 +181,12 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
       <Track label="On its way" stops={stops()} />
       <ReleaseUse release={release()} />
       <Show when={said().length > 0}>
-        <Log of={release().id} title={console()} state="bad" lines={said()} />
+        <Log
+          of={release().id}
+          title={consoleOf(release())}
+          state="bad"
+          lines={said()}
+        />
       </Show>
       <promotion.Rows />
       <Show when={release().version_name}>
@@ -203,9 +205,10 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
               <Row
                 face={who(entry().actor_email)}
                 title={historyTitle(entry())}
-                meta={[who(entry().actor_email), historyReason(entry())]
-                  .filter(Boolean)
-                  .join(' · ')}
+                meta={joinMeta(
+                  who(entry().actor_email),
+                  historyReason(entry()),
+                )}
                 at={entry().at}
               />
             )}

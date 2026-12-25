@@ -9,6 +9,7 @@ import { since } from '../data/time'
 import { useReady } from '../data/use-ready'
 import { Mono, Row, Section } from '../kit'
 import { InstallButton } from './install-button'
+import { joinMeta } from '../data/words'
 
 export function ReadyApps(props: {
   apps: ReadonlyArray<Project>
@@ -31,13 +32,11 @@ export function ReadyApps(props: {
                   <Mono>#{each().build.build_number}</Mono>
                 </>
               }
-              meta={[
+              meta={joinMeta(
                 each().on,
                 versionOf(each().build),
                 since(each().build.finished_at ?? each().build.updated_at),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              )}
               href={links.build(each().build.id)}
             >
               <InstallButton file={each().file} />

@@ -284,15 +284,13 @@ test('a person says how many apps, and names them when asked', async () => {
   const { users } = await listed('users')
   const count = (id) => users.find((user) => user.id === id).project_count
   const appsOf = async (id) => {
-    const { info } = userHandlers.find((each) =>
-      each.info.header.endsWith('/projects'),
+    const { body } = await runJsonHandler(
+      userHandlers,
+      'GET */v1/users/:user_id/projects',
+      `http://localhost/v1/users/${id}/projects`,
+      asOwner,
     )
-    const handler = findHandler(userHandlers, info.header)
-    const url = `http://localhost/v1/users/${id}/projects`
-    const { response } = await handler.run({
-      request: new Request(url, asOwner),
-    })
-    return response.json()
+    return body
   }
   const developer = await appsOf('usr-demo-dev-003')
   assert.equal(developer.all_projects, false)

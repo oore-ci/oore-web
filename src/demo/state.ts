@@ -82,6 +82,7 @@ import {
   RUNNER_IDS,
   USER_IDS,
   ago,
+  known,
 } from './seed'
 
 export const DEMO_SHARED_KEY_ID = 'asc-key-example-team'
@@ -118,16 +119,18 @@ export type DemoProject = Omit<
   | 'live_version'
   | 'platforms'
 >
-export type DemoScenario =
-  | 'operating'
-  | 'blocked'
-  | 'degraded'
-  | 'empty'
-  | 'portfolio'
-  | 'quiet'
-  | 'setup'
-  | 'solo'
-  | 'team'
+const SCENARIOS = [
+  'operating',
+  'blocked',
+  'degraded',
+  'empty',
+  'portfolio',
+  'quiet',
+  'setup',
+  'solo',
+  'team',
+] as const
+export type DemoScenario = (typeof SCENARIOS)[number]
 export interface DemoPersona {
   userId: string
   email: string
@@ -181,12 +184,7 @@ const ABILITIES = new Map<string, TokenAbility>([
   ['release_manage', 'release_manage'],
   ['manage', 'manage'],
 ])
-const ROLES = new Map<string, UserRole>([
-  ['owner', 'owner'],
-  ['admin', 'admin'],
-  ['developer', 'developer'],
-  ['qa_viewer', 'qa_viewer'],
-])
+const ROLES = known<UserRole>('owner', 'admin', 'developer', 'qa_viewer')
 const parseAbilities = (csv: string): Array<TokenAbility> =>
   csv.split(',').flatMap((k) => {
     const a = ABILITIES.get(k)
@@ -337,10 +335,7 @@ const EXTRA_STATUSES = new Map<string, Build['status']>([
   ['expired', 'expired'],
   ['queued', 'queued'],
 ])
-const EXTRA_TRIGGERS = new Map<string, Build['trigger_type']>([
-  ['schedule', 'schedule'],
-  ['api', 'api'],
-])
+const EXTRA_TRIGGERS = known<Build['trigger_type']>('schedule', 'api')
 const makeExtraBuilds = (): Array<Build> =>
   // id|proj|pipe|num|status|trigger|branch|queued|updated|finished|runner|policy
   rows(`
@@ -420,10 +415,7 @@ token-demo-005|Retired integration|oore_ret19e4b|qa_viewer|${U.owner}|demo+owner
     },
   )
 
-const RUNNER_STATUSES = new Map<string, Runner['status']>([
-  ['busy', 'busy'],
-  ['draining', 'draining'],
-])
+const RUNNER_STATUSES = known<Runner['status']>('busy', 'draining')
 const makeExtraRunners = (): Array<Runner> =>
   rows(`
 runner-demo-busy-003|mac-studio-busy|busy|8|${U.admin}|30|97,27,32,14,61|warning
@@ -1141,15 +1133,6 @@ export function resetDemoState(
 }
 
 export function readDemoScenario(search: string): DemoScenario {
-  const c = new URLSearchParams(search).get('demoScenario')
-  return c === 'blocked' ||
-    c === 'degraded' ||
-    c === 'empty' ||
-    c === 'portfolio' ||
-    c === 'quiet' ||
-    c === 'setup' ||
-    c === 'solo' ||
-    c === 'team'
-    ? c
-    : 'operating'
+  const wanted = new URLSearchParams(search).get('demoScenario')
+  return SCENARIOS.find((scenario) => scenario === wanted) ?? 'operating'
 }

@@ -3,11 +3,10 @@
 import type { Build, BuildEvent } from '@oore/client/models'
 import { ranFor } from './pace'
 import { span } from './time'
+import { sentence } from './words'
 
 /** What the daemon writes when a person or a newer build did it. */
 const PLAIN = /^(?:canceled by user|superseded by new build)$/i
-
-const sentence = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`
 
 /** Nothing for a build that waits, runs, succeeded or failed. */
 export function calledOff(

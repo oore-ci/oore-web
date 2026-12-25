@@ -20,6 +20,7 @@ import {
   untrack,
 } from 'solid-js'
 import { copyText } from '../data/files'
+import { keep, kept } from '../data/look'
 import { Button } from './button'
 import { Icon } from './icon'
 import { useOverlays } from './overlays'
@@ -63,23 +64,6 @@ export interface LogMark {
   line: number
   /** The last one, when there is more than one. */
   to?: number
-}
-
-function keptWrap(): boolean {
-  try {
-    return localStorage.getItem(WRAP_KEY) !== 'off'
-  } catch {
-    return true
-  }
-}
-
-function keepWrap(on: boolean): void {
-  try {
-    if (on) localStorage.removeItem(WRAP_KEY)
-    else localStorage.setItem(WRAP_KEY, 'off')
-  } catch {
-    // Storage is blocked: the choice lasts until the page closes.
-  }
 }
 
 function sameBlock(
@@ -244,9 +228,9 @@ export function Log(props: {
     () => (of(), props.at, undefined),
   )
   const [stamps, setStamps] = createSignal(false)
-  const [wrap, putWrap] = createSignal(untrack(keptWrap))
+  const [wrap, putWrap] = createSignal(kept(WRAP_KEY) !== 'off')
   const setWrap = (on: boolean) => {
-    keepWrap(on)
+    keep(WRAP_KEY, on ? undefined : 'off')
     putWrap(on)
   }
   const controller = createScrollAreaController()

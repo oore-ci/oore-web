@@ -11,29 +11,13 @@ import {
   json,
   paginate,
   parseBody,
+  tokenGrantSchema,
 } from './helpers'
 
-const createApiTokenSchema = z.object({
+const createApiTokenSchema = tokenGrantSchema.extend({
   name: z.string(),
   role: z.enum(['owner', 'admin', 'developer', 'qa_viewer']),
-  expires_at: z.number().optional(),
-  abilities: z
-    .array(
-      z.enum([
-        'read',
-        'read_admin',
-        'build',
-        'release_operate',
-        'release_manage',
-        'manage',
-      ]),
-    )
-    .optional(),
-  project_ids: z.array(z.string()).optional(),
   service_account_id: z.string().optional(),
-  approval_abilities: z
-    .array(z.enum(['build', 'release_operate', 'release_manage', 'manage']))
-    .optional(),
 })
 
 export const apiTokenHandlers = [

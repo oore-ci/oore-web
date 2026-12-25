@@ -10,6 +10,7 @@ import type {
   UpdatePipelineRequest,
 } from '@oore/client/models'
 import { bytesOf } from './storage'
+import { sentence } from './words'
 
 const HOUR = 60
 const DAY = 24 * HOUR
@@ -328,12 +329,12 @@ export function limitsLine(policy: ConcurrencyPolicy): string | undefined {
       : undefined,
   ].filter(Boolean)
   const line = lines.join(', ')
-  return line ? `${line.charAt(0).toUpperCase()}${line.slice(1)}` : undefined
+  return line ? sentence(line) : undefined
 }
 
 const megabytes = (bytes: number) => `${Math.round((bytes / MB) * 10) / 10} MB`
 
-/** "Android bundle up to 60 MB, 5% more a build, fails the build". */
+/** "Android bundle up to 60 MB, 5% bigger at most, fails the build". */
 export function sizesLine(budget: SizeBudget): string | undefined {
   const sizes = budget.rules.flatMap((rule) => {
     const title = KINDS.find(({ id }) => id === rule.kind)?.title ?? rule.kind

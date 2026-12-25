@@ -4,7 +4,6 @@ import type {
   EnvironmentApprovers,
   RepositoryWorkflowPreview,
 } from '@oore/client/models'
-import * as z from 'zod'
 
 export const SIGNING_IDENTITY_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
@@ -45,37 +44,4 @@ export function approversSummary(
         ? 'Maintainers'
         : undefined
   return [role, ...emails].filter(Boolean).join(', ')
-}
-
-const detailsSchema = z.record(
-  z.string(),
-  z.union([z.string(), z.json().transform(() => null)]),
-)
-
-/**
- * The words in an audit entry's details. Details are JSON for most actions;
- * a few older actions write `name=ci, role=developer` instead.
- */
-export function auditDetailTexts(
-  details: string | null | undefined,
-): Array<string> {
-  const raw = details?.trim()
-  if (!raw) return []
-  try {
-    const parsed = detailsSchema.safeParse(JSON.parse(raw))
-    if (parsed.success) {
-      return Object.values(parsed.data).flatMap((value) =>
-        value ? [value] : [],
-      )
-    }
-  } catch {
-    // Not JSON: fall through to the older format.
-  }
-  const pairs = raw.split(/,\s*/).map((pair) => /^(\w+)=(.*)$/.exec(pair))
-  const texts: Array<string> = []
-  for (const pair of pairs) {
-    if (!pair) return []
-    texts.push(pair[2])
-  }
-  return texts
 }

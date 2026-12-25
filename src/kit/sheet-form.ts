@@ -19,6 +19,17 @@ export function useTyped() {
   return (before: Held, next: Held) => form.typed(own, before, next)
 }
 
+/** What a field's box calls with each new value: noted, then passed on. */
+export function useChange<Value extends Held>(
+  field: () => { value: Value; onChange: (value: Value) => void },
+) {
+  const typed = useTyped()
+  return (next: Value) => {
+    typed(field().value, next)
+    field().onChange(next)
+  }
+}
+
 /** Whether two values of a field are the same thing said twice. */
 export const same = (one: Held | undefined, other: Held): boolean =>
   Array.isArray(one) && Array.isArray(other)

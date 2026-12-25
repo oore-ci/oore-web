@@ -164,16 +164,14 @@ function Leaving(props: { decision: McpOAuthDecision; app: string }) {
   onSettled(() => {
     if (safe() && LEAVES) location.assign(props.decision.redirect_to)
   })
-  const ok: StateName = 'ok'
-  const skip: StateName = 'skip'
   return (
     <Page
       title={props.app}
       crumbs={CRUMBS}
       state={
         props.decision.status === 'approved'
-          ? { is: ok, text: 'Connected' }
-          : { is: skip, text: 'Not connected' }
+          ? { is: 'ok', text: 'Connected' }
+          : { is: 'skip', text: 'Not connected' }
       }
       action={
         safe()

@@ -26,7 +26,8 @@ import {
 } from './releases'
 import type { SigningExpiry } from './signing-expiry'
 import type { TestflightExpiry } from './testflight-expiry'
-import { span } from './time'
+import { DAY, span } from './time'
+import { joinMeta, sentence } from './words'
 
 /**
  * What does the most harm stands first: what people already have, then what
@@ -90,11 +91,10 @@ export interface Need {
  * The first `most`, and any expiry after them: a date that passes stops
  * every build of an app, so a list that is cut short still says it.
  */
-export function leading(needs: Array<Need>, most: number): Array<Need> {
+export function leading(needs: ReadonlyArray<Need>, most: number): Array<Need> {
   return needs.filter((need, index) => index < most || need.expires)
 }
 
-const DAY = 86_400
 /** A week is enough to replace a certificate before builds stop. */
 const SOON = 7 * DAY
 /** So many apps with one trouble are one thing to deal with. */
@@ -124,9 +124,6 @@ const appOf = (id: string, name?: string | null): App => ({
   id,
   name: name ?? 'App',
 })
-const sentence = (text: string) => `${text[0]?.toUpperCase()}${text.slice(1)}`
-const joinMeta = (...parts: Array<string | undefined | null | false>) =>
-  parts.filter(Boolean).join(' · ')
 const waiting = (n: number) =>
   n === 1 ? '1 build waiting' : `${n} builds waiting`
 const inDays = (at: number, now: number) => {

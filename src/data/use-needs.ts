@@ -46,7 +46,7 @@ import { can, isTester, seesEveryApp } from './permissions'
 import { session } from './session'
 import { expiringOf } from './signing-expiry'
 import { testflightExpiries } from './testflight-expiry'
-import { nowSeconds } from './time'
+import { HOUR, nowSeconds } from './time'
 import { everyApp } from './use-every-app'
 import { asOne } from './as-one'
 import { useVitals } from './use-vitals'
@@ -54,7 +54,6 @@ import { useVitals } from './use-vitals'
 /** A streak can be older than any shorter window would show. */
 const INSIGHTS_DAYS = 90
 const FEEDBACK_DAYS = 2
-const HOUR = 3600
 const AGAIN_MS = 30_000
 
 const SIGNING_EVERYWHERE = 'expiringEverywhere'

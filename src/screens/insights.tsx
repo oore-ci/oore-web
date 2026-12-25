@@ -58,6 +58,7 @@ import {
 } from '../kit'
 import { InsightsStores } from './insights-stores'
 import { useTabParam } from './screen-helpers'
+import { Unread } from './empty-states'
 
 const UTC_OFFSET = -new Date().getTimezoneOffset()
 
@@ -226,10 +227,7 @@ function Answered<Answer>(props: {
     <Show
       when={props.of.data !== null}
       fallback={
-        <Empty
-          title={props.title}
-          action={{ verb: 'Try again', onAct: () => void props.of.refetch() }}
-        />
+        <Unread title={props.title} onRetry={() => void props.of.refetch()} />
       }
     >
       <Show when={props.of.data}>{(answer) => props.children(answer)}</Show>

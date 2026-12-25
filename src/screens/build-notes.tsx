@@ -16,6 +16,7 @@ import {
   type Act,
 } from '../kit'
 import { useSheetDraft } from './screen-helpers'
+import { joinMeta } from '../data/words'
 
 function Note(props: { note: BuildFeedback }) {
   const picture = useScreenshot(
@@ -51,12 +52,10 @@ export function TesterNotes(props: { buildId: string; action?: Act }) {
               wrap
               face={note().author_name ?? note().author_email}
               title={note().message}
-              meta={[
+              meta={joinMeta(
                 note().author_name ?? note().author_email,
                 noteAbout(note()),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              )}
               drawing={
                 <Show when={note().has_screenshot}>
                   <Note note={note()} />

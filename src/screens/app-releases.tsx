@@ -5,11 +5,10 @@ import {
   listReleasesOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, Loading, Show } from 'solid-js'
+import { createMemo, For, Loading, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
-import { links } from '../data/links'
 import { useTracks } from '../data/promotion-actions'
 import { standings, versionLabel, type Standing } from '../data/releases'
 import { ActButton, Empty, Menu, Section, type Act } from '../kit'
@@ -18,6 +17,8 @@ import { AppPath } from './app-path'
 import { useReleaseActs } from './release-acts'
 import { usePromotion } from './release-promote'
 import { ReleaseRow } from './release-row'
+import { NoStore } from './empty-states'
+import { useFolded } from './reactive-hooks'
 
 const MOST = 200
 
@@ -98,23 +99,14 @@ function Store(props: {
 const FOLDED = 5
 
 function Earlier(props: { rows: ReadonlyArray<Standing> }) {
-  const [every, setEvery] = createSignal(false)
-  const rest = (): Act | undefined =>
-    !every() && props.rows.length > FOLDED
-      ? {
-          verb: `${props.rows.length - FOLDED} more`,
-          onAct: () => {
-            setEvery(true)
-          },
-        }
-      : undefined
+  const { shown, rest } = useFolded(
+    () => props.rows,
+    (rows) => rows.slice(0, FOLDED),
+  )
   return (
     <Show when={props.rows.length > 0}>
       <Section title="Earlier" rest={rest()}>
-        <For
-          each={every() ? props.rows : props.rows.slice(0, FOLDED)}
-          keyed={(row) => row.release.id}
-        >
+        <For each={shown()} keyed={(row) => row.release.id}>
           {(row) => (
             <ReleaseRow
               release={row().release}
@@ -165,17 +157,7 @@ function Nothing(props: {
 }) {
   return (
     <Show when={props.unconnected} fallback={<Empty title="No releases yet" />}>
-      <Empty
-        title="No store is connected"
-        action={
-          props.edits
-            ? {
-                verb: 'Connect a store',
-                href: links.appStores(props.projectId),
-              }
-            : undefined
-        }
-      />
+      <NoStore projectId={props.edits ? props.projectId : undefined} />
     </Show>
   )
 }

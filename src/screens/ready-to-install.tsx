@@ -9,6 +9,7 @@ import { nowSeconds, since } from '../data/time'
 import { useBuildFiles } from '../data/use-tester-builds'
 import { Empty, Row, Section } from '../kit'
 import { InstallButton } from './install-button'
+import { joinMeta } from '../data/words'
 
 /** Builds looked through: an app often builds each platform on its own. */
 const LOOKED = 6
@@ -61,13 +62,11 @@ function Newest(props: { good: ReadonlyArray<Build> }) {
           {(each) => (
             <Row
               title={each().title}
-              meta={[
+              meta={joinMeta(
                 each().file.name,
                 each().file.file_size && fileSize(each().file.file_size ?? 0),
                 since(each().file.created_at),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              )}
               href={links.build(each().build.id)}
             >
               <InstallButton file={each().file} />

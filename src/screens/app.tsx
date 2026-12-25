@@ -48,6 +48,7 @@ import {
   useActionRunner,
   useTabParam,
 } from './screen-helpers'
+import { joinMeta } from '../data/words'
 
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
@@ -208,14 +209,12 @@ function AppPage(props: { data: AppData }) {
   ])
   const meta = () => {
     const now = project()
-    return [
+    return joinMeta(
       now.default_branch,
       now.repository_full_name,
       now.live_version && `Live ${now.live_version}`,
       `Updated ${since(now.updated_at)}`,
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    )
   }
   const builds = () => buildsIn(detail().current_user_role)
   const runs = () => builds() && startable(pipelines()).length > 0

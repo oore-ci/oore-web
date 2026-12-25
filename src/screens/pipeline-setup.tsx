@@ -45,6 +45,7 @@ import { Button, Field, Mono, Row, Section, Sheet, useOverlays } from '../kit'
 import { PipelineBuilds } from './pipeline-builds'
 import { useSheetDraft } from './screen-helpers'
 import { SigningSheet } from './signing-sheet'
+import { joinMeta } from '../data/words'
 
 type Part = 'android' | 'appStore' | 'ios' | 'play'
 
@@ -212,9 +213,7 @@ export function PipelineSetup(props: {
   const secretNames = () =>
     (answer(secrets)?.secrets ?? []).map((secret) => secret.name)
   const file = () =>
-    [props.pipeline.config_path, props.pipeline.workflow]
-      .filter(Boolean)
-      .join(' · ')
+    joinMeta(props.pipeline.config_path, props.pipeline.workflow)
   const identities = (kind: 'android_keystore' | 'ios_distribution') =>
     (answer(library, props.edits)?.identities ?? [])
       .filter((identity) => identity.kind === kind)

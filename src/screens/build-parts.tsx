@@ -29,6 +29,7 @@ import {
 } from '../kit'
 import { InstallButton } from './install-button'
 import { useArtifactOpen } from './screen-helpers'
+import { joinMeta } from '../data/words'
 
 export function facts(
   build: Build,
@@ -43,9 +44,7 @@ export function facts(
   const started = [startedBy(build), by].filter(Boolean).join(' · ')
   const at = nowSeconds()
   const app = links.app(build.project_id)
-  const lane = [build.context?.pipeline_name, build.workflow]
-    .filter(Boolean)
-    .join(' · ')
+  const lane = joinMeta(build.context?.pipeline_name, build.workflow)
   return [
     { label: 'Queued', value: moment(build.queued_at, at) },
     {
@@ -117,13 +116,11 @@ export function Apps(props: {
           {(file) => (
             <Row
               title={fileLabel(file(), ready())}
-              meta={[
+              meta={joinMeta(
                 file().name,
                 file().file_size && fileSize(file().file_size ?? 0),
                 props.changed(file().id),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              )}
             >
               <InstallButton file={file()} />
             </Row>

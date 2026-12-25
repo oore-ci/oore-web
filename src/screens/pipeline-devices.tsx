@@ -63,11 +63,7 @@ export function PipelineDevices(props: { pipeline: Pipeline }) {
   const register = async () => {
     const now = sheet.draft()
     if (!now) return
-    const wrong = deviceError(now, devices())
-    if (wrong) {
-      sheet.refuse(...wrong)
-      return
-    }
+    if (sheet.stopped(deviceError(now, devices()))) return
     await sheet.submit(
       () => add.mutate({ name: now.name.trim(), udid: now.udid.trim() }),
       (made) => overlays.notify(`${made.device.name} gets the next build`),

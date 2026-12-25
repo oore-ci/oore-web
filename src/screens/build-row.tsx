@@ -5,16 +5,16 @@ import { createMemo } from 'solid-js'
 import { hasBegun } from '../data/board'
 import {
   branchOf,
-  ranText,
   statusNote,
   statusWord,
   versionText,
 } from '../data/build-cells'
-import { appOf, isGoing, listState, personOf } from '../data/builds'
+import { appOf, isGoing, listState, personOf, ranText } from '../data/builds'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { since, thisSecond } from '../data/time'
 import { Mono, Row, took } from '../kit'
+import { joinMeta } from '../data/words'
 
 export function BuildRow(props: {
   build: Build
@@ -31,14 +31,12 @@ export function BuildRow(props: {
   const meta = createMemo(() => {
     const { build } = props
     const by = personOf(build)
-    return [
+    return joinMeta(
       app() ? undefined : versionText(build),
       build.commit_title ?? (app() ? pipeline() : undefined),
       by && people.named(by),
       branchOf(build),
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    )
   })
   const when = () => {
     const { build } = props
@@ -47,9 +45,10 @@ export function BuildRow(props: {
       return `${took(Math.max(0, ran) * 1000)} so far`
     }
     if (isGoing(build)) return `queued ${since(build.queued_at)}`
-    return [ranText(build), since(build.finished_at ?? build.updated_at)]
-      .filter(Boolean)
-      .join(' · ')
+    return joinMeta(
+      ranText(build),
+      since(build.finished_at ?? build.updated_at),
+    )
   }
   return (
     <Row

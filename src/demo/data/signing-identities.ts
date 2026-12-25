@@ -2,7 +2,7 @@ import type {
   PipelineWorkflowSettings,
   SigningIdentity,
 } from '@oore/client/models'
-import { PIPELINE_IDS, PROJECT_IDS, ago } from '../seed'
+import { DAY, PIPELINE_IDS, PROJECT_IDS, ago } from '../seed'
 
 export const SIGNING_IDENTITY_IDS = {
   shopRelease: 'sid-demo-shop-release',
@@ -11,7 +11,6 @@ export const SIGNING_IDENTITY_IDS = {
   coinAppStore: 'sid-demo-coin-app-store',
 } as const
 
-const DAY = 86_400
 const TEAM_ID = 'A1B2C3D4E5'
 const UUID_PREFIX = '8f1c2a7e-4b1d-4d7e-9c55-1a2b3c4d5e'
 
@@ -116,7 +115,7 @@ export const demoWorkflowSettings = {
   ],
 } satisfies Partial<Record<string, Array<PipelineWorkflowSettings>>>
 
-const profile = (
+export const profile = (
   build_type: 'debug' | 'release',
   identity?: readonly [string, string],
 ) => {

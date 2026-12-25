@@ -1,5 +1,5 @@
 // Reading a source that is allowed to fail.
-interface Asked<Answer> {
+export interface Asked<Answer> {
   readonly isError: boolean
   readonly data: Answer | undefined
   /** 0 until it has answered once. */

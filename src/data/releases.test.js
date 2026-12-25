@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  byTrack,
   crashLine,
   destination,
   historyTitle,
+  inStores,
   liveReleases,
   historyReason,
   isStopped,
@@ -114,15 +114,21 @@ describe('releases in words', () => {
     )
   })
 
-  test('the newest release leads each track', () => {
-    const sorted = byTrack([
-      release({ id: 'old', created_at: 1 }),
-      release({ id: 'new', created_at: 2 }),
-      release({ id: 'ios', created_at: 1, store: 'app_store', track: 'Beta' }),
-    ])
-    expect(sorted.play.map((one) => one.id)).toEqual(['new'])
-    expect(sorted.appStore.map((one) => one.id)).toEqual(['ios'])
-    expect(sorted.earlier.map((one) => one.id)).toEqual(['old'])
+  test('the newest release leads each track, the App Store first', () => {
+    const sorted = inStores(
+      [
+        release({ id: 'old', created_at: 1 }),
+        release({ id: 'new', created_at: 2 }),
+        release({
+          id: 'ios',
+          created_at: 1,
+          store: 'app_store',
+          track: 'Beta',
+        }),
+      ],
+      0,
+    )
+    expect(sorted.map((one) => one.id)).toEqual(['ios', 'new'])
   })
 
   test('steps ahead and what the store said', () => {

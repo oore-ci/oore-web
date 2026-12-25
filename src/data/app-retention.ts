@@ -6,9 +6,9 @@ import type {
   UpdateProjectRetentionOverrideRequest,
 } from '@oore/client/models'
 import { bytesOf, TARGETS } from './storage'
+import { fileSize } from './files'
 
 const MB = 1024 * 1024
-const GB = 1024
 
 export const FOLLOWS = [
   { id: 'same', title: 'Same as every app' },
@@ -70,11 +70,6 @@ export function keepBody(
   }
 }
 
-const size = (bytes: number) => {
-  const mb = Math.round(bytes / MB)
-  return mb < GB ? `${mb} MB` : `${Math.round((mb / GB) * 10) / 10} GB`
-}
-
 /** "Files go after 30 days, or past 100 builds or 5 GB". */
 function limits(policy: RetentionPolicy): string {
   const what = policy.cleanup_target === 'full' ? 'Builds' : 'Files'
@@ -84,7 +79,7 @@ function limits(policy: RetentionPolicy): string {
   const past = [
     policy.max_builds_per_project &&
       `${policy.max_builds_per_project} ${policy.max_builds_per_project === 1 ? 'build' : 'builds'}`,
-    policy.max_artifact_size_bytes && size(policy.max_artifact_size_bytes),
+    policy.max_artifact_size_bytes && fileSize(policy.max_artifact_size_bytes),
   ]
     .filter(Boolean)
     .join(' or ')
