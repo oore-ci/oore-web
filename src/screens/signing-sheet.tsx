@@ -22,10 +22,6 @@ export function SigningSheet(props: {
   project: Project
   /** The identity whose files are being replaced. Absent when adding. */
   replaces: SigningIdentity | undefined
-  /** The one kind that is of use, where a pipeline asks for it. */
-  only?: SigningIdentityKind
-  /** Told what was saved, before the sheet closes. */
-  onSaved?: (identity: SigningIdentity) => Promise<void>
   onClose: () => void
 }) {
   const overlays = useOverlays()
@@ -49,7 +45,7 @@ export function SigningSheet(props: {
     const one = file()
     return one ? [one] : []
   }
-  const kind = () => props.replaces?.kind ?? props.only ?? pickedKind()
+  const kind = () => props.replaces?.kind ?? pickedKind()
   // It is called what its file is called, until someone types a name.
   const name = () => typedName() ?? props.replaces?.name ?? nameOfFile(file())
   const upload = (): IdentityUpload => ({
@@ -83,11 +79,10 @@ export function SigningSheet(props: {
     }
     try {
       const called = name().trim()
-      const { identity } = await actions.save.mutate({
+      await actions.save.mutate({
         upload: upload(),
         replaces: props.replaces?.id,
       })
-      await props.onSaved?.(identity)
       overlays.notify(`${called} ${props.replaces ? 'replaced' : 'added'}`)
       close()
     } catch {
@@ -118,7 +113,7 @@ export function SigningSheet(props: {
       onClose={close}
       onDone={() => void save()}
     >
-      <Show when={!props.replaces && !props.only}>
+      <Show when={!props.replaces}>
         <Field
           kind="select"
           label="Kind"

@@ -19,13 +19,13 @@ const flutter = (platforms) => ({
   reference: 'main',
 })
 
-test('a Flutter app with no file is offered a starter per platform', () => {
+test('a Flutter app with no file is offered what builds without signing', () => {
   const found = offers([], flutter(['ios', 'android']))
   assert.deepEqual(
     found.map((offer) => [offer.title, offer.runsNow]),
     [
       ['Android test app', true],
-      ['iOS test app', false],
+      ['iOS app, unsigned', true],
     ],
   )
   assert.deepEqual(offers([], { ...flutter(['android']), flutter: false }), [])
@@ -49,7 +49,7 @@ test('the repository’s valid files come before the starters', () => {
 })
 
 test('a starter is sent as settings Oore keeps, not as a file', () => {
-  const [android, ios] = offers([], flutter(['android', 'ios']))
+  const [android, macos] = offers([], flutter(['android', 'macos']))
   assert.deepEqual(
     pipelineRequest({
       offer: android,
@@ -69,9 +69,9 @@ test('a starter is sent as settings Oore keeps, not as a file', () => {
     },
   )
   const sent = pipelineRequest({
-    offer: ios,
+    offer: macos,
     path: '',
-    name: ios.name,
+    name: macos.name,
     workflow: '',
   })
   assert.deepEqual(sent.execution_config.platform_commands, {})

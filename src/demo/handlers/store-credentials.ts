@@ -113,7 +113,7 @@ export const storeCredentialHandlers = [
       const usage = countUsage(demoState.appStoreConnectKeys[idx].id)
       if (usage > 0) {
         return demoError(
-          `${usage === 1 ? '1 pipeline uses' : `${usage} pipelines use`} this key. Switch their iOS signing to another key before deleting it.`,
+          `${usage === 1 ? '1 pipeline uses' : `${usage} pipelines use`} this key. Replace the key instead, or delete those pipelines first.`,
           'key_in_use',
           409,
         )

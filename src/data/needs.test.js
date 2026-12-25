@@ -524,7 +524,7 @@ test('a daemon that names every failing pipeline leaves nothing open', () => {
   assert.equal(keys(100, 100).at(-1), 'failing-more')
 })
 
-test('what a pipeline signs with itself is replaced on that pipeline', () => {
+test('signing a pipeline keeps itself is replaced in the app’s library too', () => {
   const file = (over) => ({
     key: 'k',
     projectId: 'p1',
@@ -551,10 +551,7 @@ test('what a pipeline signs with itself is replaced on that pipeline', () => {
         'Pay distribution certificate expires in 20 days',
         '/apps/p1?tab=settings',
       ],
-      [
-        'Pay Release signing expires in 20 days',
-        '/apps/p1/pipelines/l1?tab=setup',
-      ],
+      ['Pay Release signing expires in 20 days', '/apps/p1?tab=settings'],
     ],
   )
 })
