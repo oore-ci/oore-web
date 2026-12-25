@@ -57,7 +57,7 @@ const pickSchema = z.object({
   identity_id: z.string().nullish(),
 })
 
-function withUses(identity: SigningIdentity): SigningIdentity {
+function withUses(identity: SigningIdentity) {
   const pipes = demoState.pipelines.filter(
     (p) => p.project_id === identity.project_id,
   )
@@ -321,9 +321,9 @@ export const signingHandlers = [
       if (!identity) return demoNotFound('Signing identity')
       const used = withUses(identity)
       const force = forced(request)
-      if (!force && (used.used_by_pipelines ?? []).length > 0) {
+      if (!force && used.used_by_pipelines.length > 0) {
         const names = [
-          ...new Set(used.used_by_pipelines!.map((u) => u.pipeline_name)),
+          ...new Set(used.used_by_pipelines.map((u) => u.pipeline_name)),
         ]
         return demoError(
           `Pipelines sign with this identity: ${names.join(', ')}. Replace its files instead, or delete those pipelines first.`,
@@ -331,9 +331,9 @@ export const signingHandlers = [
           409,
         )
       }
-      if (!force && (used.used_by ?? []).length > 0) {
-        const list = used
-          .used_by!.map((u) => `${u.pipeline_name} (${u.workflow})`)
+      if (!force && used.used_by.length > 0) {
+        const list = used.used_by
+          .map((u) => `${u.pipeline_name} (${u.workflow})`)
           .join(', ')
         return demoError(
           `Workflow settings use this identity: ${list}. Pick another there first.`,

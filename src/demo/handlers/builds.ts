@@ -49,7 +49,6 @@ const createBuildRequestSchema = z.toZod<CreateBuildRequest>()(
   }),
 )
 const DEMO_TRIGGER_TYPES = new Set(['manual', 'api', 'schedule'])
-const DEMO_TRIGGER_EVENTS = new Set(['push', 'pull_request', 'tag_push'])
 const artifactQuerySchema = z.object({ build_ids: z.array(z.string()) })
 
 const RELEASE_OUTCOME_BY_STATE = {
@@ -231,22 +230,8 @@ export const buildHandlers = [
     if (projectId) builds = builds.filter((b) => b.project_id === projectId)
     const pipelineId = sp.get('pipeline_id')
     if (pipelineId) builds = builds.filter((b) => b.pipeline_id === pipelineId)
-    const workflow = sp.get('workflow')?.trim()
-    if (workflow) builds = builds.filter((b) => b.workflow === workflow)
     if (sp.has('status')) {
-      const statuses = [
-        ...new Set(
-          (sp.get('status') ?? '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-        ),
-      ]
-      if (statuses.length > 9)
-        return demoError(
-          'status accepts at most 9 comma-separated values',
-          'invalid_input',
-        )
+      const statuses = (sp.get('status') ?? '').split(',')
       builds = builds.filter((b) => statuses.includes(b.status))
     }
     const branch = sp.get('branch')
@@ -258,15 +243,7 @@ export const buildHandlers = [
       )
     }
     if (sp.has('trigger')) {
-      const triggers = (sp.get('trigger') ?? '')
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean)
-      const unknown = triggers.find(
-        (t) => !DEMO_TRIGGER_TYPES.has(t) && !DEMO_TRIGGER_EVENTS.has(t),
-      )
-      if (unknown)
-        return demoError(`unknown trigger '${unknown}'`, 'invalid_input')
+      const triggers = (sp.get('trigger') ?? '').split(',')
       builds = builds.filter((b) =>
         triggers.some((t) =>
           DEMO_TRIGGER_TYPES.has(t)
@@ -296,27 +273,10 @@ export const buildHandlers = [
       )
     }
 
-    const sort = sp.get('sort')
     const dir = sp.get('direction') === 'asc' ? 1 : -1
-    const sortKey = (b: Build): string | null =>
-      sort === 'status'
-        ? b.status.toLowerCase()
-        : sort === 'branch'
-          ? (b.branch?.toLowerCase() ?? '')
-          : sort === 'project_name'
-            ? nameOf(demoState.projects, b.project_id)
-            : sort === 'pipeline_name'
-              ? nameOf(demoState.pipelines, b.pipeline_id)
-              : null
-    builds.sort((l, r) => {
-      const lk = sortKey(l)
-      const rk = sortKey(r)
-      const cmp =
-        lk !== null && rk !== null
-          ? lk.localeCompare(rk)
-          : l.created_at - r.created_at
-      return (cmp || l.id.localeCompare(r.id)) * dir
-    })
+    builds.sort(
+      (l, r) => (l.created_at - r.created_at || l.id.localeCompare(r.id)) * dir,
+    )
 
     const page = paginate(builds, sp)
     return json({ builds: page.items.map(withBuildContext), total: page.total })
@@ -326,20 +286,11 @@ export const buildHandlers = [
     await demoDelay(100)
     const sp = new URL(request.url).searchParams
     const persona = getDemoPersonaFromRequest(request)
-    const projectId = sp.get('project_id')
-    const q = sp.get('q')?.trim().toLowerCase()
     const limit = Math.min(Number(sp.get('limit')) || 50, 200)
     const latest = new Map<string, number>()
     for (const b of demoState.builds) {
       const actor = b.trigger_actor
-      if (
-        !actor ||
-        !getDemoProjectRole(persona, b.project_id) ||
-        (projectId && b.project_id !== projectId) ||
-        (q && !actor.toLowerCase().includes(q))
-      ) {
-        continue
-      }
+      if (!actor || !getDemoProjectRole(persona, b.project_id)) continue
       latest.set(actor, Math.max(latest.get(actor) ?? 0, b.created_at))
     }
     return json({
@@ -354,11 +305,8 @@ export const buildHandlers = [
     await demoDelay(200)
     const sp = new URL(request.url).searchParams
     const persona = getDemoPersonaFromRequest(request)
-    const projectId = sp.get('project_id')
-    const builds = demoState.builds.filter(
-      (b) =>
-        getDemoProjectRole(persona, b.project_id) &&
-        (!projectId || b.project_id === projectId),
+    const builds = demoState.builds.filter((b) =>
+      getDemoProjectRole(persona, b.project_id),
     )
     return json(
       demoBuildInsights({
