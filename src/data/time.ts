@@ -102,6 +102,34 @@ export function dayName(epochSeconds: number): string {
   return longDate(new Date(epochSeconds * 1000), new Date())
 }
 
+/** "Mon 21 Dec 14:05": for what is still to come, where the hour matters. */
+export function dayTime(epochSeconds: number): string {
+  return `${dayName(epochSeconds)} ${clockTime(epochSeconds)}`
+}
+
+/** "GMT+5:30": the reader's own time zone as it is at that time. */
+export function zoneName(epochSeconds: number): string {
+  return (
+    format({ timeZoneName: 'short' })
+      .formatToParts(epochSeconds * 1000)
+      .find((part) => part.type === 'timeZoneName')?.value ?? ''
+  )
+}
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** "2026-12-28T09:00", as a time field holds it: the reader's own clock. */
+export function toField(epochSeconds: number): string {
+  const at = new Date(epochSeconds * 1000)
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}`
+}
+
+/** The same the other way: seconds since the epoch, or nothing. */
+export function fromField(value: string): number | undefined {
+  const at = new Date(value).getTime()
+  return Number.isNaN(at) ? undefined : Math.floor(at / 1000)
+}
+
 let whole: Intl.DateTimeFormat | undefined
 
 /** "Mon, 21 Dec 2026, 14:05:09 GMT+1": what a short time stands for. */

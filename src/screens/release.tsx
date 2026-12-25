@@ -29,6 +29,7 @@ import {
   versionLabel,
 } from '../data/releases'
 import { testflightEnds } from '../data/testflight-expiry'
+import { submissionFact } from '../data/submission'
 import { moment, nowSeconds } from '../data/time'
 import {
   Log,
@@ -70,11 +71,13 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
     const build = now.build_id ? links.build(now.build_id) : undefined
     const plan = schedule(now)
     const ends = testflightEnds(now)
+    const submits = submissionFact(now)
     return [
       { label: 'Version', value: versionLabel(now) },
       { label: 'Goes to', value: placeOf(now) },
       { label: 'Sent', value: <When at={now.created_at} /> },
       ...(isStaged(now) && plan ? [{ label: 'Schedule', value: plan }] : []),
+      ...(submits ? [{ label: 'To App Review', value: submits }] : []),
       ...(build
         ? [
             {

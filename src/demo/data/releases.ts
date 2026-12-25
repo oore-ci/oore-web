@@ -156,6 +156,12 @@ const EXTRA = new Map<string, Partial<DemoRelease>>([
       state_reason:
         'Guideline 2.1 - Performance - App Completeness. We were unable to sign in with the demo account you provided: the app showed "Something went wrong" after tapping Continue. Please check the account works, or include a video of sign-in, and resubmit.',
       store_status: 'REJECTED',
+      submission_schedule: {
+        id: 'subm-demo-001',
+        submit_at: Math.ceil(ago(-D * 3) / H) * H,
+        status: 'scheduled',
+        created_by_email: OWNER_ACTOR.actor_email,
+      },
       console_url:
         'https://appstoreconnect.apple.com/apps/6450000003/distribution/ios/version/inflight',
     },

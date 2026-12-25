@@ -144,7 +144,7 @@ function Fields(props: {
   set: <Key extends keyof Draft>(key: Key, value: Draft[Key]) => void
 }) {
   return (
-    <Section title="Field" count={7} aside="Seven of ten kinds">
+    <Section title="Field" count={7} aside="Seven of eleven kinds">
       <Field
         kind="text"
         label="Name"

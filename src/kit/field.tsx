@@ -44,6 +44,13 @@ interface TextField extends Common {
   onEnter?: () => void
 }
 
+/** A day and a time on the reader's own clock: "2026-12-28T09:00", or ''. */
+export interface TimeField extends Common {
+  kind: 'time'
+  value: string
+  onChange: (value: string) => void
+}
+
 interface SecretField extends Common {
   kind: 'secret'
   value: string
@@ -110,6 +117,7 @@ export type FieldProps =
   | SearchField
   | TextField
   | SecretField
+  | TimeField
   | NumberField
   | SelectField
   | ToggleField
@@ -143,6 +151,18 @@ function TextBox(props: { field: TextField }) {
       onKeyDown={(event) => {
         if (event.key === 'Enter') props.field.onEnter?.()
       }}
+    />
+  )
+}
+
+function TimeBox(props: { field: TimeField }) {
+  const change = useChange(() => props.field)
+  return (
+    <Input
+      class="in w"
+      type="datetime-local"
+      value={props.field.value}
+      onValueChange={change}
     />
   )
 }
@@ -203,6 +223,8 @@ function control(
       return <LongBox field={field} />
     case 'secret':
       return <SecretBox field={field} />
+    case 'time':
+      return <TimeBox field={field} />
     case 'number':
       return (
         <Loading fallback={<Input class="in num" disabled />}>
