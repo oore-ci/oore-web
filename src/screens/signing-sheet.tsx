@@ -119,11 +119,7 @@ export function SigningSheet(props: {
           label="Kind"
           value={kind()}
           options={SIGNING_KINDS}
-          onChange={(next) =>
-            setPickedKind(
-              SIGNING_KINDS.find((each) => each.id === next)?.id ?? kind(),
-            )
-          }
+          onChange={(next) => void setPickedKind(next)}
         />
       </Show>
       <Show

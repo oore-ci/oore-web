@@ -1,3 +1,9 @@
+import {
+  vAddProjectMemberRequest,
+  vUpdateProjectMemberRequest,
+  vCreateProjectRequest,
+  vUpdateProjectLogoRequest,
+} from '@oore/client/valibot'
 import { demoApi } from './api'
 import * as z from 'zod'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
@@ -24,36 +30,12 @@ import {
 } from './helpers'
 import { parseDemoJsonObject } from '../request'
 import type {
-  AddProjectMemberRequest,
   Build,
   BuildPlatform,
-  CreateProjectRequest,
   ProjectRole,
-  UpdateProjectLogoRequest,
-  UpdateProjectMemberRequest,
   User,
 } from '@oore/client/models'
 
-const projectRoleSchema = z.enum(['maintainer', 'developer', 'viewer'])
-const projectMemberRequestSchema = z.toZod<AddProjectMemberRequest>()(
-  z.object({ user_id: z.string(), role: projectRoleSchema }),
-)
-const projectRoleRequestSchema = z.toZod<UpdateProjectMemberRequest>()(
-  z.object({ role: projectRoleSchema }),
-)
-const createProjectRequestSchema = z.toZod<CreateProjectRequest>()(
-  z.object({
-    name: z.string(),
-    description: z.string().nullish(),
-    repository_id: z.string().nullish(),
-    local_repository_path: z.string().nullish(),
-    default_branch: z.string().nullish(),
-    auto_add_pipelines: z.boolean().nullish(),
-  }),
-)
-const projectLogoRequestSchema = z.toZod<UpdateProjectLogoRequest>()(
-  z.object({ image_base64: z.string() }),
-)
 const signingEnabledSchema = z.object({ enabled: z.boolean() })
 const LIVE_STATES = new Set(['rolling', 'complete'])
 
@@ -297,7 +279,7 @@ export const projectHandlers = [
 
   demoApi.addProjectMember(
     projectOnly('members:write', 200, async ({ request }, projectId) => {
-      const body = await parseBody(request, projectMemberRequestSchema)
+      const body = await parseBody(request, vAddProjectMemberRequest)
       const user = demoState.users.find((c) => c.id === body.user_id)
       if (!user) return demoNotFound('User')
       if (user.role === 'qa_viewer' && body.role !== 'viewer') {
@@ -336,7 +318,7 @@ export const projectHandlers = [
       180,
       async ({ params, request }, projectId) => {
         const userId = String(params.user_id)
-        const body = await parseBody(request, projectRoleRequestSchema)
+        const body = await parseBody(request, vUpdateProjectMemberRequest)
         const user = demoState.users.find((c) => c.id === userId)
         if (!user) return demoNotFound('User')
         if (user.role === 'qa_viewer' && body.role !== 'viewer') {
@@ -370,7 +352,7 @@ export const projectHandlers = [
   demoApi.createProject(
     instanceOnly('projects:write', 300, async ({ request }) => {
       const persona = getDemoPersonaFromRequest(request)
-      const body = await parseBody(request, createProjectRequestSchema)
+      const body = await parseBody(request, vCreateProjectRequest)
       const repo = body.repository_id
         ? findRepository(body.repository_id)
         : undefined
@@ -428,7 +410,7 @@ export const projectHandlers = [
 
   demoApi.setProjectLogo(
     projectOnly('projects:write', 250, async ({ request }, projectId) => {
-      const body = await parseBody(request, projectLogoRequestSchema)
+      const body = await parseBody(request, vUpdateProjectLogoRequest)
       uploadDemoLogo(projectId, body.image_base64)
       return json(demoLogo(projectId))
     }),

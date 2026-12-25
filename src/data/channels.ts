@@ -23,10 +23,6 @@ export function kindTitle(kind: NotificationChannelType): string {
   return KINDS.find((each) => each.id === kind)?.title ?? kind
 }
 
-export function channelKind(id: string): NotificationChannelType | undefined {
-  return KINDS.find((each) => each.id === id)?.id
-}
-
 export const TLS: Array<{ id: SmtpTlsMode; title: string }> = [
   { id: 'start_tls', title: 'STARTTLS' },
   { id: 'tls', title: 'TLS' },

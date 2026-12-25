@@ -80,10 +80,7 @@ function StoragePage(props: {
           label="Keep files in"
           value={now().provider}
           options={PROVIDERS}
-          onChange={(next) => {
-            const picked = PROVIDERS.find((each) => each.id === next)
-            if (picked) set('provider')(picked.id)
-          }}
+          onChange={set('provider')}
         />
         <Show when={now().provider === 'local'}>
           <Field
@@ -168,10 +165,7 @@ function StoragePage(props: {
             label="Delete"
             value={now().target}
             options={TARGETS}
-            onChange={(next) => {
-              const picked = TARGETS.find((each) => each.id === next)
-              if (picked) set('target')(picked.id)
-            }}
+            onChange={set('target')}
           />
           <Field
             kind="select"

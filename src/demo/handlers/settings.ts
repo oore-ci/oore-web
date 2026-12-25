@@ -1,13 +1,13 @@
+import {
+  vUpdateArtifactStorageSettingsRequest,
+  vUpdateInstancePreferencesRequest,
+  vUpdateExternalAccessNetworkSettingsRequest,
+  vUpdateTrustedProxySettingsRequest,
+  vConfigureExternalAccessOidcRequest,
+} from '@oore/client/valibot'
 import { demoApi } from './api'
 import * as z from 'zod'
-import type {
-  ConfigureExternalAccessOidcRequest,
-  ExternalAccessPreflightCheck,
-  UpdateArtifactStorageSettingsRequest,
-  UpdateExternalAccessNetworkSettingsRequest,
-  UpdateInstancePreferencesRequest,
-  UpdateTrustedProxySettingsRequest,
-} from '@oore/client/models'
+import type { ExternalAccessPreflightCheck } from '@oore/client/models'
 import { demoState } from '../state'
 import {
   demoDelay,
@@ -17,49 +17,6 @@ import {
   nowEpoch,
   parseBody,
 } from './helpers'
-
-const artifactStorageSchema = z.toZod<UpdateArtifactStorageSettingsRequest>()(
-  z.object({
-    provider: z.enum(['disabled', 'local', 's3', 'r2']),
-    local_base_dir: z.string().nullish(),
-    s3_bucket: z.string().nullish(),
-    s3_region: z.string().nullish(),
-    s3_endpoint: z.string().nullish(),
-    access_key_id: z.string().nullish(),
-    secret_access_key: z.string().nullish(),
-  }),
-)
-const preferencesSchema = z.toZod<UpdateInstancePreferencesRequest>()(
-  z.object({
-    key_storage_mode: z.enum(['keychain', 'file']),
-    runtime_mode: z.enum(['local', 'remote']).nullish(),
-    remote_auth_mode: z.enum(['oidc', 'trusted_proxy']).nullish(),
-    direct_macos_runner_paused: z.boolean().nullish(),
-    mcp_enabled: z.boolean().nullish(),
-  }),
-)
-const networkSchema = z.toZod<UpdateExternalAccessNetworkSettingsRequest>()(
-  z.object({
-    public_url: z.string().nullish(),
-    artifact_delivery_url: z.string().nullish(),
-    allowed_origins: z.array(z.string()),
-  }),
-)
-const trustedProxySchema = z.toZod<UpdateTrustedProxySettingsRequest>()(
-  z.object({
-    user_email_header: z.string().nullish(),
-    trusted_proxy_cidrs: z.array(z.string()).optional(),
-    shared_secret: z.string().nullish(),
-    warpgate_ticket: z.string().nullish(),
-  }),
-)
-const oidcSchema = z.toZod<ConfigureExternalAccessOidcRequest>()(
-  z.object({
-    issuer_url: z.string(),
-    client_id: z.string(),
-    client_secret: z.string().nullish(),
-  }),
-)
 
 function ensureExternalAccessDefaults(origin: string) {
   if (demoState.externalAccessNetwork.allowed_origins.length === 0) {
@@ -138,7 +95,10 @@ export const settingsHandlers = [
 
   demoApi.updateArtifactStorageSettings(
     instanceOnly('instance_settings:write', 300, async ({ request }) => {
-      const body = await parseBody(request, artifactStorageSchema)
+      const body = await parseBody(
+        request,
+        vUpdateArtifactStorageSettingsRequest,
+      )
       demoState.artifactStorage = {
         ...demoState.artifactStorage,
         provider: body.provider,
@@ -166,7 +126,7 @@ export const settingsHandlers = [
 
   demoApi.updateInstancePreferences(
     instanceOnly('instance_settings:write', 300, async ({ request }) => {
-      const body = await parseBody(request, preferencesSchema)
+      const body = await parseBody(request, vUpdateInstancePreferencesRequest)
       const prev = demoState.preferences
       demoState.preferences = {
         ...prev,
@@ -195,7 +155,10 @@ export const settingsHandlers = [
 
   demoApi.updateExternalAccessNetworkSettings(
     instanceOnly('instance_settings:write', 250, async ({ request }) => {
-      const body = await parseBody(request, networkSchema)
+      const body = await parseBody(
+        request,
+        vUpdateExternalAccessNetworkSettingsRequest,
+      )
       demoState.externalAccessNetwork = {
         ...demoState.externalAccessNetwork,
         public_url: body.public_url,
@@ -215,7 +178,7 @@ export const settingsHandlers = [
 
   demoApi.updateExternalAccessTrustedProxySettings(
     instanceOnly('instance_settings:write', 250, async ({ request }) => {
-      const body = await parseBody(request, trustedProxySchema)
+      const body = await parseBody(request, vUpdateTrustedProxySettingsRequest)
       const prev = demoState.trustedProxy
       demoState.trustedProxy = {
         ...prev,
@@ -281,7 +244,7 @@ export const settingsHandlers = [
 
   demoApi.configureExternalAccessOidc(
     instanceOnly('instance_settings:write', 250, async ({ request }) => {
-      const body = await parseBody(request, oidcSchema)
+      const body = await parseBody(request, vConfigureExternalAccessOidcRequest)
       Object.assign(demoState.oidc, {
         configured: true,
         issuer: body.issuer_url,

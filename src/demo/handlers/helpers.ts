@@ -1,4 +1,5 @@
 import { HttpResponse, delay } from 'msw'
+import * as v from 'valibot'
 import * as z from 'zod'
 import type {
   ApiTokenSummary,
@@ -197,11 +198,13 @@ export const nextBuildNumber = (projectId: string, floor = 0): number =>
       .map((c) => c.build_number),
   ) + 1
 
-export async function parseBody<Schema extends z.ZodType>(
+/** `schema` is one the client generated, or a stricter one written here. */
+export async function parseBody<Body>(
   request: Request,
-  schema: Schema,
-): Promise<z.output<Schema>> {
-  return schema.parse(await request.json())
+  schema: z.ZodType<Body> | v.GenericSchema<unknown, Body>,
+): Promise<Body> {
+  const body: unknown = await request.json()
+  return 'kind' in schema ? v.parse(schema, body) : schema.parse(body)
 }
 
 export async function safeParseBody<Schema extends z.ZodType>(

@@ -179,10 +179,7 @@ export function Access(props: { project: Project; actions: Actions }) {
             label="As"
             value={role()}
             options={roles()}
-            onChange={(next) => {
-              const matched = APP_ROLES.find((each) => each.id === next)
-              if (matched) memberSheet.patch({ role: matched.id })
-            }}
+            onChange={memberSheet.field('role')}
           />
         </Show>
       </Sheet>

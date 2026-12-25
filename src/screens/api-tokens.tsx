@@ -260,10 +260,7 @@ export default function ApiTokens() {
           label="Role"
           value={edit()?.role ?? 'developer'}
           options={roles()}
-          onChange={(next) => {
-            const role = roles().find((each) => each.id === next)
-            if (role) sheet.patch({ role: role.id })
-          }}
+          onChange={sheet.field('role')}
         />
         <Field
           kind="select"

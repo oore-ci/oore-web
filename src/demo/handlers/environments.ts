@@ -1,6 +1,6 @@
+import { vCreatePromotionRequest } from '@oore/client/valibot'
 import { HttpResponse } from 'msw'
 import * as z from 'zod'
-import type { CreatePromotionRequest } from '@oore/client/models'
 import { approversSummary, playTrackStagesRollouts } from '../rules'
 import { PIPELINE_IDS } from '../seed'
 import { demoReadiness } from '../data/readiness'
@@ -23,13 +23,6 @@ import {
 } from './helpers'
 import { withReleaseContext } from './releases'
 
-const promoteSchema = z.toZod<CreatePromotionRequest>()(
-  z.object({
-    build_id: z.string(),
-    environment_id: z.string(),
-    reason: z.string().nullish(),
-  }),
-)
 const policySchema = z.object({
   steps: z.array(z.number()).optional(),
   interval_hours: z.number().optional(),
@@ -278,7 +271,7 @@ export const environmentHandlers = [
     const pid = String(params.project_id)
     const role = getDemoProjectRole(persona, pid)
     if (!role) return demoNotFound('Project')
-    const body = await parseBody(request, promoteSchema)
+    const body = await parseBody(request, vCreatePromotionRequest)
     const env = demoState.environments.find(
       (e) => e.id === body.environment_id && e.project_id === pid,
     )

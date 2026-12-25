@@ -47,11 +47,8 @@ export function AppStorage(props: { projectId: string }) {
               kind="select"
               label="Delete them"
               value={sheet.draft()?.follows ?? 'same'}
-              options={[...FOLLOWS]}
-              onChange={(id) => {
-                const follows = FOLLOWS.find((each) => each.id === id)?.id
-                if (follows) sheet.patch({ follows })
-              }}
+              options={FOLLOWS}
+              onChange={sheet.field('follows')}
             />
             <Show when={sheet.draft()?.follows === 'own'}>
               <Field

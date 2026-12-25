@@ -20,8 +20,8 @@ import { createSignal, lazy, Loading, Show } from 'solid-js'
 import { useChange } from './sheet-form'
 import { FEW } from './table-rows'
 
-export interface Option {
-  id: string
+export interface Option<Id extends string = string> {
+  id: Id
   title: string
   /** It is an app, so its icon stands before the name where they are many. */
   app?: boolean
@@ -70,11 +70,12 @@ export interface NumberField extends Common {
   onChange: (value: number) => void
 }
 
-export interface SelectField extends Common {
+export interface SelectField<Id extends string = string> extends Common {
   kind: 'select'
-  value: string
-  options: Array<Option>
-  onChange: (value: string) => void
+  value: Id
+  options: ReadonlyArray<Option<Id>>
+  // A method, so the boxes can take any `Id`: they answer an option's own id.
+  onChange(value: Id): void
 }
 
 interface ToggleField extends Common {
@@ -112,14 +113,14 @@ export interface FileField extends Common {
   onChange: (files: Array<File>) => void
 }
 
-export type FieldProps =
+export type FieldProps<Id extends string = string> =
   | FileField
   | SearchField
   | TextField
   | SecretField
   | TimeField
   | NumberField
-  | SelectField
+  | SelectField<Id>
   | ToggleField
   | ChecksField
 
@@ -292,7 +293,7 @@ function Problem(props: { error?: string }) {
   )
 }
 
-export function Field(props: FieldProps) {
+export function Field<Id extends string = string>(props: FieldProps<Id>) {
   /** What the box itself would not take, until something it takes is typed. */
   const [refused, setRefused] = createSignal<string>()
   const problem = () => props.error ?? refused()
