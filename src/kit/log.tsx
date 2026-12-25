@@ -55,9 +55,11 @@ const LETTER = 7.2
 /** What a line leaves empty at its end. */
 const EDGE = 16
 const LIVE_DIGITS = 4
-/** Frames a line that is far away may take to be drawn. */
-const PATIENCE = 30
+/** How long a line that is far away may take to be drawn, in milliseconds. */
+const PATIENCE = 4000
 const WRAP_KEY = 'oore_log_wrap'
+/** What a reader does to go elsewhere. */
+const ACTS = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
 
 /** Lines somebody points at: in the address, or with the pointer. */
 export interface LogMark {
@@ -264,10 +266,19 @@ export function Log(props: {
   let input: HTMLInputElement | undefined
   const [width, setWidth] = createSignal(0)
   onSettled(() => {
-    const sizes = new ResizeObserver(([entry]) => {
-      setWidth(Math.round(entry.contentRect.width))
+    // What stands above the log lands after it, and pushes it down.
+    const page = frame?.closest('.page')
+    const sizes = new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) {
+        if (target === frame) setWidth(Math.round(contentRect.width))
+      }
+      keepUp()
     })
     if (frame) sizes.observe(frame)
+    if (page) sizes.observe(page)
+    for (const act of ACTS) {
+      document.addEventListener(act, letGo, { passive: true })
+    }
     // The browser finds only what is drawn, and most of a long log is not.
     const seek = (event: KeyboardEvent) => {
       const asks =
@@ -283,6 +294,7 @@ export function Log(props: {
     document.addEventListener('keydown', seek)
     return () => {
       document.removeEventListener('keydown', seek)
+      for (const act of ACTS) document.removeEventListener(act, letGo)
       sizes.disconnect()
       watcher?.disconnect()
       watcher = undefined
@@ -345,6 +357,13 @@ export function Log(props: {
   }
 
   let going = 0
+  /** Shows the line that is kept in view, until the reader does anything. */
+  let again: (() => void) | undefined
+  const keepUp = () => again?.()
+  const letGo = () => {
+    again = undefined
+    going += 1
+  }
   /**
    * Brings a line into view. Lines far away are not drawn, so it goes to
    * where the line must be, and settles on it once it is there. A line that
@@ -352,9 +371,10 @@ export function Log(props: {
    */
   const show = (n: number, then?: () => void) => {
     going += 1
+    again = () => show(n, then)
     const trip = going
-    let frames = 0
-    const step = () => {
+    let since: number | undefined
+    const step = (now?: number) => {
       const view = frame?.querySelector<HTMLElement>(
         '[data-slot="scroll-area-viewport"]',
       )
@@ -376,9 +396,10 @@ export function Log(props: {
         }
         still = line !== null && view.scrollTop === was
       }
-      frames += 1
       if (still) then?.()
-      else if (frames < PATIENCE) requestAnimationFrame(step)
+      else if (now === undefined || now - (since ??= now) < PATIENCE) {
+        requestAnimationFrame(step)
+      }
     }
     step()
   }
@@ -401,14 +422,17 @@ export function Log(props: {
       frame?.closest('.log')?.scrollIntoView({ block: 'nearest' })
     })
   })
+  // What is not drawn takes the room it is thought to need, and that changes
+  // once the width is known and as the rest of the log lands.
+  createEffect(() => [width(), shown()], keepUp, { defer: true })
   // Another log starts where it is worth reading: at its end while it is
   // written, at its first line otherwise.
   createEffect(
     of,
     () => {
-      going += 1
       held = false
       if (untrack(() => props.at)) return
+      letGo()
       if (untrack(() => props.live)) controller.scrollToEnd()
       else controller.scrollToStart()
     },

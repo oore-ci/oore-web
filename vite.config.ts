@@ -1,5 +1,5 @@
 import solid from '@solidjs/vite-plugin'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin, type Rolldown } from 'vite'
 
 /**
  * Every page is set in one font file. Asking for it in the page itself
@@ -63,6 +63,53 @@ function preloadScriptsOutsideWebKit(): Plugin {
   }
 }
 
+/**
+ * Left alone, the bundler makes a file for every set of pages that share
+ * something: 250 files, of which a first visit to Home asks for 150, six at a
+ * time over HTTP/1.1. These groups join what is always asked for together. The
+ * first group a file fits, with all it imports, is the one it is in.
+ */
+const LIBRARY = /node_modules/
+const groups: Array<Rolldown.CodeSplittingGroup> = [
+  // Libraries stand apart from our own code, so that an update of the app
+  // leaves them in the browser's cache.
+  { name: 'first-libraries', tags: ['$initial'], test: LIBRARY },
+  // The entry holds the name of every page's file and so changes with each of
+  // them. `main`, `app` and `shell` stay out of here: what other files import
+  // from the entry would make all of them change too.
+  {
+    name: 'first',
+    tags: ['$initial'],
+    test: /src\/(data|kit)\/|src\/shell\/(places|place-icons|wordmark)\.tsx?$|preload-helper/,
+  },
+  // Used by so many parts that every page with the sidebar needs them.
+  { name: 'libraries', test: LIBRARY, minShareCount: 10 },
+  // Libraries load a few files of their own late. What those need may not sit
+  // with our code, or the libraries above would change with it.
+  {
+    name: 'shared-libraries',
+    test: LIBRARY,
+    minShareCount: 2,
+    entriesAware: true,
+  },
+  // What a page without the sidebar asks for as well, such as signing in.
+  { name: 'frame', test: /src\/shell\/frame\.tsx$/ },
+  // The parts of the sidebar and the bar, which come after the first paint.
+  {
+    name: 'shell',
+    test: /src\/shell\/(approvals-count|bell|builds-count|crumbs|oores|person|search|settings-group|side-lists|side-toggle)\.tsx$/,
+  },
+  // The rest that pages share, by which pages share it. A set under this many
+  // bytes, before minifying, joins the one most like it: some page then gets
+  // a little code it does not use, in place of one more request.
+  {
+    name: 'shared',
+    minShareCount: 2,
+    entriesAware: true,
+    entriesAwareMergeThreshold: 10_000,
+  },
+]
+
 export default defineConfig({
   plugins: [solid(), preloadFonts(), preloadScriptsOutsideWebKit()],
   optimizeDeps: { exclude: ['@ui-sdk/core'] },
@@ -85,6 +132,11 @@ export default defineConfig({
     // The entry lists every chunk a page may need. Without names in them
     // that list is 1 kB smaller; the manifest still says which is which.
     // Seven letters are the fewest this many chunks may have.
-    rolldownOptions: { output: { chunkFileNames: 'assets/[hash:7].js' } },
+    rolldownOptions: {
+      output: {
+        chunkFileNames: 'assets/[hash:7].js',
+        codeSplitting: { groups },
+      },
+    },
   },
 })
