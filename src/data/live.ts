@@ -28,8 +28,9 @@ const UNAUTHORIZED = 401
 const [connected, setConnected] = createSignal(false)
 
 /**
- * The same, for a `refetchInterval` function: the cache calls it before each
- * wait, outside any tracking, and wants the answer as it is then.
+ * How long a `refetchInterval` waits: `ms`, or the slow fallback while the
+ * stream is up. The cache calls it before each wait, outside any tracking, and
+ * wants the answer as it is then.
  */
 export function pollNow(ms: number): number {
   return untrack(connected) ? LIVE_FALLBACK_POLL_MS : ms

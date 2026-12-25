@@ -290,8 +290,8 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     })
 
   /** The file made for the phone the page is open on. */
-  const mine = () =>
-    installFor(answer(files)?.artifacts ?? [], thisDevice(), nowSeconds())
+  const artifacts = () => answer(files)?.artifacts ?? []
+  const mine = () => installFor(artifacts(), thisDevice(), nowSeconds())
   const phone = useArtifactOpen()
   const again = (): Act | undefined => {
     if (waitsForApproval()) {
@@ -487,9 +487,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const notes = useNoteSheet(build)
   const [linking, setLinking] = createSignal(false)
   const installable = () =>
-    (answer(files)?.artifacts ?? []).some((file) =>
-      installs(file, nowSeconds()),
-    )
+    artifacts().some((file) => installs(file, nowSeconds()))
   const keep = (on: boolean) =>
     runner.run(() => actions.keep.mutate(on), {
       done: on ? 'These files stay' : 'These files may be cleaned up',
@@ -550,7 +548,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   }
   const stepLog = (id: string) => steps().find((step) => step.name === id)
 
-  const artifacts = () => answer(files)?.artifacts ?? []
   const changed = (id: string) => sizeChange(quality.sizes(), id)
   const sent = () =>
     releases().filter((release) => release.build_id === buildId())

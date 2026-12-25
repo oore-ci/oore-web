@@ -63,9 +63,9 @@ test('reconnect backoff doubles and caps at 30 seconds', () => {
 
 test('bursts of events flush once with every tag', async () => {
   const flushed = []
-  const batcher = createTagBatcher((tags) => flushed.push([...tags].sort()), 0)
+  const batcher = createTagBatcher((tags) => flushed.push([...tags].sort()), 1)
   batcher.add(['Builds'])
   batcher.add(['Runners', 'Builds'])
-  await Promise.resolve()
+  await new Promise((resolve) => setTimeout(resolve, 5))
   assert.deepEqual(flushed, [['Builds', 'Runners']])
 })

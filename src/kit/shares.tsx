@@ -1,6 +1,7 @@
 // Kit: Shares. How much of a whole each of a few things has, day by day: one
 // line for each, named where it ends. The line the page is about is orange.
 import { createMemo, createSignal, For, Show } from 'solid-js'
+import { moved } from './cursor'
 
 export interface ShareLine {
   name: string
@@ -72,18 +73,6 @@ export function Shares(props: {
     const day = Math.round(((event.clientX - box.left) / box.width) * last())
     setAt(Math.max(0, Math.min(last(), day)))
   }
-  const move = (event: KeyboardEvent) => {
-    const now = at() ?? last() + 1
-    const next = new Map([
-      ['ArrowLeft', now - 1],
-      ['ArrowRight', now + 1],
-      ['Home', 0],
-      ['End', last()],
-    ]).get(event.key)
-    if (next === undefined) return
-    event.preventDefault()
-    setAt(Math.max(0, Math.min(last(), next)))
-  }
   return (
     <div class="shares">
       <div class="plot">
@@ -106,7 +95,7 @@ export function Shares(props: {
           onPointerMove={under}
           onPointerLeave={() => setAt(undefined)}
           onBlur={() => setAt(undefined)}
-          onKeyDown={move}
+          onKeyDown={(event) => setAt(moved(event, at(), last()))}
         >
           <svg
             viewBox={`0 0 ${WIDE} ${HIGH}`}

@@ -6,6 +6,7 @@
 // links would be nine hundred stops for the Tab key.
 import { useNavigate } from '@solidjs/router'
 import { createMemo, createSignal, For, Show } from 'solid-js'
+import { moved } from './cursor'
 
 /**
  * `ok` ran, `bad` failed, `run` is still going, `skip` never finished, and
@@ -136,18 +137,6 @@ export function Strip(props: {
   }
   let touched = false
   const [finger, setFinger] = createSignal<number>()
-  const move = (event: KeyboardEvent) => {
-    const now = at() ?? last() + 1
-    const next = new Map([
-      ['ArrowLeft', now - 1],
-      ['ArrowRight', now + 1],
-      ['Home', 0],
-      ['End', last()],
-    ]).get(event.key)
-    if (next === undefined) return
-    event.preventDefault()
-    setAt(Math.max(0, Math.min(last(), next)))
-  }
 
   return (
     <Show when={props.marks.length > 0}>
@@ -176,7 +165,7 @@ export function Strip(props: {
             setAt(undefined)
             setFinger(undefined)
           }}
-          onKeyDown={move}
+          onKeyDown={(event) => setAt(moved(event, at(), last()))}
           onClick={(event) => {
             // A finger has left by the time it clicks, and the pointer's last
             // move may not be drawn yet: the press itself says which mark.
