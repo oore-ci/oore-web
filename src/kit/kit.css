@@ -10,16 +10,16 @@
 :root {
   color-scheme: light dark;
 
-  --canvas: light-dark(oklch(1 0 0), oklch(0.145 0 0));
-  --card: light-dark(oklch(1 0 0), oklch(0.205 0 0));
-  --side: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
-  --raised: light-dark(oklch(0.96 0 0), oklch(0.269 0 0));
-  --line: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 10%));
-  --pop: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --canvas: light-dark(#ffffff, #0a0a0a);
+  --card: light-dark(#ffffff, #171717);
+  --side: light-dark(#fafafa, #171717);
+  --raised: light-dark(#f2f2f2, #262626);
+  --line: light-dark(#e5e5e5, #ffffff1a);
+  --pop: light-dark(#ffffff, #171717);
 
-  --ink: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
-  --sub: light-dark(oklch(0.4 0 0), oklch(0.8 0 0));
-  --mute: light-dark(oklch(0.525 0 0), oklch(0.708 0 0));
+  --ink: light-dark(#0a0a0a, #fafafa);
+  --sub: light-dark(#484848, #bebebe);
+  --mute: light-dark(#6a6a6a, #a1a1a1);
 
   /* What a colour means. An app's own colours never mean any of this. */
   --ok: light-dark(oklch(0.42 0.13 150), oklch(0.72 0.13 150));
@@ -29,15 +29,15 @@
   --need: light-dark(oklch(0.43 0.11 75), oklch(0.78 0.12 85));
   --run: light-dark(oklch(0.47 0.14 255), oklch(0.74 0.13 255));
   --bar: light-dark(oklch(0.62 0.13 150), oklch(0.6 0.12 150));
-  --off: light-dark(oklch(0.8 0 0), oklch(0.42 0 0));
+  --off: light-dark(#bebebe, #4d4d4d);
   /* The outline of what can be filled in: 3 to 1 on the canvas. */
-  --edge: light-dark(oklch(0.62 0 0), oklch(0.6 0 0));
+  --edge: light-dark(#868686, #808080);
 
   --pri: light-dark(oklch(0.555 0.163 48.998), oklch(0.473 0.137 46.201));
   --glow: light-dark(oklch(0.555 0.163 48.998), oklch(0.68 0.16 50));
   --on-pri: oklch(0.987 0.022 95.277);
 
-  --log: light-dark(oklch(0.985 0 0), oklch(0.17 0 0));
+  --log: light-dark(#fafafa, #0f0f0f);
   --log-bad: light-dark(oklch(0.96 0.02 20), oklch(0.26 0.05 22));
   --on-log-bad: light-dark(oklch(0.5 0.2 27), oklch(0.78 0.13 22));
 
@@ -48,8 +48,8 @@
   --lift:
     0 0 0 1px var(--hair), 0 4px 6px -1px var(--shade),
     0 12px 32px -4px light-dark(#0000001f, #00000080);
-  --hair: light-dark(oklch(0 0 0 / 5%), oklch(1 0 0 / 10%));
-  --shade: oklch(0 0 0 / 10%);
+  --hair: light-dark(#0000000d, #ffffff1a);
+  --shade: #0000001a;
   --rest: 0 1px 3px var(--shade), 0 1px 2px -1px var(--shade);
 
   --text: 'DM Sans Variable', system-ui, sans-serif;
@@ -643,130 +643,88 @@
   }
   .cal {
     container: cal / inline-size;
-    & > .cal-head {
+    color: var(--mute);
+    .cal-head {
       display: flex;
       align-items: center;
       gap: 4px;
       padding: 8px 8px 8px var(--pad);
-      & > h3 {
-        flex: 1;
-        margin: 0;
-        font: inherit;
-        font-weight: 500;
-      }
+      color: var(--ink);
+    }
+    h3 {
+      flex: 1;
+      font-weight: 500;
     }
     .cal-back {
-      display: flex;
       rotate: 180deg;
     }
-    & > ol {
+    .cal-names,
+    ol {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
-      margin: 0;
-      padding: 0;
-      list-style: none;
+      font-size: 12px;
+      line-height: 16px;
     }
-    & li {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+    .cal-names {
+      padding-bottom: 6px;
+      text-indent: 6px;
+    }
+    li {
       min-height: 76px;
       padding: 6px;
       border: solid var(--line);
       border-width: 1px 0 0 1px;
-      &:nth-child(7n + 1) {
-        border-left: 0;
-      }
-      &.out {
-        background: var(--side);
-      }
     }
-    .cal-day {
-      color: var(--mute);
-      font-size: 12px;
-      line-height: 16px;
+    li:nth-child(7n + 1) {
+      border-left: 0;
+    }
+    .out {
+      background: var(--side);
     }
     .now > .cal-day {
       color: var(--ink);
-      font-weight: 700;
+      font-weight: 600;
     }
-    .cal-name {
-      position: absolute;
-      clip-path: inset(50%);
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      white-space: nowrap;
-    }
-    & li > a {
+    a {
       display: flex;
       gap: 6px;
-      border-radius: 6px;
-      color: inherit;
-      font-size: 12px;
-      line-height: 16px;
-      text-decoration: none;
-      & > .st {
-        flex: none;
-        width: 14px;
-        height: 16px;
-      }
+      margin-top: 4px;
+    }
+    .st {
+      width: 14px;
+      height: 1lh;
     }
     .cal-words {
       display: grid;
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    .cal-note {
-      color: var(--mute);
+    b {
+      color: var(--ink);
+      font-weight: 400;
     }
-    & > p {
-      margin: 0;
+    p {
       padding: 12px var(--pad);
       border-top: 1px solid var(--line);
-      color: var(--mute);
-    }
-    & > .cal-names {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      color: var(--mute);
-      font-size: 12px;
-      line-height: 16px;
-      & > span {
-        padding: 0 6px 6px;
-      }
     }
   }
   @container cal (width < 640px) {
-    .cal > .cal-names,
-    .cal > ol > .bare {
+    .cal :is(.cal-names, .bare, [aria-hidden='true']:not(svg)) {
       display: none;
     }
-    .cal > ol {
+    .cal ol {
       display: block;
+      font-size: 14px;
+      line-height: 20px;
     }
-    .cal > ol > li {
-      gap: 8px;
+    .cal li {
       min-height: 0;
       padding: 12px var(--pad);
       border-width: 1px 0 0;
       background: none;
     }
-    .cal .cal-day > :first-child {
-      display: none;
-    }
-    .cal .cal-name {
-      position: static;
-      clip-path: none;
-      width: auto;
-      height: auto;
-    }
-    .cal li > a {
-      font-size: 14px;
-      line-height: 20px;
-      & > .st {
-        height: 20px;
-      }
+    .cal .sr {
+      all: unset;
     }
   }
   .part.tiled > .box {
@@ -2457,7 +2415,7 @@
     padding: 0 12px;
     border: 1px solid transparent;
     border-radius: 18px;
-    background: light-dark(oklch(0.945 0 0), oklch(1 0 0 / 7%));
+    background: light-dark(#ededed, #ffffff12);
     color: var(--ink);
   }
   .in::placeholder {

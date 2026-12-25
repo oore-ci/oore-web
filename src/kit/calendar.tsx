@@ -76,7 +76,7 @@ export function Calendar(props: {
             >
               <span class="cal-day">
                 <span aria-hidden="true">{day().number}</span>
-                <span class="cal-name">{day().name}</span>
+                <span class="sr">{day().name}</span>
               </span>
               <For each={day().marks} keyed={(mark) => mark.id}>
                 {(mark) => (
@@ -86,8 +86,8 @@ export function Calendar(props: {
                   >
                     <State is={mark().is} />
                     <span class="cal-words">
-                      <span>{mark().title}</span>
-                      <span class="cal-note">{mark().note}</span>
+                      <b>{mark().title}</b>
+                      <span>{mark().note}</span>
                     </span>
                   </a>
                 )}
