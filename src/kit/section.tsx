@@ -132,8 +132,6 @@ export function Row(props: {
   wrap?: boolean
   /** How it stands, in a word on its colour, at the end of the row. */
   badge?: { is: StateName; text?: string }
-  /** Who started it, by name. */
-  who?: string
   /** One drawing: a Strip, a Meter or a small Track. */
   drawing?: JSX.Element
   /** A number worth reading from across the desk: "20%". */
@@ -234,18 +232,6 @@ export function Row(props: {
       <div class={['r', { over: props.badge !== undefined }]}>
         <Show when={props.badge}>
           {(badge) => <Badge is={badge().is} text={badge().text} />}
-        </Show>
-        <Show when={props.who}>
-          <span class="who">
-            <Show when={props.who}>
-              {(who) => (
-                <>
-                  <Face name={who()} />
-                  <span>{who()}</span>
-                </>
-              )}
-            </Show>
-          </span>
         </Show>
         <Show when={drawing.toArray().some(Boolean)}>
           <span class="drawing">{drawing()}</span>

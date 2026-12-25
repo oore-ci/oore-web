@@ -9,6 +9,8 @@ import type {
   SizeBudgetRule,
   UpdatePipelineRequest,
 } from '@oore/client/models'
+import { bytesOf } from './storage'
+import { sentence } from './words'
 
 const HOUR = 60
 const DAY = 24 * HOUR
@@ -231,30 +233,40 @@ export function ruleEdit(
         Math.round((rule.max_bytes ?? 0) / MB),
       ]),
     ),
-    growth: Math.max(
-      0,
-      ...budget.rules.map((rule) => rule.max_increase_percent ?? 0),
-    ),
+    growth: growthOf(budget),
     fails: budget.mode === 'fail',
   }
 }
 
+/** The page has one number for every file. */
+const growthOf = (budget: SizeBudget) =>
+  Math.max(0, ...budget.rules.map((rule) => rule.max_increase_percent ?? 0))
+
+/** What was not changed is sent as it is stored, also what no field shows. */
 function budgetOf(pipeline: Pipeline, edit: RuleEdit): SizeBudget {
   const kinds = kindsOf(pipeline).map((kind): string => kind.id)
   const kept = pipeline.size_budget.rules
+  const sameGrowth = edit.growth === growthOf(pipeline.size_budget)
   const rules = [...new Set([...kinds, ...kept.map((rule) => rule.kind)])].map(
-    (kind): SizeBudgetRule => ({
-      ...kept.find((rule) => rule.kind === kind),
-      kind,
-      max_bytes: (edit.sizes.get(kind) ?? 0) * MB || null,
-      max_increase_percent: edit.growth || null,
-    }),
+    (kind): SizeBudgetRule => {
+      const rule = kept.find((each) => each.kind === kind)
+      return {
+        ...rule,
+        kind,
+        max_bytes: bytesOf(edit.sizes.get(kind) ?? 0, rule?.max_bytes),
+        max_increase_percent: sameGrowth
+          ? (rule?.max_increase_percent ?? null)
+          : edit.growth || null,
+      }
+    },
   )
   return {
     mode: edit.fails ? 'fail' : 'warn',
-    rules: rules.filter(
-      (rule) =>
-        rule.max_bytes || rule.max_increase_percent || rule.max_increase_bytes,
+    rules: rules.filter((rule) =>
+      // No growth at all is a limit too.
+      [rule.max_bytes, rule.max_increase_percent, rule.max_increase_bytes].some(
+        (limit) => limit !== null && limit !== undefined,
+      ),
     ),
   }
 }
@@ -317,25 +329,28 @@ export function limitsLine(policy: ConcurrencyPolicy): string | undefined {
       : undefined,
   ].filter(Boolean)
   const line = lines.join(', ')
-  return line ? `${line.charAt(0).toUpperCase()}${line.slice(1)}` : undefined
+  return line ? sentence(line) : undefined
 }
 
-/** "Android bundle up to 60 MB, 5% more a build, fails the build". */
+const megabytes = (bytes: number) => `${Math.round((bytes / MB) * 10) / 10} MB`
+
+/** "Android bundle up to 60 MB, 5% bigger at most, fails the build". */
 export function sizesLine(budget: SizeBudget): string | undefined {
   const sizes = budget.rules.flatMap((rule) => {
     const title = KINDS.find(({ id }) => id === rule.kind)?.title ?? rule.kind
-    return rule.max_bytes
-      ? [`${title} up to ${Math.round(rule.max_bytes / MB)} MB`]
-      : []
+    return rule.max_bytes ? [`${title} up to ${megabytes(rule.max_bytes)}`] : []
   })
-  const growth = Math.max(
-    0,
-    ...budget.rules.map((rule) => rule.max_increase_percent ?? 0),
+  const percents = budget.rules.flatMap(
+    (rule) => rule.max_increase_percent ?? [],
   )
-  if (sizes.length === 0 && growth === 0) return undefined
+  const bytes = budget.rules.flatMap((rule) => rule.max_increase_bytes ?? [])
+  if (sizes.length + percents.length + bytes.length === 0) return undefined
   return [
     ...sizes,
-    growth > 0 ? `${Math.min(growth, PERCENT * PERCENT)}% bigger at most` : '',
+    percents.length > 0
+      ? `${Math.min(Math.max(...percents), PERCENT * PERCENT)}% bigger at most`
+      : '',
+    bytes.length > 0 ? `${megabytes(Math.max(...bytes))} bigger at most` : '',
     budget.mode === 'fail' ? 'fails the build' : 'warns',
   ]
     .filter(Boolean)

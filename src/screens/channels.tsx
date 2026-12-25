@@ -3,12 +3,11 @@ import type { NotificationChannel } from '@oore/client/models'
 import { listNotificationChannelsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { Show } from 'solid-js'
-import { answer } from '../data/answer'
 import { scoped } from '../data/cache'
 import { eventTitle, kindTitle, newChannel } from '../data/channels'
 import { client } from '../data/client'
 import { links } from '../data/links'
-import { useEveryApp } from '../data/use-every-app'
+import { useAppList } from '../data/use-every-app'
 import {
   Badge,
   Chip,
@@ -33,11 +32,9 @@ export default function Channels() {
       }),
     ),
   )
-  const apps = useEveryApp()
+  const apps = useAppList()
   const appName = (id: string | null | undefined) =>
-    (apps.isSuccess ? answer(apps) : undefined)?.projects.find(
-      (app) => app.id === id,
-    )?.name
+    apps().find((app) => app.id === id)?.name
   const channels = () => listed.data?.channels ?? []
   const columns: [
     Column<NotificationChannel>,

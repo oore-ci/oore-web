@@ -8,7 +8,7 @@ import { createSignal } from 'solid-js'
 import { grantBody, newGrant, type GrantEdit } from '../data/grants'
 import { refusal } from '../data/refusal'
 import { nowSeconds } from '../data/time'
-import { Page, Section, type Crumb, type StateName } from '../kit'
+import { Page, Section, type Crumb } from '../kit'
 import { GrantFields } from './grant-fields'
 import type { SheetMutationState } from './screen-helpers'
 
@@ -33,8 +33,6 @@ export function GrantReview(props: {
   const [edit, setEdit] = createSignal<GrantEdit>(() =>
     newGrant(props.available, props.requested),
   )
-  const bad: StateName = 'bad'
-  const need: StateName = 'need'
   return (
     <Page
       title={props.clientName}
@@ -43,10 +41,10 @@ export function GrantReview(props: {
       state={
         props.decide.isError
           ? {
-              is: bad,
+              is: 'bad',
               text: refusal(props.decide.error, 'Could not answer that'),
             }
-          : { is: need, text: props.warning }
+          : { is: 'need', text: props.warning }
       }
       action={{
         verb: 'Approve',

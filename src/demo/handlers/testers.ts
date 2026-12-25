@@ -10,6 +10,7 @@ import { demoApi } from './api'
 import { ago } from '../seed'
 import { demoState } from '../state'
 import {
+  nowEpoch,
   demoDelay,
   demoNotFound,
   findVisibleBuild,
@@ -44,7 +45,7 @@ export function demoRetention(buildId: string): BuildRetention {
     kept,
     kept_by_release: live,
     kept_by_status: false,
-    expires_at: live || kept ? null : (b?.created_at ?? ago(0)) + 30 * DAY,
+    expires_at: live || kept ? null : (b?.created_at ?? nowEpoch()) + 30 * DAY,
   }
 }
 
@@ -56,7 +57,7 @@ export const testerHandlers = [
 
   demoApi.createTesterGroup(async ({ request }) => {
     const body = await parseBody(request, groupSchema)
-    const now = ago(0)
+    const now = nowEpoch()
     const group: TesterGroup = {
       id: uid('tg-demo'),
       name: body.name,
@@ -76,7 +77,7 @@ export const testerHandlers = [
       ...existing,
       name: body.name,
       members: members(body.member_user_ids),
-      updated_at: ago(0),
+      updated_at: nowEpoch(),
     }
     demoState.testerGroups.set(group.id, group)
     return json(group)
@@ -126,8 +127,8 @@ export const testerHandlers = [
       state: 'pending' as const,
       device_name: body.device_name ?? null,
       profile_url: `${globalThis.location.origin}/install/register-device/demo/profile.mobileconfig`,
-      created_at: ago(0),
-      expires_at: ago(-15 * 60),
+      created_at: nowEpoch(),
+      expires_at: nowEpoch() + 15 * 60,
     }
     demoState.deviceRegistrations.set(id, { registration, polls: 0 })
     return json(registration)

@@ -9,6 +9,7 @@ import { links } from '../data/links'
 import { byApp, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
 import { Badge, Lines, Mono, Strip, Table } from '../kit'
+import { joinMeta } from '../data/words'
 
 /** The runs one app's strip shows. */
 const RUNS = 20
@@ -22,13 +23,11 @@ function LastBuild(props: { app: AppLine }) {
     <Show when={props.app.last} fallback={begun() ? since(begun() ?? 0) : '–'}>
       {(last) => (
         <Lines
-          sub={[
+          sub={joinMeta(
             since(last().at),
             rate() !== undefined &&
               `${Math.round((rate() ?? 0) * 100)}% succeeded`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          )}
           phone={{ under: [since(last().at)] }}
         >
           <Badge is={buildState(last().status)} text={statusWord(last())} />

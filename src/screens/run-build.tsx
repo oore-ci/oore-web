@@ -145,10 +145,7 @@ export function RunBuild(props: {
           ? refusal(run.error, 'Could not start the build')
           : undefined
       }
-      onClose={() => {
-        resetDraft()
-        props.onClose()
-      }}
+      onClose={() => props.onClose()}
       onDone={() => void start()}
     >
       <Show when={choices().length > 1}>

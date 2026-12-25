@@ -5,9 +5,8 @@ import type {
   StoreVitalPoint,
   StoreVitalsResponse,
 } from '@oore/client/models'
-import { PROJECT_IDS, ago } from '../seed'
+import { DAY, PROJECT_IDS, ago } from '../seed'
 
-const DAY = 86_400
 const PLAY_URL = 'https://play.google.com/console'
 
 /** `gap` is a day the store had too few people to say anything about. */

@@ -297,7 +297,9 @@ function storeReleases(app: DemoProject, index: number): Array<DemoRelease> {
       state,
       state_reason:
         state === 'rejected'
-          ? 'Guideline 2.1: the demo account could not sign in.'
+          ? play
+            ? 'Data safety: the form does not mention location data.'
+            : 'Guideline 2.1: the demo account could not sign in.'
           : state === 'blocked'
             ? 'The age rating needs an update.'
             : null,

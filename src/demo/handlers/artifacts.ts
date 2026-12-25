@@ -1,15 +1,14 @@
 import { demoApi } from './api'
 import { HttpResponse } from 'msw'
-import { ago } from '../seed'
 import { demoState } from '../state'
-import { demoDelay } from './helpers'
+import { nowEpoch, demoDelay } from './helpers'
 
 export const artifactHandlers = [
   demoApi.generateDownloadLink(async () => {
     await demoDelay(200)
     return HttpResponse.json({
       download_url: '#demo-download',
-      expires_at: ago(-3600), // 1 hour from now
+      expires_at: nowEpoch() + 3600, // 1 hour from now
     })
   }),
   demoApi.createArtifactInstallLink(async ({ params }) => {
@@ -25,7 +24,7 @@ export const artifactHandlers = [
         : '#demo-download',
       download_url: '#demo-download',
       manifest_url: ios ? 'https://demo.oore.build/manifest.plist' : undefined,
-      expires_at: ago(-3600),
+      expires_at: nowEpoch() + 3600,
     })
   }),
 ]

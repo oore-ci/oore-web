@@ -4,11 +4,10 @@ import type { BuildFailureHint, ReleaseFreeze } from '@oore/client/models'
 import { demoApi } from './api'
 import { requireDemoProjectPermission } from '../authorization'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
-import { BUILD_IDS, PIPELINE_IDS, PROJECT_IDS, ago } from '../seed'
+import { DAY, BUILD_IDS, PIPELINE_IDS, PROJECT_IDS, ago } from '../seed'
 import { demoState } from '../state'
-import { demoDelay, demoError, json, parseBody } from './helpers'
+import { nowEpoch, demoDelay, demoError, json, parseBody } from './helpers'
 
-const DAY = 86_400
 const freezeSchema = z.object({
   project_id: z.string().nullish(),
   reason: z.string(),
@@ -76,7 +75,7 @@ export const releaseFreezeHandlers = [
         : null,
       reason: body.reason.trim(),
       created_by_email: getDemoPersonaFromRequest(request).email,
-      created_at: ago(0),
+      created_at: nowEpoch(),
     }
     demoState.releaseFreezes.set(scope, freeze)
     return json(freeze)
@@ -107,8 +106,8 @@ export const releaseFreezeHandlers = [
           occurrences: 3,
           failed_build_id: BUILD_IDS.failed1,
           failed_build_number: 46,
-          passed_build_id: BUILD_IDS.succeeded3,
-          passed_build_number: 47,
+          passed_build_id: BUILD_IDS.succeeded6,
+          passed_build_number: 44,
           last_seen_at: ago(DAY / 2),
         },
         {
@@ -119,11 +118,11 @@ export const releaseFreezeHandlers = [
           suite: 'test/cart_test.dart',
           name: 'restores the cart after sign-in',
           occurrences: 1,
-          failed_build_id: BUILD_IDS.timedOut1,
-          failed_build_number: 139,
-          passed_build_id: BUILD_IDS.succeeded1,
-          passed_build_number: 140,
-          last_seen_at: ago(3 * DAY),
+          failed_build_id: BUILD_IDS.failedPublish1,
+          failed_build_number: 143,
+          passed_build_id: BUILD_IDS.succeeded7,
+          passed_build_number: 145,
+          last_seen_at: ago(6190),
         },
       ].filter(here),
       slower_steps: [

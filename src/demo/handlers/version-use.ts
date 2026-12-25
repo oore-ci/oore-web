@@ -1,10 +1,10 @@
 import type { ProjectFirebaseApp } from '@oore/client/models'
 import * as z from 'zod'
 import { demoVersionUse } from '../data/version-use'
-import { ago } from '../seed'
 import { demoState } from '../state'
 import { demoApi } from './api'
 import {
+  nowEpoch,
   demoError,
   json,
   projectOnly,
@@ -69,7 +69,7 @@ export const versionUseHandlers = [
         service_account_secret,
         service_account_secret_present: true,
         apps: [...app('android', android_app_id), ...app('ios', ios_app_id)],
-        updated_at: ago(0),
+        updated_at: nowEpoch(),
       })
       return connected(id)
     }),

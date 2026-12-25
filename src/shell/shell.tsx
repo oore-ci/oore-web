@@ -185,16 +185,6 @@ function Waiting(props: { place: Place }) {
   )
 }
 
-/** The drawing each place has in the sidebar and in a phone's tabs. */
-const ICONS = new Map<string, string>([
-  ['/', PLACE_ICONS.home],
-  ['/apps', PLACE_ICONS.apps],
-  ['/builds', PLACE_ICONS.builds],
-  ['/releases', PLACE_ICONS.releases],
-  ['/approvals', PLACE_ICONS.approvals],
-  ['/insights', PLACE_ICONS.insights],
-])
-
 function PlaceLink(props: { place: Place; named?: boolean }) {
   const location = useLocation()
   const on = () => isHere(location.pathname, props.place.href)
@@ -205,7 +195,7 @@ function PlaceLink(props: { place: Place; named?: boolean }) {
       aria-current={on() ? 'page' : undefined}
       title={props.named ? props.place.title : undefined}
     >
-      <Drawing d={ICONS.get(props.place.href) ?? ''} />
+      <Drawing d={PLACE_ICONS.get(props.place.href) ?? ''} />
       <span class="nm">{props.place.title}</span>
       <Waiting place={props.place} />
     </a>

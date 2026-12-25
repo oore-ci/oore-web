@@ -159,10 +159,7 @@ export function AddPipeline(props: {
           ? refusal(add.error, 'Could not add the pipeline')
           : undefined
       }
-      onClose={() => {
-        resetDraft()
-        props.onClose()
-      }}
+      onClose={() => props.onClose()}
       onDone={() => void done()}
     >
       <Show when={read()}>

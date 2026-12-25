@@ -17,6 +17,7 @@ import { optional, when } from './cache'
 import { client } from './client'
 import { activeFreeze } from './promotions'
 import { mutateAction } from './refresh'
+import { known } from './answer'
 
 const STALE = ['Environments', 'Releases', 'Inbox']
 
@@ -66,10 +67,7 @@ export function useFreezes() {
     optional(listReleaseFreezesOptions({ client: client() })),
   )
   return (projectId: string) =>
-    activeFreeze(
-      (asked.isSuccess ? asked.data : undefined)?.freezes ?? [],
-      projectId,
-    )
+    activeFreeze(known(asked)?.freezes ?? [], projectId)
 }
 
 export function usePromotionActions(projectId: () => string) {

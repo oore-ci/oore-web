@@ -39,7 +39,6 @@ function CodeEntry(props: { missing?: boolean }) {
   const navigate = useNavigate()
   const [typed, setTyped] = createSignal('')
   const [refused, setRefused] = createSignal<string>()
-  const bad: StateName = 'bad'
   const go = () => {
     const stops = codeError(typed())
     setRefused(stops)
@@ -50,7 +49,7 @@ function CodeEntry(props: { missing?: boolean }) {
       title={TITLE}
       state={
         props.missing
-          ? { is: bad, text: 'No device waits for that code' }
+          ? { is: 'bad', text: 'No device waits for that code' }
           : undefined
       }
       action={{

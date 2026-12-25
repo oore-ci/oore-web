@@ -5,8 +5,8 @@ import { look } from './look'
 
 const TICK_MS = 30_000
 const MINUTE = 60
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
+export const HOUR = 60 * MINUTE
+export const DAY = 24 * HOUR
 
 function clock(intervalMs: number): () => number {
   let timer: ReturnType<typeof setInterval> | undefined

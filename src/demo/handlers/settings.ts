@@ -284,8 +284,8 @@ export const settingsHandlers = [
       const body = await parseBody(request, oidcSchema)
       Object.assign(demoState.oidc, {
         configured: true,
-        issuer: body.issuer_url ?? demoState.oidc.issuer,
-        clientId: body.client_id ?? demoState.oidc.clientId,
+        issuer: body.issuer_url,
+        clientId: body.client_id,
         hasClientSecret: demoState.oidc.hasClientSecret || !!body.client_secret,
         configuredAt: nowEpoch(),
       })

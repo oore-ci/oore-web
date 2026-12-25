@@ -7,6 +7,7 @@ import type {
   ProjectBuildInsights,
 } from '@oore/client/models'
 import { platformName } from './pipelines'
+import { joinMeta } from './words'
 
 export interface AppLine {
   project: Project
@@ -28,13 +29,11 @@ export const appChoices = (projects: ReadonlyArray<Project>) =>
 
 /** "Live 2.5.0 · Android, iOS · acme/shop": what is worth most comes first. */
 export const aboutApp = (project: Project): string =>
-  [
+  joinMeta(
     project.live_version && `Live ${project.live_version}`,
     project.platforms.map(platformName).join(', '),
     project.repository_full_name,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  )
 
 /**
  * Apps with the followed ones first, then the one built last. A newer daemon

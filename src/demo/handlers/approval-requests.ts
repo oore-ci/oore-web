@@ -2,9 +2,9 @@ import type { ApprovalRequest } from '@oore/client/models'
 import { z } from 'zod'
 import { demoApi } from './api'
 import { getDemoPersonaFromRequest } from '../personas'
-import { ago } from '../seed'
 import { demoState } from '../state'
 import {
+  nowEpoch,
   type DemoCtx,
   demoDelay,
   demoError,
@@ -49,8 +49,9 @@ function raise(request: ApprovalRequest) {
   if (!release || !asked.success) return
   release.rollout_fraction = asked.data.fraction
   release.next_fraction = asked.data.fraction < 1 ? 1 : null
-  release.next_step_at = ago(-3600 * (release.policy.interval_hours ?? 24))
-  release.updated_at = ago(0)
+  release.next_step_at =
+    nowEpoch() + 3600 * (release.policy.interval_hours ?? 24)
+  release.updated_at = nowEpoch()
 }
 
 const decide =
@@ -76,7 +77,7 @@ const decide =
     }
     found.status = approve ? 'approved' : 'denied'
     found.decided_by_email = p.email
-    found.decided_at = ago(0)
+    found.decided_at = nowEpoch()
     if (approve) {
       found.result = { status: 200, body: { ok: true } }
       raise(found)

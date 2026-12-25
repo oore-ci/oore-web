@@ -11,7 +11,12 @@ import { cache } from './cache'
 import { client } from './client'
 import { queryHasTag } from './live-events'
 import { session } from './session'
-import { leaveSession, startSession, type SignedIn } from './session-edit'
+import {
+  leaveSession,
+  reloadFor,
+  startSession,
+  type SignedIn,
+} from './session-edit'
 import { callbackCheck, safeRedirect, type Way } from './sign-in'
 
 // The React app keeps the round trip under the same names.
@@ -71,6 +76,11 @@ export async function signIn(
  * open next; rejects with a sentence when the round trip cannot be trusted.
  */
 export async function finishSignIn(search: string): Promise<string> {
+  // Another tab may have moved on to a different Oore since. Only the one
+  // that began this can finish it.
+  const began = sessionStorage.getItem(OIDC_INSTANCE_KEY)
+  if (began && began !== session().instance.id && reloadFor(began))
+    return new Promise<string>(() => {})
   const checked = callbackCheck(
     new URLSearchParams(search),
     sessionStorage.getItem(OIDC_STATE_KEY),

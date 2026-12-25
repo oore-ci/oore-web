@@ -2,7 +2,7 @@
 import type { Release } from '@oore/client/models'
 import { createMemo, For, Show } from 'solid-js'
 import { links } from '../data/links'
-import { lanesOf, placeOf } from '../data/releases'
+import { inStores, placeOf } from '../data/releases'
 import { nowSeconds } from '../data/time'
 import { Row, Section } from '../kit'
 
@@ -11,9 +11,7 @@ export function InStores(props: {
   /** The build these are beside: its own versions say so. */
   buildId?: string
 }) {
-  const stops = createMemo(() =>
-    lanesOf(props.releases, nowSeconds()).flatMap((lane) => lane.stops),
-  )
+  const stops = createMemo(() => inStores(props.releases, nowSeconds()))
   /** What this build brought to a store before a newer one took its place. */
   const before = createMemo(() =>
     props.releases.filter(

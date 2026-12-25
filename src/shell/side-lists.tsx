@@ -6,7 +6,7 @@ import { listRunnersOptions } from '@oore/client/solid-query'
 import { useLocation } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { known, answer } from '../data/answer'
 import { BESIDE } from '../data/as-of'
 import { isGoing } from '../data/builds'
 import { optional, when } from '../data/cache'
@@ -22,6 +22,7 @@ import { Cover } from '../kit/cover'
 import { Drawing } from '../kit/drawing'
 import { Icon } from '../kit/icon'
 import { MACHINE_ICON, PIN_ICON } from './settings-icons'
+import { isHere } from './places'
 
 const MOST_APPS = 8
 const MOST_MACHINES = 5
@@ -69,9 +70,7 @@ function Apps() {
                 class={[
                   'nav',
                   {
-                    on:
-                      location.pathname === href() ||
-                      location.pathname.startsWith(`${href()}/`),
+                    on: isHere(location.pathname, href()),
                   },
                 ]}
                 href={href()}
@@ -143,7 +142,7 @@ function Machines() {
     ),
   )
   const runners = (): Array<Runner> =>
-    sees() && listed.isSuccess ? (answer(listed)?.runners ?? []) : []
+    sees() ? (known(listed)?.runners ?? []) : []
   return (
     <Show when={runners().length > 0}>
       <nav class="machines" aria-label="Runners">
