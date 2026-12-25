@@ -1168,11 +1168,28 @@
   }
   @keyframes turns {
     to {
-      rotate: 1turn;
+      transform: scale(0.5) rotate(1turn);
     }
   }
-  .st.turns .arc {
-    animation: turns 3s linear infinite;
+  /* The whole mark turns, by `transform`, which costs the page nothing. By
+     `rotate` the page is drawn again for every frame. What turns is a picture
+     of the mark, so it is drawn at twice its size and shown at half: one of
+     its own size blurs on a plain screen. */
+  @media (prefers-reduced-motion: no-preference) {
+    .st.turns {
+      overflow: visible;
+      transform: scale(0.5);
+      animation: turns 3s linear infinite;
+      will-change: transform;
+    }
+    .st.turns .faint {
+      transform: scale(2);
+      transform-box: view-box;
+      transform-origin: center;
+    }
+    .st.turns .arc {
+      transform: rotate(-90deg) scale(2);
+    }
   }
   /* A run that ends while it is watched closes its ring and signs it. */
   @keyframes draws {
