@@ -1,19 +1,9 @@
 // The release calendar: the days of a month in the reader's own time zone,
 // and what falls on each across the apps they can see.
 import type { ReleaseCalendarEntry } from '@oore/client/models'
-import { getReleaseCalendarOptions } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
 import type { CalendarDay, CalendarMark } from '../kit'
-import { optional } from './cache'
-import { client } from './client'
 import { links } from './links'
-import { clockTime, DAY, dayName, LANGUAGE } from './time'
-
-/**
- * How far ahead of the month shown is read, so that an Oore whose next date
- * is weeks away has a calendar too. The daemon gives 100 days at most.
- */
-const AHEAD = 98 * DAY
+import { clockTime, dayName, LANGUAGE } from './time'
 
 const seconds = (date: Date) => Math.floor(date.getTime() / 1000)
 
@@ -106,20 +96,6 @@ export function monthDays(
   })
 }
 
-export function useReleaseCalendar(now: () => number, offset: () => number) {
-  return useQuery(() => {
-    const from = seconds(firstDay(monthOf(now(), offset())))
-    return {
-      ...optional(
-        getReleaseCalendarOptions({
-          client: client(),
-          query: { from, to: from + AHEAD },
-        }),
-      ),
-      // A copy: the next month is written into what this one gave, and that
-      // must not be the cached answer, or coming back shows the wrong month.
-      select: (found) =>
-        found && { entries: found.entries.map((entry) => ({ ...entry })) },
-    }
-  })
-}
+/** When the calendar of that month starts, in seconds. */
+export const calendarStart = (now: number, offset: number): number =>
+  seconds(firstDay(monthOf(now, offset)))

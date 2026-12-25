@@ -18,7 +18,8 @@ import {
 import { useNarrow } from '../data/narrow'
 import { useFreezes } from '../data/promotion-actions'
 import { nameOf } from '../data/releases'
-import { submitsAt, useSubmissionActions } from '../data/submission'
+import { submitsAt } from '../data/submission'
+import { useSubmissionActions } from '../data/submission-actions'
 import { useOverlays, type Act, type MenuItem } from '../kit'
 import { useActionRunner } from './screen-helpers'
 

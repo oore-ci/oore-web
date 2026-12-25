@@ -2,12 +2,8 @@
 // steps across every app the person can see.
 import { createMemo, createSignal, Show } from 'solid-js'
 import { answer, unanswered } from '../data/answer'
-import {
-  monthDays,
-  monthName,
-  useReleaseCalendar,
-  WEEKDAYS,
-} from '../data/release-calendar'
+import { monthDays, monthName, WEEKDAYS } from '../data/release-calendar'
+import { useReleaseCalendar } from '../data/use-release-calendar'
 import { nowSeconds } from '../data/time'
 import { Calendar, Section } from '../kit'
 import { Unread } from './empty-states'

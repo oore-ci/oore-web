@@ -1,9 +1,6 @@
 // Submitting an App Store version for review at a set time: what may be
 // chosen, and how the time is said.
 import type { Release } from '@oore/client/models'
-import { cancelSubmission, scheduleSubmission } from '@oore/client/operations'
-import { client } from './client'
-import { mutateAction } from './refresh'
 import { dayTime, fromField, HOUR, toField, zoneName } from './time'
 
 /** When its submission goes out, while it still waits. */
@@ -44,24 +41,4 @@ export function timeError(value: string, now: number): string | undefined {
   if (at === undefined) return 'Pick a day and a time'
   if (at <= now) return 'Pick a time that is still to come'
   return at > now + 365 * 24 * HOUR ? 'Pick a time within a year' : undefined
-}
-
-export function useSubmissionActions() {
-  const schedule = mutateAction(
-    (sent: { id: string; at: number }) =>
-      scheduleSubmission({
-        client: client(),
-        path: { release_id: sent.id },
-        body: { submit_at: sent.at },
-      }),
-    'Releases',
-    'Inbox',
-  )
-  const cancel = mutateAction(
-    (id: string) =>
-      cancelSubmission({ client: client(), path: { release_id: id } }),
-    'Releases',
-    'Inbox',
-  )
-  return { schedule, cancel }
 }
