@@ -55,8 +55,6 @@ export function paginate<Item>(
   return {
     items: items.slice(offset, offset + limit),
     total: items.length,
-    limit,
-    offset,
   }
 }
 

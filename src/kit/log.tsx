@@ -231,7 +231,6 @@ export function Log(props: {
   onHold?: (held: boolean) => void
   /** Goes to where the build writes now, when that is not here. */
   onLatest?: () => void
-  onDownload?: () => void
 }) {
   // Local view state resets itself when another log is shown: these are
   // signals derived from `of`, which only a change of its value resets: a
@@ -568,11 +567,6 @@ export function Log(props: {
           <Show when={lines().length > 0}>
             <Button quiet onClick={() => void copy()}>
               {range() ? `Copy ${counted(range()?.length ?? 0)}` : 'Copy'}
-            </Button>
-          </Show>
-          <Show when={props.onDownload}>
-            <Button quiet onClick={() => props.onDownload?.()}>
-              Download
             </Button>
           </Show>
         </div>

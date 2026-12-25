@@ -2,23 +2,7 @@
 import type {
   BuildTestFailure,
   BuildTestResultsResponse,
-  BuildTestSummary,
 } from '@oore/client/models'
-
-export interface TestsLine {
-  failed: boolean
-  text: string
-}
-
-/** "47 passed", or "2 of 47 failed". Nothing when no test ran. */
-export function testsLine(
-  summary: BuildTestSummary | null | undefined,
-): TestsLine | undefined {
-  if (!summary || summary.total === 0) return undefined
-  return summary.failed > 0
-    ? { failed: true, text: `${summary.failed} of ${summary.total} failed` }
-    : { failed: false, text: `${summary.passed} passed` }
-}
 
 export interface FailedTest {
   id: string

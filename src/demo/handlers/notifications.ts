@@ -11,7 +11,6 @@ import {
   demoNotFound,
   instanceOnly,
   json,
-  matchesQuery,
   nowEpoch,
   paginate,
   parseBody,
@@ -88,22 +87,9 @@ export const notificationHandlers = [
   demoApi.listNotificationChannels(async ({ request }) => {
     await demoDelay(150)
     const sp = new URL(request.url).searchParams
-    const query = sp.get('q')
-    const sort = sp.get('sort') ?? 'name'
-    const dir = sp.get('direction') === 'desc' ? -1 : 1
-    const sortVal = (c: NotificationChannel) =>
-      String(
-        sort === 'type'
-          ? c.channel_type
-          : sort === 'status'
-            ? c.enabled
-            : sort === 'updated_at'
-              ? c.updated_at
-              : c.name,
-      )
-    const channels = demoState.notificationChannels
-      .filter((c) => matchesQuery(query, [c.name, c.channel_type, ...c.events]))
-      .sort((a, b) => dir * sortVal(a).localeCompare(sortVal(b)))
+    const channels = demoState.notificationChannels.toSorted((a, b) =>
+      a.name.localeCompare(b.name),
+    )
     const page = paginate(channels, sp, 20, 100)
     return json({ channels: page.items.map(listedChannel), total: page.total })
   }),

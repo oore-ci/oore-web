@@ -6,8 +6,6 @@ import { BUILD_IDS, PROJECT_IDS, USER_IDS, ago } from '../seed'
 import { ENVIRONMENT_IDS } from './environment-ids'
 import { RELEASE_IDS } from './releases'
 
-export { ENVIRONMENT_IDS }
-
 /** Stored environments; the handlers add latest_release. */
 export type DemoEnvironment = Omit<ProjectEnvironment, 'latest_release'>
 

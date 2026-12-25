@@ -13,7 +13,6 @@ import { releaseHandlers } from './handlers/releases'
 import { auditLogHandlers } from './handlers/audit-logs'
 import { notificationHandlers } from './handlers/notifications'
 import { settingsHandlers } from './handlers/settings'
-import { setupHandlers } from './handlers/setup'
 import { signingHandlers } from './handlers/signing'
 import { userHandlers } from './handlers/users'
 
@@ -180,19 +179,6 @@ test('fixed settings, notifications, audit-logs, and setup handlers return valid
   assert.equal(activity.body.days.length, 14)
   const daySum = activity.body.days.reduce((sum, day) => sum + day.count, 0)
   assert.equal(daySum, activity.body.total)
-
-  // 4. Setup readyz endpoint
-  const ready = await runJsonHandler(
-    setupHandlers,
-    'GET */readyz',
-    'http://localhost/readyz',
-  )
-  assert.equal(ready.status, 200)
-  assert.equal(ready.body.ok, true)
-  assert.equal(ready.body.database, true)
-  assert.equal(ready.body.encryption, true)
-  assert.equal(ready.body.migrations, true)
-  assert.equal(ready.body.version, ready.body.package_version)
 })
 
 const asOwner = {

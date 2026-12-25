@@ -1,9 +1,5 @@
 // The signed-in person's own page: who they are and what reaches them.
-import type {
-  NotificationPreferences,
-  PersonalBuildEvents,
-  User,
-} from '@oore/client/models'
+import type { PersonalBuildEvents, User } from '@oore/client/models'
 import { userRole } from './users'
 
 export const BUILD_EVENTS: Array<{ id: PersonalBuildEvents; title: string }> = [
@@ -26,12 +22,4 @@ export function accountLine(
 ): string {
   const role = userRole(user)
   return personName(user) === user.email ? role : `${user.email} · ${role}`
-}
-
-/** The whole set is sent on every change; this is one choice changed. */
-export function withChoice(
-  preferences: NotificationPreferences,
-  change: Partial<NotificationPreferences>,
-): NotificationPreferences {
-  return { ...preferences, ...change }
 }

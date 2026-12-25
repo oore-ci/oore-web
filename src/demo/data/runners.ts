@@ -78,9 +78,6 @@ const MAC_BASE = {
   os: 'macos',
   os_version: '15.3',
   arch: 'arm64',
-  xcode: '15.4',
-  flutter: '3.24.3',
-  android_sdk: '34',
 }
 
 export const demoRunners: Array<Runner> = [

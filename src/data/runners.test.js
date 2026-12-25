@@ -6,7 +6,6 @@ import {
   fleet,
   isCommand,
   labelsFrom,
-  load,
   machine,
   runnerState,
   runnerStatus,
@@ -81,7 +80,7 @@ describe('a runner in words', () => {
     expect(runnerState(runner({}))).toBe('ok')
   })
 
-  test('status and load', () => {
+  test('status', () => {
     expect(
       runnerStatus(
         runner({ status: 'offline', last_heartbeat_at: NOW - 7200 }),
@@ -91,19 +90,6 @@ describe('a runner in words', () => {
     expect(runnerStatus(runner({ status: 'offline' }), NOW)).toBe(
       'Never connected',
     )
-    expect(
-      load(
-        runner({
-          metrics: {
-            cpu_percent: 41.6,
-            memory_used_bytes: 32 * GIB,
-            memory_total_bytes: 64 * GIB,
-            disk_free_bytes: 412 * GIB,
-          },
-        }),
-      ),
-    ).toBe('CPU 42% · Memory 50% · 412 GB free')
-    expect(load(runner({ status: 'offline', metrics: {} }))).toBeUndefined()
   })
 
   test('the fleet, labels and fixes', () => {

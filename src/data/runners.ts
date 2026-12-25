@@ -220,25 +220,6 @@ export function standsAt(runner: Runner): string {
   }[runner.status]
 }
 
-/** "CPU 42% · Memory 59% · 412.00 GB free", while the runner is up. */
-export function load(runner: Runner): string | undefined {
-  const metrics = runner.metrics
-  if (!metrics || !online(runner)) return undefined
-  const memory =
-    metrics.memory_total_bytes > 0
-      ? Math.round(
-          (metrics.memory_used_bytes / metrics.memory_total_bytes) * 100,
-        )
-      : 0
-  return [
-    `CPU ${Math.round(metrics.cpu_percent)}%`,
-    `Memory ${memory}%`,
-    freeDisk(runner),
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
 export interface Load {
   label: string
   /** 0 to 1. */

@@ -74,7 +74,6 @@ import { demoUsers } from './data/users'
 import { FLAGSHIPS, portfolio, solo } from './scenarios'
 import {
   BUILD_IDS,
-  DEMO_AUTH_EXPIRES_AT,
   DEMO_INSTANCE_ID,
   DEMO_USER_EMAIL,
   INTEGRATION_IDS,
@@ -200,7 +199,7 @@ const ALL_MAINTAINER = {
   [P.nativePayments]: 'maintainer',
 } satisfies Partial<Record<string, ProjectRole>>
 
-const BASE_PERSONAS: Array<DemoPersona> = [
+export const DEMO_PERSONAS: Array<DemoPersona> = [
   {
     userId: U.owner,
     email: 'demo+owner@oore.build',
@@ -238,7 +237,6 @@ const BASE_PERSONAS: Array<DemoPersona> = [
     projectRoles: { [P.flutterShop]: 'viewer', [P.nativePayments]: 'viewer' },
   },
 ]
-export const DEMO_PERSONAS = BASE_PERSONAS
 
 const GENERATED_APPS = rows(`
 Rider|Customer app for booking and tracking rides
@@ -437,7 +435,7 @@ runner-demo-draining-004|mac-mini-draining|draining|20|${U.owner}|25|12,6,16,188
         id,
         name,
         status: RUNNER_STATUSES.get(st) ?? 'busy',
-        capabilities: { os: 'macOS', arch: 'arm64', xcode: '15.4' },
+        capabilities: { os: 'macOS', arch: 'arm64' },
         labels: ['arm64', 'macos', 'macos-14', 'xcode-15'],
         custom_labels: [],
         metrics: {
@@ -525,7 +523,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     scenario,
   )
   const isSetup = scenario === 'setup'
-  const personas = clone(BASE_PERSONAS)
+  const personas = clone(DEMO_PERSONAS)
   const users: Array<User> = [
     ...clone(demoUsers),
     {
@@ -1039,7 +1037,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
           configuredAt: ago(D * 30),
         },
     retentionPolicy: clone(demoRetentionPolicy),
-    lastCleanup: clone(demoLastCleanup) || null,
+    lastCleanup: clone(demoLastCleanup),
     setupStatus,
     setupOwnerEmail: isSetup ? null : DEMO_USER_EMAIL,
     androidSigning: record<JsonObject>(empty ? {} : clone(demoAndroidSigning)),
@@ -1092,7 +1090,6 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     for (const r of state.runners) {
       r.status = r.id === RUNNER_IDS.macStudio ? 'draining' : 'offline'
     }
-    if (blocked) blocked.runner_policy_block_reason = 'repository_unavailable'
   }
   if (scenario === 'quiet') {
     // One app on a day when nothing is stuck: what a small team sees.
@@ -1156,5 +1153,3 @@ export function readDemoScenario(search: string): DemoScenario {
     ? c
     : 'operating'
 }
-
-export const demoSessionExpiresAt = (): number => DEMO_AUTH_EXPIRES_AT

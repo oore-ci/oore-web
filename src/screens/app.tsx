@@ -34,7 +34,7 @@ import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
 import { AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
-import { useStoreCheck } from './app-health'
+import { AppHealth, useStoreCheck } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
 import { NeedRows } from './need-rows'
@@ -51,9 +51,6 @@ import {
 
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
-)
-const AppHealth = lazy(() =>
-  import('./app-health').then((module) => ({ default: module.AppHealth })),
 )
 const Stores = lazy(() =>
   import('./app-stores').then((module) => ({ default: module.Stores })),

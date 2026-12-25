@@ -83,13 +83,11 @@ export function useSheetDraft<Draft>(
 ) {
   const [draft, setDraft] = createSignal<Draft>()
   const [isOpen, setOpen] = createSignal(false)
-  const [missing, setMissing] = createSignal<string>()
   /** The field the problem is about, when it is about one. */
   const [wrongField, setWrongField] = createSignal<keyof Draft>()
 
   const [wrongSays, setWrong] = createSignal<string>()
   const clear = () => {
-    setMissing(undefined)
     setWrongField(undefined)
     setWrong(undefined)
   }
@@ -116,7 +114,6 @@ export function useSheetDraft<Draft>(
   }
   /** Says what is wrong at its own field, and that nothing was sent. */
   const refuse = (key: keyof Draft, says: string) => {
-    setMissing(undefined)
     setWrongField(() => key)
     setWrong(says)
   }
@@ -151,7 +148,7 @@ export function useSheetDraft<Draft>(
     asked?: SheetMutationState,
     fallback = 'Could not save',
   ): string | undefined =>
-    missing() ?? (asked?.isError ? refusal(asked.error, fallback) : undefined)
+    asked?.isError ? refusal(asked.error, fallback) : undefined
 
   return {
     draft,
@@ -159,8 +156,6 @@ export function useSheetDraft<Draft>(
     open,
     patch,
     field,
-    missing,
-    setMissing,
     refuse,
     stopped,
     wrong,

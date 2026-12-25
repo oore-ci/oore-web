@@ -81,16 +81,6 @@ export function selectInstance(
 }
 
 /**
- * Points the app at another saved Oore, or at a new one by its address.
- * Says whether this browser is still signed in to it.
- */
-export function chooseInstance(
-  target: { id: string } | { baseUrl: string },
-): boolean {
-  return selectInstance(target)?.token !== undefined
-}
-
-/**
  * The same choice made by someone signed in: the page is loaded afresh, so
  * nothing of the Oore they leave stays in memory.
  */

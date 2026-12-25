@@ -174,10 +174,7 @@ function UserPage(props: { user: User }) {
   return (
     <Page
       title={userName(user())}
-      crumbs={[
-        { title: 'Users', href: links.users() },
-        { title: userName(user()) },
-      ]}
+      crumbs={[{ title: 'Users', href: links.users() }]}
       about={isService(user()) ? 'Service account' : 'Person'}
       facts={facts()}
       action={add()}

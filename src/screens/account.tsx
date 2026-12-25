@@ -15,7 +15,6 @@ import {
   BUILD_EVENTS,
   buildEvents,
   personName,
-  withChoice,
 } from '../data/account'
 import { useAccountActions } from '../data/account-actions'
 import { answer } from '../data/answer'
@@ -52,10 +51,9 @@ function AccountPage(props: {
   const runner = useActionRunner()
   const [leaving, setLeaving] = createSignal(false)
   const oores = useOtherOores(switchInstance)
-  const [optimistic, setOptimistic] = createOptimistic(
+  const [preferences, setOptimistic] = createOptimistic(
     () => props.reaches?.preferences,
   )
-  const preferences = () => optimistic() ?? props.reaches?.preferences
 
   const sendDigest = () =>
     runner.run(() => actions.sendDigest.mutate(), {
@@ -79,10 +77,11 @@ function AccountPage(props: {
     }
     await actions.save.mutate(next)
   }
-  const choose = (change: Parameters<typeof withChoice>[1]): void => {
+  const choose = (change: Partial<NotificationPreferences>): void => {
     const base = preferences()
     if (!base) return
-    const next = withChoice(base, change)
+    // The whole set is sent on every change.
+    const next = { ...base, ...change }
     const run = send(pending, next)
     pending = run
     void action(function* () {
@@ -109,68 +108,64 @@ function AccountPage(props: {
     >
       <Show when={props.reaches}>
         {(reaches) => (
-          <>
-            <Section title="Tell me about">
-              <Field
-                kind="select"
-                label="Builds I start"
-                value={
-                  preferences()?.my_builds ?? reaches().preferences.my_builds
-                }
-                options={BUILD_EVENTS}
-                onChange={(id) => {
-                  const my_builds = buildEvents(id)
-                  if (my_builds) choose({ my_builds })
-                }}
-              />
-              <Show when={!isTester(session().role)}>
-                <Field
-                  kind="toggle"
-                  label="Builds waiting for my approval"
-                  value={
-                    preferences()?.approvals ?? reaches().preferences.approvals
-                  }
-                  onChange={(approvals) => choose({ approvals })}
-                />
-              </Show>
-              <Field
-                kind="toggle"
-                label="Releases of apps I follow"
-                value={
-                  preferences()?.followed_releases ??
-                  reaches().preferences.followed_releases
-                }
-                onChange={(followed_releases) => choose({ followed_releases })}
-              />
-            </Section>
-            <Show when={reaches().email_available}>
-              <Section
-                title="By email"
-                aside={reaches().email_address}
-                action={{
-                  verb: 'Send summary now',
-                  pending: actions.sendDigest.isPending,
-                  onAct: () => void sendDigest(),
-                }}
-              >
-                <Field
-                  kind="toggle"
-                  label="Each of these"
-                  value={preferences()?.email ?? reaches().preferences.email}
-                  onChange={(email) => choose({ email })}
-                />
-                <Field
-                  kind="toggle"
-                  label="A summary every Monday"
-                  value={
-                    preferences()?.weekly_digest ??
-                    reaches().preferences.weekly_digest
-                  }
-                  onChange={(weekly_digest) => choose({ weekly_digest })}
-                />
-              </Section>
-            </Show>
-          </>
+          <Show when={preferences()}>
+            {(chosen) => (
+              <>
+                <Section title="Tell me about">
+                  <Field
+                    kind="select"
+                    label="Builds I start"
+                    value={chosen().my_builds}
+                    options={BUILD_EVENTS}
+                    onChange={(id) => {
+                      const my_builds = buildEvents(id)
+                      if (my_builds) choose({ my_builds })
+                    }}
+                  />
+                  <Show when={!isTester(session().role)}>
+                    <Field
+                      kind="toggle"
+                      label="Builds waiting for my approval"
+                      value={chosen().approvals}
+                      onChange={(approvals) => choose({ approvals })}
+                    />
+                  </Show>
+                  <Field
+                    kind="toggle"
+                    label="Releases of apps I follow"
+                    value={chosen().followed_releases}
+                    onChange={(followed_releases) =>
+                      choose({ followed_releases })
+                    }
+                  />
+                </Section>
+                <Show when={reaches().email_available}>
+                  <Section
+                    title="By email"
+                    aside={reaches().email_address}
+                    action={{
+                      verb: 'Send summary now',
+                      pending: actions.sendDigest.isPending,
+                      onAct: () => void sendDigest(),
+                    }}
+                  >
+                    <Field
+                      kind="toggle"
+                      label="Each of these"
+                      value={chosen().email}
+                      onChange={(email) => choose({ email })}
+                    />
+                    <Field
+                      kind="toggle"
+                      label="A summary every Monday"
+                      value={chosen().weekly_digest}
+                      onChange={(weekly_digest) => choose({ weekly_digest })}
+                    />
+                  </Section>
+                </Show>
+              </>
+            )}
+          </Show>
         )}
       </Show>
       <AccountLook />

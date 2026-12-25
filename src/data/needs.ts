@@ -192,7 +192,6 @@ export function blockedNeeds(blocked: ReadonlyArray<Build>): Array<Need> {
       : b.project_id,
   ).values()) {
     const oldest = builds[0]
-    if (!oldest) continue
     const reason = oldest.runner_policy_block_reason
     found.push({
       key: `blocked-${oldest.project_id}`,
@@ -233,7 +232,6 @@ export function failingNeeds(
     ).values(),
   ].flatMap((failing) => {
     const worst = failing[0]
-    if (!worst) return []
     const streak =
       worst.current_streak > 1
         ? `failed ${worst.current_streak} in a row`
@@ -325,7 +323,6 @@ export function signingNeeds(
     ).entries(),
   ].flatMap(([key, items]) => {
     const first = items[0]
-    if (!first) return []
     const app = first.appName ?? projectNames.get(first.projectId) ?? 'An app'
     const when =
       first.band === 'expired' ? 'expired' : inDays(first.expiresAt, now)

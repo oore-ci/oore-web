@@ -28,7 +28,6 @@ export interface Tab {
   body: () => JSX.Element
 }
 
-const MOST = 7
 /** How wide the fade of the line is, in pixels, as in kit.css. */
 const FADE = 40
 
@@ -39,7 +38,6 @@ export function Tabs(props: {
   value?: string
   onChange?: (id: string) => void
 }) {
-  const shown = () => props.tabs.slice(0, MOST)
   const [active, setActive] = createSignal(() => props.value)
   const keeper = useContext(Unsaving)
   let list: HTMLDivElement | undefined
@@ -98,7 +96,7 @@ export function Tabs(props: {
           list = element
         }}
       >
-        <For each={shown()} keyed={(tab) => tab.id}>
+        <For each={props.tabs} keyed={(tab) => tab.id}>
           {(tab) => (
             <TabsTab value={tab().id} ref={(on) => edges.observe(on)}>
               {tab().title}
@@ -108,7 +106,7 @@ export function Tabs(props: {
         </For>
         <TabsIndicator />
       </TabsList>
-      <For each={shown()} keyed={(tab) => tab.id}>
+      <For each={props.tabs} keyed={(tab) => tab.id}>
         {(tab) => (
           <TabsPanel value={tab().id}>
             {/* The tab opens at once and its rows follow. A page may hand

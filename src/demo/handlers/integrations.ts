@@ -54,35 +54,17 @@ export const integrationHandlers = [
   demoApi.listIntegrations(async ({ request }) => {
     await demoDelay(150)
     const sp = new URL(request.url).searchParams
-    const provider = sp.get('provider')
-    const query = sp.get('q')
     const sort = sp.get('sort') ?? 'updated_at'
     const dir = sp.get('direction') === 'asc' ? 1 : -1
-    const list = demoState.integrations
-      .filter(
-        (i) =>
-          (!provider || i.provider === provider) &&
-          matchesQuery(query, [
-            i.display_name,
-            i.provider,
-            i.host_url,
-            i.auth_mode,
-            i.status,
-          ]),
-      )
-      .sort((l, r) => {
-        const cmp =
-          sort === 'name'
-            ? (l.display_name ?? l.provider).localeCompare(
-                r.display_name ?? r.provider,
-              )
-            : sort === 'provider'
-              ? l.provider.localeCompare(r.provider)
-              : sort === 'status'
-                ? l.status.localeCompare(r.status)
-                : l.updated_at - r.updated_at
-        return dir * cmp
-      })
+    const list = demoState.integrations.toSorted((l, r) => {
+      const cmp =
+        sort === 'name'
+          ? (l.display_name ?? l.provider).localeCompare(
+              r.display_name ?? r.provider,
+            )
+          : l.updated_at - r.updated_at
+      return dir * cmp
+    })
     const page = paginate(list, sp, 20, 200)
     return json({
       integrations: page.items,
@@ -136,16 +118,8 @@ export const integrationHandlers = [
       )
     }
     const sp = new URL(request.url).searchParams
-    const query = sp.get('q')
-    const filtered = (demoState.repositories[String(params.id)] ?? []).filter(
-      (r) =>
-        matchesQuery(query, [
-          r.full_name,
-          r.default_branch,
-          r.is_private ? 'private' : 'public',
-        ]),
-    )
-    const page = paginate(filtered, sp, 500, 500)
+    const repositories = demoState.repositories[String(params.id)] ?? []
+    const page = paginate(repositories, sp, 500, 500)
     return json({ repositories: page.items, total: page.total })
   }),
 

@@ -5,7 +5,6 @@ const EVENTS = new Map([
   ['push', 'pushes'],
   ['pull_request', 'pull requests'],
   ['tag_push', 'tags'],
-  ['merge_request', 'merge requests'],
 ])
 
 function listed(items: Array<string>): string {
