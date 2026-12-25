@@ -2,9 +2,9 @@ import * as z from 'zod'
 import type { UserRole } from '@oore/client/models'
 import { demoApi } from './api'
 import { getDemoPersonaFromRequest } from '../personas'
-import { ago } from '../seed'
 import { demoState, type DemoMcpOAuthRequest } from '../state'
 import {
+  nowEpoch,
   checkAbilityEscalation,
   demoError,
   grantableAbilities,
@@ -97,7 +97,7 @@ export const mcpOAuthHandlers = [
         role: persona.role,
         createdBy: persona.userId,
         createdByEmail: persona.email,
-        expiresAt: body.expires_at ?? ago(-90 * 86400),
+        expiresAt: body.expires_at ?? nowEpoch() + 90 * 86400,
         abilities: body.abilities,
         approvalAbilities: body.approval_abilities,
         projectIds: body.project_ids,

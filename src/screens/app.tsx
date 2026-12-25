@@ -9,7 +9,7 @@ import {
 import { useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { unanswered, answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -101,6 +101,9 @@ function useAppData(id: string) {
       ? {
           detail,
           pipelines: () => answer(asked)?.pipelines ?? [],
+          /** Set when the pipelines did not load. */
+          askAgain: () =>
+            unanswered(asked) ? () => void asked.refetch() : undefined,
           recent: () => answer(recent)?.builds ?? [],
           releases: () => answer(listed)?.releases ?? [],
         }
@@ -291,6 +294,7 @@ function AppPage(props: { data: AppData }) {
         <Pipelines
           app={project()}
           pipelines={pipelines()}
+          onRetry={props.data.askAgain()}
           builds={props.data.recent()}
           add={adds()}
         />

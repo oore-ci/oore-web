@@ -5,7 +5,7 @@ import type {
   RetentionPolicy,
   UpdateProjectRetentionOverrideRequest,
 } from '@oore/client/models'
-import { TARGETS } from './storage'
+import { bytesOf, TARGETS } from './storage'
 
 const MB = 1024 * 1024
 const GB = 1024
@@ -22,6 +22,8 @@ export interface KeepEdit {
   days: number
   builds: number
   sizeMb: number
+  /** The size as stored, which need not be a whole number of MB. */
+  sizeWas: number | null | undefined
   target: string
   /** What only the API sets. It is sent back, or saving would erase it. */
   kept: Pick<
@@ -41,6 +43,7 @@ export function keepEdit(now: EffectiveProjectRetentionResponse): KeepEdit {
     days: own?.max_age_days ?? 0,
     builds: own?.max_builds_per_project ?? 0,
     sizeMb: Math.round((own?.max_artifact_size_bytes ?? 0) / MB),
+    sizeWas: own?.max_artifact_size_bytes,
     target: now.effective.cleanup_target,
     kept: {
       ...(own?.artifact_ttl_days && {
@@ -62,7 +65,7 @@ export function keepBody(
     enabled: true,
     max_age_days: edit.days || null,
     max_builds_per_project: edit.builds || null,
-    max_artifact_size_bytes: edit.sizeMb ? edit.sizeMb * MB : null,
+    max_artifact_size_bytes: bytesOf(edit.sizeMb, edit.sizeWas),
     cleanup_target: TARGETS.find((each) => each.id === edit.target)?.id,
   }
 }
@@ -79,7 +82,8 @@ function limits(policy: RetentionPolicy): string {
     ? `${what} go after ${policy.max_age_days} ${policy.max_age_days === 1 ? 'day' : 'days'}`
     : undefined
   const past = [
-    policy.max_builds_per_project && `${policy.max_builds_per_project} builds`,
+    policy.max_builds_per_project &&
+      `${policy.max_builds_per_project} ${policy.max_builds_per_project === 1 ? 'build' : 'builds'}`,
     policy.max_artifact_size_bytes && size(policy.max_artifact_size_bytes),
   ]
     .filter(Boolean)

@@ -204,8 +204,8 @@ export const integrationHandlers = [
     const integration = demoState.integrations.find((c) => c.id === params.id)
     return json({
       status: integration?.status === 'error' ? 'rejected' : 'valid',
-      checked_at: ago(0),
-      expires_at: ago(-60 * 86_400),
+      checked_at: nowEpoch(),
+      expires_at: nowEpoch() + 60 * 86_400,
     })
   }),
 
@@ -218,8 +218,8 @@ export const integrationHandlers = [
       }
       return json({
         status: 'valid',
-        checked_at: ago(0),
-        expires_at: ago(-365 * 86_400),
+        checked_at: nowEpoch(),
+        expires_at: nowEpoch() + 365 * 86_400,
       })
     }),
   ),
@@ -228,7 +228,7 @@ export const integrationHandlers = [
     instanceOnly('integrations:write', 200, ({ params }) =>
       json({
         repository_id: String(params.id),
-        rotated_at: ago(0),
+        rotated_at: nowEpoch(),
         webhook_secret: `glwh_demo_${crypto.randomUUID().replaceAll('-', '')}`,
       }),
     ),

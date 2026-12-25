@@ -38,7 +38,7 @@ export default function RunOne(props: {
     ),
   )
   const pipelines = createMemo(() =>
-    listed.isSuccess ? startable(answer(listed)?.pipelines ?? []) : undefined,
+    listed.isPending ? undefined : startable(answer(listed)?.pipelines ?? []),
   )
   const [sheet, setSheet] = createSignal(false)
   let answered: Asked | undefined

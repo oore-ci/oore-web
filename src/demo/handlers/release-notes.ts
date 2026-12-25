@@ -3,8 +3,13 @@ import { HttpResponse } from 'msw'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
 import * as z from 'zod'
-import { ago } from '../seed'
-import { demoDelay, demoError, parseBody, projectOnly } from './helpers'
+import {
+  nowEpoch,
+  demoDelay,
+  demoError,
+  parseBody,
+  projectOnly,
+} from './helpers'
 
 import type { Build, VersionReleaseNotes } from '@oore/client/models'
 
@@ -54,7 +59,7 @@ export const releaseNotesHandlers = [
         text: body.text,
         locales: body.locales ?? [],
         source: 'manual',
-        updated_at: ago(0),
+        updated_at: nowEpoch(),
         updated_by: getDemoPersonaFromRequest(request).email,
       }
       demoState.releaseNotes = [

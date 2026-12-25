@@ -38,7 +38,6 @@ export const EVENTS = [
   { id: 'failed', title: 'Build failed' },
   { id: 'canceled', title: 'Build canceled' },
   { id: 'timed_out', title: 'Build timed out' },
-  { id: 'expired', title: 'Build expired in queue' },
   { id: 'release_uploaded', title: 'Release uploaded' },
   { id: 'release_blocked', title: 'Release blocked' },
   { id: 'release_submitted', title: 'Submitted for review' },

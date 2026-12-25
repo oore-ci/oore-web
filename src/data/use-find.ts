@@ -20,6 +20,7 @@ import { useEveryApp } from './use-every-app'
 import { useEveryUser } from './use-every-user'
 import { useEveryRelease } from './use-needs'
 import { userName, userRole } from './users'
+import { nowSeconds } from './time'
 
 const KNOWN_BUILDS = 200
 const ASKED_BUILDS = 20
@@ -213,12 +214,12 @@ export function useFind(typed: () => string) {
       ? (answer(released)?.releases ?? []).map((release) => ({
           id: `release:${release.id}`,
           title: releaseName(release),
-          of: `${destination(release)} · ${stateLabel(release)}`,
+          of: `${destination(release)} · ${stateLabel(release, nowSeconds())}`,
           also:
             release.state === 'complete' && release.track !== 'production'
               ? 'release promote'
               : 'release',
-          is: releaseDial(release),
+          is: releaseDial(release, nowSeconds()),
           href: links.release(release.id),
         }))
       : [],

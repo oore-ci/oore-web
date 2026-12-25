@@ -6,7 +6,7 @@ import { listRunnersOptions } from '@oore/client/solid-query'
 import { useLocation } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { known, answer } from '../data/answer'
 import { BESIDE } from '../data/as-of'
 import { isGoing } from '../data/builds'
 import { optional, when } from '../data/cache'
@@ -143,7 +143,7 @@ function Machines() {
     ),
   )
   const runners = (): Array<Runner> =>
-    sees() && listed.isSuccess ? (answer(listed)?.runners ?? []) : []
+    sees() ? (known(listed)?.runners ?? []) : []
   return (
     <Show when={runners().length > 0}>
       <nav class="machines" aria-label="Runners">

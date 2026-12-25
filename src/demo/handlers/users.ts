@@ -1,10 +1,10 @@
 import { demoApi } from './api'
 import * as z from 'zod'
 import type { User } from '@oore/client/models'
-import { ago } from '../seed'
 import { getDemoPersonaFromRequest } from '../personas'
 import { demoState } from '../state'
 import {
+  nowEpoch,
   demoDelay,
   demoError,
   demoNotFound,
@@ -34,6 +34,15 @@ const requireAdmin = (request: Request): Response | null => {
         403,
       )
 }
+
+/** As in the daemon, only the owner makes an admin or changes one. */
+const requireOwner = (
+  request: Request,
+  ...roles: Array<string>
+): Response | null =>
+  roles.includes('admin') && getDemoPersonaFromRequest(request).role !== 'owner'
+    ? demoError('Only the owner can do this', 'forbidden', 403)
+    : null
 
 /** The apps somebody was let into, and what they can do there. */
 const appsOf = (user: User) =>
@@ -108,7 +117,9 @@ export const userHandlers = [
   demoApi.inviteUser(
     instanceOnly('users:invite', 300, async ({ request }) => {
       const body = await parseBody(request, inviteUserSchema)
-      const now = ago(0)
+      const denied = requireOwner(request, body.role)
+      if (denied) return denied
+      const now = nowEpoch()
       const user = {
         id: uid('usr-demo-new'),
         email: body.email,
@@ -127,6 +138,8 @@ export const userHandlers = [
     const forbidden = requireAdmin(request)
     if (forbidden) return forbidden
     const body = await parseBody(request, serviceAccountSchema)
+    const denied = requireOwner(request, body.role)
+    if (denied) return denied
     if (
       demoState.users.some(
         (u) =>
@@ -141,7 +154,7 @@ export const userHandlers = [
       )
     }
     const id = uid('usr-demo-svc')
-    const now = ago(0)
+    const now = nowEpoch()
     const user = {
       id,
       email: `service-account+${id}@oore.invalid`,
@@ -161,28 +174,34 @@ export const userHandlers = [
       const body = await parseBody(request, updateRoleSchema)
       const user = demoState.users.find((c) => c.id === params.user_id)
       if (!user) return demoNotFound('User')
+      const denied = requireOwner(request, body.role, user.role)
+      if (denied) return denied
       user.role = body.role
-      user.updated_at = ago(0)
+      user.updated_at = nowEpoch()
       return json({ user })
     }),
   ),
 
   demoApi.reEnableUser(
-    instanceOnly('users:enable', 200, ({ params }) => {
+    instanceOnly('users:enable', 200, ({ params, request }) => {
       const user = demoState.users.find((c) => c.id === params.user_id)
       if (!user) return demoNotFound('User')
+      const denied = requireOwner(request, user.role)
+      if (denied) return denied
       user.status = 'active'
-      user.updated_at = ago(0)
+      user.updated_at = nowEpoch()
       return json({ user })
     }),
   ),
 
   demoApi.deleteUser(
-    instanceOnly('users:delete', 200, ({ params }) => {
+    instanceOnly('users:delete', 200, ({ params, request }) => {
       const user = demoState.users.find((c) => c.id === params.user_id)
       if (!user) return demoNotFound('User')
+      const denied = requireOwner(request, user.role)
+      if (denied) return denied
       user.status = 'disabled'
-      user.updated_at = ago(0)
+      user.updated_at = nowEpoch()
       return json({ ok: true })
     }),
   ),

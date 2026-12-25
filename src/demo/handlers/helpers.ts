@@ -12,7 +12,6 @@ import {
   requireDemoProjectPermission,
 } from '../authorization'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
-import { ago } from '../seed'
 import { demoState } from '../state'
 
 export interface DemoCtx {
@@ -297,7 +296,7 @@ export function issueDemoToken(input: IssueDemoTokenInput): ApiTokenSummary {
     role: input.role,
     created_by: input.createdBy,
     created_by_email: input.createdByEmail,
-    created_at: ago(0),
+    created_at: nowEpoch(),
     expires_at: input.expiresAt ?? null,
     last_used_at: null,
     is_expired: false,

@@ -62,7 +62,7 @@ export default function TesterHome() {
 }
 
 function NewestBuilds(props: { builds: Array<Build> }) {
-  const filesOf = useBuildFiles(() => props.builds)
+  const files = useBuildFiles(() => props.builds)
   // Where the page is not on a phone, a phone takes it from the screen.
   const [shown, setShown] = createSignal<Build>()
   const [showing, setShowing] = createSignal(false)
@@ -76,11 +76,17 @@ function NewestBuilds(props: { builds: Array<Build> }) {
         {(build) => (
           <Newest
             build={build()}
-            files={filesOf(build().id)}
+            files={files.of(build().id)}
             onShow={() => show(build())}
           />
         )}
       </For>
+      <Show when={files.failed()}>
+        <Empty
+          title="The install files did not load"
+          action={{ verb: 'Try again', onAct: files.retry }}
+        />
+      </Show>
       <Sheet
         open={showing()}
         title={`Open ${shown()?.context?.project_name ?? 'it'} on your phone`}

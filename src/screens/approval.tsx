@@ -35,7 +35,7 @@ function Subject(props: { of: ReturnType<typeof useSubject> }) {
         {(release) => (
           <Section title="Release now">
             <Row
-              state={releaseDial(release())}
+              state={releaseDial(release(), nowSeconds())}
               share={release().rollout_fraction}
               title={releaseSays(release(), nowSeconds()).title}
               meta={releaseSays(release(), nowSeconds()).meta}

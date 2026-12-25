@@ -16,6 +16,14 @@ export function answer<Answer>(source: Asked<Answer>, asked = true) {
   return source.data ?? undefined
 }
 
+/**
+ * The answer when there is one to show now. It never holds the page, and a
+ * later failure leaves what was read before.
+ */
+export function known<Answer>(source: Asked<Answer> & { isPending: boolean }) {
+  return source.isPending ? undefined : answer(source)
+}
+
 /** It was asked and never answered, so nobody knows. */
 export function unanswered(source: Asked<unknown>, asked = true): boolean {
   if (!asked) return false

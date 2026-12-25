@@ -50,7 +50,21 @@ export function InstallLinks(props: { pipeline: Pipeline }) {
       <For
         each={latest.links()}
         keyed={(link) => link.id}
-        fallback={<Empty title="No links yet" />}
+        fallback={
+          <Show
+            when={!latest.failed()}
+            fallback={
+              <Empty
+                title="The links did not load"
+                action={{ verb: 'Try again', onAct: latest.retry }}
+              />
+            }
+          >
+            <Show when={!latest.coming()}>
+              <Empty title="No links yet" />
+            </Show>
+          </Show>
+        }
       >
         {(link) => {
           const row = () => latestLinkRow(link(), nowSeconds())

@@ -23,6 +23,7 @@ import { optional, when } from './cache'
 import { client } from './client'
 import { mutateAction, refreshAsked } from './refresh'
 import { session } from './session'
+import { unanswered, known } from './answer'
 
 const absolute = (address: string) =>
   new URL(address, session().instance.baseUrl).href
@@ -127,7 +128,10 @@ export function useLatestLinks(pipelineId: () => string) {
     optional(listLatestInstallLinksOptions({ client: client(), path: path() })),
   )
   return {
-    links: () => (listed.isSuccess ? (listed.data?.links ?? []) : []),
+    links: () => known(listed)?.links ?? [],
+    coming: () => listed.isPending,
+    failed: () => unanswered(listed),
+    retry: () => void listed.refetch(),
     create: mutateAction(
       (asked: { platform: BuildPlatform; branch: string }) =>
         createLatestInstallLink({
@@ -202,18 +206,14 @@ export function useScreenshot(buildId: () => string, noteId: () => string) {
       enabled: !!token,
       staleTime: Infinity,
       queryFn: async () => {
-        try {
-          const picture = await getBuildFeedbackScreenshot({
-            client: api,
-            path,
-            parseAs: 'blob',
-          })
-          return URL.createObjectURL(picture)
-        } catch {
-          return null
-        }
+        const picture = await getBuildFeedbackScreenshot({
+          client: api,
+          path,
+          parseAs: 'blob',
+        })
+        return URL.createObjectURL(picture)
       },
     }
   })
-  return () => (found.isSuccess ? (found.data ?? undefined) : undefined)
+  return { src: () => known(found), failed: () => unanswered(found) }
 }

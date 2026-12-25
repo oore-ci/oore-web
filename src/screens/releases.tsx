@@ -89,7 +89,7 @@ const STATE: Column<Release> = {
     </>
   ),
   sort: (a, b) =>
-    stateLabel(a).localeCompare(stateLabel(b)) ||
+    stateLabel(a, nowSeconds()).localeCompare(stateLabel(b, nowSeconds())) ||
     a.rollout_fraction - b.rollout_fraction,
 }
 /** Under "Live" only another state is worth a word. */
