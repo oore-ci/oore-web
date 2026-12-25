@@ -303,7 +303,7 @@ export const signingHandlers = [
           ...new Set(used.used_by_pipelines!.map((u) => u.pipeline_name)),
         ]
         return demoError(
-          `Pipelines sign with this identity: ${names.join(', ')}. Pick another in their signing settings first.`,
+          `Pipelines sign with this identity: ${names.join(', ')}. Replace its files instead, or delete those pipelines first.`,
           'identity_in_use',
           409,
         )
