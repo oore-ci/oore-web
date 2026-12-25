@@ -245,7 +245,7 @@ function Side(props: { user?: User; shut: boolean }) {
   const role = createMemo(() => session().role)
   const places = createMemo(() => placesFor(role()))
   return (
-    <aside class="side">
+    <aside class="side" aria-label="Sidebar">
       <div class="side-head">
         <Loading fallback={<Instance />}>
           <Oores named={props.shut} />

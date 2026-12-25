@@ -1,7 +1,9 @@
 // Where the keyboard goes when the button it pressed is gone.
 
-/** A row of a section's card, or its foot. */
-const PLACES = '.box > *'
+import type { Act } from './button'
+
+/** A row of a section's card or its foot, or the buttons of a Callout. */
+const PLACES = '.box > *, .callout > *'
 const EVERY_MS = 100
 const LOOKS = 15
 
@@ -35,4 +37,18 @@ export function stayNear(): () => void {
     title?.focus({ preventScroll: true })
   }
   return () => void requestAnimationFrame(look)
+}
+
+/** The same act, for a button that may go when it is pressed. */
+export function staying(act: Act): Act {
+  return {
+    ...act,
+    onAct:
+      act.onAct &&
+      (() => {
+        const stay = stayNear()
+        act.onAct?.()
+        stay()
+      }),
+  }
 }

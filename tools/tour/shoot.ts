@@ -6,6 +6,7 @@ import { VIEWS, type View } from './views.ts'
 const SIZES = {
   desk: { width: 1440, height: 900 },
   phone: { width: 390, height: 844 },
+  small: { width: 320, height: 640 },
   wall: { width: 1920, height: 1080 },
 }
 /** Long enough for the demo to answer and the page to come to rest. */
