@@ -59,7 +59,11 @@ export function keepBody(
   edit: KeepEdit,
 ): UpdateProjectRetentionOverrideRequest | undefined {
   if (edit.follows === 'same') return undefined
-  if (edit.follows === 'never') return { ...edit.kept, enabled: false }
+  if (edit.follows === 'never') {
+    // Its own expiry deletes files even while the limits are off.
+    const { keep_statuses } = edit.kept
+    return { ...(keep_statuses && { keep_statuses }), enabled: false }
+  }
   return {
     ...edit.kept,
     enabled: true,

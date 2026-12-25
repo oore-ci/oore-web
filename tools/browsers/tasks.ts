@@ -308,6 +308,20 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Ask why a build failed, with the keyboard',
+    path: '/builds/build-demo-007',
+    act: async (page) => {
+      const ask = button(page, 'Explain with AI')
+      await ask.focus()
+      await page.keyboard.press('Enter')
+      await ask.waitFor({ state: 'detached' })
+      // The button is gone; the next one has the focus, not the whole page.
+      await page.waitForFunction(
+        () => document.activeElement?.closest('.page') !== null,
+      )
+    },
+  },
+  {
     name: 'Shut the sidebar to its icons and open it',
     path: '/apps',
     act: async (page) => {

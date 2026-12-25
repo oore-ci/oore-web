@@ -61,7 +61,7 @@ export function useBuildFiles(builds: () => ReadonlyArray<Build>) {
   return {
     of: (buildId: string) => byBuild().get(buildId) ?? [],
     /** Without the files a build still opens; it just offers no install. */
-    failed: () => unanswered(files),
+    failed: () => !files.isPending && unanswered(files),
     retry: () => void files.refetch(),
   }
 }

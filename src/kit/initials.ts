@@ -1,12 +1,17 @@
 // What a Face and a Cover draw for a name.
 const TOOL = /(?:^|[\s_-])(?:bot|agent|ci|automation|service)$/i
 
-/** A whole character: an emoji is more than one unit of a string. */
-const whole = new Intl.Segmenter()
+/**
+ * Whole characters: an emoji is more than one unit of a string. Firefox has
+ * no Segmenter before 125, where a joined emoji comes apart.
+ */
+const whole = 'Segmenter' in Intl ? new Intl.Segmenter() : undefined
+const charactersOf = (word: string): Array<string> =>
+  whole
+    ? Array.from(whole.segment(word), (each) => each.segment)
+    : Array.from(word)
 const firstOf = (word = '', most = 1) =>
-  Array.from(whole.segment(word), (each) => each.segment)
-    .slice(0, most)
-    .join('')
+  charactersOf(word).slice(0, most).join('')
 
 /** "Mina Patel" is MP, "jordan-kim" is JK, "sam@acme.dev" is S. */
 export function initials(name: string): string {

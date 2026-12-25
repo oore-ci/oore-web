@@ -59,7 +59,7 @@ export interface Finder {
 function Named(props: { app?: App; face?: string; children: JSX.Element }) {
   return (
     <>
-      <Show when={props.app}>{(app) => <Cover app={app()} />}</Show>
+      <Show when={props.app}>{(app) => <Cover app={app()} quiet />}</Show>
       <Show when={props.face}>{(face) => <Face name={face()} />}</Show>
       <span>{props.children}</span>
     </>
@@ -286,7 +286,9 @@ export function Table<Item>(props: {
           <div role="rowgroup">
             <div class="th" role="row">
               <Show when={props.state}>
-                <span role="columnheader" aria-label="State" />
+                <span role="columnheader">
+                  <span class="sr">State</span>
+                </span>
               </Show>
               <For each={props.columns} keyed={(column) => column.title}>
                 {(column, index) => (
@@ -313,7 +315,9 @@ export function Table<Item>(props: {
                 )}
               </For>
               <Show when={props.menu}>
-                <span role="columnheader" aria-label="Actions" />
+                <span role="columnheader">
+                  <span class="sr">Actions</span>
+                </span>
               </Show>
             </div>
           </div>

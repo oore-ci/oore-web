@@ -341,7 +341,7 @@ export function Page(props: {
           <Unsaving value={keeper}>{props.children}</Unsaving>
         </div>
         <Show when={sided()}>
-          <aside class="known">
+          <aside class="known" aria-label={props.about ?? 'Details'}>
             <Show when={facts()}>
               {(known) => (
                 <Values title={props.about ?? 'Details'} facts={known()} />
