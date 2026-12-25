@@ -156,8 +156,14 @@ export const TASKS: Array<Task> = [
     act: async (page) => {
       await button(page, 'PLAY_SERVICE_ACCOUNT_2 actions').click()
       await page.getByRole('menuitem', { name: 'Delete' }).click()
-      await button(page, 'Delete').click()
-      await page.getByText('PLAY_SERVICE_ACCOUNT_2 is deleted').waitFor()
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: 'Delete', exact: true })
+        .click()
+      await page
+        .getByText('PLAY_SERVICE_ACCOUNT_2 is deleted')
+        .first()
+        .waitFor()
     },
   },
   {
