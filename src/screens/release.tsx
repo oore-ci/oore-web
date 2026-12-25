@@ -19,6 +19,7 @@ import {
   moveLine,
   nameOf,
   nextInLine,
+  phasedFacts,
   percent,
   placeOf,
   releaseSays,
@@ -78,6 +79,7 @@ function ReleasePage(props: { detail: ReleaseDetailResponse }) {
       { label: 'Sent', value: <When at={now.created_at} /> },
       ...(isStaged(now) && plan ? [{ label: 'Schedule', value: plan }] : []),
       ...(submits ? [{ label: 'To App Review', value: submits }] : []),
+      ...phasedFacts(now),
       ...(build
         ? [
             {

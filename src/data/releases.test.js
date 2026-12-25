@@ -12,6 +12,7 @@ import {
   tileNote,
   movingReleases,
   nextStep,
+  phasedFacts,
   releaseLine,
   releaseSays,
   releaseState,
@@ -53,6 +54,42 @@ describe('releases in words', () => {
     expect(destination({ store: 'app_store', track: 'app_store' })).toBe(
       'App Store',
     )
+  })
+
+  test('a phased release says its day, its share and why it is not early', () => {
+    const phased = release({
+      store: 'app_store',
+      track: 'app_store',
+      rollout_fraction: 0.1,
+      phased_release: { state: 'active', day: 4, percent: 10, read_at: NOW },
+    })
+    expect(nextStep(phased, NOW)).toBe('Day 4 of 7, raised daily')
+    expect(nextStep({ ...phased, state: 'paused' }, NOW)).toBe(
+      'Held on day 4 of 7 at 10% until resumed',
+    )
+    expect(phasedFacts(phased)).toEqual([
+      { label: 'Phased release', value: 'Day 4 of 7 · 10%' },
+    ])
+    expect(phasedFacts(release({}))).toEqual([])
+    const facts = phasedFacts({
+      ...phased,
+      policy: {
+        phased_release_policy: {
+          min_day: 5,
+          max_hang_rate: 2,
+          max_launch_time_ms: 800,
+        },
+      },
+      phased_release: {
+        ...phased.phased_release,
+        policy_note: 'on day 4; the policy waits until day 5',
+      },
+    })
+    expect(facts.map((fact) => fact.value)).toEqual([
+      'Day 4 of 7 · 10%',
+      'From day 5 · hangs up to 2 s/hr · launch up to 800 ms',
+      'On day 4; the policy waits until day 5',
+    ])
   })
 
   test('the next step of a rollout names the share and when', () => {
