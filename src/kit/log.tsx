@@ -55,8 +55,8 @@ const LETTER = 7.2
 /** What a line leaves empty at its end. */
 const EDGE = 16
 const LIVE_DIGITS = 4
-/** Frames a line that is far away may take to be drawn. */
-const PATIENCE = 30
+/** How long a line that is far away may take to be drawn, in milliseconds. */
+const PATIENCE = 4000
 const WRAP_KEY = 'oore_log_wrap'
 
 /** Lines somebody points at: in the address, or with the pointer. */
@@ -345,6 +345,12 @@ export function Log(props: {
   }
 
   let going = 0
+  /** The line that is kept in view, until the reader goes elsewhere. */
+  let aim: number | undefined
+  const letGo = () => {
+    aim = undefined
+    going += 1
+  }
   /**
    * Brings a line into view. Lines far away are not drawn, so it goes to
    * where the line must be, and settles on it once it is there. A line that
@@ -352,9 +358,10 @@ export function Log(props: {
    */
   const show = (n: number, then?: () => void) => {
     going += 1
+    aim = n
     const trip = going
-    let frames = 0
-    const step = () => {
+    let since: number | undefined
+    const step = (now?: number) => {
       const view = frame?.querySelector<HTMLElement>(
         '[data-slot="scroll-area-viewport"]',
       )
@@ -376,9 +383,10 @@ export function Log(props: {
         }
         still = line !== null && view.scrollTop === was
       }
-      frames += 1
       if (still) then?.()
-      else if (frames < PATIENCE) requestAnimationFrame(step)
+      else if (now === undefined || now - (since ??= now) < PATIENCE) {
+        requestAnimationFrame(step)
+      }
     }
     step()
   }
@@ -401,14 +409,23 @@ export function Log(props: {
       frame?.closest('.log')?.scrollIntoView({ block: 'nearest' })
     })
   })
+  // What is not drawn takes the room it is thought to need, and that changes
+  // once the width is known and as the rest of the log lands.
+  createEffect(
+    () => [width(), shown()],
+    () => {
+      if (aim !== undefined) show(aim)
+    },
+    { defer: true },
+  )
   // Another log starts where it is worth reading: at its end while it is
   // written, at its first line otherwise.
   createEffect(
     of,
     () => {
-      going += 1
       held = false
       if (untrack(() => props.at)) return
+      letGo()
       if (untrack(() => props.live)) controller.scrollToEnd()
       else controller.scrollToStart()
     },
@@ -563,6 +580,9 @@ export function Log(props: {
         style={{ '--digits': digits() }}
         ref={(element) => {
           frame = element
+          for (const act of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+            element.addEventListener(act, letGo, { passive: true })
+          }
         }}
       >
         <ScrollArea
