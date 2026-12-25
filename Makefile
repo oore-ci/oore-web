@@ -21,7 +21,7 @@ lint-web:
 	bun run lint
 
 test-web:
-	bun --conditions=browser --conditions=development test ./src ./tools
+	bun --conditions=browser --conditions=development test --isolate ./src ./tools
 
 format:
 	bun run oxfmt .

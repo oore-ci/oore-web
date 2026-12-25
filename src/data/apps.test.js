@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { aboutApp, appLines } from './apps'
+import { aboutApp, appBody, appEdit, appLines } from './apps'
 
 const app = (id, over) => ({
   id,
@@ -82,4 +82,19 @@ test('a newer daemon says itself how the last finished build ended', () => {
   )
   expect(line.last).toEqual({ status: 'timed_out', at: 290 })
   expect(line.passed).toBe(0.8)
+})
+
+test('an answer that was not changed is left out, a cleared one is empty', () => {
+  const none = appEdit(app('Shop', { auto_add_pipelines: true }))
+  expect(appBody(none, { ...none, name: 'Store ', branch: ' ' })).toEqual({
+    name: 'Store',
+    auto_add_pipelines: true,
+  })
+  const was = { ...none, description: 'Sells', branch: 'main' }
+  expect(appBody(was, { ...was, description: '', branch: 'dev ' })).toEqual({
+    name: 'Shop',
+    description: '',
+    default_branch: 'dev',
+    auto_add_pipelines: true,
+  })
 })

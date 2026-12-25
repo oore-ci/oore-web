@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/solid-query'
 import type { StateName } from '../kit'
 import { optional, when } from './cache'
 import { client } from './client'
+import { webAddress } from './leaving'
 import { joinMeta } from './words'
 
 const LEVEL = {
@@ -43,7 +44,7 @@ export function findings(
         item.detail,
         item.remembered && 'from its last refusal',
       ),
-      href: item.level === 'ok' ? undefined : (item.console_url ?? undefined),
+      href: item.level === 'ok' ? undefined : webAddress(item.console_url),
     }))
 }
 

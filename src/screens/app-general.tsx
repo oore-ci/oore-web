@@ -3,6 +3,7 @@
 import type { Project } from '@oore/client/models'
 import { useNavigate } from '@solidjs/router'
 import type { useAppActions } from '../data/app-actions'
+import { appBody, appEdit } from '../data/apps'
 import { links } from '../data/links'
 import { logoSaid } from '../data/logo-rules'
 import { Button, Field, Row, Section, useUnsaved } from '../kit'
@@ -17,12 +18,7 @@ export function AppGeneral(props: {
   logo: ReturnType<typeof useAppLogo>
 }) {
   const runner = useActionRunner()
-  const before = () => ({
-    name: props.project.name,
-    description: props.project.description ?? '',
-    branch: props.project.default_branch ?? '',
-    adds: props.project.auto_add_pipelines,
-  })
+  const before = () => appEdit(props.project)
   const { now, set, discard } = useUnsavedDraft(before)
   const changes = () => {
     const [was, is] = [before(), now()]
@@ -38,14 +34,7 @@ export function AppGeneral(props: {
     const edit = now()
     if (unnamed() || changes() === 0) return
     const saved = await runner.run(
-      () =>
-        props.actions.update.mutate({
-          name: edit.name.trim(),
-          // Empty clears it; leaving it out would keep what it was.
-          description: edit.description.trim(),
-          default_branch: edit.branch.trim(),
-          auto_add_pipelines: edit.adds,
-        }),
+      () => props.actions.update.mutate(appBody(before(), edit)),
       {
         done: `${edit.name.trim()} settings saved`,
         failed: 'Could not save the app',

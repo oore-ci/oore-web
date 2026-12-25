@@ -63,4 +63,9 @@ test('saving keeps what only the API sets', () => {
     ...kept,
     max_age_days: 10,
   })
+  // An expiry of its own would still delete what is kept for good.
+  expect(keepBody({ ...edit, follows: 'never' })).toEqual({
+    keep_statuses: ['failed'],
+    enabled: false,
+  })
 })
