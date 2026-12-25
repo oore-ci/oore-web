@@ -64,6 +64,7 @@ export default function Users() {
   const sheet = useSheetDraft<Adding>(
     actions.invite,
     actions.addService,
+    actions.setRole,
     granting.grant,
   )
   const adding = sheet.draft
@@ -134,7 +135,7 @@ export default function Users() {
   const [telling, setTelling] = createSignal(false)
 
   /** Who this sheet made already, so trying again does not make them twice. */
-  const made = new Map<string, string>()
+  const made = new Map<string, Pick<User, 'id' | 'role'>>()
   const add = async () => {
     const now = adding()
     if (!now) return
@@ -159,12 +160,18 @@ export default function Users() {
       async () => {
         // An old refusal must not stand in for what this try says.
         granting.grant.reset()
+        actions.setRole.reset()
         for (const name of names) {
-          if (!made.has(name)) made.set(name, (await send(name)).user.id)
+          const had = made.get(name)
+          if (had?.role === now.role) continue
+          const { user } = await (had
+            ? actions.setRole.mutate({ id: had.id, role: now.role })
+            : send(name))
+          made.set(name, { id: user.id, role: now.role })
         }
         if (now.apps.length > 0 && needsApps(now.role)) {
           await granting.grant.mutate({
-            userIds: names.flatMap((name) => made.get(name) ?? []),
+            userIds: names.flatMap((name) => made.get(name)?.id ?? []),
             appIds: now.apps,
             role: now.role === 'developer' ? 'developer' : 'viewer',
           })
@@ -179,11 +186,9 @@ export default function Users() {
     )
   }
   const sending = () =>
-    granting.grant.isError || granting.grant.isPending
-      ? granting.grant
-      : adding()?.what === 'service'
-        ? actions.addService
-        : actions.invite
+    [granting.grant, actions.setRole].find(
+      (each) => each.isError || each.isPending,
+    ) ?? (adding()?.what === 'service' ? actions.addService : actions.invite)
   const open = (what: Adding['what']) => {
     made.clear()
     sheet.open({ what, name: '', role: 'developer', apps: [] })
