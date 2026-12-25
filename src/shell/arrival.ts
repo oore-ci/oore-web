@@ -7,10 +7,6 @@ import { onScreen } from '../kit/on-screen'
 /** The open page's heading. */
 const heading = () => document.querySelector<HTMLElement>('.stage h1')
 
-export function goToPage(): void {
-  heading()?.focus()
-}
-
 /** Whether somebody is already at work: in a sheet, or in a field. */
 function taken(): boolean {
   const now = document.activeElement
@@ -21,7 +17,8 @@ function taken(): boolean {
   )
 }
 
-export function useArrival(): void {
+/** Gives the way past the sidebar, to the open page's heading. */
+export function useArrival(): () => void {
   const location = useLocation()
   let path = untrack(() => location.pathname)
   let due = false
@@ -46,4 +43,10 @@ export function useArrival(): void {
     },
     { defer: true },
   )
+  return () => {
+    const to = heading()
+    if (to) to.focus()
+    // The sidebar is there first. The page gets the focus once it is drawn.
+    else due = true
+  }
 }

@@ -19,7 +19,7 @@ import { moment, nowSeconds } from '../data/time'
 import { Notice, type Blocker } from '../kit/notice'
 import { setAsOf } from '../kit/on-screen'
 import { useOverlays } from '../kit/overlays'
-import { goToPage, useArrival } from './arrival'
+import { useArrival } from './arrival'
 import { useScroll } from './scroll'
 
 // Their code has to be here when the server, which has it, is not.
@@ -65,7 +65,7 @@ function useAge(): void {
 export default function Frame() {
   const overlays = useOverlays()
   useScroll()
-  useArrival()
+  const goToPage = useArrival()
   useAge()
   useLogos()
   onSettled(() => watchReach(() => overlays.notify('Oore is back')))
