@@ -1,5 +1,5 @@
-// Calls from agents that wait for a person, answered right here, then the
-// ones already decided.
+// What waits for a yes: builds and releases, which are answered on their own
+// page, and calls from agents, answered right here. Then those decided.
 import type { ApprovalRequest } from '@oore/client/models'
 import { listApprovalRequestsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
@@ -18,8 +18,10 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { nowSeconds, since } from '../data/time'
-import { useEveryRelease } from '../data/use-needs'
+import { approvalNeeds } from '../data/needs'
+import { useEveryRelease, useInbox } from '../data/use-needs'
 import { Button, Empty, Page, Row, Section, stayNear } from '../kit'
+import { NeedRows } from './need-rows'
 import { useDecision } from './approval-decision'
 
 const MOST = 100
@@ -33,6 +35,10 @@ export default function Approvals() {
   const all = (): Array<ApprovalRequest> => listed.data?.approval_requests ?? []
   const waiting = createMemo(() => all().filter(isWaiting))
   const past = createMemo(() => all().filter((each) => !isWaiting(each)))
+  const inbox = useInbox()
+  /** Builds and releases that wait for this person. */
+  const own = createMemo(() => approvalNeeds(answer(inbox)?.items ?? []))
+  const count = () => own().length + waiting().length
   const sent = useEveryRelease()
   const says = (request: ApprovalRequest) =>
     askedOf(request, answer(sent)?.releases ?? [])
@@ -49,14 +55,19 @@ export default function Approvals() {
   return (
     <Page title="Approvals">
       <Show
-        when={all().length > 0}
+        when={all().length + own().length > 0}
         fallback={<Empty title="Nothing waits for approval" />}
       >
-        <Section title="Waiting" count={waiting().length}>
+        <Section title="Waiting" count={count()}>
+          <NeedRows needs={own()} />
           <For
             each={waiting()}
             keyed={(request) => request.id}
-            fallback={<Empty title="Nothing waits for approval" />}
+            fallback={
+              <Show when={own().length === 0}>
+                <Empty title="Nothing waits for approval" />
+              </Show>
+            }
           >
             {(request) => {
               const pending = () => decision.deciding() === request().id

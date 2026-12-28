@@ -135,6 +135,14 @@ export function useWaiting(meta?: Beside) {
   }))
 }
 
+/** What Oore put aside for this person, approvals of builds among it. */
+export function useInbox(meta?: Beside) {
+  return useQuery(() => ({
+    ...optional(getInboxOptions({ client: client() })),
+    meta,
+  }))
+}
+
 /**
  * Everything that needs someone now, what does the most harm first. Reading
  * it waits for the answers, so read it under `<Loading>`. The slow ones, the
@@ -221,10 +229,7 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
     ),
     meta,
   }))
-  const inbox = useQuery(() => ({
-    ...optional(getInboxOptions({ client: client() })),
-    meta,
-  }))
+  const inbox = useInbox(meta)
   const releases = useEveryRelease(meta)
   const agents = useWaiting(meta)
   const feedback = useQuery(() => ({

@@ -112,8 +112,15 @@ export const VIEWS: Array<View> = [
     shows: 'text=On the way',
   },
   {
+    name: 'Release calendar',
+    note: 'What went out this month and what is next, under all the releases',
+    path: '/releases',
+    act: downTo('Calendar'),
+    shows: '.page :text-is("Calendar")',
+  },
+  {
     name: 'Approvals',
-    note: 'What an agent asks for, and exactly what it would send',
+    note: 'Builds and releases that wait for a yes, and what agents ask for',
     path: '/approvals',
   },
   {
@@ -125,6 +132,21 @@ export const VIEWS: Array<View> = [
     name: 'App',
     note: 'What is stuck, each pipeline with its runs, and what is in the stores',
     path: FLUTTER_SHOP,
+  },
+  {
+    name: 'App without a release',
+    note: 'What is left before it can reach a store, each with its button',
+    path: '/apps/proj-demo-004',
+    shows: 'text=Publish to a store',
+  },
+  {
+    name: 'Add a release step',
+    note: 'Where it goes is all it asks',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add step' }).click()
+    },
+    shows: '[role=dialog]',
   },
   {
     name: 'App, releases',
@@ -317,9 +339,8 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Pipeline, setup',
-    note: 'When it starts, who approves, and what the stores say',
-    path: `${IOS}?tab=setup`,
-    shows: 'text=What the stores say',
+    note: 'Its name, what starts it, its limits and what its file says',
+    path: `${NATIVE_PAYMENTS}/pipelines/pipe-demo-004?tab=setup`,
   },
   {
     name: 'Run a build',
