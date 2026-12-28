@@ -145,7 +145,7 @@ export const VIEWS: Array<View> = [
     name: 'App, releases',
     note: 'What each store has, the path a release takes, and its next step',
     path: `${FLUTTER_SHOP}?tab=releases`,
-    shows: '[aria-label="Add step"]',
+    shows: 'button:has-text("Add step")',
   },
   {
     name: 'Raise a release',
@@ -283,7 +283,7 @@ export const VIEWS: Array<View> = [
     name: 'Signing and secrets, in apps',
     note: "Every app's own keys in one place, to find and change",
     path: '/settings/secrets?tab=apps',
-    shows: 'text=Coin contractor',
+    shows: 'text=coin-upload',
   },
   {
     name: 'One key',
