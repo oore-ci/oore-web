@@ -42,6 +42,7 @@ const downTo = (words: string) => async (page: Page) => {
 
 const FLUTTER_SHOP = '/apps/proj-demo-001'
 const INTERNAL_ADMIN = '/apps/proj-demo-002'
+const NATIVE_PAYMENTS = '/apps/proj-demo-003'
 const IOS = `${FLUTTER_SHOP}/pipelines/pipe-demo-002`
 
 export const VIEWS: Array<View> = [
@@ -167,18 +168,44 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'App, stores and Firebase',
-    note: 'Firebase has a row of its own below the stores',
+    note: 'Each row says whose account it uses and when it was read',
     path: `${FLUTTER_SHOP}?tab=stores`,
     waits: 'App health',
   },
   {
+    name: 'App, a refused account',
+    note: 'A short reason, and the button that fixes it',
+    path: `${NATIVE_PAYMENTS}?tab=stores`,
+    waits: 'App health',
+  },
+  {
+    name: 'App, what the store said',
+    note: 'The account to let in, and the whole answer of the store',
+    path: `${NATIVE_PAYMENTS}?tab=stores`,
+    waits: 'App health',
+    act: async (page) => {
+      await click('Google Play actions')(page)
+      await page.getByRole('menuitem', { name: 'Details' }).click()
+    },
+  },
+  {
+    name: 'Disconnect Google Play',
+    note: 'Who stops publishing is named, and nothing has to be done first',
+    path: `${FLUTTER_SHOP}?tab=stores`,
+    waits: 'App health',
+    act: async (page) => {
+      await click('Google Play actions')(page)
+      await page.getByRole('menuitem', { name: 'Disconnect' }).click()
+    },
+  },
+  {
     name: 'Connect Firebase',
-    note: 'One service account and an app ID for each phone',
+    note: 'One service account, and the apps it sees in Firebase',
     path: `${INTERNAL_ADMIN}?tab=stores`,
     waits: 'App health',
     act: async (page) => {
       await page.getByRole('button', { name: 'Connect' }).last().click()
-      await page.getByText('Android app ID').waitFor()
+      await page.getByText('Android app').first().waitFor()
     },
   },
   {
@@ -252,6 +279,19 @@ export const VIEWS: Array<View> = [
     note: 'Crashes, ANRs, hangs and launch time from both stores, and what crashes',
     path: `${FLUTTER_SHOP}?tab=health`,
     shows: 'text=ANRs',
+  },
+  {
+    name: 'App, health of a refused account',
+    note: 'The numbers stay, with the reason and its fix above them',
+    path: `${NATIVE_PAYMENTS}?tab=health`,
+    waits: 'Firebase',
+  },
+  {
+    name: 'App, health while it is read',
+    note: 'Check now answers at once, and the page says when it is done',
+    path: `${FLUTTER_SHOP}?tab=health`,
+    act: click('Check now'),
+    shows: 'text=Reading now',
   },
   {
     name: 'App, settings',

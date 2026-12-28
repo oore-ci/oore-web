@@ -7,9 +7,9 @@ import type {
   StoreVersionVitals,
   StoreVital,
   StoreVitalKind,
-  StoreVitalsRefresh,
 } from '@oore/client/models'
 import type { Mark } from '../kit'
+import { isReading, problemOf } from './store-status'
 import { ago, dateName, LANGUAGE } from './time'
 
 const VITAL = {
@@ -103,7 +103,7 @@ function overSince({ over_since: from, measured_through: to }: StoreVital) {
  */
 export function daysLine(apps: ReadonlyArray<StoreAppVitals>): string {
   const ends = apps
-    .filter((app) => app.store === 'google_play' && !app.error)
+    .filter((app) => app.store === 'google_play' && !problemOf(app))
     .flatMap((app) => app.vitals.flatMap((each) => each.measured_through ?? []))
     .toSorted()
   const [first, last] = [ends[0], ends.at(-1)]
@@ -207,13 +207,14 @@ export function underNumber(reading: Reading): string | undefined {
 }
 
 /** Why a store that answered, or was not asked yet, has no number. */
-export function unmeasured(app: Pick<StoreAppVitals, 'refreshed_at'>): string {
-  return app.refreshed_at ? 'Too few users' : 'Not read yet'
+export function unmeasured(app: StoreAppVitals): string {
+  if (app.refreshed_at) return 'Too few users'
+  return isReading(app) ? 'Reading now' : 'Not read yet'
 }
 
 /** Numbers that stayed when the store stopped answering say how old they are. */
 export function oldNumbers(app: StoreAppVitals): string | undefined {
-  return app.error && app.refreshed_at && readings(app).length > 0
+  return problemOf(app) && app.refreshed_at && readings(app).length > 0
     ? `Numbers from ${dateName(app.refreshed_at)}`
     : undefined
 }
@@ -332,57 +333,6 @@ export function issuesOf(
     .flatMap((app) => app.issues.map((found) => ({ app, found })))
     .toSorted((one, other) => other.found.users - one.found.users)
     .map(({ app, found }) => issue(app, found, now))
-}
-
-const storeKey = (app: StoreAppVitals) =>
-  `${app.project_id} ${app.store} ${app.app_identifier}`
-
-/** An answer this young was read by the press that asked for it. */
-const JUST_READ = 60
-
-/**
- * What a press of "Check now" did. A daemon reads some of the stores at a
- * time and stops waiting for slow ones, so it counts what truly came back.
- */
-export function readSaid(
-  before: ReadonlyArray<StoreAppVitals>,
-  after: ReadonlyArray<StoreAppVitals>,
-  /** What went wrong while the releases were read. */
-  errors: ReadonlyArray<string>,
-  now: number,
-): string {
-  const was = new Map(before.map((app) => [storeKey(app), app.refreshed_at]))
-  const read = after.filter(
-    (app) =>
-      app.refreshed_at &&
-      (app.refreshed_at !== was.get(storeKey(app)) ||
-        app.refreshed_at > now - JUST_READ),
-  ).length
-  const refused = after.flatMap((app) => (app.error ? [app.error] : []))
-  // Slow stores are read after the press has stopped waiting for them.
-  if (read + refused.length === 0)
-    return errors[0] ?? 'Still reading the stores'
-  const count = `Read ${read} of ${after.length}`
-  if (refused.length > 1) return `${count}, ${refused.length} not readable`
-  const why = refused[0] ?? errors[0]
-  return why ? `${count}. ${why}` : count
-}
-
-/** The same from a daemon that counts for itself. */
-export function readCounted(
-  { failed, read, total, waiting }: StoreVitalsRefresh,
-  after: ReadonlyArray<StoreAppVitals>,
-  errors: ReadonlyArray<string>,
-): string {
-  if (read === 0) return errors[0] ?? 'Still reading the stores'
-  const refused = after.flatMap((app) => (app.error ? [app.error] : []))
-  // Only one that was refused just now can be told by its words.
-  const why = failed === 0 ? errors[0] : failed === 1 && refused[0]
-  if (waiting === 0 && failed === 0) return why || 'Stores read'
-  const count = `Read ${read} of ${total}`
-  if (failed > 0 && (failed > 1 || refused.length !== 1))
-    return `${count}, ${failed} not readable`
-  return why ? `${count}. ${why}` : count
 }
 
 // ---- Versions of an app on Google Play.

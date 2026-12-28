@@ -32,6 +32,7 @@ import { useVitals } from '../data/use-vitals'
 import {
   Bad,
   Badge,
+  Empty,
   Lines,
   Section,
   Strip,
@@ -40,7 +41,7 @@ import {
   type Column,
 } from '../kit'
 import { Issues, useStoreCheck } from './app-health'
-import { NoStore, Unread } from './empty-states'
+import { Unread } from './empty-states'
 import { useTabParam } from './screen-helpers'
 
 function Cell(props: {
@@ -126,7 +127,17 @@ function NoStoreYet() {
       ? apps[0]
       : undefined
   })
-  return <NoStore projectId={only()?.id} />
+  return (
+    <Empty
+      title="No store numbers yet"
+      action={
+        only() && {
+          verb: 'Open its stores',
+          href: links.appStores(only()?.id ?? ''),
+        }
+      }
+    />
+  )
 }
 
 function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {

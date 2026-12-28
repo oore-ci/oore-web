@@ -8,6 +8,7 @@ import type {
   VersionUse,
 } from '@oore/client/models'
 import { ago, PROJECT_IDS } from '../seed'
+import { DEMO_NO_ROLE } from '../store-reads'
 
 const DAYS = 14
 const DAY_MS = 86_400_000
@@ -112,19 +113,50 @@ export const demoFirebase = (): Array<[string, ProjectFirebaseConnection]> => [
     {
       service_account_secret: 'PLAY_SERVICE_ACCOUNT',
       service_account_secret_present: true,
+      shared: true,
       apps: [
         {
           platform: 'android',
           app_id: '1:412345678901:android:3f1c0a9be27d5846',
           read_at: ago(4 * 60),
+          status: { reading: false, checked_at: ago(4 * 60) },
         },
         {
           platform: 'ios',
           app_id: '1:412345678901:ios:9d0b7e52c1a84f36',
           read_at: ago(4 * 60),
+          status: { reading: false, checked_at: ago(4 * 60) },
         },
       ],
       updated_at: ago(5 * 86_400),
+    },
+  ],
+  // The account was let in on one phone's Firebase project, not the other's.
+  [
+    PROJECT_IDS.nativePayments,
+    {
+      service_account_secret: 'PLAY_SERVICE_ACCOUNT',
+      service_account_secret_present: true,
+      shared: true,
+      apps: [
+        {
+          platform: 'android',
+          app_id: '1:687120945533:android:b7e4410fc92a6d35',
+          read_at: ago(9 * 60),
+          status: { reading: false, checked_at: ago(9 * 60) },
+        },
+        {
+          platform: 'ios',
+          app_id: '1:530912874466:ios:0c6f3ad1e8b72945',
+          error: DEMO_NO_ROLE.detail,
+          status: {
+            reading: false,
+            checked_at: ago(9 * 60),
+            problem: DEMO_NO_ROLE,
+          },
+        },
+      ],
+      updated_at: ago(2 * 86_400),
     },
   ],
 ]

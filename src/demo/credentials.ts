@@ -4,14 +4,18 @@ import type { Credential, CredentialUse } from '@oore/client/models'
 import { stopSigningWith, withUses } from './signing-uses'
 import { demoState, type DemoSecret } from './state'
 
-/** The narrowest secret of that name an app, or one of its pipelines, sees. */
+/**
+ * The narrowest secret of that name an app, or one of its pipelines, sees. A
+ * connection holds the ID of the one it picked.
+ */
 function resolve(
   name: string,
   projectId: string,
   without?: DemoSecret,
 ): DemoSecret | undefined {
   const seen = demoState.secrets.filter(
-    (secret) => secret.name === name && secret !== without,
+    (secret) =>
+      (secret.name === name || secret.id === name) && secret !== without,
   )
   return (
     seen.find(
@@ -26,8 +30,17 @@ export const demoAccountEmail = (
   projectId: string,
 ): string | undefined => resolve(name, projectId)?.email
 
-export const demoSecretPresent = (name: string, projectId: string): boolean =>
-  resolve(name, projectId) !== undefined
+/** What a connection says of the account it holds. */
+export function demoAccount(reference: string, projectId: string) {
+  const secret = resolve(reference, projectId)
+  return {
+    service_account_secret: secret?.name ?? reference,
+    service_account_secret_present: secret !== undefined,
+    credential_id: secret?.id,
+    account: secret?.email,
+    shared: secret?.scope === 'instance',
+  }
+}
 
 const projectName = (id: string): string =>
   demoState.projects.find((project) => project.id === id)?.name ?? id
@@ -251,7 +264,8 @@ export function changeDemoCredential(
         purpose === 'firebase'
           ? demoState.firebase.get(project_id)
           : demoState.playConnections.get(project_id)
-      if (saved) saved.service_account_secret = name
+      if (saved && saved.service_account_secret !== credential.id)
+        saved.service_account_secret = name
     }
     if (owner !== undefined) {
       secret.scope = owner === null ? 'instance' : 'project'

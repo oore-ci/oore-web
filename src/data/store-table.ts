@@ -10,6 +10,7 @@ import {
   unmeasured,
   type Reading,
 } from './health'
+import { problemOf } from './store-status'
 import { ago } from './time'
 import { joinMeta } from './words'
 
@@ -58,7 +59,7 @@ function told(app: StoreAppVitals | undefined): Told | undefined {
   return (
     app && {
       readings: new Map(readings(app).map((each) => [each.kind, each])),
-      refusal: app.error ?? undefined,
+      refusal: problemOf(app)?.message,
       old: oldNumbers(app),
       empty: unmeasured(app),
     }
@@ -281,7 +282,7 @@ export function storesLine(
   const unreadable = rows.filter((row) => row.unreadable).length
   // How old the numbers of a refused store are stands beside them.
   const reads = apps.flatMap((app) =>
-    app.refreshed_at && !app.error ? [app.refreshed_at] : [],
+    app.refreshed_at && !problemOf(app) ? [app.refreshed_at] : [],
   )
   return (
     joinMeta(

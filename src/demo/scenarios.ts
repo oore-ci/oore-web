@@ -32,6 +32,7 @@ import {
   type DemoPlayConnection,
   type DemoProject,
 } from './state'
+import { DEMO_NO_ACCESS } from './store-reads'
 
 const H = 3600
 const D = 24 * H
@@ -441,9 +442,8 @@ function storeNumbers(app: DemoProject, index: number): Array<DemoStoreApp> {
                 },
               },
             ],
-      error: refused
-        ? 'Google Play refused: the service account may not view this app.'
-        : null,
+      error: refused ? DEMO_NO_ACCESS.detail : null,
+      problem: refused && DEMO_NO_ACCESS,
       refreshed_at:
         refused === 'always'
           ? null

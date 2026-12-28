@@ -12,6 +12,7 @@ import {
 } from '../credentials'
 import { getDemoPersonaFromRequest } from '../personas'
 import { demoState } from '../state'
+import { startDemoRead } from '../store-reads'
 import { demoApi } from './api'
 import {
   demoDelay,
@@ -67,7 +68,10 @@ export function releaseKey(id: string): Response {
   return json({ ok: true })
 }
 
-const detachSchema = z.object({ project_id: z.string().nullish() })
+const detachSchema = z.object({
+  project_id: z.string().nullish(),
+  delete_unused: z.boolean().nullish(),
+})
 const updateSchema = z.object({
   name: z.string().trim().min(1).nullish(),
   shared: z.boolean().nullish(),
@@ -131,12 +135,18 @@ export const credentialHandlers = [
     await demoDelay(200)
     const credential = find(String(params.id))
     if (!credential) return demoNotFound('Credential')
-    const { project_id } = await parseBody(request, detachSchema)
+    const { delete_unused, project_id } = await parseBody(request, detachSchema)
     // Who runs an app may stop it from using a shared key.
     const denied = mayChange(request, credential.project_id ?? project_id)
     if (denied) return denied
     const removed = detachDemoCredential(credential, project_id ?? undefined)
-    return json({ removed })
+    for (const use of removed) startDemoRead(use.project_id)
+    const deleted =
+      delete_unused === true &&
+      Boolean(credential.project_id) &&
+      find(credential.id)?.used_by?.length === 0
+    if (deleted) deleteDemoCredential(credential)
+    return json({ removed, deleted })
   }),
   demoApi.deleteCredential(async ({ params, request }) => {
     await demoDelay(200)

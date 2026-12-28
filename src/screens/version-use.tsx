@@ -247,19 +247,3 @@ export function AppVersions(props: {
     </>
   )
 }
-
-/** On the Health tab of an app without Firebase: what it would add. */
-export function ConnectFirebase(props: { projectId: string }) {
-  const app = useKnown(() => props.projectId)
-  return (
-    <Show when={app()?.connected === false}>
-      <Section>
-        <Row
-          title="Connect Firebase"
-          meta="Devices and crashes by version"
-          href={links.appStores(props.projectId)}
-        />
-      </Section>
-    </Show>
-  )
-}

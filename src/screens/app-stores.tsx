@@ -1,6 +1,7 @@
 // The stores an app publishes to: one row each, with how its last check went.
 import type {
   Project,
+  StoreReadStatus,
   UpdateProjectAppStoreConnectionRequest,
   UpdateProjectGooglePlayConnectionRequest,
 } from '@oore/client/models'
@@ -15,7 +16,20 @@ import {
   useCredentialActions,
   useCredentials,
 } from '../data/credential-actions'
-import { appleChoices, googleChoices, likely, NEW } from '../data/credentials'
+import {
+  accountName,
+  appleChoices,
+  disconnection,
+  googleChoices,
+  lastUse,
+  likely,
+  NEW,
+  sharedInstead,
+  uploadsOff,
+} from '../data/credentials'
+import { pollNow } from '../data/live'
+import { isReading, readLine, rowState, statusOf } from '../data/store-status'
+import { READING_MS, useCheckStores } from '../data/use-vitals'
 import { freeSecret, keyError, type KeyEdit } from '../data/store-keys'
 import { joinMeta } from '../data/words'
 import {
@@ -31,6 +45,7 @@ import {
 } from '../kit'
 import { AccountFields, WhoField } from './account-fields'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
+import { FixButton, useDetails } from './store-trouble'
 
 type Actions = ReturnType<typeof useAppActions>
 type Store = 'appStore' | 'play'
@@ -54,38 +69,44 @@ type Saved =
   | UpdateProjectAppStoreConnectionRequest
   | UpdateProjectGooglePlayConnectionRequest
 
-/** How the last check of a store connection went, as a row draws it. */
-function checked(last: { ok: boolean; message: string } | null | undefined) {
-  if (!last) return { state: undefined, wrong: undefined }
-  return last.ok
-    ? { state: 'ok' as const, wrong: undefined }
-    : { state: 'bad' as const, wrong: last.message }
-}
-
+/** A connected store: whose account, and how the last read went. */
 function StoreRow(props: {
   title: string
-  check: { ok: boolean; message: string } | null | undefined
-  connected: boolean
+  status: StoreReadStatus | undefined
+  /** What it is connected with: "com.example.app", "PLAY", "Shared". */
   details: string
   actions: Array<MenuItem>
-  onConnect: () => void
+  /** Connects it, or opens what it is connected with to be changed. */
+  onOpen: () => void
 }) {
-  const last = () => checked(props.check)
+  const details = useDetails(() => props.title)
+  const problem = () => props.status?.problem ?? undefined
   return (
     <Row
-      state={last().state}
+      state={props.status && rowState(props.status)}
       title={props.title}
       meta={
-        <Show when={last().wrong} fallback={props.details}>
-          {(wrong) => <Bad>{wrong()}</Bad>}
+        <Show
+          when={problem()}
+          fallback={joinMeta(
+            props.details,
+            props.status && readLine(props.status),
+          )}
+        >
+          {(wrong) => <Bad>{wrong().message}</Bad>}
         </Show>
       }
     >
       <Show
-        when={props.connected}
-        fallback={<Button onClick={() => props.onConnect()}>Connect</Button>}
+        when={props.status}
+        fallback={<Button onClick={() => props.onOpen()}>Connect</Button>}
       >
-        <Menu label={`${props.title} actions`} items={props.actions} />
+        <FixButton problem={problem()} onChange={() => props.onOpen()} />
+        <Menu
+          label={`${props.title} actions`}
+          items={[...details.item(problem()), ...props.actions]}
+        />
+        <details.Sheet />
       </Show>
     </Row>
   )
@@ -95,20 +116,42 @@ export function Stores(props: { project: Project; actions: Actions }) {
   const overlays = useOverlays()
   const runner = useActionRunner()
   const path = () => ({ project_id: props.project.id })
-  const asked = useQuery(() =>
-    optional(getProjectStoresOptions({ client: client(), path: path() })),
-  )
+  const asked = useQuery(() => ({
+    ...optional(getProjectStoresOptions({ client: client(), path: path() })),
+    refetchInterval: ({ state }) =>
+      [state.data?.app_store, state.data?.google_play].some(
+        (store) => store && isReading(store),
+      )
+        ? pollNow(READING_MS)
+        : false,
+  }))
   const known = useCredentials(() => props.project.id)
   const accounts = useCredentialActions()
+  const read = useCheckStores()
   const appStore = () => answer(asked)?.app_store ?? undefined
   const play = () => answer(asked)?.google_play ?? undefined
+  const appStoreStatus = () => {
+    const now = appStore()
+    return now && statusOf(now)
+  }
   /** An account that was deleted says so before what Google last said. */
-  const playCheck = () => {
+  const playStatus = (): StoreReadStatus | undefined => {
     const now = play()
     return now && !now.service_account_secret_present
-      ? { ok: false, message: `${now.service_account_secret} was deleted` }
-      : now?.last_check
+      ? {
+          reading: false,
+          problem: {
+            code: 'key_invalid',
+            message: `${now.service_account_secret} was deleted`,
+          },
+        }
+      : now && statusOf(now)
   }
+  /** Pipelines that would publish to Google Play, but have it turned off. */
+  const off = () =>
+    play()
+      ? (answer(asked)?.uploads ?? []).filter((upload) => !upload.enabled)
+      : []
   const storeSheet = useSheetDraft<StoreEdit>(
     props.actions.setAppStore,
     props.actions.setPlay,
@@ -118,11 +161,14 @@ export function Stores(props: { project: Project; actions: Actions }) {
   const apple = () => storeDraft()?.store !== 'play'
   /** The account in use, unless it was deleted: then another is wanted. */
   const account = () =>
-    play()?.service_account_secret_present
-      ? play()?.service_account_secret
-      : undefined
+    play()?.service_account_secret_present ? play()?.credential_id : undefined
   const choices = () =>
-    apple() ? appleChoices(known.all()) : googleChoices(known.all(), account())
+    apple()
+      ? appleChoices(known.all())
+      : googleChoices(known.all(), {
+          id: account() ?? undefined,
+          name: play()?.service_account_secret ?? '',
+        })
   /** What is connected, else the first that fits, else a new one. */
   const picked = () =>
     storeDraft()?.picked ||
@@ -141,14 +187,15 @@ export function Stores(props: { project: Project; actions: Actions }) {
       issuerId: '',
       files: [],
     })
-  /** The store is asked at once; what it says shows on the app's row. */
-  const ask = async (saved: Saved) => {
-    const result =
-      'app_store_connect_key_id' in saved
-        ? await props.actions.checkAppStore.mutate(saved)
-        : await props.actions.checkPlay.mutate(saved)
-    return result?.ok ?? false
-  }
+  /**
+   * Asks whether the account may publish. The app's row says what comes back,
+   * like for the read that goes on beside it.
+   */
+  const ask = (saved: Saved) =>
+    ('app_store_connect_key_id' in saved
+      ? props.actions.checkAppStore.mutate(saved)
+      : props.actions.checkPlay.mutate(saved)
+    ).catch(() => undefined)
   /** A new key or account, as the organization's page would add it. */
   const typed = (draft: StoreEdit): KeyEdit => ({
     ...draft,
@@ -167,12 +214,20 @@ export function Stores(props: { project: Project; actions: Actions }) {
       ? ([found[0], found[1]] as const)
       : undefined
   }
-  const connection = (draft: StoreEdit, id: string): Saved => {
-    const appId = draft.appId.trim() || null
-    return draft.store === 'play'
-      ? { service_account_secret: id, package_name: appId }
-      : { app_store_connect_key_id: id, bundle_id: appId }
-  }
+  const connection = (
+    packageName: string | null | undefined,
+    id: string,
+  ): UpdateProjectGooglePlayConnectionRequest => ({
+    credential_id: id,
+    package_name: packageName?.trim() || null,
+  })
+  const sentFor = (draft: StoreEdit, id: string): Saved =>
+    draft.store === 'play'
+      ? connection(draft.appId, id)
+      : {
+          app_store_connect_key_id: id,
+          bundle_id: draft.appId.trim() || null,
+        }
   const save = async () => {
     const draft = storeDraft()
     if (!draft) return
@@ -191,20 +246,15 @@ export function Stores(props: { project: Project; actions: Actions }) {
         }
         // A second try starts from what the first one stored.
         storeSheet.patch({ picked: id })
-        const sent = connection(draft, id)
+        const sent = sentFor(draft, id)
         if ('app_store_connect_key_id' in sent) {
           await props.actions.setAppStore.mutate(sent)
         } else {
           await props.actions.setPlay.mutate(sent)
         }
-        return ask(sent).catch(() => undefined)
+        void ask(sent)
       },
-      (took) =>
-        overlays.notify(
-          took
-            ? `${STORES[draft.store]} connected`
-            : `${STORES[draft.store]} saved. Its check failed`,
-        ),
+      () => overlays.notify(`${STORES[draft.store]} connected`),
     )
   }
   const again = (store: Store) => {
@@ -217,42 +267,81 @@ export function Stores(props: { project: Project; actions: Actions }) {
             bundle_id: now.bundle_id ?? null,
           }
         : {
-            service_account_secret: now.service_account_secret,
+            credential_id: now.credential_id,
             package_name: now.package_name ?? null,
           }
-    return runner.run(() => ask(saved), {
-      describe: (took) =>
-        took
-          ? `${STORES[store]} accepts the key`
-          : `The ${STORES[store]} check failed`,
+    void ask(saved)
+    return runner.run(() => read.mutate(props.project.id), {
       failed: `Could not check ${STORES[store]}`,
     })
   }
+  const keyOf = (store: Store) => {
+    const id = store === 'appStore' ? appStore()?.key.id : play()?.credential_id
+    return known.all().find((each) => each.id === id)
+  }
   const disconnect = (store: Store) => {
     const name = STORES[store]
+    const purpose = store === 'appStore' ? 'app_store' : 'google_play'
+    const key = keyOf(store)
+    const publishing = (answer(asked)?.uploads ?? []).filter(
+      (upload) => upload.enabled && upload.store === purpose,
+    )
+    const goes = key && lastUse(key, purpose) ? key.id : undefined
     return runner.confirmAndRun(
-      {
-        title: `Disconnect ${name}?`,
-        consequence: `Pipelines that publish to ${name} with it stop publishing.`,
-        verb: 'Disconnect',
-      },
-      () =>
-        store === 'appStore'
+      disconnection(
+        name,
+        publishing.map((upload) => upload.pipeline_name),
+        key,
+        purpose,
+      ),
+      async () => {
+        await (store === 'appStore'
           ? props.actions.clearAppStore.mutate()
-          : props.actions.clearPlay.mutate(),
+          : props.actions.clearPlay.mutate())
+        if (goes) await accounts.remove.mutate(goes)
+      },
       { done: `${name} disconnected`, failed: `Could not disconnect ${name}` },
+    )
+  }
+  const instead = () => sharedInstead(known.all(), account() ?? undefined)
+  const useShared = (id: string) =>
+    runner.run(
+      () => props.actions.setPlay.mutate(connection(play()?.package_name, id)),
+      {
+        done: 'Google Play uses the shared account',
+        failed: 'Could not change the account',
+      },
+    )
+  const turnOn = () => {
+    const id = account()
+    if (!id) return
+    void runner.run(
+      () =>
+        props.actions.setPlay.mutate({
+          ...connection(play()?.package_name, id),
+          turn_on_uploads: true,
+        }),
+      {
+        done: 'Uploads are on',
+        failed: 'Could not turn the uploads on',
+      },
     )
   }
   const saving = () =>
     accounts.save.isPending ||
     props.actions.setAppStore.isPending ||
-    props.actions.setPlay.isPending ||
-    (storeSheet.isOpen() &&
-      (props.actions.checkAppStore.isPending ||
-        props.actions.checkPlay.isPending))
-  const menu = (store: Store) => [
+    props.actions.setPlay.isPending
+  const menu = (store: Store): Array<MenuItem> => [
     { title: 'Check now', onAct: () => void again(store) },
     { title: 'Change', onAct: () => open(store) },
+    ...(store === 'play' && instead()
+      ? [
+          {
+            title: 'Use the shared account',
+            onAct: () => void useShared(instead()?.id ?? ''),
+          },
+        ]
+      : []),
     { title: 'Disconnect', onAct: () => void disconnect(store) },
   ]
 
@@ -260,20 +349,34 @@ export function Stores(props: { project: Project; actions: Actions }) {
     <Section title="Stores">
       <StoreRow
         title="App Store"
-        check={appStore()?.last_check}
-        connected={Boolean(appStore())}
-        details={joinMeta(appStore()?.key.name, appStore()?.bundle_id)}
+        status={appStoreStatus()}
+        details={joinMeta(
+          appStore()?.bundle_id,
+          appStore()?.key.name,
+          appStore() && !appStore()?.key.project_id && 'Shared',
+        )}
         actions={menu('appStore')}
-        onConnect={() => open('appStore')}
+        onOpen={() => open('appStore')}
       />
       <StoreRow
         title="Google Play"
-        check={playCheck()}
-        connected={Boolean(play())}
-        details={joinMeta(play()?.package_name, play()?.service_account_secret)}
+        status={playStatus()}
+        details={joinMeta(
+          play()?.package_name,
+          accountName(play()?.account) ?? play()?.service_account_secret,
+          play()?.shared && 'Shared',
+        )}
         actions={menu('play')}
-        onConnect={() => open('play')}
+        onOpen={() => open('play')}
       />
+      <Show when={off().length > 0}>
+        <Row
+          state="need"
+          title={uploadsOff(off().map((upload) => upload.pipeline_name))}
+        >
+          <Button onClick={turnOn}>Turn on</Button>
+        </Row>
+      </Show>
       <Sheet
         open={storeSheet.isOpen()}
         title={STORES[storeDraft()?.store ?? 'appStore']}

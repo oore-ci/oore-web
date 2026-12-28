@@ -72,7 +72,7 @@ export const KINDS = {
 const FEW = 3
 
 /** "Rider, Shop, Coin and 2 more". */
-function listed(names: ReadonlyArray<string>): string {
+export function listed(names: ReadonlyArray<string>): string {
   const once = [...new Set(names)]
   const shown = once.slice(0, FEW)
   const rest = once.length - shown.length
@@ -126,9 +126,7 @@ export function credentialLine(
       (isLeftBehind(credential)
         ? `Kept by ${credential.pipeline_name}`
         : `Only in ${credential.pipeline_name}`),
-    credential.overridden
-      ? "The app's own is used"
-      : inApp && usesLine(credential.used_by ?? []),
+    inApp && usesLine(credential.used_by ?? []),
   )
 }
 
@@ -154,12 +152,74 @@ export function standIn(
   return (credential.pipeline_id ? own : undefined) ?? wider.find(isShared)
 }
 
-/** What keeps it from being deleted: a wider secret can stand in for it. */
-export const holding = (
+/**
+ * What keeps it from being deleted. A wider secret of its name can stand in
+ * for it in a pipeline, which asks by name; a connection has picked this one.
+ */
+export function holding(
   credential: Credential,
   known: ReadonlyArray<Credential>,
-): Array<CredentialUse> =>
-  standIn(credential, known) ? [] : (credential.used_by ?? [])
+): Array<CredentialUse> {
+  const uses = credential.used_by ?? []
+  return standIn(credential, known)
+    ? uses.filter((use) => !use.pipeline_id)
+    : uses
+}
+
+/**
+ * An app's own account that nothing else uses goes with what it was for:
+ * left behind, it would only be one more name to wonder about.
+ */
+export const goesWith = (
+  credential: Credential,
+  removed: ReadonlyArray<CredentialUse>,
+): boolean =>
+  isAccount(credential) &&
+  !isShared(credential) &&
+  !credential.pipeline_id &&
+  (credential.named_in ?? []).length === 0 &&
+  (credential.used_by ?? []).length <= removed.length
+
+/** Before an app is disconnected from a store: who stops publishing. */
+export function disconnection(
+  store: string,
+  /** The pipelines known to publish with it. */
+  pipelines: ReadonlyArray<string>,
+  key: Credential | undefined,
+  purpose: CredentialUse['purpose'],
+): Question {
+  const who =
+    pipelines.length === 0
+      ? "This app's builds stop"
+      : `${listed(pipelines)} ${pipelines.length === 1 ? 'stops' : 'stop'}`
+  return {
+    title: `Disconnect ${store}?`,
+    consequence: `${who} publishing to ${store}.${keyGoes(key, purpose)}`,
+    verb: 'Disconnect',
+  }
+}
+
+/** "Release and Beta do not upload to Google Play". */
+export const uploadsOff = (pipelines: ReadonlyArray<string>): string =>
+  `${listed(pipelines)} ${
+    pipelines.length === 1 ? 'does' : 'do'
+  } not upload to Google Play`
+
+const only = (key: Credential, purpose: CredentialUse['purpose']) =>
+  (key.used_by ?? []).filter((use) => use.purpose === purpose)
+
+/** Whether an app's own key is deleted when the app stops using it for that. */
+export const lastUse = (
+  key: Credential,
+  purpose: CredentialUse['purpose'],
+): boolean => goesWith(key, only(key, purpose))
+
+/** " Its key PLAY is deleted too.", when it is. */
+export const keyGoes = (
+  key: Credential | undefined,
+  purpose: CredentialUse['purpose'],
+): string =>
+  key && lastUse(key, purpose) ? ` Its key ${key.name} is deleted too.` : ''
 
 interface Question {
   title: string
@@ -186,7 +246,11 @@ export function removalOf(
     title: one
       ? `Remove ${credential.name} from ${from[0].app.name}?`
       : `Remove ${credential.name} from ${from.length} apps?`,
-    consequence: `${consequence} The key itself stays in Oore.`,
+    consequence: `${consequence} ${
+      goesWith(credential, credential.used_by ?? [])
+        ? 'Nothing else uses the key, so it is deleted too.'
+        : 'The key itself stays in Oore.'
+    }`,
     verb: one ? 'Remove' : 'Remove from all',
   }
 }
@@ -197,6 +261,13 @@ export function blockedDeletion(
   apps: ReadonlyArray<AppUsing>,
 ): Question {
   const one = apps.length === 1
+  if (goesWith(credential, credential.used_by ?? [])) {
+    return {
+      title: `${credential.name} is in use`,
+      consequence: `This stops working until you pick another: ${stopped(apps)}.`,
+      verb: 'Remove and delete',
+    }
+  }
   return {
     title: `${credential.name} is in use`,
     consequence: `Remove it from ${stopped(apps)} first. What uses it stops working until you pick another. Then you can delete it.`,
@@ -286,22 +357,42 @@ interface Choice {
 
 const shared = (credential: Credential) => isShared(credential) && 'Shared'
 
-/** The Google accounts an app can use, by the secret that holds each. */
+/** "publisher@acme": what tells two service accounts apart. */
+export const accountName = (
+  email: string | null | undefined,
+): string | undefined =>
+  email?.replace(/\.iam\.gserviceaccount\.com$/, '') || undefined
+
+/** The Google accounts an app can use, each by the ID it is stored under. */
 export function googleChoices(
   known: ReadonlyArray<Credential>,
-  now: string | undefined,
+  now?: { id: string | undefined; name: string },
 ): Array<Choice> {
   const choices = ownFirst(known)
-    .filter((each) => isGoogle(each) && !each.overridden && !each.pipeline_id)
+    .filter((each) => isGoogle(each) && !each.pipeline_id)
     .map((each) => ({
-      id: each.name,
-      title: joinMeta(each.name, each.detail?.split('@')[0], shared(each)),
+      id: each.id,
+      title: joinMeta(each.name, accountName(each.detail), shared(each)),
     }))
   // One in use that could not be told apart still shows its name.
-  if (now && !choices.some((each) => each.id === now)) {
-    choices.unshift({ id: now, title: now })
+  if (now?.id && !choices.some((each) => each.id === now.id)) {
+    choices.unshift({ id: now.id, title: now.name })
   }
   return [...choices, { id: NEW, title: 'A new .json file' }]
+}
+
+/** The shared account an app could use in place of its own. */
+export function sharedInstead(
+  known: ReadonlyArray<Credential>,
+  now: string | undefined,
+): Credential | undefined {
+  const used = known.find((each) => each.id === now)
+  if (!used || isShared(used)) return undefined
+  const all = known.filter((each) => isGoogle(each) && isShared(each))
+  return (
+    all.find((each) => each.name === used.name) ??
+    (all.length === 1 ? all[0] : undefined)
+  )
 }
 
 /** The App Store keys an app can use. */
@@ -317,7 +408,7 @@ export function appleChoices(known: ReadonlyArray<Credential>): Array<Choice> {
 
 /** The one to start from: named as Google Play's usually is, else the first. */
 export const likely = (choices: ReadonlyArray<Choice>): string =>
-  (choices.find((each) => each.id.startsWith(PLAY_SECRET)) ?? choices[0]).id
+  (choices.find((each) => each.title.startsWith(PLAY_SECRET)) ?? choices[0]).id
 
 export const WHO = [
   { id: 'app', title: 'This app' },

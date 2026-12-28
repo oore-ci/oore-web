@@ -1,11 +1,16 @@
 import type {
+  ProjectFirebaseConnection,
   StoreAppVitals,
+  StoreProblem,
   StoreVersionVitals,
   StoreVital,
   StoreVitalPoint,
   StoreVitalsResponse,
 } from '@oore/client/models'
 import { DAY, PROJECT_IDS, ago } from '../seed'
+import { DEMO_NO_ACCESS, demoStatus } from '../store-reads'
+
+const HOUR = 3600
 
 const PLAY_URL = 'https://play.google.com/console'
 
@@ -131,7 +136,9 @@ export const versionPoints = (spec: string): Array<StoreVitalPoint> =>
   })
 
 /** Stored numbers; the handler adds the app's name. */
-export type DemoStoreApp = Omit<StoreAppVitals, 'project_name'>
+export type DemoStoreApp = Omit<StoreAppVitals, 'project_name' | 'status'> & {
+  problem?: StoreProblem
+}
 
 export const demoStoreApps: Array<DemoStoreApp> = [
   {
@@ -211,7 +218,8 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
       dailyRates(0.0019, 0.0003, 2),
     ),
     issues: [],
-    error: 'Google Play refused: the service account may not view this app.',
+    error: DEMO_NO_ACCESS.detail,
+    problem: DEMO_NO_ACCESS,
     refreshed_at: ago(9 * DAY),
   },
   {
@@ -228,11 +236,33 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
 export function demoStoreVitals(
   projects: Array<{ id: string; name: string }>,
   stored: Array<DemoStoreApp>,
+  firebase: ReadonlyMap<string, ProjectFirebaseConnection>,
 ): StoreVitalsResponse {
   return {
-    apps: stored.flatMap((app) => {
+    apps: stored.flatMap(({ problem, ...app }) => {
       const project = projects.find((p) => p.id === app.project_id)
-      return project ? [{ ...app, project_name: project.name }] : []
+      if (!project) return []
+      const checked = problem ? ago(HOUR) : app.refreshed_at
+      return [
+        {
+          ...app,
+          project_name: project.name,
+          status: demoStatus(app.project_id, checked, problem),
+        },
+      ]
     }),
+    firebase: projects.flatMap((project) =>
+      (firebase.get(project.id)?.apps ?? []).map((app) => ({
+        project_id: project.id,
+        project_name: project.name,
+        platform: app.platform,
+        app_id: app.app_id,
+        status: demoStatus(
+          project.id,
+          app.status.checked_at,
+          app.status.problem ?? undefined,
+        ),
+      })),
+    ),
   }
 }

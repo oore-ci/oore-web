@@ -1,5 +1,6 @@
 // Asks the daemon everything "Needs attention" is made of. Home lists the
 // answer, and the bell wears a dot when it is not empty.
+import type { FirebaseAppRead } from '@oore/client/models'
 import {
   getBuildInsightsOptions,
   getInboxOptions,
@@ -31,6 +32,7 @@ import {
   folded,
   HARM,
   healthNeeds,
+  firebaseNeeds,
   incidentNeed,
   noRunnerNeed,
   ranked,
@@ -299,6 +301,10 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
     const results = asOne(insights)
     const most = named()
     const measured = vitals.isSuccess ? (asOne(vitals)?.apps ?? []) : []
+    // An older daemon says nothing of Firebase here.
+    const crashes: ReadonlyArray<FirebaseAppRead> | undefined = vitals.isSuccess
+      ? asOne(vitals)?.firebase
+      : undefined
     const machines = asOne(runners, seesRunners())
     const listed = asOne(builds)?.builds ?? []
     const broken = asOne(incidents, repairs())?.incidents ?? []
@@ -316,6 +322,7 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
         ...releaseNeeds(released, now),
         ...healthNeeds(measured),
         ...refusalNeeds(measured, hour),
+        ...firebaseNeeds(crashes ?? [], hour),
         ...signingNeeds(expiringOf(dates, hour), names, hour),
         ...testflightNeeds(testflightExpiries(released, hour), hour),
         ...approvalNeeds(waiting),

@@ -4,6 +4,8 @@ import type {
   GooglePlayCredentialsTestResponse,
   ProjectStoreOverride,
   ProjectStoresResponse,
+  StoreProblem,
+  StoreReadStatus,
 } from '@oore/client/models'
 import {
   demoState,
@@ -20,16 +22,11 @@ import {
   projectRead,
   safeParseBody,
 } from './helpers'
-import { demoAccountEmail, demoSecretPresent } from '../credentials'
+import { demoAccount, demoAccountEmail } from '../credentials'
+import { DEMO_NO_ACCESS, demoStatus, startDemoRead } from '../store-reads'
 import { demoSharedKeySummary } from './store-credentials'
 
 const NOT_INVITED = 'build.oore.demo.payments'
-
-/** It uploads to Google Play with the app's key, having none of its own. */
-const usesAppKey = (pipelineId: string) => {
-  const config = demoState.playConfigs.get(pipelineId)?.config
-  return config?.enabled === true && !config.service_account_secret
-}
 
 export const demoAppPlaySecret = (pipelineId: string) => {
   const pid = pipelineProjectId(pipelineId)
@@ -43,6 +40,26 @@ export const demoAppHasAppStoreKey = (pipelineId: string) => {
   return !!pid && demoState.appStoreConnections.has(pid)
 }
 
+/** The newer of the connection's own check and the read of its numbers. */
+function statusFrom(
+  projectId: string,
+  store: 'app_store' | 'google_play',
+  check: { checked_at: number; message: string; ok: boolean } | undefined,
+): StoreReadStatus {
+  const read = demoState.storeVitals.find(
+    (app) => app.project_id === projectId && app.store === store,
+  )
+  const refused: StoreProblem | undefined =
+    check?.ok === false
+      ? { ...DEMO_NO_ACCESS, detail: check.message }
+      : undefined
+  return demoStatus(
+    projectId,
+    check?.checked_at ?? read?.refreshed_at,
+    read?.problem ?? refused,
+  )
+}
+
 function storesResponse(projectId: string): ProjectStoresResponse {
   const play = demoState.playConnections.get(projectId)
   const appStore = demoState.appStoreConnections.get(projectId)
@@ -52,10 +69,8 @@ function storesResponse(projectId: string): ProjectStoresResponse {
     google_play: play
       ? {
           ...play,
-          service_account_secret_present: demoSecretPresent(
-            play.service_account_secret,
-            projectId,
-          ),
+          ...demoAccount(play.service_account_secret, projectId),
+          status: statusFrom(projectId, 'google_play', play.last_check),
         }
       : null,
     app_store:
@@ -64,10 +79,26 @@ function storesResponse(projectId: string): ProjectStoresResponse {
             key,
             bundle_id: appStore.bundle_id,
             last_check: appStore.last_check,
+            status: statusFrom(projectId, 'app_store', appStore.last_check),
             updated_at: appStore.updated_at,
           }
         : null,
     overrides: [] satisfies Array<ProjectStoreOverride>,
+    uploads: demoState.pipelines.flatMap((pipeline) => {
+      const config = demoState.playConfigs.get(pipeline.id)?.config
+      return pipeline.project_id === projectId &&
+        config &&
+        !config.service_account_secret
+        ? [
+            {
+              pipeline_id: pipeline.id,
+              pipeline_name: pipeline.name,
+              store: 'google_play' as const,
+              enabled: config.enabled ?? true,
+            },
+          ]
+        : []
+    }),
   }
 }
 
@@ -75,7 +106,9 @@ const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/
 const BUNDLE = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/
 
 const playSchema = z.object({
-  service_account_secret: z.string().trim().min(1),
+  service_account_secret: z.string().trim().min(1).nullish(),
+  credential_id: z.string().nullish(),
+  turn_on_uploads: z.boolean().nullish(),
   package_name: z
     .string()
     .trim()
@@ -91,12 +124,16 @@ const appStoreSchema = z.object({
     .refine((v) => !v || BUNDLE.test(v)),
 })
 
+/** A connection keeps the ID of the account it picked, else a name. */
+const referenceIn = (i: z.infer<typeof playSchema>) =>
+  i.credential_id ?? i.service_account_secret ?? ''
+
 const samePlay = (
   s: DemoPlayConnection | undefined,
   i: z.infer<typeof playSchema>,
 ) =>
   !!s &&
-  s.service_account_secret === i.service_account_secret &&
+  s.service_account_secret === referenceIn(i) &&
   (s.package_name ?? null) === (i.package_name || null)
 
 const sameAppStore = (
@@ -109,16 +146,18 @@ function playTest(
   projectId: string,
   body: z.infer<typeof playSchema>,
 ): GooglePlayCredentialsTestResponse {
+  const reference = referenceIn(body)
+  const name = demoAccount(reference, projectId).service_account_secret
   const base = {
-    service_account_secret: body.service_account_secret,
+    service_account_secret: name,
     checked_at: nowEpoch(),
   }
-  const email = demoAccountEmail(body.service_account_secret, projectId)
+  const email = demoAccountEmail(reference, projectId)
   if (!email) {
     return {
       ...base,
       ok: false,
-      message: `${body.service_account_secret} does not hold a Google service account JSON key. Store the whole key file downloaded from Google Cloud.`,
+      message: `${name} does not hold a Google service account JSON key. Store the whole key file downloaded from Google Cloud.`,
     }
   }
   if (!body.package_name) {
@@ -174,27 +213,24 @@ export const storeHandlers = [
       if ('error' in parsed) return parsed.error
       const prev = demoState.playConnections.get(id)
       demoState.playConnections.set(id, {
-        service_account_secret: parsed.data.service_account_secret,
+        service_account_secret: referenceIn(parsed.data),
         package_name: parsed.data.package_name || null,
         last_check: samePlay(prev, parsed.data) ? prev?.last_check : undefined,
         updated_at: nowEpoch(),
       })
+      if (parsed.data.turn_on_uploads) {
+        for (const pipeline of demoState.pipelines) {
+          const saved = demoState.playConfigs.get(pipeline.id)
+          if (saved && pipeline.project_id === id) saved.config.enabled = true
+        }
+      }
+      startDemoRead(id)
       return json(storesResponse(id))
     }),
   ),
 
   demoApi.deleteProjectGooglePlayConnection(
     projectOnly('pipelines:write', 200, (_, id) => {
-      const user = demoState.pipelines.find(
-        (pipeline) => pipeline.project_id === id && usesAppKey(pipeline.id),
-      )
-      if (user) {
-        return demoError(
-          `${user.name} uploads to Google Play with this connection. Turn its uploads off first.`,
-          'store_connection_in_use',
-          409,
-        )
-      }
       demoState.playConnections.delete(id)
       return json(storesResponse(id))
     }),
@@ -232,6 +268,7 @@ export const storeHandlers = [
           : undefined,
         updated_at: nowEpoch(),
       })
+      startDemoRead(id)
       return json(storesResponse(id))
     }),
   ),

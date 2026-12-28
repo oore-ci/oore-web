@@ -6,9 +6,7 @@ import {
   oldNumbers,
   overLine,
   overNumbers,
-  readCounted,
   readings,
-  readSaid,
   underNumber,
   unmeasured,
   versionBeside,
@@ -119,34 +117,11 @@ describe('what the stores measure', () => {
   test('says why there is no number, and how old one is', () => {
     expect(unmeasured({ refreshed_at: 5 })).toBe('Too few users')
     expect(unmeasured({ refreshed_at: null })).toBe('Not read yet')
+    expect(unmeasured({ status: { reading: true } })).toBe('Reading now')
     const old = { ...app, refreshed_at: 1000, error: 'refused' }
     expect(oldNumbers(old)).toMatch(/^Numbers from \d+ [A-Z]/)
     expect(oldNumbers({ ...old, error: null })).toBeUndefined()
     expect(oldNumbers({ ...old, vitals: [] })).toBeUndefined()
-  })
-
-  test('Check now claims no more than was read', () => {
-    const read = (id, refreshed_at, error) => ({
-      project_id: id,
-      store: 'google_play',
-      app_identifier: id,
-      refreshed_at,
-      error,
-    })
-    const before = [read('a', 10), read('b', 20), read('c', 30)]
-    const after = [read('a', 9000), read('b', 20), read('c', 30)]
-    expect(readSaid(before, after, [], 9001)).toBe('Read 1 of 3')
-    expect(
-      readSaid(
-        before,
-        [after[0], after[1], read('c', 30, 'Google Play refused')],
-        ['also this'],
-        9001,
-      ),
-    ).toBe('Read 1 of 3. Google Play refused')
-    expect(readSaid(before, before, [], 9001)).toBe('Still reading the stores')
-    // Read a moment before the press, so not read again.
-    expect(readSaid(after, after, [], 9010)).toBe('Read 1 of 3')
   })
 
   test('issues come with the most people first', () => {
@@ -288,30 +263,5 @@ describe('what a newer daemon adds', () => {
     )
     expect(range(at(97), at(145, '2.5.0'))).toBe('code 97 to 2.5.0')
     expect(range(undefined, at(145, '2.5.0'))).toBe('2.5.0')
-  })
-
-  test('Check now says what the daemon counted', () => {
-    const count = (total, read, failed) => ({
-      total,
-      read,
-      failed,
-      waiting: total - read,
-    })
-    const refused = { ...app, error: 'Google Play refused' }
-    expect(readCounted(count(120, 20, 0), [app], [])).toBe('Read 20 of 120')
-    expect(readCounted(count(2, 2, 0), [app], [])).toBe('Stores read')
-    expect(readCounted(count(2, 2, 0), [app], ['Apple said no'])).toBe(
-      'Apple said no',
-    )
-    expect(readCounted(count(2, 2, 1), [app, refused], [])).toBe(
-      'Read 2 of 2. Google Play refused',
-    )
-    // Which of the two was refused just now is not known.
-    expect(readCounted(count(9, 9, 1), [refused, refused], [])).toBe(
-      'Read 9 of 9, 1 not readable',
-    )
-    expect(readCounted(count(9, 0, 0), [app], [])).toBe(
-      'Still reading the stores',
-    )
   })
 })

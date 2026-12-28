@@ -6,6 +6,7 @@ import {
   appsUsing,
   blockedDeletion,
   deletionOf,
+  goesWith,
   holding,
   isShared,
   removalOf,
@@ -24,11 +25,16 @@ export function useCredentialTools(known: Known) {
   const actions = useCredentialActions()
   const detach = (credential: Credential, from: ReadonlyArray<AppUsing>) => {
     const one = from.length === 1 ? from[0].app : undefined
+    const goes = goesWith(credential, credential.used_by ?? [])
     return {
       work: () =>
-        actions.detach.mutate({ id: credential.id, projectId: one?.id }),
+        goes
+          ? actions.detachLast.mutate(credential.id)
+          : actions.detach.mutate({ id: credential.id, projectId: one?.id }),
       messages: {
-        done: `${credential.name} is removed from ${one?.name ?? `${from.length} apps`}`,
+        done: goes
+          ? `${credential.name} is deleted`
+          : `${credential.name} is removed from ${one?.name ?? `${from.length} apps`}`,
         failed: `Could not remove ${credential.name}`,
       },
     }
@@ -46,12 +52,12 @@ export function useCredentialTools(known: Known) {
     const users = appsUsing(holding(credential, known.all()))
     if (users.length > 0) {
       const { messages, work } = detach(credential, users)
-      await runner.confirmAndRun(
+      const done = await runner.confirmAndRun(
         { ...blockedDeletion(credential, users), danger: true },
         work,
         messages,
       )
-      return false
+      return Boolean(done?.deleted)
     }
     const gone = await runner.confirmAndRun(
       { ...deletionOf(credential, known.all()), danger: true },
