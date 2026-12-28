@@ -48,7 +48,11 @@ export function PublishSteps(props: { projectId: string }) {
           meta={signs() ? undefined : 'Android keystore or iOS certificate'}
         >
           <Show when={!signs()}>
-            <Button>Add</Button>
+            <Button
+              onClick={() => navigate(links.appCredentials(props.projectId))}
+            >
+              Add
+            </Button>
           </Show>
         </Row>
         <Row

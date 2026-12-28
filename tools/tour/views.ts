@@ -170,19 +170,19 @@ export const VIEWS: Array<View> = [
     name: 'App, stores and Firebase',
     note: 'Each row says whose account it uses and when it was read',
     path: `${FLUTTER_SHOP}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
   },
   {
     name: 'App, a refused account',
     note: 'A short reason, and the button that fixes it',
     path: `${NATIVE_PAYMENTS}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
   },
   {
     name: 'App, what the store said',
     note: 'The account to let in, and the whole answer of the store',
     path: `${NATIVE_PAYMENTS}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
     act: async (page) => {
       await click('Google Play actions')(page)
       await page.getByRole('menuitem', { name: 'Details' }).click()
@@ -192,7 +192,7 @@ export const VIEWS: Array<View> = [
     name: 'Disconnect Google Play',
     note: 'Who stops publishing is named, and nothing has to be done first',
     path: `${FLUTTER_SHOP}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
     act: async (page) => {
       await click('Google Play actions')(page)
       await page.getByRole('menuitem', { name: 'Disconnect' }).click()
@@ -202,7 +202,7 @@ export const VIEWS: Array<View> = [
     name: 'Connect Firebase',
     note: 'One service account, and the apps it sees in Firebase',
     path: `${INTERNAL_ADMIN}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
     act: async (page) => {
       await page.getByRole('button', { name: 'Connect' }).last().click()
       await page.getByText('Android app').first().waitFor()
@@ -212,7 +212,7 @@ export const VIEWS: Array<View> = [
     name: "Connect Google Play with the organization's account",
     note: 'What every app can use is there to pick, beside a new file',
     path: `${INTERNAL_ADMIN}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
     act: async (page) => {
       await page.getByRole('button', { name: 'Connect' }).nth(1).click()
       await page.getByRole('dialog').getByText('PLAY_SERVICE').first().click()
@@ -222,15 +222,15 @@ export const VIEWS: Array<View> = [
   {
     name: 'App, credentials',
     note: 'Everything stored for the app, what uses it, and what is shared',
-    path: `${FLUTTER_SHOP}?tab=credentials`,
-    shows: 'text=Store accounts',
+    path: `${FLUTTER_SHOP}?tab=settings&part=signing`,
+    shows: 'text=Signing files',
   },
   {
     name: 'App, credentials on a phone',
     note: 'The names and what uses them fold over the row',
-    path: `${FLUTTER_SHOP}?tab=credentials`,
+    path: `${FLUTTER_SHOP}?tab=settings&part=signing`,
     size: 'phone',
-    shows: 'text=Store accounts',
+    shows: 'text=Signing files',
   },
   {
     name: 'Delete a key in use',

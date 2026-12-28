@@ -21,7 +21,6 @@ import { isGoing } from '../data/builds'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { copyText } from '../data/files'
-import { usePublishReadiness } from '../data/readiness'
 import { links } from '../data/links'
 import { buildsIn } from '../data/permissions'
 import {
@@ -49,10 +48,6 @@ import {
   type Tab,
 } from '../kit'
 import { BuildRow } from './build-row'
-import { InstallLinks } from './install-links'
-import { PipelineRules } from './pipeline-rules'
-import { PipelineSetup } from './pipeline-setup'
-import { Findings } from './readiness'
 import { RunBuild } from './run-build'
 import { RunsSection } from './runs-section'
 import {
@@ -76,31 +71,6 @@ const RECENT = 8
 const KNOWN = 30
 /** Runs drawn beside the pipeline. */
 const RUNS = 20
-
-function Setup(props: {
-  pipeline: Pipeline
-  project: Project
-  edits: boolean
-}) {
-  const ready = usePublishReadiness(
-    () => props.pipeline.id,
-    () => props.edits,
-  )
-  return (
-    <>
-      <PipelineSetup pipeline={props.pipeline} edits={props.edits} />
-      <PipelineRules
-        pipeline={props.pipeline}
-        project={props.project}
-        edits={props.edits}
-      />
-      <Findings title="What the stores say" items={ready()} />
-      <Show when={props.edits}>
-        <InstallLinks pipeline={props.pipeline} />
-      </Show>
-    </>
-  )
-}
 
 function Overview(props: {
   pipeline: Pipeline
@@ -325,17 +295,17 @@ function PipelinePage(props: {
         />
       ),
     },
-    ...(edits()
-      ? [
-          {
-            id: 'settings',
-            title: 'Settings',
-            body: () => (
-              <PipelineSettings pipeline={pipeline()} project={props.project} />
-            ),
-          },
-        ]
-      : []),
+    {
+      id: 'settings',
+      title: 'Settings',
+      body: () => (
+        <PipelineSettings
+          pipeline={pipeline()}
+          project={props.project}
+          edits={edits()}
+        />
+      ),
+    },
   ]
 
   return (

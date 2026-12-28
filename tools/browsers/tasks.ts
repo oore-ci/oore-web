@@ -91,7 +91,7 @@ export const TASKS: Array<Task> = [
   },
   {
     name: 'Ask before app settings are left with something typed',
-    path: '/apps/proj-demo-001?tab=settings',
+    path: '/apps/proj-demo-001?tab=settings&part=app',
     act: async (page) => {
       const branch = page.getByLabel('Default branch')
       await branch.fill('develop')
@@ -182,7 +182,7 @@ export const TASKS: Array<Task> = [
   },
   {
     name: 'Give a person an app',
-    path: '/apps/proj-demo-002?tab=settings',
+    path: '/apps/proj-demo-002?tab=settings&part=app',
     act: async (page) => {
       await button(page, 'Add person').click()
       const sheet = page.getByRole('dialog')
@@ -244,8 +244,8 @@ export const TASKS: Array<Task> = [
     name: 'Move between tabs and back',
     path: '/apps/proj-demo-001',
     act: async (page) => {
-      await page.getByRole('tab', { name: 'Health' }).click()
-      await page.waitForURL('**tab=health**')
+      await page.getByRole('tab', { name: 'Stores' }).click()
+      await page.waitForURL('**tab=stores**')
       await page.getByText('Crashes and ANRs').first().waitFor()
       await page.goBack()
     },
@@ -255,7 +255,7 @@ export const TASKS: Array<Task> = [
     path: '/insights?tab=stores',
     act: async (page) => {
       await page.locator('.tbl a.t').first().click()
-      await page.waitForURL('**/apps/proj-demo-002?tab=health')
+      await page.waitForURL('**/apps/proj-demo-002?tab=stores')
       await page.getByText('Over the 1.09% limit').first().waitFor()
     },
   },

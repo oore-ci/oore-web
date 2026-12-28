@@ -5,16 +5,27 @@ import { createSignal, Show } from 'solid-js'
 import { editOf } from '../data/pipeline-actions'
 import { ruleEdit, sizeKinds, type RuleEdit } from '../data/pipeline-rules'
 import { sendsEvents } from '../data/pipelines'
+import { usePublishReadiness } from '../data/readiness'
 import { minutesAhead } from '../data/time'
 import { Field, Section } from '../kit'
-import { Approval, Limits, Sizes, Starts } from './pipeline-rules'
+import { InstallLinks } from './install-links'
+import {
+  Approval,
+  Limits,
+  PipelineRules,
+  Sizes,
+  Starts,
+} from './pipeline-rules'
 import { PipelineSecrets } from './pipeline-secrets'
+import { PipelineSetup } from './pipeline-setup'
+import { Findings } from './readiness'
 
-export function PipelineSettings(props: {
-  pipeline: Pipeline
-  project: Project
-}) {
+function Editing(props: { pipeline: Pipeline; project: Project }) {
   const ahead = minutesAhead()
+  const ready = usePublishReadiness(
+    () => props.pipeline.id,
+    () => true,
+  )
   const [edit, setEdit] = createSignal(() => editOf(props.pipeline))
   const [rule, setRule] = createSignal(() =>
     ruleEdit(props.pipeline, 'starts', ahead),
@@ -23,8 +34,10 @@ export function PipelineSettings(props: {
     setRule((was) => ({ ...was, ...next }))
   const sheet = {
     patch,
-    field: (name: keyof RuleEdit) => (value: unknown) =>
-      patch({ [name]: value }),
+    field:
+      <Name extends keyof RuleEdit>(name: Name) =>
+      (value: RuleEdit[Name]) =>
+        patch({ [name]: value }),
     wrong: () => undefined,
   }
   return (
@@ -70,6 +83,32 @@ export function PipelineSettings(props: {
         </Show>
       </Section>
       <PipelineSecrets pipeline={props.pipeline} />
+      <Findings title="What the stores say" items={ready()} />
+      <InstallLinks pipeline={props.pipeline} />
     </>
+  )
+}
+
+export function PipelineSettings(props: {
+  pipeline: Pipeline
+  project: Project
+  edits: boolean
+}) {
+  return (
+    <Show
+      when={props.edits}
+      fallback={
+        <>
+          <PipelineSetup pipeline={props.pipeline} edits={false} />
+          <PipelineRules
+            pipeline={props.pipeline}
+            project={props.project}
+            edits={false}
+          />
+        </>
+      }
+    >
+      <Editing pipeline={props.pipeline} project={props.project} />
+    </Show>
   )
 }
