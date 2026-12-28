@@ -1715,8 +1715,7 @@
       gap: 4px;
       margin: -12px 0 24px -8px;
       & > .btn {
-        height: 26px;
-        padding: 0 8px;
+        height: 28px;
         font-size: 12px;
       }
       & > .btn:not([data-pressed]) {
@@ -1768,11 +1767,9 @@
       vector-effect: non-scaling-stroke;
       fill: none;
       stroke: var(--tone);
-      stroke-width: 2px;
     }
     & path:is(.at, .limit) {
-      stroke: var(--edge);
-      stroke-width: 1px;
+      --tone: var(--edge);
     }
     & i {
       position: absolute;

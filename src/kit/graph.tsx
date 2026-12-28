@@ -233,6 +233,7 @@ export function Graph(props: {
             <For each={drawn()} keyed={titled}>
               {(line) => (
                 <path
+                  stroke-width="2"
                   stroke-dasharray={line().dashed ? '5 5' : undefined}
                   style={look(line())}
                   d={path(line())}
