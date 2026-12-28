@@ -8,10 +8,15 @@ import { useOverlays } from '../kit'
 export function useDecision() {
   const overlays = useOverlays()
   const decide = useDecide()
-  const settle = async (request: ApprovalRequest, approve: boolean) => {
+  const settle = async (
+    request: ApprovalRequest,
+    approve: boolean,
+    /** The call in words, where more is known than the daemon's summary. */
+    says = request.summary,
+  ) => {
     if (approve) {
       const yes = await overlays.confirm({
-        title: `${request.summary}?`,
+        title: `${says}?`,
         consequence: `${request.token_name} does this${
           request.project_name ? ` to ${request.project_name}` : ''
         } at once.`,
@@ -24,7 +29,7 @@ export function useDecision() {
       if (!approve) {
         overlays.notify('Denied. The call will not run.')
       } else if (answer.status === 'approved') {
-        overlays.notify(`Approved. ${request.summary} ran.`)
+        overlays.notify(`Approved: ${says}`)
       } else {
         overlays.fail('Approved, but the call could not run.')
       }

@@ -15,7 +15,7 @@ people to learn the product again has to be worth more than that.
   group that folds, and who is signed in. It can be shut to a rail of icons,
   where a name is a tooltip and a count a dot. Under 1024 it starts so. Each
   of the two widths keeps its own choice.
-- The bar over the panel holds the way here, the bell and Quick open.
+- The bar over the panel holds the way here, the bell and Search.
 - A page is a title with what can be done, a line of facts under it, then
   tabs or sections. It stops at 1280 wide.
 - What a page shows before its first answer has the shape of what comes, in
@@ -73,8 +73,7 @@ people to learn the product again has to be worth more than that.
     what it stands for where it can, and has the same fact in text. Only
     `Chart` has a scale. A value against a limit is grey with the limit as a
     line, on one scale wherever two can be compared; only the number over its
-    limit is red. `Calendar` is a month of links, and a list of the days that
-    have any where seven columns do not fit. No gradients.
+    limit is red. No gradients.
 11. Motion answers a hand or shows what runs, and nothing else. It uses the
     three times and one curve in `kit.css`, moves only `translate`, `scale`
     and `opacity`, and can be turned around midway. What a key starts, what is

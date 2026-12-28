@@ -1,5 +1,5 @@
 // One build: how it stands, then a tab each for what it is, its log, its
-// tests, its files and where it was sent.
+// tests and its files.
 import type { Build, BuildDetailResponse } from '@oore/client/models'
 import {
   getBuildFailureHintOptions,
@@ -13,7 +13,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  For,
   lazy,
   Loading,
   Show,
@@ -83,7 +82,6 @@ import {
   Log,
   Page,
   Pending,
-  Section,
   Sheet,
   Steps,
   Tabs,
@@ -100,11 +98,9 @@ import { Apps, facts, Files, SentTo, Tests } from './build-parts'
 import { ShareLink, useTesters } from './build-share'
 import { FailedTests, Said, Why } from './build-why'
 import { DetailRoute } from './detail-route'
-import { InStores } from './in-stores'
 import { BuildUse } from './version-use'
 import { Findings } from './readiness'
 import { ReleaseNotes } from './release-notes'
-import { ReleaseStage } from './release-stage'
 import { RunsSection } from './runs-section'
 import {
   offered,
@@ -123,14 +119,7 @@ const GOING_POLL_MS = 5000
 const AROUND = 20
 const RELEASES = 200
 
-const TABS = [
-  'summary',
-  'logs',
-  'tests',
-  'analyzer',
-  'artifacts',
-  'release',
-] as const
+const TABS = ['summary', 'logs', 'tests', 'analyzer', 'artifacts'] as const
 
 function BuildPage(props: { detail: BuildDetailResponse }) {
   const navigate = useNavigate()
@@ -754,27 +743,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
             title: 'Artifacts',
             count: artifacts().length,
             body: () => <Files files={artifacts()} changed={changed} />,
-          },
-        ]
-      : []),
-    ...(sent().length > 0
-      ? [
-          {
-            id: 'release',
-            title: 'Release',
-            count: sent().length,
-            body: () => (
-              <>
-                <Section>
-                  <For each={sent()} keyed={(release) => release.id}>
-                    {(release) => (
-                      <ReleaseStage release={release()} app={false} />
-                    )}
-                  </For>
-                </Section>
-                <InStores releases={releases()} buildId={buildId()} />
-              </>
-            ),
           },
         ]
       : []),

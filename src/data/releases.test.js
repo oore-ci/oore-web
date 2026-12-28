@@ -3,7 +3,6 @@ import {
   crashLine,
   destination,
   historyTitle,
-  inStores,
   liveReleases,
   historyReason,
   isStopped,
@@ -149,23 +148,6 @@ describe('releases in words', () => {
     expect(trackTitle({ store: 'app_store', track: 'Beta' })).toBe(
       'TestFlight · Beta',
     )
-  })
-
-  test('the newest release leads each track, the App Store first', () => {
-    const sorted = inStores(
-      [
-        release({ id: 'old', created_at: 1 }),
-        release({ id: 'new', created_at: 2 }),
-        release({
-          id: 'ios',
-          created_at: 1,
-          store: 'app_store',
-          track: 'Beta',
-        }),
-      ],
-      0,
-    )
-    expect(sorted.map((one) => one.id)).toEqual(['ios', 'new'])
   })
 
   test('steps ahead and what the store said', () => {
@@ -391,7 +373,7 @@ describe('every state a release can be in', () => {
     )
     expect(standsSince(rejected, NOW)).toBe('6h ago')
     // The button beside it says where to go.
-    expect(tileNote(rejected, NOW, false, true)).toBe('or a new build')
+    expect(tileNote(rejected, NOW, false, true)).toBe('Or send a new build')
     expect(tileNote(apple({ state: 'blocked' }), NOW, false, true)).toBe('')
     expect(
       standsSince(
@@ -462,6 +444,18 @@ describe('what stands on an app’s tracks', () => {
       ['other', 'Internal testing'],
     ])
     expect(earlier.map((row) => row.release.id)).toEqual(['gone'])
+  })
+
+  test('a rollout goes on while a newer version is stopped', () => {
+    const { earlier, play } = standings(
+      [
+        at('new', 'production', 'blocked', 5),
+        at('old', 'production', 'rolling', 4),
+      ],
+      steps,
+    )
+    expect(play.map((row) => row.release.id)).toEqual(['new', 'old'])
+    expect(earlier).toEqual([])
   })
 
   test('without a path, the store’s own order', () => {

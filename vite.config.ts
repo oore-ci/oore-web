@@ -106,7 +106,7 @@ const groups: Array<Rolldown.CodeSplittingGroup> = [
     name: 'shared',
     minShareCount: 2,
     entriesAware: true,
-    entriesAwareMergeThreshold: 12_000,
+    entriesAwareMergeThreshold: 5_000,
   },
 ]
 

@@ -408,7 +408,7 @@ export function tileNote(
     ? note
         .replace(AT_THE_STORE, '')
         .replace(BY_THE_BUTTON, '')
-        .replace(/^or send/, 'or')
+        .replace(/^or send/, 'Or send')
     : note
 }
 
@@ -445,37 +445,6 @@ function alongTrack(r: Release): number {
   return at === -1 ? 0 : at
 }
 
-/** The newest release on each track of each store, the App Store's first. */
-export function inStores(releases: ReadonlyArray<Release>, now: number) {
-  const newest = new Map<string, Release>()
-  for (const r of releases.toSorted((a, b) => b.created_at - a.created_at)) {
-    const key = `${r.store}:${r.track}`
-    if (!newest.has(key)) newest.set(key, r)
-  }
-  return [...newest.values()]
-    .toSorted(
-      (a, b) => a.store.localeCompare(b.store) || alongTrack(a) - alongTrack(b),
-    )
-    .map((release) => {
-      const line = releaseLine(release, now)
-      const share = percent(release.rollout_fraction)
-      const said =
-        line.share === undefined
-          ? line.said
-          : release.state === 'rolling' && !line.bad
-            ? share
-            : `${line.said} at ${share}`
-      return {
-        id: release.id,
-        release,
-        state: releaseDial(release, now),
-        share: release.rollout_fraction,
-        said,
-        bad: line.bad,
-      }
-    })
-}
-
 export interface Standing {
   release: Release
   /** The path's name for where it stands, or the store's own. */
@@ -483,6 +452,10 @@ export interface Standing {
   /** The step of the path it stands on. */
   stepId: string | undefined
 }
+
+/** People have it, or some of them do while it goes on or is held. */
+const isOut = (r: Release): boolean =>
+  r.state === 'complete' || r.state === 'rolling' || r.state === 'paused'
 
 interface PathStep {
   id: string
@@ -514,13 +487,13 @@ export function standings(
     tracks.set(key, [...(tracks.get(key) ?? []), r])
   }
   const shown = [...tracks.values()].flatMap((here) => {
-    const newest = here[0]
+    const [newest, ...older] = here
     const at = stepAt(newest)
     const place = steps[at]?.name ?? trackTitle(newest)
     const live =
       newest.state === 'complete'
         ? undefined
-        : here.find((r) => r.state === 'complete' && !isReplaced(r))
+        : older.find((r) => isOut(r) && !isReplaced(r))
     return [newest, ...(live ? [live] : [])].map((release) => ({
       release,
       place,

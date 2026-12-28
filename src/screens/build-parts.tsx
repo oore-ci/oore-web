@@ -7,13 +7,19 @@ import type {
   Release,
 } from '@oore/client/models'
 import { For, Show } from 'solid-js'
-import { branchOf, shortSha, startedBy, versionText } from '../data/build-cells'
+import { startedBy } from '../data/build-cells'
 import { appOf } from '../data/builds'
 import { byPhones, fileLabel } from '../data/file-labels'
 import { fileSize } from '../data/files'
 import { installs } from '../data/installs'
 import { links } from '../data/links'
-import { destination, releaseDial, stateLabel } from '../data/releases'
+import {
+  destination,
+  percent,
+  reaches,
+  releaseDial,
+  stateLabel,
+} from '../data/releases'
 import { retryLabel } from '../data/steps'
 import { moment, nowSeconds } from '../data/time'
 import {
@@ -21,7 +27,6 @@ import {
   Icon,
   Lines,
   Meter,
-  Mono,
   Row,
   Section,
   Table,
@@ -39,7 +44,6 @@ export function facts(
   /** The build it takes its files from, when it repeats part of one. */
   source: { number: number | undefined; href: string } | undefined,
 ): Array<Fact> {
-  const ref = branchOf(build)
   const by = build.trigger_actor && named(build.trigger_actor)
   const started = [startedBy(build), by].filter(Boolean).join(' · ')
   const at = nowSeconds()
@@ -55,7 +59,6 @@ export function facts(
       label: 'Finished',
       value: build.finished_at && moment(build.finished_at, at),
     },
-    { label: 'Version', value: versionText(build) },
     { label: 'App', value: <a href={app}>{appOf(build).name}</a> },
     {
       label: 'Pipeline',
@@ -63,16 +66,7 @@ export function facts(
         <a href={links.pipeline(build.project_id, build.pipeline_id)}>{lane}</a>
       ),
     },
-    {
-      label: 'Commit',
-      value: build.commit_sha && (
-        <>
-          <Mono>{shortSha(build)}</Mono> {build.commit_title}
-        </>
-      ),
-    },
     { label: 'Author', value: build.commit_author },
-    { label: 'Branch', value: ref && <Mono>{ref}</Mono> },
     { label: 'Started by', value: started },
     {
       label: 'Approved by',
@@ -182,6 +176,11 @@ export function SentTo(props: { releases: ReadonlyArray<Release> }) {
           {(release) => (
             <Row
               title={destination(release())}
+              number={
+                reaches(release())
+                  ? percent(release().rollout_fraction)
+                  : undefined
+              }
               href={links.release(release().id)}
               badge={{
                 is: releaseDial(release(), nowSeconds()),

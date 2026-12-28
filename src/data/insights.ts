@@ -12,7 +12,6 @@ import type {
 import type { Stat } from '../kit'
 import { took } from '../kit/took'
 import { DAY, dateName } from './time'
-import { joinMeta } from './words'
 
 export const PERIODS = [7, 30, 90] as const
 export type Period = (typeof PERIODS)[number]
@@ -144,19 +143,8 @@ export function failedLine(insights: BuildInsightsResponse): string {
  * "159 builds · 84% succeeded · 17 Dec to 23 Dec". The days are known before
  * the builds are, so the line holds its place while they are counted.
  */
-export function periodLine(
-  insights: BuildInsightsResponse | undefined,
-  days: Period,
-  now: number,
-): string {
-  const { finished } = insights?.totals ?? {}
-  const rate = insights && passed(insights.totals)
-  return joinMeta(
-    finished !== undefined &&
-      `${finished} ${finished === 1 ? 'build' : 'builds'}`,
-    rate && `${rate} succeeded`,
-    `${dateName(now - (days - 1) * DAY)} to ${dateName(now)}`,
-  )
+export function periodLine(days: Period, now: number): string {
+  return `${dateName(now - (days - 1) * DAY)} to ${dateName(now)}`
 }
 
 /** Apps with the most builds first. */

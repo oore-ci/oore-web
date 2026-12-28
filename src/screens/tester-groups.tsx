@@ -77,8 +77,7 @@ export default function TesterGroups() {
     <Page
       title="Tester groups"
       action={{
-        verb: 'New',
-        says: 'New group',
+        verb: 'New group',
         icon: 'plus',
         onAct: () => sheet.open(newGroup()),
       }}

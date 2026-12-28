@@ -112,15 +112,8 @@ export const VIEWS: Array<View> = [
     shows: 'text=On the way',
   },
   {
-    name: 'Release calendar',
-    note: 'What went out this month and what is next, under all the releases',
-    path: '/releases',
-    act: downTo('Calendar'),
-    shows: '.page :text-is("Calendar")',
-  },
-  {
     name: 'Approvals',
-    note: 'Builds and releases that wait for a yes, and what agents ask for',
+    note: 'Every row that waits has its answer beside it',
     path: '/approvals',
   },
   {
