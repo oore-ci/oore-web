@@ -128,9 +128,8 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'App without a release',
-    note: 'What is left before it can reach a store, each with its button',
+    note: 'Its builds; each says where it can go',
     path: '/apps/proj-demo-004',
-    shows: 'text=Publish to a store',
   },
   {
     name: 'Add a release step',
@@ -191,8 +190,11 @@ export const VIEWS: Array<View> = [
     note: 'Asks for the key and says where it comes from, then sends',
     path: '/builds/build-pipe-solo-12?demoScenario=solo',
     act: async (page) => {
-      const row = page.getByRole('listitem').filter({ hasText: 'Google Play' })
-      await row.getByRole('button').first().click()
+      // The rows are testers, a link, Google Play and the App Store.
+      await page
+        .getByRole('button', { name: 'Send', exact: true })
+        .nth(1)
+        .click()
     },
     shows: '.drawer',
   },
