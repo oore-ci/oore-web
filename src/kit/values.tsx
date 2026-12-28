@@ -149,8 +149,8 @@ export function Sentence(props: { parts: ReadonlyArray<Said> }) {
   )
 }
 
-/** A value people paste elsewhere: shown in mono with a copy button. */
-export function Copy(props: { value: string; label: string }) {
+/** Copies, and says so where the press was. */
+function CopyButton(props: { value: string; label: string }) {
   const overlays = useOverlays()
   const [copied, setCopied] = createSignal(false)
   let back: ReturnType<typeof setTimeout> | undefined
@@ -166,12 +166,29 @@ export function Copy(props: { value: string; label: string }) {
     back = setTimeout(() => setCopied(false), 1500)
   }
   return (
+    <Button quiet onClick={() => void copy()}>
+      <span aria-live="polite">{copied() ? 'Copied' : 'Copy'}</span>
+    </Button>
+  )
+}
+
+/** A value people paste elsewhere: shown in mono with a copy button. */
+export function Copy(props: { value: string; label: string }) {
+  return (
     <span class="copy">
       <span class="mono">{props.value}</span>
-      <Button quiet onClick={() => void copy()}>
-        <span aria-live="polite">{copied() ? 'Copied' : 'Copy'}</span>
-      </Button>
+      <CopyButton value={props.value} label={props.label} />
     </span>
+  )
+}
+
+/** A line to run or paste, across its section. */
+export function Command(props: { value: string; label: string }) {
+  return (
+    <div class="command" role="group" aria-label={props.label}>
+      <pre>{props.value}</pre>
+      <CopyButton value={props.value} label={props.label} />
+    </div>
   )
 }
 
