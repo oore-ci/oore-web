@@ -3,7 +3,7 @@
 import type { Runner } from '@oore/client/models'
 import { listRunnersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createEffect, createSignal, Show } from 'solid-js'
+import { createEffect, Show } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -35,8 +35,6 @@ import {
   type Act,
   type Column,
 } from '../kit'
-import { AddRunner } from './add-runner'
-import { useAskedToAdd } from './reactive-hooks'
 
 /** What this machine can build, and what it lacks. */
 function Builds(props: { runner: Runner }) {
@@ -109,12 +107,10 @@ export default function Runners() {
       for (const line of cameUp(before, now)) overlays.notify(line)
     },
   )
-  const [adding, setAdding] = createSignal(false)
   const adds = () => can(session().role, 'runners:write')
-  useAskedToAdd(() => setAdding(adds()))
   const add = (): Act | undefined =>
     adds()
-      ? { verb: 'Add runner', icon: 'plus', onAct: () => void setAdding(true) }
+      ? { verb: 'Add runner', icon: 'plus', href: links.addRunner() }
       : undefined
   const stuck = () => {
     const what = listed.data ? unmatched(listed.data) : undefined
@@ -147,7 +143,6 @@ export default function Runners() {
           total={listed.data?.total}
         />
       </Show>
-      <AddRunner open={adding()} onClose={() => setAdding(false)} />
     </Page>
   )
 }

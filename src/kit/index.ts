@@ -33,6 +33,7 @@ export {
   Bad,
   Chip,
   Coming,
+  Command,
   Copy,
   Lines,
   Mono,

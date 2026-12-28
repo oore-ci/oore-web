@@ -57,7 +57,7 @@ export const runnerHandlers = [
   demoApi.createRunnerInvite(
     instanceOnly('runners:write', 200, () =>
       json({
-        code: 'oore_join_7f3a9c51e2b84d06',
+        code: 'oore_join_7f3a9c51e2b84d06c19e40ab',
         expires_at: nowEpoch() + 3600,
       }),
     ),
