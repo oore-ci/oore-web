@@ -16,6 +16,10 @@ export const KINDS: Array<{ id: ScmProvider; title: string }> = [
   { id: 'local_git', title: 'Local folder' },
 ]
 
+/** Folders are for an Oore that runs on the Mac they are on. */
+export const kindsFor = (folder: boolean) =>
+  folder ? KINDS : KINDS.filter((kind) => kind.id !== 'local_git')
+
 export function sourceKind(id: string): ScmProvider | undefined {
   return KINDS.find((each) => each.id === id)?.id
 }

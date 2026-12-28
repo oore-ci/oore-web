@@ -2,7 +2,6 @@
 import type { Integration } from '@oore/client/models'
 import {
   getExternalAccessNetworkSettingsOptions,
-  getInstancePreferencesOptions,
   listIntegrationsOptions,
 } from '@oore/client/solid-query'
 import { useNavigate, useSearchParams } from '@solidjs/router'
@@ -18,7 +17,7 @@ import { useSourceActions } from '../data/source-actions'
 import {
   endpoints,
   gitlabBody,
-  KINDS,
+  kindsFor,
   newSource,
   SIGN_INS,
   signInTitle,
@@ -33,6 +32,7 @@ import {
   sourceWord,
   type SourceEdit,
 } from '../data/sources'
+import { useAddsFromFolder } from '../data/use-add-app'
 import {
   Badge,
   Chip,
@@ -92,14 +92,10 @@ export default function Sources() {
       }),
     ),
   )
-  const preferences = useQuery(() =>
-    optional(getInstancePreferencesOptions({ client: client() })),
-  )
   const network = useQuery(() =>
     optional(getExternalAccessNetworkSettingsOptions({ client: client() })),
   )
-  const remote = () =>
-    answer(preferences)?.preferences.runtime_mode === 'remote'
+  const folder = useAddsFromFolder()
   const urls = () =>
     endpoints(answer(network)?.settings.public_url, session().instance.baseUrl)
   const sources = () => listed.data?.integrations ?? []
@@ -125,11 +121,11 @@ export default function Sources() {
     if (kind === 'github') return actions.github
     return kind === 'gitlab' ? actions.gitlab : actions.folder
   }
-  const open = () => sheet.open(newSource('github'))
+  const open = () => sheet.open(newSource(folder() ? 'local_git' : 'github'))
   const connect = async () => {
     const now = edit()
     if (!now) return
-    if (sheet.stopped(sourceError(now, remote()))) return
+    if (sheet.stopped(sourceError(now, !folder()))) return
     try {
       if (now.kind === 'github') {
         const said = await actions.github.mutate({
@@ -196,7 +192,7 @@ export default function Sources() {
           kind="select"
           label="Kind"
           value={sheet.draft()?.kind ?? 'github'}
-          options={KINDS}
+          options={kindsFor(folder())}
           error={sheet.wrong('kind')}
           onChange={(next) => {
             const kind = sourceKind(next)
