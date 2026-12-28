@@ -1,7 +1,7 @@
 // Every app's releases: what is stopped, what is on its way, and what
 // everyone has.
 import type { Release } from '@oore/client/models'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, For, lazy, Loading, Show } from 'solid-js'
 import { answer, unanswered } from '../data/answer'
 import { links } from '../data/links'
 import { manages, seesEveryApp } from '../data/permissions'
@@ -184,6 +184,8 @@ function Live(props: { releases: Array<Release>; unread: number }) {
   )
 }
 
+const ReleaseCalendar = lazy(() => import('./release-calendar'))
+
 export default function ReleasesScreen() {
   const moving = useMovingReleases()
   const live = useLiveReleases()
@@ -241,6 +243,9 @@ export default function ReleasesScreen() {
         </Show>
         <Live releases={out()} unread={answer(live)?.unread ?? 0} />
       </Show>
+      <Loading>
+        <ReleaseCalendar />
+      </Loading>
       <acts.Sheet />
     </Page>
   )

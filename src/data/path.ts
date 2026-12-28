@@ -170,6 +170,15 @@ export const isStaged = (edit: Pick<StepEdit, 'store' | 'track'>): boolean =>
     ? edit.track === APP_STORE
     : edit.track === 'production' || edit.track === 'open'
 
+/** A new step goes by its group or its track until it is given a name. */
+export function named(edit: StepEdit): StepEdit {
+  if (edit.id || edit.name.trim()) return edit
+  const tracks = isApple(edit.store) ? APPLE_TRACKS : PLAY_TRACKS
+  const own = edit.track === APP_STORE ? '' : edit.group.trim()
+  const track = tracks.find((each) => each.id === edit.track)?.title ?? ''
+  return { ...edit, name: own || track }
+}
+
 type Wrong = [key: keyof StepEdit, says: string]
 
 export function stepError(edit: StepEdit): Wrong | undefined {

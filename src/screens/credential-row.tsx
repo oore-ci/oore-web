@@ -5,10 +5,12 @@ import { createSignal, Show } from 'solid-js'
 import type { Known } from '../data/credential-actions'
 import {
   appsUsing,
+  called,
   credentialLine,
   isLeftBehind,
   isSecret,
   isShared,
+  rowTitle,
 } from '../data/credentials'
 import { links } from '../data/links'
 import { seesEveryApp } from '../data/permissions'
@@ -59,19 +61,22 @@ export function CredentialRow(props: {
       ? [{ title: 'Delete', onAct: () => void tools.destroy(key()) }]
       : []),
   ]
-  // An admin's page for a shared one says which other apps use it.
+  // One key has one page: an app's own in the app, a shared one in Settings,
+  // which only an admin may open.
   const page = () =>
     links.credential(
       key().id,
-      isShared(key()) && seesEveryApp(session().role)
-        ? undefined
-        : props.projectId,
+      isShared(key())
+        ? seesEveryApp(session().role)
+          ? undefined
+          : props.projectId
+        : (key().project_id ?? props.projectId),
     )
   return (
     <>
       <Row
         state={expiry() && expiry()?.band !== 'month' ? 'bad' : undefined}
-        title={isSecret(key()) ? <Mono>{key().name}</Mono> : key().name}
+        title={isSecret(key()) ? <Mono>{key().name}</Mono> : rowTitle(key())}
         meta={joinMeta(credentialLine(key(), inApp()), expiry()?.words)}
         badge={
           inApp() && isShared(key())
@@ -87,7 +92,7 @@ export function CredentialRow(props: {
         at={key().updated_at}
       >
         <Show when={menu().length > 0}>
-          <Menu label={`${key().name} actions`} items={menu()} />
+          <Menu label={`${called(key())} actions`} items={menu()} />
         </Show>
       </Row>
       {/* A long list does not hold a sheet for every row. */}

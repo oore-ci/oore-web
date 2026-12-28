@@ -15,7 +15,7 @@ import {
 } from '@oore/client/solid-query'
 import { useNavigate, useParams, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, lazy, onFlush, Show } from 'solid-js'
+import { createSignal, For, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { isGoing } from '../data/builds'
 import { optional, scoped } from '../data/cache'
@@ -23,23 +23,14 @@ import { client } from '../data/client'
 import { copyText } from '../data/files'
 import { links } from '../data/links'
 import { buildsIn } from '../data/permissions'
-import {
-  changes,
-  editOf,
-  usePipelineActions,
-  type PipelineEdit,
-} from '../data/pipeline-actions'
-import { workflowLine } from '../data/pipeline-setup'
+import { usePipelineActions } from '../data/pipeline-actions'
 import { ownBuild, trouble } from '../data/pipelines'
 import { typicalRun } from '../data/pace'
 import { span } from '../data/time'
 import {
   Empty,
-  Field,
   Page,
-  Row,
   Section,
-  Sheet,
   Tabs,
   useOverlays,
   type Act,
@@ -54,7 +45,6 @@ import {
   offered,
   pinItem,
   useActionRunner,
-  useSheetDraft,
   useTabParam,
 } from './screen-helpers'
 
@@ -75,18 +65,12 @@ const RUNS = 20
 function Overview(props: {
   pipeline: Pipeline
   project: Project
-  workflows: Array<PipelineWorkflowSummary>
   recentBuilds: Array<Build>
   /** What is said where no build is. */
   nothing: string
   /** Starts the first build. Absent for people who cannot. */
   run: Act | undefined
 }) {
-  // One workflow, or the one the pipeline is pinned to, is not a list.
-  const workflows = () =>
-    props.workflows.length > 1 && !props.pipeline.workflow
-      ? props.workflows
-      : []
   const allBuilds = () => ({
     title: 'All builds',
     href: `${links.pipeline(props.project.id, props.pipeline.id)}?tab=builds`,
@@ -106,23 +90,6 @@ function Overview(props: {
             {(build) => (
               <BuildRow build={build()} app={false} pipeline={false} />
             )}
-          </For>
-        </Section>
-      </Show>
-      <Show when={workflows().length > 0}>
-        <Section title="Workflows">
-          <For each={workflows()} keyed={(workflow) => workflow.name}>
-            {(workflow) => {
-              const line = createMemo(() => workflowLine(workflow()))
-              return (
-                <Row
-                  state={line().bad ? 'bad' : undefined}
-                  title={workflow().name}
-                  meta={line().text}
-                  end={{ text: workflow().triggers.join(', ') }}
-                />
-              )
-            }}
           </For>
         </Section>
       </Show>
@@ -152,12 +119,20 @@ function PipelinePage(props: {
     onFlush(() => setRunning(false))
     if (search.run) setSearch({ run: undefined }, { replace: true })
   }
-  const sheet = useSheetDraft<PipelineEdit>(actions.update)
   const [tab, setTab] = useTabParam(TABS, 'overview', 'tab', [
     ['setup', 'settings'],
     ['secrets', 'settings'],
   ])
   const edits = () => buildsIn(props.projectRole)
+  /** A build says where the repository is; before one there is no link. */
+  const file = () =>
+    links.repositoryFile(
+      props.recentBuilds.find((build) => build.context?.repository_host_url)
+        ?.context?.repository_host_url,
+      props.project.repository_full_name,
+      props.project.default_branch,
+      pipeline().config_path,
+    )
   const wrong = () => trouble(pipeline())
   const state = () => {
     const what = wrong()
@@ -174,15 +149,6 @@ function PipelinePage(props: {
       done: `${pipeline().name} is ${on ? 'on' : 'off'}`,
       failed: 'Could not change the pipeline',
     })
-  const save = async () => {
-    const now = sheet.draft()
-    if (!now) return
-    if (now.name.trim() === '') return sheet.refuse('name', 'Name the pipeline')
-    await sheet.submit(
-      () => actions.update.mutate(changes(pipeline(), now)),
-      () => overlays.notify(`${now.name.trim()} saved`),
-    )
-  }
   const remove = () => {
     const name = pipeline().name
     return runner.confirmAndRun(
@@ -251,10 +217,6 @@ function PipelinePage(props: {
     edits()
       ? [
           pinning(),
-          {
-            title: 'Edit',
-            onAct: () => sheet.open(editOf(pipeline())),
-          },
           ...(ownBuild(pipeline())
             ? [{ title: 'Copy as a file', onAct: () => void copyFile() }]
             : []),
@@ -273,7 +235,6 @@ function PipelinePage(props: {
         <Overview
           pipeline={pipeline()}
           project={props.project}
-          workflows={props.workflows}
           recentBuilds={props.recentBuilds}
           nothing={
             props.detail.build_count ? 'Builds did not load' : 'No builds yet'
@@ -302,6 +263,8 @@ function PipelinePage(props: {
         <PipelineSettings
           pipeline={pipeline()}
           project={props.project}
+          workflows={props.workflows}
+          file={file()}
           edits={edits()}
         />
       ),
@@ -335,42 +298,6 @@ function PipelinePage(props: {
         pipelineId={pipeline().id}
         onClose={stopRunning}
       />
-      <Sheet
-        open={sheet.isOpen()}
-        title={`Edit ${pipeline().name}`}
-        verb="Save"
-        pending={actions.update.isPending}
-        error={sheet.error(actions.update)}
-        onClose={sheet.close}
-        onDone={() => void save()}
-      >
-        <Field
-          kind="text"
-          label="Name"
-          value={sheet.draft()?.name ?? ''}
-          error={sheet.wrong('name')}
-          onChange={sheet.field('name')}
-        />
-        <Field
-          kind="code"
-          label="File"
-          value={sheet.draft()?.file ?? ''}
-          onChange={sheet.field('file')}
-        />
-        <Field
-          kind="code"
-          label="Workflow"
-          value={sheet.draft()?.workflow ?? ''}
-          onChange={sheet.field('workflow')}
-        />
-        <Field
-          kind="number"
-          label="Stop after"
-          unit="minutes"
-          value={sheet.draft()?.timeoutMinutes ?? 0}
-          onChange={sheet.field('timeoutMinutes')}
-        />
-      </Sheet>
     </Page>
   )
 }

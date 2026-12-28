@@ -1,139 +1,59 @@
-// The rules a pipeline builds by, a row each, and the sheet that changes
-// one: when it starts, who lets it through, how many at once, how big.
+// The rules a pipeline builds by: in words, and the fields that change them:
+// when it starts, who lets it through, how many at once, how big.
 import type { Pipeline, Project } from '@oore/client/models'
-import { For, Match, Show, Switch } from 'solid-js'
-import { usePipelineActions } from '../data/pipeline-actions'
+import { For, Show } from 'solid-js'
 import {
   approvalLine,
   EVERY_START,
   HOURS,
   limitsLine,
-  ruleChanges,
-  ruleEdit,
-  ruleError,
   scheduleLine,
   sizeKinds,
   sizesLine,
   START_EVENTS,
   TIMES,
   type RuleEdit,
-  type RulePart,
 } from '../data/pipeline-rules'
 import { sendsEvents, triggers } from '../data/pipelines'
 import { minutesAhead } from '../data/time'
-import { Button, Field, Row, Section, Sheet, useOverlays } from '../kit'
-import { useSheetDraft } from './screen-helpers'
+import { Field, Row, Section } from '../kit'
 
-const TITLES = {
-  starts: 'Starts on',
-  approval: 'Approval',
-  limits: 'Together',
-  sizes: 'App size',
-} satisfies Record<RulePart, string>
-
-export function PipelineRules(props: {
-  pipeline: Pipeline
-  project: Project
-  edits: boolean
-}) {
-  const overlays = useOverlays()
-  const actions = usePipelineActions(() => props.pipeline.id)
-  const sheet = useSheetDraft<RuleEdit>(actions.update)
+/** The rules in words, for people who cannot change them. */
+export function PipelineRules(props: { pipeline: Pipeline; project: Project }) {
   const ahead = minutesAhead()
-  const pipeline = () => props.pipeline
-
   const starts = () => {
-    const { schedules, ...config } = pipeline().trigger_config
+    const { schedules, ...config } = props.pipeline.trigger_config
     const plan = scheduleLine(schedules ?? [], ahead)
     const events = sendsEvents(props.project)
-      ? triggers({ ...pipeline(), trigger_config: config }, true)
+      ? triggers({ ...props.pipeline, trigger_config: config }, true)
       : undefined
     return [events, plan].filter(Boolean).join(' · ') || 'Run by hand'
   }
-  const rows = (): Array<{ part: RulePart; line: string | undefined }> => [
-    { part: 'starts', line: starts() },
-    { part: 'approval', line: approvalLine(pipeline().approval) },
-    { part: 'limits', line: limitsLine(pipeline().concurrency) },
-    ...(sizeKinds(pipeline()).length > 0
-      ? [
-          {
-            part: 'sizes' as const,
-            line: sizesLine(pipeline().size_budget),
-          },
-        ]
-      : []),
-  ]
-  const save = async () => {
-    const now = sheet.draft()
-    if (!now) return
-    if (sheet.stopped(ruleError(now, ahead))) return
-    await sheet.submit(
-      () => actions.update.mutate(ruleChanges(pipeline(), now, ahead)),
-      () => overlays.notify(`${props.pipeline.name} saved`),
-    )
-  }
+  const rows = () =>
+    [
+      { title: 'Starts on', line: starts() },
+      { title: 'Approval', line: approvalLine(props.pipeline.approval) },
+      { title: 'Together', line: limitsLine(props.pipeline.concurrency) },
+      { title: 'App size', line: sizesLine(props.pipeline.size_budget) },
+    ].filter((row) => row.line)
   return (
     <Section title="Rules">
-      <For
-        each={rows().filter((row) => row.line || props.edits)}
-        keyed={(row) => row.part}
-      >
-        {(row) => (
-          <Row title={TITLES[row().part]} meta={row().line ?? 'Off'}>
-            <Show when={props.edits}>
-              <Button
-                onClick={() =>
-                  sheet.open(ruleEdit(pipeline(), row().part, ahead))
-                }
-              >
-                Change
-              </Button>
-            </Show>
-          </Row>
-        )}
+      <For each={rows()} keyed={(row) => row.title}>
+        {(row) => <Row title={row().title} meta={row().line} />}
       </For>
-      <Sheet
-        open={sheet.isOpen()}
-        title={TITLES[sheet.draft()?.part ?? 'starts']}
-        verb="Save"
-        pending={actions.update.isPending}
-        error={sheet.error(actions.update)}
-        onClose={sheet.close}
-        onDone={() => void save()}
-      >
-        <Show when={sheet.draft()}>
-          {(edit) => (
-            <Switch>
-              <Match when={edit().part === 'starts'}>
-                <Starts
-                  edit={edit()}
-                  events={sendsEvents(props.project)}
-                  sheet={sheet}
-                />
-              </Match>
-              <Match when={edit().part === 'approval'}>
-                <Approval edit={edit()} sheet={sheet} />
-              </Match>
-              <Match when={edit().part === 'limits'}>
-                <Limits edit={edit()} sheet={sheet} />
-              </Match>
-              <Match when={edit().part === 'sizes'}>
-                <Sizes edit={edit()} sheet={sheet} pipeline={pipeline()} />
-              </Match>
-            </Switch>
-          )}
-        </Show>
-      </Sheet>
     </Section>
   )
 }
 
 interface PartProps {
   edit: RuleEdit
-  sheet: Pick<
-    ReturnType<typeof useSheetDraft<RuleEdit>>,
-    'field' | 'patch' | 'wrong'
-  >
+  sheet: {
+    patch: (next: Partial<RuleEdit>) => void
+    field: <Name extends keyof RuleEdit>(
+      name: Name,
+    ) => (value: RuleEdit[Name]) => void
+    wrong: (name: keyof RuleEdit) => string | undefined
+  }
 }
 
 export function Starts(props: PartProps & { events: boolean }) {

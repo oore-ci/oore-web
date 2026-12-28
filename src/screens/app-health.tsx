@@ -182,7 +182,6 @@ function Store(props: {
   app: StoreAppVitals
   /** The app has two packages in this store. */
   several: boolean
-  action?: Act
   onChange: (() => void) | undefined
 }) {
   const measured = createMemo(() => readings(props.app))
@@ -219,7 +218,7 @@ function Store(props: {
   }
   return (
     <>
-      <Section title={title()} aside={span()} action={props.action}>
+      <Section title={title()} aside={span()}>
         <Show when={!props.onChange}>
           <Refused app={props.app} onChange={undefined} />
         </Show>
@@ -425,7 +424,6 @@ export function AppHealth(props: {
   const failed = createMemo(() => vitals.data === null)
   const several = (store: StoreAppVitals['store']) =>
     vitalsOf(apps(), props.projectId, store).length > 1
-  const check = useStoreCheck(() => props.projectId)
   const change = () => navigate(links.appStores(props.projectId))
   return (
     <Show
@@ -446,11 +444,10 @@ export function AppHealth(props: {
           </Show>
         }
       >
-        {(app, index) => (
+        {(app) => (
           <Store
             app={app()}
             several={several(app().store)}
-            action={index() === 0 ? check() : undefined}
             onChange={props.connects ? change : undefined}
           />
         )}

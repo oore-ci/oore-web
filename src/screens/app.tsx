@@ -1,5 +1,10 @@
 // One app: what needs someone here, its pipelines and its builds.
-import type { Build, ProjectDetailResponse, Release } from '@oore/client/models'
+import type {
+  Build,
+  Pipeline,
+  ProjectDetailResponse,
+  Release,
+} from '@oore/client/models'
 import {
   getProjectOptions,
   listBuildsOptions,
@@ -14,6 +19,7 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useAppActions } from '../data/app-actions'
+import { withoutApprovals } from '../data/needs'
 import { buildsIn, isTester, manages, seesEveryApp } from '../data/permissions'
 import { movingReleases } from '../data/releases'
 import { startable } from '../data/run-build'
@@ -35,7 +41,7 @@ import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
 import { AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
-import { AppHealth, useStoreCheck } from './app-health'
+import { AppHealth } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
 import { NeedRows } from './need-rows'
@@ -122,6 +128,7 @@ const owns = (detail: ProjectDetailResponse) =>
 function Overview(props: {
   detail: ProjectDetailResponse
   recent: Array<Build>
+  pipelines: Array<Pipeline>
   releases: Array<Release>
   /** What comes next while there is nothing to show: a pipeline, a build. */
   next: Act | undefined
@@ -135,10 +142,20 @@ function Overview(props: {
   const project = () => props.detail.project
   const everyNeed = useNeeds()
   const needs = () =>
-    everyNeed().filter((need) => need.app?.id === project().id)
+    withoutApprovals(everyNeed()).filter(
+      (need) => need.app?.id === project().id,
+    )
+  const platforms = () => [
+    ...new Set(
+      props.pipelines.flatMap((each) => each.execution_config.platforms),
+    ),
+  ]
+  /** A build comes first; after a release there is nothing left to set up. */
+  const publishes = () =>
+    owns(props.detail) &&
+    props.releases.length === 0 &&
+    props.recent.some((build) => build.status === 'succeeded')
   const acts = useReleaseActs()
-  const read = useStoreCheck(() => project().id)
-  const check = () => (owns(props.detail) ? read() : undefined)
   const moving = createMemo(() => movingReleases(props.releases))
   return (
     <>
@@ -148,17 +165,12 @@ function Overview(props: {
           <NeedRows needs={needs()} here />
         </Section>
       </Show>
-      <Show when={owns(props.detail) && props.releases.length === 0}>
-        <PublishSteps projectId={project().id} />
+      <Show when={publishes()}>
+        <PublishSteps detail={props.detail} platforms={platforms()} />
       </Show>
       <ReadyToInstall builds={props.recent} />
       <Show when={moving().length > 0}>
-        <Section
-          title="Releases"
-          count={moving().length}
-          tiled
-          action={check()}
-        >
+        <Section title="Releases" count={moving().length} tiled>
           <For each={moving()} keyed={(release) => release.id}>
             {(release) => (
               <ReleaseStage release={release()} app={false} acts={acts} />
@@ -292,6 +304,7 @@ function AppPage(props: { data: AppData }) {
         <Overview
           detail={detail()}
           recent={props.data.recent()}
+          pipelines={pipelines()}
           releases={props.data.releases()}
           next={next()}
         />

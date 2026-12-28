@@ -215,7 +215,11 @@ export const VIEWS: Array<View> = [
     waits: 'Firebase',
     act: async (page) => {
       await page.getByRole('button', { name: 'Connect' }).nth(1).click()
-      await page.getByRole('dialog').getByText('PLAY_SERVICE').first().click()
+      await page
+        .getByRole('dialog')
+        .getByText(/PLAY_SERVICE|oore-publisher/)
+        .first()
+        .click()
       await page.getByRole('option').first().waitFor()
     },
   },
@@ -237,7 +241,12 @@ export const VIEWS: Array<View> = [
     note: 'It has to leave its apps first; the question names them and offers it',
     path: '/settings/secrets',
     act: async (page) => {
-      await click('PLAY_SERVICE_ACCOUNT actions')(page)
+      await page
+        .getByRole('button', {
+          name: /^(PLAY_SERVICE_ACCOUNT|oore-publisher@oore-demo) actions$/,
+        })
+        .first()
+        .click()
       await page.getByRole('menuitem', { name: 'Delete' }).click()
     },
     shows: 'text=Remove from all',

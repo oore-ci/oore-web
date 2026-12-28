@@ -5,6 +5,7 @@ import { useCredentialActions, type Known } from '../data/credential-actions'
 import {
   appsUsing,
   blockedDeletion,
+  called,
   deletionOf,
   goesWith,
   holding,
@@ -33,9 +34,9 @@ export function useCredentialTools(known: Known) {
           : actions.detach.mutate({ id: credential.id, projectId: one?.id }),
       messages: {
         done: goes
-          ? `${credential.name} is deleted`
-          : `${credential.name} is removed from ${one?.name ?? `${from.length} apps`}`,
-        failed: `Could not remove ${credential.name}`,
+          ? `${called(credential)} is deleted`
+          : `${called(credential)} is removed from ${one?.name ?? `${from.length} apps`}`,
+        failed: `Could not remove ${called(credential)}`,
       },
     }
   }
@@ -63,8 +64,8 @@ export function useCredentialTools(known: Known) {
       { ...deletionOf(credential, known.all()), danger: true },
       () => actions.remove.mutate(credential.id),
       {
-        done: `${credential.name} is deleted`,
-        failed: `Could not delete ${credential.name}`,
+        done: `${called(credential)} is deleted`,
+        failed: `Could not delete ${called(credential)}`,
       },
     )
     return gone !== undefined

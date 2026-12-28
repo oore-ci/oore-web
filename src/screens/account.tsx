@@ -85,7 +85,7 @@ function AccountPage(props: {
       try {
         yield run
       } catch (cause) {
-        overlays.notify(refusal(cause, 'Could not save'))
+        overlays.fail(refusal(cause, 'Could not save'))
       }
     })()
   }

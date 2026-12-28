@@ -1,30 +1,19 @@
-// Home: what needs someone, then what is being built and what is on its way
-// to the stores, side by side.
-import {
-  createMemo,
-  createSignal,
-  For,
-  lazy,
-  Loading,
-  onSettled,
-  Show,
-} from 'solid-js'
+// Home: what needs someone, then what is being built and what was built last.
+// Releases have their own page, and so do approvals.
+import { createMemo, createSignal, For, lazy, onSettled, Show } from 'solid-js'
 import { openRun } from '../data/find-open'
 import { links } from '../data/links'
 import { leading } from '../data/needs'
 import { can, isTester } from '../data/permissions'
 import { session } from '../data/session'
 import { useAddsFromFolder } from '../data/use-add-app'
-import { Columns, Page, Section, type Act } from '../kit'
+import { Page, Section, type Act } from '../kit'
 import { AddApp } from './add-app'
-import { useStoreCheck } from './app-health'
 import { BuildRow } from './build-row'
 import { FirstSteps } from './first-steps'
 import { useGlance } from './glance'
 import { NeedRows } from './need-rows'
 import { ReadyApps } from './ready-apps'
-import { useReleaseActs } from './release-acts'
-import { ReleaseStage } from './release-stage'
 import { useFolded } from './reactive-hooks'
 
 /** Short enough that the builds are on the screen too. */
@@ -33,12 +22,9 @@ const NEEDS = 6
 const FEW = 3
 const MOVING = 6
 const FINISHED = 6
-/** Four stand beside the builds; the rest would leave a hole there. */
-const RELEASES = 4
 
 // A tester has their own page: what to install, not what to fix.
 const TesterHome = lazy(() => import('./tester-home'))
-const ReleaseCalendar = lazy(() => import('./release-calendar'))
 
 export default function Home() {
   return (
@@ -89,12 +75,7 @@ function TeamHome() {
         <Show when={few()}>
           <ReadyApps apps={glance.projects()} builds={glance.builds()} />
         </Show>
-        <Columns sideFirst side={<Releases glance={glance} />}>
-          <Builds glance={glance} />
-        </Columns>
-        <Loading>
-          <ReleaseCalendar />
-        </Loading>
+        <Builds glance={glance} />
       </Page>
     </Show>
   )
@@ -128,33 +109,6 @@ function Builds(props: { glance: Glance }) {
           </For>
         </Section>
       </Show>
-    </>
-  )
-}
-
-function Releases(props: { glance: Glance }) {
-  const acts = useReleaseActs()
-  const check = useStoreCheck(() => undefined)
-  const all = () => props.glance.kept()
-  const rest = (): Act | undefined =>
-    all().length > RELEASES
-      ? { verb: `${all().length - RELEASES} more`, href: links.releases() }
-      : undefined
-  return (
-    <>
-      <Show when={all().length > 0}>
-        <Section
-          title="Releases"
-          count={all().length}
-          action={props.glance.inStores() ? check() : undefined}
-          rest={rest()}
-        >
-          <For each={all().slice(0, RELEASES)} keyed={(release) => release.id}>
-            {(release) => <ReleaseStage release={release()} acts={acts} />}
-          </For>
-        </Section>
-      </Show>
-      <acts.Sheet />
     </>
   )
 }

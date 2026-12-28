@@ -12,6 +12,7 @@ import {
   type DemoAppStoreConnection,
   type DemoPlayConnection,
 } from '../state'
+import { PIPELINE_IDS } from '../seed'
 import { demoApi } from './api'
 import {
   demoError,
@@ -83,7 +84,18 @@ function storesResponse(projectId: string): ProjectStoresResponse {
             updated_at: appStore.updated_at,
           }
         : null,
-    overrides: [] satisfies Array<ProjectStoreOverride>,
+    overrides: demoState.pipelines
+      .filter(
+        (pipeline) =>
+          pipeline.project_id === projectId &&
+          pipeline.id === PIPELINE_IDS.shopIos,
+      )
+      .map((pipeline): ProjectStoreOverride => ({
+        pipeline_id: pipeline.id,
+        pipeline_name: pipeline.name,
+        store: 'app_store',
+        detail: 'Uses the key in its iOS signing',
+      })),
     uploads: demoState.pipelines.flatMap((pipeline) => {
       const config = demoState.playConfigs.get(pipeline.id)?.config
       return pipeline.project_id === projectId &&

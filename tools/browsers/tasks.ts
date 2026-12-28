@@ -90,6 +90,30 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Add an app whose workflow file is found',
+    path: '/apps',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add app' }).click()
+      const sheet = page.getByRole('dialog')
+      await sheet.getByLabel('Repository').click()
+      await page.keyboard.type('field-kit')
+      await page.getByRole('option', { name: 'mobile/field-kit' }).click()
+      await sheet.getByRole('button', { name: 'Add', exact: true }).click()
+      await page.getByText('added with the pipeline').first().waitFor()
+      await sheet.waitFor({ state: 'detached' })
+    },
+  },
+  {
+    name: 'Change a pipeline and save it',
+    path: '/apps/proj-demo-001/pipelines/pipe-demo-001?tab=settings',
+    act: async (page) => {
+      await page.getByLabel('Name', { exact: true }).fill('Android Store')
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await page.getByRole('heading', { name: 'Android Store' }).waitFor()
+      await page.getByText('unsaved change').waitFor({ state: 'detached' })
+    },
+  },
+  {
     name: 'Ask before app settings are left with something typed',
     path: '/apps/proj-demo-001?tab=settings&part=app',
     act: async (page) => {
@@ -162,10 +186,13 @@ export const TASKS: Array<Task> = [
           .getByRole('button', { name: verb, exact: true })
           .click()
       }
-      await pick('PLAY_SERVICE_ACCOUNT', 'Delete', 'Remove from all')
+      await pick('oore-publisher@oore-demo', 'Delete', 'Remove from all')
       await page.getByText('is removed from 2 apps').first().waitFor()
-      await pick('PLAY_SERVICE_ACCOUNT', 'Delete', 'Delete')
-      await page.getByText('PLAY_SERVICE_ACCOUNT is deleted').first().waitFor()
+      await pick('oore-publisher@oore-demo', 'Delete', 'Delete')
+      await page
+        .getByText('oore-publisher@oore-demo is deleted')
+        .first()
+        .waitFor()
     },
   },
   {

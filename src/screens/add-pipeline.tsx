@@ -141,7 +141,7 @@ export function AddPipeline(props: {
     } catch (cause) {
       onFlush(() => props.onClose())
       navigate(made)
-      overlays.notify(refusal(cause, 'Could not start the build'))
+      overlays.fail(refusal(cause, 'Could not start the build'))
     }
   }
 

@@ -70,7 +70,10 @@ export default function Users() {
   const adding = sheet.draft
 
   const menu = useUserMenu(actions)
-  const memberships = useMemberships(() => everyone().some(uncounted))
+  // It is asked while the list is still on its way, and must not wait for it.
+  const memberships = useMemberships(() =>
+    (known(listed)?.users ?? []).some(uncounted),
+  )
   const everyApp = useEveryApp(sheet.isOpen)
   const columns: [Column<User>, ...Array<Column<User>>] = [
     {

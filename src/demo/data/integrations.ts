@@ -102,7 +102,7 @@ export const demoRepositories = {
     ['repo-003', '444', 'acme-corp/native-payments', 'main', true, 25, 3],
   ]),
   [INTEGRATION_IDS.gitlabOauth]: makeRepos('', GL_AVATAR, [
-    ['repo-005', '505', 'mobile/field-kit', 'main', true, 12, 2],
-    ['repo-006', '506', 'mobile/kiosk', 'main', true, 12, 4],
+    ['repo-field-kit', '505', 'mobile/field-kit', 'main', true, 12, 2],
+    ['repo-kiosk', '506', 'mobile/kiosk', 'main', true, 12, 4],
   ]),
 } satisfies Record<string, Array<IntegrationRepository>>

@@ -14,6 +14,7 @@ import {
   lastUse,
   likely,
   removalOf,
+  rowTitle,
   scopeOf,
   sharedInstead,
   standIn,
@@ -52,6 +53,13 @@ describe('credentials', () => {
     expect(scopeOf(inPipeline)).toEqual({ pipelineId: 'l' })
   })
 
+  test('a Google account is named by what it is for', () => {
+    expect(rowTitle(own)).toBe('Google account')
+    expect(rowTitle({ ...own, used_by: [firebase] })).toBe('Firebase')
+    expect(rowTitle({ ...own, used_by: [play, firebase] })).toBe('Google Play')
+    expect(rowTitle({ ...own, kind: 'secret' })).toBe('PLAY')
+  })
+
   test('in an app a line says what uses it', () => {
     expect(usesLine([])).toBe('')
     expect(usesLine([play, firebase])).toBe('Used by Google Play and Firebase')
@@ -59,11 +67,9 @@ describe('credentials', () => {
       'Used by Nightly',
     )
     const used = google({ detail: 'a@b', used_by: [play] })
-    expect(credentialLine(used, true)).toBe(
-      'Google · a@b · Used by Google Play',
-    )
+    expect(credentialLine(used, true)).toBe('a@b · Used by Google Play')
     // The logos of its apps say it there.
-    expect(credentialLine(used, false)).toBe('Google · a@b')
+    expect(credentialLine(used, false)).toBe('a@b')
   })
 
   test('an app that uses it twice is named once', () => {
@@ -94,7 +100,7 @@ describe('credentials', () => {
     expect(holding(asked, [asked, org])).toEqual([])
     // Nothing but its own app uses it, so one step does both.
     expect(blockedDeletion(used, appsUsing([play, firebase]))).toEqual({
-      title: 'PLAY is in use',
+      title: 'publisher@acme is in use',
       consequence:
         'This stops working until you pick another: Google Play and Firebase of Shop.',
       verb: 'Remove and delete',
@@ -111,13 +117,13 @@ describe('credentials', () => {
 
   test('removing it says which apps lose it, and that the key stays', () => {
     expect(removalOf(org, appsUsing([play]))).toEqual({
-      title: 'Remove PLAY from Shop?',
+      title: 'Remove publisher@acme from Shop?',
       consequence:
         'This stops working until you pick another: Google Play of Shop. The key itself stays in Oore.',
       verb: 'Remove',
     })
     expect(removalOf(org, appsUsing([play, coin])).title).toBe(
-      'Remove PLAY from 2 apps?',
+      'Remove publisher@acme from 2 apps?',
     )
   })
 
@@ -169,9 +175,9 @@ describe('credentials', () => {
     const shared = google({ id: 's', name: 'TEAM' })
     const secret = google({ id: 'x', kind: 'secret', name: 'TOKEN' })
     expect(googleChoices([org, own, inPipeline, shared, secret])).toEqual([
-      { id: 'own', title: 'PLAY · publisher@acme' },
-      { id: 'org', title: 'PLAY · publisher@acme · Shared' },
-      { id: 's', title: 'TEAM · publisher@acme · Shared' },
+      { id: 'own', title: 'publisher@acme', usual: false },
+      { id: 'org', title: 'publisher@acme · PLAY · Shared', usual: false },
+      { id: 's', title: 'publisher@acme · TEAM · Shared', usual: false },
       { id: 'new', title: 'A new .json file' },
     ])
     // The one that is connected stays in the list when it holds no Google key.
@@ -208,7 +214,7 @@ describe('credentials', () => {
       disconnection('Google Play', ['Beta', 'Release'], used, 'google_play')
         .consequence,
     ).toBe(
-      'Beta and Release stop publishing to Google Play. Its key PLAY is deleted too.',
+      'Beta and Release stop publishing to Google Play. Its key publisher@acme is deleted too.',
     )
     expect(
       disconnection('Google Play', [], org, 'google_play').consequence,
@@ -220,10 +226,10 @@ describe('credentials', () => {
   })
 
   test("Google Play's usual name is what a sheet starts from", () => {
-    const choice = (id) => ({ id, title: id })
-    expect(likely([choice('CRASHES'), choice('PLAY_SERVICE_ACCOUNT_2')])).toBe(
-      'PLAY_SERVICE_ACCOUNT_2',
-    )
+    const choice = (id, usual) => ({ id, title: id, usual })
+    expect(
+      likely([choice('CRASHES'), choice('PLAY_SERVICE_ACCOUNT_2', true)]),
+    ).toBe('PLAY_SERVICE_ACCOUNT_2')
     expect(likely([choice('CRASHES'), choice('new')])).toBe('CRASHES')
   })
 })

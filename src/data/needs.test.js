@@ -6,6 +6,7 @@ import {
   unread,
   agentNeeds,
   approvalNeeds,
+  withoutApprovals,
   blockedBuilds,
   blockedNeeds,
   failingNeeds,
@@ -582,5 +583,14 @@ test('signing a pipeline keeps itself is replaced in the app’s library too', (
         '/apps/p1?tab=settings&part=signing',
       ],
     ],
+  )
+})
+
+test('Home leaves approvals to the bell and their own page', () => {
+  const keys = ['approval-b1', 'agent-r1', 'failing-p1', 'unknown']
+  const left = withoutApprovals(keys.map((key) => ({ key })))
+  assert.deepEqual(
+    left.map((need) => need.key),
+    ['failing-p1', 'unknown'],
   )
 })

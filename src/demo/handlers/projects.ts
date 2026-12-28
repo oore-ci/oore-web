@@ -10,7 +10,7 @@ import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { requireDemoInstancePermission } from '../authorization'
 import { demoRepositoryConfigFiles } from '../repository-config-files'
 import { demoLogo, removeDemoLogo, uploadDemoLogo } from '../data/logos'
-import { demoState, type DemoProject } from '../state'
+import { demoState, wf, type DemoProject } from '../state'
 import { demoAppStorePublishEnabled } from './pipelines'
 import { demoPlayPublishEnabled } from './secrets'
 import {
@@ -120,7 +120,11 @@ const projectMember = (
 function addProject(project: DemoProject, userId: string) {
   demoState.projects.unshift(project)
   demoState.projectRoles[project.id] = { [userId]: 'maintainer' }
-  demoState.repositoryWorkflows[project.id] = []
+  // The one repository of the demo that already has a file for Oore.
+  demoState.repositoryWorkflows[project.id] =
+    project.repository_full_name === 'mobile/field-kit'
+      ? [wf('.oore.release.yaml', ['android', 'ios'])]
+      : []
   return json({ project }, 201)
 }
 

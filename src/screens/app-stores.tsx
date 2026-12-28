@@ -7,8 +7,8 @@ import type {
 } from '@oore/client/models'
 import { getProjectStoresOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { For, Show } from 'solid-js'
+import { answer, known as knownNow } from '../data/answer'
 import type { useAppActions } from '../data/app-actions'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
@@ -27,9 +27,11 @@ import {
   sharedInstead,
   uploadsOff,
 } from '../data/credentials'
+import { links } from '../data/links'
+import { useFirebase } from '../data/use-firebase'
 import { pollNow } from '../data/live'
 import { isReading, readLine, rowState, statusOf } from '../data/store-status'
-import { READING_MS, useCheckStores } from '../data/use-vitals'
+import { READING_MS } from '../data/use-vitals'
 import { freeSecret, keyError, type KeyEdit } from '../data/store-keys'
 import { joinMeta } from '../data/words'
 import {
@@ -41,9 +43,11 @@ import {
   Section,
   Sheet,
   useOverlays,
+  type Act,
   type MenuItem,
 } from '../kit'
 import { Firebase } from './app-firebase'
+import { useStoreCheck } from './app-health'
 import { AccountFields, WhoField } from './account-fields'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 import { FixButton, useDetails } from './store-trouble'
@@ -126,9 +130,10 @@ export function Stores(props: { project: Project; actions: Actions }) {
         ? pollNow(READING_MS)
         : false,
   }))
+  const firebase = useFirebase(() => props.project.id)
   const known = useCredentials(() => props.project.id)
   const accounts = useCredentialActions()
-  const read = useCheckStores()
+  const read = useStoreCheck(() => props.project.id)
   const appStore = () => answer(asked)?.app_store ?? undefined
   const play = () => answer(asked)?.google_play ?? undefined
   const appStoreStatus = () => {
@@ -143,7 +148,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
           reading: false,
           problem: {
             code: 'key_invalid',
-            message: `${now.service_account_secret} was deleted`,
+            message: 'The Google account was deleted',
           },
         }
       : now && statusOf(now)
@@ -258,23 +263,24 @@ export function Stores(props: { project: Project; actions: Actions }) {
       () => overlays.notify(`${STORES[draft.store]} connected`),
     )
   }
-  const again = (store: Store) => {
-    const now = store === 'appStore' ? appStore() : play()
-    if (!now) return
-    const saved: Saved =
-      'key' in now
-        ? {
-            app_store_connect_key_id: now.key.id,
-            bundle_id: now.bundle_id ?? null,
-          }
-        : {
-            credential_id: now.credential_id,
-            package_name: now.package_name ?? null,
-          }
-    void ask(saved)
-    return runner.run(() => read.mutate(props.project.id), {
-      failed: `Could not check ${STORES[store]}`,
-    })
+  /** Tries each account, then has every store read. */
+  const check = (): Act => {
+    const act = read()
+    return {
+      ...act,
+      onAct: () => {
+        const apple = appStore()
+        const google = play()
+        if (apple) {
+          void ask({
+            app_store_connect_key_id: apple.key.id,
+            bundle_id: apple.bundle_id ?? null,
+          })
+        }
+        if (google) void ask(connection(google.package_name, account() ?? ''))
+        act.onAct?.()
+      },
+    }
   }
   const keyOf = (store: Store) => {
     const id = store === 'appStore' ? appStore()?.key.id : play()?.credential_id
@@ -328,12 +334,13 @@ export function Stores(props: { project: Project; actions: Actions }) {
       },
     )
   }
+  const any = () =>
+    Boolean(appStore() ?? play() ?? knownNow(firebase.asked)?.connection)
   const saving = () =>
     accounts.save.isPending ||
     props.actions.setAppStore.isPending ||
     props.actions.setPlay.isPending
   const menu = (store: Store): Array<MenuItem> => [
-    { title: 'Check now', onAct: () => void again(store) },
     { title: 'Change', onAct: () => open(store) },
     ...(store === 'play' && instead()
       ? [
@@ -347,7 +354,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
   ]
 
   return (
-    <Section title="Stores">
+    <Section title="Stores" action={any() ? check() : undefined}>
       <StoreRow
         title="App Store"
         status={appStoreStatus()}
@@ -379,6 +386,22 @@ export function Stores(props: { project: Project; actions: Actions }) {
         </Row>
       </Show>
       <Firebase projectId={props.project.id} />
+      {/* A pipeline whose file names an account of its own. */}
+      <For
+        each={answer(asked)?.overrides ?? []}
+        keyed={(own) => `${own.pipeline_id} ${own.store}`}
+      >
+        {(own) => (
+          <Row
+            title={own().pipeline_name}
+            meta={joinMeta(
+              own().store === 'app_store' ? STORES.appStore : STORES.play,
+              own().detail,
+            )}
+            href={links.pipeline(props.project.id, own().pipeline_id)}
+          />
+        )}
+      </For>
       <Sheet
         open={storeSheet.isOpen()}
         title={STORES[storeDraft()?.store ?? 'appStore']}
