@@ -1,5 +1,6 @@
 // First setup of an Oore: one page that shows the step that comes next.
 import type { SetupStatus } from '@oore/client/models'
+import { useNavigate } from '@solidjs/router'
 import {
   createEffect,
   createMemo,
@@ -20,7 +21,7 @@ import {
   setupStep,
   type SetupStep,
 } from '../data/setup'
-import { chooseAccess, startSetup } from '../data/setup-actions'
+import { chooseAccess, setUpLocal, startSetup } from '../data/setup-actions'
 import { takeLinked } from '../data/setup-link'
 import {
   endSetupSessionAt,
@@ -69,6 +70,7 @@ export default function Setup() {
 }
 
 function SetupPage(props: { status: SetupStatus | undefined }) {
+  const navigate = useNavigate()
   const linked = takeLinked()
   const [at, setAt] = createSignal<SetupStep>()
   const [pending, setPending] = createSignal(false)
@@ -146,9 +148,16 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
     if (linked?.token && step() === 'token') start(linked.token)
   })
 
+  /** Setup is over: into Oore when signed in, else its last page says how. */
+  const entered = (signedIn: boolean) => {
+    if (signedIn) navigate('/', { replace: true })
+    else setFinishedHere(true)
+  }
   const choose = async (access: (typeof ACCESS)[number]) => {
     setChoosing(access.id)
-    await run(() => chooseAccess(access.id), access.next)
+    await (access.id === 'local'
+      ? run(async () => entered(await setUpLocal()))
+      : run(() => chooseAccess(access.id), access.next))
     setChoosing(undefined)
   }
 
@@ -222,11 +231,7 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
       </Match>
       <Match when={step() === 'finish' && props.status}>
         {(status) => (
-          <SetupFinish
-            flow={flow}
-            status={status()}
-            onDone={() => setFinishedHere(true)}
-          />
+          <SetupFinish flow={flow} status={status()} onDone={entered} />
         )}
       </Match>
       <Match when={step() === 'done'}>

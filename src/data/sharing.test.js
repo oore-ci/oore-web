@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   installsLine,
+  testersRow,
   latestLinkRow,
   openLinks,
   phoneOf,
@@ -85,4 +86,13 @@ test('a phone is named by its browser, as far as it says', () => {
     os: 'Android 10',
   })
   expect(phoneOf('Mozilla/5.0 (Macintosh)')).toEqual({ device: '', os: '' })
+})
+
+test('the testers row sums up every group and who installed', () => {
+  expect(testersRow([], undefined)).toBeUndefined()
+  expect(testersRow([], '2 installs')).toEqual({
+    state: 'none',
+    meta: '2 installs',
+    sent: false,
+  })
 })

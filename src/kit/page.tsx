@@ -110,6 +110,8 @@ export function Page(props: {
   /** The other answer to the same question: "Deny" beside "Approve". */
   other?: Act
   menu?: Array<MenuItem>
+  /** What the page's own rows do, for the command bar to find too. */
+  finds?: Array<MenuItem>
   /**
    * What was typed and not saved. It gets a bar with Save and Discard, and
    * leaving the page or its tab asks first. A form inside a tab hands its own
@@ -133,7 +135,7 @@ export function Page(props: {
           ]
         : []),
       ...(other ? [{ title: other.verb, run: () => other.onAct?.() }] : []),
-      ...(props.menu ?? []).map((item) => ({
+      ...[...(props.finds ?? []), ...(props.menu ?? [])].map((item) => ({
         title: item.title,
         run: () => item.onAct(),
       })),

@@ -54,6 +54,15 @@ export const runnerHandlers = [
     })
   }),
 
+  demoApi.createRunnerInvite(
+    instanceOnly('runners:write', 200, () =>
+      json({
+        code: 'oore_join_7f3a9c51e2b84d06',
+        expires_at: nowEpoch() + 3600,
+      }),
+    ),
+  ),
+
   demoApi.getRunner(async ({ params }) => {
     await demoDelay(150)
     const runner = demoState.runners.find((r) => r.id === params.runner_id)

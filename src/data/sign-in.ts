@@ -7,17 +7,27 @@ import { refusal, refusalCode } from './refusal'
 export { isLoopback, safeRedirect } from './opening'
 
 /** `elsewhere`: a local-only Oore opened from another machine. */
-export type Way = 'oidc' | 'local' | 'recovery' | 'trusted_proxy' | 'elsewhere'
+export type Way =
+  | 'oidc'
+  | 'local'
+  | 'recovery'
+  | 'trusted_proxy'
+  | 'elsewhere'
+  /** It runs in a container, whose terminal has the link that signs in. */
+  | 'container'
 
 /**
  * A local-only Oore signs people in only on its own Mac. Anywhere else, a
  * recovery link wins over the method the Oore is set to.
  */
 export function signInWay(
-  status: Pick<SetupStatus, 'runtime_mode' | 'remote_auth_mode'>,
+  status: Pick<SetupStatus, 'runtime_mode' | 'remote_auth_mode' | 'container'>,
   recovery: boolean,
   loopback: boolean,
 ): Way {
+  if (status.runtime_mode === 'local' && status.container) {
+    return recovery ? 'recovery' : 'container'
+  }
   if (status.runtime_mode === 'local') return loopback ? 'local' : 'elsewhere'
   if (recovery) return 'recovery'
   return status.remote_auth_mode === 'trusted_proxy' ? 'trusted_proxy' : 'oidc'
@@ -28,6 +38,9 @@ export function wayVerb(way: Way): string {
   return way === 'trusted_proxy' ? 'Continue' : 'Sign in'
 }
 
+/** Prints a link that signs the owner in. */
+export const CONTAINER_LINK = 'docker compose exec oore link'
+
 export const ELSEWHERE = 'Local only. Sign in on the Mac that runs Oore.'
 
 /** The single-use token `oore recovery` puts after the `#` of its link. */
@@ -36,8 +49,7 @@ export function recoveryFrom(hash: string): string | undefined {
   return value && /^oore_recovery_[0-9a-f]{64}$/.test(value) ? value : undefined
 }
 
-const RECOVERY_SPENT =
-  'This recovery link no longer works. Run oore recovery again.'
+const RECOVERY_SPENT = 'This link no longer works. Get a new one.'
 
 const SAID = new Map([
   ['local_recovery_capability_required', RECOVERY_SPENT],

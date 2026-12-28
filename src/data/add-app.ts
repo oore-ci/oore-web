@@ -4,9 +4,10 @@ import type { CreateProjectRequest, SetupStatus } from '@oore/client/models'
 import { refusal } from './refusal'
 
 export function addsFromFolder(
-  status: Pick<SetupStatus, 'runtime_mode'> | null | undefined,
+  status: Pick<SetupStatus, 'runtime_mode' | 'container'> | null | undefined,
 ): boolean {
-  return status?.runtime_mode === 'local'
+  // A container has none of its host's folders.
+  return status?.runtime_mode === 'local' && !status.container
 }
 
 /** The folder's own name, which the app is called until someone types one. */

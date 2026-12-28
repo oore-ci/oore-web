@@ -7,7 +7,7 @@ import {
   listRunnersOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { answer, unanswered } from '../data/answer'
 import { statusWord } from '../data/build-cells'
 import { isGoing, listState } from '../data/builds'
@@ -20,6 +20,7 @@ import { session } from '../data/session'
 import { sourceLine } from '../data/sources'
 import { useAddsFromFolder } from '../data/use-add-app'
 import { ActButton, Row, Section, type Act } from '../kit'
+import { AddRunner } from './add-runner'
 
 const UNKNOWN = 'Did not load'
 
@@ -39,7 +40,7 @@ export function FirstSteps(props: {
       may('runners:read'),
     ),
   )
-  /** Local Only reads a folder on this Mac, so there is nothing to connect. */
+  /** Local Only on a Mac reads its folders, so there is nothing to connect. */
   const asksCode = () => may('integrations:write') && !folder()
   const sources = useQuery(() =>
     when(optional(listIntegrationsOptions({ client: client() })), asksCode()),
@@ -72,6 +73,7 @@ export function FirstSteps(props: {
     const { build } = props
     return build && `#${build.build_number} · ${statusWord(build)}`
   }
+  const [joining, setJoining] = createSignal(false)
   return (
     <Section title="Before the first build">
       <Show when={may('runners:read')}>
@@ -83,7 +85,7 @@ export function FirstSteps(props: {
           <Show when={noRunner() && may('runners:write')}>
             <ActButton
               primary={lead() === 'runner'}
-              act={{ verb: 'Add runner', href: links.runners() }}
+              act={{ verb: 'Add runner', onAct: () => void setJoining(true) }}
             />
           </Show>
         </Row>
@@ -128,6 +130,7 @@ export function FirstSteps(props: {
           {(run) => <ActButton primary={lead() === 'build'} act={run()} />}
         </Show>
       </Row>
+      <AddRunner open={joining()} onClose={() => setJoining(false)} />
     </Section>
   )
 }

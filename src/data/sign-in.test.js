@@ -16,6 +16,16 @@ test('a local-only Oore signs in only on its own Mac', () => {
   expect(signInWay(local, true, false)).toBe('elsewhere')
 })
 
+test('a container signs in with the link its terminal prints', () => {
+  const container = {
+    runtime_mode: 'local',
+    remote_auth_mode: 'oidc',
+    container: true,
+  }
+  expect(signInWay(container, true, true)).toBe('recovery')
+  expect(signInWay(container, false, true)).toBe('container')
+})
+
 test('a recovery link wins over the method a remote Oore is set to', () => {
   const oidc = { runtime_mode: 'remote', remote_auth_mode: 'oidc' }
   const proxy = { runtime_mode: 'remote', remote_auth_mode: 'trusted_proxy' }
@@ -37,7 +47,7 @@ test('only a well-formed recovery token is taken from the address', () => {
 test('a known refusal code gets a short sentence', () => {
   expect(
     signInRefusal({ code: 'local_recovery_capability_invalid', error: 'long' }),
-  ).toBe('This recovery link no longer works. Run oore recovery again.')
+  ).toBe('This link no longer works. Get a new one.')
   expect(signInRefusal({ code: 'other', error: 'The daemon said so' })).toBe(
     'The daemon said so',
   )

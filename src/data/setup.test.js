@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test'
 import {
   accessOf,
-  ownerLabel,
   providerAsk,
   providerOf,
   setupEnded,
@@ -32,10 +31,9 @@ test('setup starts with the token and ends once the Oore is set up', () => {
   expect(setupStep({ ...remote, state: 'owner_created' }, true)).toBe('finish')
 })
 
-test('a local Oore goes from the choice straight to its owner', () => {
+test('a local Oore is set up by its one choice', () => {
   expect(setupStep(fresh, true)).toBe('access')
-  expect(setupStep(fresh, true, 'owner')).toBe('owner')
-  expect(setupStep({ ...fresh, state: 'idp_configured' }, true)).toBe('owner')
+  expect(setupStep({ ...fresh, state: 'idp_configured' }, true)).toBe('access')
 })
 
 test('a team Oore names its identity provider before its owner', () => {
@@ -117,12 +115,6 @@ test('a stored secret stays unless the client changes', () => {
       client_secret: 's3',
     },
   })
-})
-
-test('a local owner is a label shaped like an email', () => {
-  expect(ownerLabel(' Owner@Local ')).toBe('owner@local')
-  expect(ownerLabel('owner')).toBeUndefined()
-  expect(ownerLabel('a b@local')).toBeUndefined()
 })
 
 test('an ended session is told apart from other refusals', () => {

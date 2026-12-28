@@ -1,14 +1,10 @@
 // First setup: the owner, proved the way this Oore will sign people in.
 import type { SetupStatus } from '@oore/client/models'
-import { createSignal, Match, Show, Switch } from 'solid-js'
-import { accessOf, ownerLabel } from '../data/setup'
-import {
-  claimProxyOwner,
-  createLocalOwner,
-  proveOwner,
-} from '../data/setup-actions'
+import { Match, Show, Switch } from 'solid-js'
+import { accessOf } from '../data/setup'
+import { claimProxyOwner, proveOwner } from '../data/setup-actions'
 import { useStoredSetup } from '../data/use-setup'
-import { Field, Mono, Page, Row, Section } from '../kit'
+import { Mono, Page, Row, Section } from '../kit'
 import type { SetupFlow } from './setup'
 
 export default function SetupOwner(props: {
@@ -16,44 +12,9 @@ export default function SetupOwner(props: {
   status: SetupStatus
 }) {
   const access = () => accessOf(props.status)
-  const [email, setEmail] = createSignal('owner@local')
-
-  const [unnamed, setUnnamed] = createSignal(false)
-
-  const create = () => {
-    const label = ownerLabel(email())
-    setUnnamed(!label)
-    if (!label) return
-    void props.flow.run(() => createLocalOwner(label))
-  }
 
   return (
     <Switch>
-      <Match when={access() === 'local'}>
-        <Page
-          title="Set up Oore"
-          meta={props.flow.host()}
-          state={props.flow.line()}
-          action={{
-            verb: 'Create owner',
-            pending: props.flow.pending(),
-            onAct: create,
-          }}
-          menu={props.flow.back}
-        >
-          <Section title="Owner">
-            <Field
-              kind="text"
-              label="Email"
-              like="email"
-              value={email()}
-              error={unnamed() ? 'Type one such as owner@local' : undefined}
-              onChange={setEmail}
-              onEnter={create}
-            />
-          </Section>
-        </Page>
-      </Match>
       <Match when={access() === 'oidc'}>
         <Page
           title="Set up Oore"

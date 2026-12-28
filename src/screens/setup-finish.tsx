@@ -10,13 +10,12 @@ import type { SetupFlow } from './setup'
 export default function SetupFinish(props: {
   flow: SetupFlow
   status: SetupStatus
-  onDone: () => void
+  onDone: (signedIn: boolean) => void
 }) {
   const stored = useStoredSetup()
   const access = () => accessOf(props.status)
   const finish = async () => {
-    await finishSetup()
-    props.onDone()
+    props.onDone(await finishSetup(access()))
   }
   return (
     <Page

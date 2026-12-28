@@ -30,7 +30,10 @@ const SETUP = new Set(['Setup'])
 
 const UNNAMED = 'Oore did not say who signed in'
 
-function keep(answer: SignedIn, way: Exclude<Way, 'elsewhere'>): void {
+/** A way this page can sign someone in by itself. */
+type Known = Exclude<Way, 'elsewhere' | 'container'>
+
+function keep(answer: SignedIn, way: Known): void {
   // Another person's answers must not show for a moment.
   cache.clear()
   if (!startSession(answer, way)) throw new Error(UNNAMED)
@@ -41,7 +44,7 @@ function keep(answer: SignedIn, way: Exclude<Way, 'elsewhere'>): void {
  * leaving for the identity provider and the page should keep waiting.
  */
 export async function signIn(
-  way: Exclude<Way, 'elsewhere'>,
+  way: Known,
   given: { email?: string; recovery?: string; back?: string },
 ): Promise<boolean> {
   if (way === 'local' || way === 'recovery') {

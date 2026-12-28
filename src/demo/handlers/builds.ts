@@ -1,4 +1,4 @@
-import { vCreateBuildRequest } from '@oore/client/valibot'
+import { vCreateBuildRequest, vSendBuildRequest } from '@oore/client/valibot'
 import { demoApi } from './api'
 import * as z from 'zod'
 import { demoReadiness } from '../data/readiness'
@@ -13,6 +13,12 @@ import { demoBuildInsights } from '../data/build-insights'
 import { demoLogOf } from '../data/build-logs'
 import { failureLine, leadStep, readLog, startedStep } from '../../data/steps'
 import { moveFinishing } from '../finishing'
+import {
+  demoDestinations,
+  moveUploads,
+  startDemoUpload,
+  stepOf,
+} from '../sending'
 import {
   buildOnly,
   demoDelay,
@@ -315,11 +321,13 @@ export const buildHandlers = [
   demoApi.getBuild(async ({ params, request }) => {
     await demoDelay(150)
     moveFinishing(nowEpoch(), String(params.build_id))
+    moveUploads(nowEpoch())
     const build = findVisibleBuild(request, String(params.build_id))
     if (!build) return demoNotFound('Build')
     return json({
       build: withBuildContext(build),
       retryable_steps: demoRetryableSteps(build),
+      destinations: demoDestinations(build),
       retries: demoState.builds
         .filter((o) => o.source_build_id === build.id)
         .map((o) => ({
@@ -490,6 +498,31 @@ export const buildHandlers = [
         },
         `retry of ${retrySteps.join(', ')} from build #${build.build_number}`,
       )
+    }),
+  ),
+
+  demoApi.sendBuild(
+    buildOnly('builds:write', 300, async ({ request }, build) => {
+      const to = await parseBody(request, vSendBuildRequest)
+      const at = demoDestinations(build).find((each) => each.store === to.store)
+      if (at?.state !== 'ready')
+        return demoError(
+          'This build cannot go to that store now',
+          'cannot_send',
+          409,
+        )
+      const answer = queueCloneBuild(
+        build,
+        'build-demo-send',
+        {
+          build_number: nextBuildNumber(build.project_id),
+          trigger_event: 'retry',
+          retry_steps: [stepOf(to.store)],
+        },
+        `upload to a store from build #${build.build_number}`,
+      )
+      startDemoUpload(demoState.builds[0], to, nowEpoch())
+      return answer
     }),
   ),
 

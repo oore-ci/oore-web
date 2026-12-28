@@ -109,6 +109,7 @@ const VERBS: ReadonlyArray<Verb> = [
     names: 'new connect',
     also: 'machine mac linux',
     page: '/settings/runners',
+    add: '1',
     may: (role) => can(role, 'runners:write'),
   },
   {
