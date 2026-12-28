@@ -18,7 +18,7 @@ import {
   listScopedDownloadTokensOptions,
   listTesterGroupsOptions,
 } from '@oore/client/solid-query'
-import { useQuery } from '@tanstack/solid-query'
+import { useQueries, useQuery } from '@tanstack/solid-query'
 import { optional, when } from './cache'
 import { client } from './client'
 import { mutateAction, mutateActionAsked } from './refresh'
@@ -111,22 +111,35 @@ export function useFileLinks(
   }
 }
 
-/** The links that always open a pipeline's newest build. */
-export function useLatestLinks(pipelineId: () => string) {
-  const path = () => ({ pipeline_id: pipelineId() })
-  const listed = useQuery(() =>
-    optional(listLatestInstallLinksOptions({ client: client(), path: path() })),
-  )
+/** The links that always open the newest build of some pipelines. */
+export function useLatestLinks(pipelineIds: () => ReadonlyArray<string>) {
+  const listed = useQueries(() => ({
+    queries: pipelineIds().map((id) =>
+      optional(
+        listLatestInstallLinksOptions({
+          client: client(),
+          path: { pipeline_id: id },
+        }),
+      ),
+    ),
+  }))
+  const missing = () =>
+    listed.filter((one) => !one.isPending && unanswered(one))
   return {
-    links: () => known(listed)?.links ?? [],
-    coming: () => listed.isPending,
-    failed: () => !listed.isPending && unanswered(listed),
-    retry: () => void listed.refetch(),
+    links: () =>
+      listed
+        .flatMap((one) => known(one)?.links ?? [])
+        .toSorted((a, b) => b.created_at - a.created_at),
+    coming: () => listed.some((one) => one.isPending),
+    failed: () => missing().length > 0,
+    retry: () => {
+      for (const one of missing()) void one.refetch()
+    },
     create: mutateAction(
-      (asked: { platform: BuildPlatform; branch: string }) =>
+      (asked: { pipeline: string; platform: BuildPlatform; branch: string }) =>
         createLatestInstallLink({
           client: client(),
-          path: path(),
+          path: { pipeline_id: asked.pipeline },
           body: {
             platform: asked.platform,
             branch: asked.branch.trim() || undefined,

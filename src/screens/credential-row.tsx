@@ -9,6 +9,7 @@ import {
   credentialLine,
   isLeftBehind,
   isSecret,
+  isAccount,
   isShared,
   rowTitle,
 } from '../data/credentials'
@@ -71,6 +72,7 @@ export function CredentialRow(props: {
           ? undefined
           : props.projectId
         : (key().project_id ?? props.projectId),
+      isAccount(key()),
     )
   return (
     <>

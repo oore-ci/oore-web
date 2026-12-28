@@ -6,6 +6,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useCredentials, type Known } from '../data/credential-actions'
 import {
   appsUsing,
+  isAccount,
   isAppleKey,
   isGoogle,
   isLeftBehind,
@@ -56,17 +57,23 @@ function CredentialPage(props: {
   }
   const back = () =>
     props.projectId === undefined
-      ? links.secrets()
-      : links.appCredentials(props.projectId)
+      ? isAccount(key())
+        ? links.storeAccounts()
+        : links.secrets()
+      : isAccount(key())
+        ? links.appStores(props.projectId)
+        : links.appCredentials(props.projectId)
+  const kept = () =>
+    isAccount(key()) ? 'Store accounts' : 'Signing and secrets'
   const crumbs = () => {
     const app = inApp()
     return app
       ? [
           { title: 'Apps', href: links.apps() },
           { title: app.name, href: links.app(app.id) },
-          { title: 'Credentials', href: back() },
+          { title: kept(), href: back() },
         ]
-      : [{ title: 'Secrets and credentials', href: back() }]
+      : [{ title: kept(), href: back() }]
   }
   const users = createMemo(() => appsUsing(key().used_by ?? []))
   const files = () => key().named_in ?? []

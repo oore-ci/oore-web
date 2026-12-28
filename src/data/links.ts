@@ -45,20 +45,22 @@ export const links = {
   appCredentials: (projectId: string): string =>
     `/apps/${projectId}?tab=settings&part=signing`,
   newRunnerToken: (): string => '/settings/api-tokens?for=runner',
-  appStores: (projectId: string): string => `/apps/${projectId}?tab=stores`,
-  appHealth: (projectId: string): string => `/apps/${projectId}?tab=stores`,
+  /** Where the app's releases go, with the accounts they go through. */
+  appStores: (projectId: string): string => `/apps/${projectId}?tab=releases`,
+  appHealth: (projectId: string): string => `/apps/${projectId}?tab=health`,
   appReleases: (projectId: string): string => `/apps/${projectId}?tab=releases`,
   release: (releaseId: string): string => `/releases/${releaseId}`,
   approvals: (): string => '/approvals',
   approval: (approvalId: string): string => `/approvals/${approvalId}`,
-  storesOver: (): string => '/insights?tab=stores&show=over',
-  storesUnreadable: (): string => '/insights?tab=stores&show=unreadable',
+  storesOver: (): string => '/health?tab=crashes&show=over',
+  storesUnreadable: (): string => '/health?tab=crashes&show=unreadable',
   secrets: (): string => '/settings/secrets',
+  storeAccounts: (): string => '/settings/store-accounts',
   /** One key, among all of them or inside the app that uses it. */
-  credential: (id: string, projectId?: string): string =>
+  credential: (id: string, projectId?: string, account = false): string =>
     projectId
       ? `/apps/${projectId}/credentials/${id}`
-      : `/settings/secrets/${id}`,
+      : `/settings/${account ? 'store-accounts' : 'secrets'}/${id}`,
   general: (): string => '/settings/general',
   runners: (): string => '/settings/runners',
   runner: (runnerId: string): string => `/settings/runners/${runnerId}`,
@@ -67,7 +69,7 @@ export const links = {
   auditLog: (by?: string): string =>
     `/settings/audit-log${by ? `?by=${by}` : ''}`,
   user: (userId: string): string => `/settings/users/${userId}`,
-  testers: (): string => '/settings/testers',
+  testers: (): string => '/testers',
   channels: (): string => '/settings/notifications',
   channel: (channelId: string): string =>
     `/settings/notifications/${channelId}`,

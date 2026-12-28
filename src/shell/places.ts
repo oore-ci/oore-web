@@ -8,12 +8,15 @@ export interface Place {
   href: string
 }
 
+// After Apps they follow the work: build, test, release, watch. An app's tabs
+// have the same names in the same order, so one is learned with the other.
 const PLACES: Array<{ place: Place; team?: boolean }> = [
   { place: { title: 'Home', href: '/' } },
   { place: { title: 'Apps', href: '/apps' } },
   { place: { title: 'Builds', href: '/builds' } },
+  { place: { title: 'Testers', href: '/testers' }, team: true },
   { place: { title: 'Releases', href: '/releases' }, team: true },
-  { place: { title: 'Insights', href: '/insights' }, team: true },
+  { place: { title: 'Health', href: '/health' }, team: true },
   { place: { title: 'Approvals', href: '/approvals' }, team: true },
   ...(import.meta.env.DEV
     ? [{ place: { title: 'Kit', href: '/kit' }, team: true }]
@@ -58,16 +61,34 @@ const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
         for: 'admins',
       },
       {
-        place: { title: 'Sources', href: '/settings/sources' },
-        for: 'admins',
-      },
-      {
-        place: { title: 'Secrets and credentials', href: '/settings/secrets' },
-        for: 'admins',
-      },
-      {
         place: { title: 'Notifications', href: '/settings/notifications' },
         for: 'admins',
+      },
+      {
+        place: { title: 'AI and agents', href: '/settings/agents' },
+        for: 'admins',
+      },
+    ],
+  },
+  {
+    // What Oore signs in to, and what signs in to Oore.
+    title: 'Connections',
+    pages: [
+      {
+        place: { title: 'Git sources', href: '/settings/sources' },
+        for: 'admins',
+      },
+      {
+        place: { title: 'Store accounts', href: '/settings/store-accounts' },
+        for: 'admins',
+      },
+      {
+        place: { title: 'Signing and secrets', href: '/settings/secrets' },
+        for: 'admins',
+      },
+      {
+        place: { title: 'API tokens', href: '/settings/api-tokens' },
+        for: 'operators',
       },
     ],
   },
@@ -77,14 +98,6 @@ const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
       {
         place: { title: 'Users', href: '/settings/users' },
         for: 'admins',
-      },
-      {
-        place: { title: 'Tester groups', href: '/settings/testers' },
-        for: 'admins',
-      },
-      {
-        place: { title: 'API tokens', href: '/settings/api-tokens' },
-        for: 'operators',
       },
       {
         place: { title: 'Audit log', href: '/settings/audit-log' },

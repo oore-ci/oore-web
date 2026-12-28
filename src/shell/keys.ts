@@ -9,7 +9,8 @@ const LETTERS = new Map([
   ['/apps', 'a'],
   ['/builds', 'b'],
   ['/releases', 'r'],
-  ['/insights', 'i'],
+  ['/testers', 't'],
+  ['/health', 'e'],
   ['/wall', 'w'],
 ])
 

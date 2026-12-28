@@ -11,6 +11,10 @@ people to learn the product again has to be worth more than that.
 
 ## The frame
 
+- The sidebar follows the work: Apps, Builds, Testers, Releases, Health. An
+  app's tabs have the same names in the same order. A thing is set up where it
+  is used: a store on Releases, Firebase on Health, a tester group on Testers.
+  Settings keeps what no single step of the work owns.
 - The sidebar is 256 wide: which Oore this is, the places, the settings in a
   group that folds, and who is signed in. It can be shut to a rail of icons,
   where a name is a tooltip and a count a dot. Under 1024 it starts so. Each

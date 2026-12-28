@@ -1,4 +1,4 @@
-// Pages that moved since the React app. The old addresses are in bookmarks,
+// Pages that moved since the React app, and since. The old addresses are in bookmarks,
 // in messages Oore sent, and in what the daemon answers after GitHub or
 // GitLab says yes, so they keep opening. No page lives at an old address,
 // so the not-found page asks here, and the table stays out of what every
@@ -6,10 +6,12 @@
 const MOVED = [
   ['/projects', '/apps'],
   ['/settings/integrations', '/settings/sources'],
-  ['/settings/store-credentials', '/settings/secrets'],
+  ['/settings/store-credentials', '/settings/store-accounts'],
   ['/settings/retention', '/settings/artifacts'],
   ['/settings/preferences', '/settings/general'],
   ['/account/notifications', '/account'],
+  ['/settings/testers', '/testers'],
+  ['/insights', '/health'],
   // For a while builds, releases and approvals opened beside an inbox.
   ['/inbox', ''],
 ] as const

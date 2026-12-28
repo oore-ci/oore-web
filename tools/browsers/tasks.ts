@@ -176,7 +176,7 @@ export const TASKS: Array<Task> = [
   },
   {
     name: 'Delete a key that apps still use',
-    path: '/settings/secrets',
+    path: '/settings/store-accounts',
     act: async (page) => {
       const pick = async (key: string, item: string, verb: string) => {
         await button(page, `${key} actions`).click()
@@ -271,24 +271,24 @@ export const TASKS: Array<Task> = [
     name: 'Move between tabs and back',
     path: '/apps/proj-demo-001',
     act: async (page) => {
-      await page.getByRole('tab', { name: 'Stores' }).click()
-      await page.waitForURL('**tab=stores**')
+      await page.getByRole('tab', { name: 'Health' }).click()
+      await page.waitForURL('**tab=health**')
       await page.getByText('Crashes and ANRs').first().waitFor()
       await page.goBack()
     },
   },
   {
     name: 'Go from the app over a limit to its health',
-    path: '/insights?tab=stores',
+    path: '/health?tab=crashes',
     act: async (page) => {
       await page.locator('.tbl a.t').first().click()
-      await page.waitForURL('**/apps/proj-demo-002?tab=stores')
+      await page.waitForURL('**/apps/proj-demo-002?tab=health')
       await page.getByText('Over the 1.09% limit').first().waitFor()
     },
   },
   {
     name: "Read a day's builds with the keyboard and open them",
-    path: '/insights',
+    path: '/health',
     act: async (page) => {
       await page.locator('.chart a').focus()
       await page.keyboard.press('ArrowLeft')
@@ -452,7 +452,7 @@ export const TASKS: Array<Task> = [
   },
   {
     name: 'Keep what was typed when a sheet is closed by accident',
-    path: '/settings/testers',
+    path: '/testers',
     act: async (page) => {
       await button(page, 'New group').click()
       const sheet = page.getByRole('dialog', { name: 'New group' })

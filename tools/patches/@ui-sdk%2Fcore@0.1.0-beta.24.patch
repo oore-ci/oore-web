@@ -1,0 +1,10 @@
+diff --git a/dist/components/scroll-area/scroll-area-model.js b/dist/components/scroll-area/scroll-area-model.js
+--- a/dist/components/scroll-area/scroll-area-model.js
++++ b/dist/components/scroll-area/scroll-area-model.js
+@@ -1,3 +1,5 @@
+ // src/components/scroll-area/scroll-area-model.ts
+-var edgeTolerance = 1;
++// Safari rounds the scroll position down and the heights up, so the end can
++// read as one whole pixel away and a followed log would let go of it.
++var edgeTolerance = 2;
+ var minThumbSize = 16;

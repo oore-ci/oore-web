@@ -4,6 +4,7 @@ import {
   getProjectStoresOptions,
   listReleasesOptions,
 } from '@oore/client/solid-query'
+import type { JSX } from '@solidjs/web'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Loading, Show } from 'solid-js'
 import { answer } from '../data/answer'
@@ -17,7 +18,6 @@ import {
   type Standing,
 } from '../data/releases'
 import { ActButton, Empty, Menu, Section, type Act } from '../kit'
-import { useStoreCheck } from './app-health'
 import { AppPath } from './app-path'
 import { useReleaseActs } from './release-acts'
 import { usePromotion } from './release-promote'
@@ -79,11 +79,10 @@ function Store(props: {
   title: string
   rows: ReadonlyArray<Standing>
   acts: Acts
-  action?: Act
 }) {
   return (
     <Show when={props.rows.length > 0}>
-      <Section title={props.title} action={props.action}>
+      <Section title={props.title}>
         <For each={props.rows} keyed={(row) => row.release.id}>
           {(row, index) => (
             <StandingRow
@@ -155,19 +154,20 @@ function useUnconnected(projectId: () => string, empty: () => boolean) {
 }
 
 /** Nothing in any store: whether that is for want of a release or a store. */
-function Nothing(props: {
-  projectId: string
-  edits: boolean
-  unconnected: boolean
-}) {
+function Nothing(props: { unconnected: boolean }) {
   return (
     <Show when={props.unconnected} fallback={<Empty title="No releases yet" />}>
-      <NoStore projectId={props.edits ? props.projectId : undefined} />
+      <NoStore projectId={undefined} />
     </Show>
   )
 }
 
-export function AppReleases(props: { projectId: string; edits: boolean }) {
+export function AppReleases(props: {
+  projectId: string
+  edits: boolean
+  /** The accounts releases go through, for who may change them. */
+  stores?: () => JSX.Element
+}) {
   const listed = useQuery(() =>
     scoped(
       listReleasesOptions({
@@ -178,8 +178,6 @@ export function AppReleases(props: { projectId: string; edits: boolean }) {
   )
   const tracks = useTracks(() => props.projectId)
   const acts = useReleaseActs()
-  const read = useStoreCheck(() => props.projectId)
-  const check = () => (props.edits ? read() : undefined)
   const sorted = createMemo(() =>
     standings(listed.data?.releases ?? [], tracks.environments()),
   )
@@ -213,26 +211,23 @@ export function AppReleases(props: { projectId: string; edits: boolean }) {
       <Show
         when={sorted().play.length + sorted().appStore.length > 0}
         fallback={
-          <Nothing
-            projectId={props.projectId}
-            edits={props.edits}
-            unconnected={unconnected()}
-          />
+          <Show when={!(props.stores && unconnected())}>
+            <Nothing unconnected={unconnected()} />
+          </Show>
         }
       >
         <Store
           title="Google Play"
           rows={byVersion(sorted().play)}
           acts={acts}
-          action={check()}
         />
         <Store
           title="App Store"
           rows={byVersion(sorted().appStore)}
           acts={acts}
-          action={sorted().play.length === 0 ? check() : undefined}
         />
       </Show>
+      {props.stores?.()}
       <AppPath
         projectId={props.projectId}
         edits={props.edits}

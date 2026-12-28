@@ -62,7 +62,7 @@ beforeAll(async () => {
   const { useLatestLinks, useScreenshot } = await import('./sharing-actions')
   hooks = {
     files: () => useBuildFiles(() => [{ id: 'b' }]),
-    links: () => useLatestLinks(() => 'p'),
+    links: () => useLatestLinks(() => ['p']),
     screenshot: () =>
       useScreenshot(
         () => NOTE.build_id,

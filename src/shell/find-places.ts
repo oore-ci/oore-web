@@ -1,32 +1,40 @@
 // What people type for a place, and what they come to do there. Only the
 // command bar reads this, so it loads with it.
 import type { UserRole } from '@oore/client/models'
-import { can, isTester } from '../data/permissions'
+import { can, isTester, seesEveryApp } from '../data/permissions'
 import type { Found } from '../data/find'
 import { settingsFor } from './places'
 
 const NAMES = new Map([
   ['/', 'home overview dashboard attention start'],
   ['/apps', 'projects'],
-  ['/builds', 'jobs runs ci'],
+  ['/builds', 'jobs runs ci pipelines workflows'],
+  ['/testers', 'groups qa beta distribution share feedback notes testflight'],
   ['/releases', 'rollout stores deploy ship publish halt'],
-  ['/insights', 'analytics metrics statistics slow flaky duration'],
+  [
+    '/health',
+    'insights analytics metrics statistics slow flaky duration stability vitals',
+  ],
   ['/approvals', 'approve review requests'],
   ['/wall', 'office screen tv dashboard'],
   ['/account', 'profile me password preferences sessions passkey'],
-  ['/settings/general', 'address url external access ai https name'],
+  ['/settings/general', 'address url external access https sso oidc sign-in'],
+  ['/settings/agents', 'mcp claude cursor llm explain failure assistant bot'],
   ['/settings/updates', 'upgrade version changelog'],
   ['/settings/runners', 'machines mac linux agents workers'],
-  ['/settings/sources', 'github gitlab git repository integrations'],
+  ['/settings/sources', 'github gitlab repository repositories integrations'],
   ['/settings/artifacts', 'retention cleanup artifacts disk space'],
   [
+    '/settings/store-accounts',
+    'google play app connect service credentials p8 json keys rotate',
+  ],
+  [
     '/settings/secrets',
-    'rotate keys tokens signing certificate p8 keystore environment variables',
+    'rotate keys credentials certificate provisioning profile keystore environment variables passwords',
   ],
   ['/settings/notifications', 'slack email webhook discord alerts channels'],
-  ['/settings/testers', 'qa beta distribution'],
   ['/settings/users', 'people team members roles access permissions'],
-  ['/settings/api-tokens', 'api keys pat automation'],
+  ['/settings/api-tokens', 'api keys pat automation cli'],
   ['/settings/audit-log', 'history who activity events'],
 ])
 
@@ -54,10 +62,10 @@ export function partsFor(role: UserRole | undefined): Array<Found> {
     },
     {
       id: 'part:health',
-      title: 'Store health',
-      of: 'Insights',
-      href: '/insights?tab=stores',
-      names: 'crash crashes crashlytics anr anrs vitals hangs stability',
+      title: 'Crashes',
+      of: 'Health',
+      href: '/health?tab=crashes',
+      names: 'crash crashlytics firebase anr anrs vitals hangs stability',
     },
   ]
   return isTester(role) ? [] : parts
@@ -120,20 +128,20 @@ const VERBS: ReadonlyArray<Verb> = [
     may: opens('/settings/secrets'),
   },
   {
-    title: 'Add store key',
-    names: 'new',
-    also: 'app store connect google play p8 service account',
-    page: '/settings/secrets',
+    title: 'Add store account',
+    names: 'new connect',
+    also: 'app store connect google play p8 key service account',
+    page: '/settings/store-accounts',
     add: 'key',
-    may: opens('/settings/secrets'),
+    may: opens('/settings/store-accounts'),
   },
   {
     title: 'New tester group',
     names: 'add create',
     also: 'testers beta',
-    page: '/settings/testers',
+    page: '/testers',
     add: '1',
-    may: opens('/settings/testers'),
+    may: seesEveryApp,
   },
   {
     title: 'Add notification channel',
