@@ -7,12 +7,15 @@ import {
   changeWarning,
   credentialLine,
   deletionOf,
+  disconnection,
   EVERYONE,
   googleChoices,
   holding,
+  lastUse,
   likely,
   removalOf,
   scopeOf,
+  sharedInstead,
   standIn,
   usesLine,
 } from './credentials'
@@ -61,7 +64,6 @@ describe('credentials', () => {
     )
     // The logos of its apps say it there.
     expect(credentialLine(used, false)).toBe('Google · a@b')
-    expect(credentialLine(org, true)).toContain("The app's own is used")
   })
 
   test('an app that uses it twice is named once', () => {
@@ -85,8 +87,11 @@ describe('credentials', () => {
   test('one in use has to be removed before it can be deleted', () => {
     const used = { ...own, used_by: [play, firebase] }
     expect(holding(used, [used])).toEqual([play, firebase])
-    // The shared one of its name serves the app from then on.
-    expect(holding(used, [used, org])).toEqual([])
+    // A connection has picked this very one: another of its name is no help.
+    expect(holding(used, [used, org])).toEqual([play, firebase])
+    // A pipeline asks by name, and finds the shared one from then on.
+    const asked = { ...own, used_by: [{ ...play, pipeline_id: 'l' }] }
+    expect(holding(asked, [asked, org])).toEqual([])
     expect(blockedDeletion(used, appsUsing([play, firebase]))).toEqual({
       title: 'PLAY is in use',
       consequence:
@@ -158,15 +163,17 @@ describe('credentials', () => {
   test('an app picks from its own and the shared accounts', () => {
     const shared = google({ id: 's', name: 'TEAM' })
     const secret = google({ id: 'x', kind: 'secret', name: 'TOKEN' })
-    expect(
-      googleChoices([own, inPipeline, org, shared, secret], 'PLAY'),
-    ).toEqual([
-      { id: 'PLAY', title: 'PLAY · publisher' },
-      { id: 'TEAM', title: 'TEAM · publisher · Shared' },
+    expect(googleChoices([org, own, inPipeline, shared, secret])).toEqual([
+      { id: 'own', title: 'PLAY · publisher@acme' },
+      { id: 'org', title: 'PLAY · publisher@acme · Shared' },
+      { id: 's', title: 'TEAM · publisher@acme · Shared' },
       { id: 'new', title: 'A new .json file' },
     ])
     // The one that is connected stays in the list when it holds no Google key.
-    expect(googleChoices([], 'OLD')[0]).toEqual({ id: 'OLD', title: 'OLD' })
+    expect(googleChoices([], { id: 'o', name: 'OLD' })[0]).toEqual({
+      id: 'o',
+      title: 'OLD',
+    })
     expect(
       appleChoices([
         {
@@ -179,6 +186,34 @@ describe('credentials', () => {
       ])[0],
     ).toEqual({ id: 'k', title: 'Team · K1 · Shared' })
   })
+
+  test('the shared account that could replace the own one', () => {
+    const team = google({ id: 's', name: 'TEAM' })
+    expect(sharedInstead([own, org, team], 'own')).toBe(org)
+    expect(sharedInstead([own, team], 'own')).toBe(team)
+    // Two others, and nothing says which.
+    const more = google({ id: 't', name: 'OTHER' })
+    expect(sharedInstead([own, team, more], 'own')).toBe(undefined)
+    expect(sharedInstead([own, org], 'org')).toBe(undefined)
+  })
+
+  test('disconnecting names who stops, and the key that goes too', () => {
+    const used = { ...own, used_by: [play] }
+    expect(
+      disconnection('Google Play', ['Beta', 'Release'], used, 'google_play')
+        .consequence,
+    ).toBe(
+      'Beta and Release stop publishing to Google Play. Its key PLAY is deleted too.',
+    )
+    expect(
+      disconnection('Google Play', [], org, 'google_play').consequence,
+    ).toBe("This app's builds stop publishing to Google Play.")
+    // Firebase still signs in with it.
+    const twice = { ...own, used_by: [play, firebase] }
+    expect(lastUse(twice, 'google_play')).toBe(false)
+    expect(lastUse({ ...used, named_in: [{}] }, 'google_play')).toBe(false)
+  })
+
   test("Google Play's usual name is what a sheet starts from", () => {
     const choice = (id) => ({ id, title: id })
     expect(likely([choice('CRASHES'), choice('PLAY_SERVICE_ACCOUNT_2')])).toBe(

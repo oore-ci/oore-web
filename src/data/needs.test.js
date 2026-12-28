@@ -11,6 +11,7 @@ import {
   failingNeeds,
   counted,
   feedbackNeeds,
+  firebaseNeeds,
   folded,
   HARM,
   healthNeeds,
@@ -390,13 +391,23 @@ test('a store limit names only the number over it, and each store its own', () =
   assert.notEqual(play.key, apple.key)
 })
 
-test('a store that refuses is told after a day, and one key is one row', () => {
+const said = (code) => ({
+  reading: false,
+  checked_at: NOW,
+  problem: { code, message: 'This account has no access', detail: '403' },
+})
+
+test('a refused account is told at once, and one key is one row', () => {
   const refused = (at, over) =>
-    store(at, { error: 'No access', refreshed_at: null, ...over })
-  assert.deepEqual(
-    refusalNeeds([refused(1, { refreshed_at: NOW - 3600 }), store(2)], NOW),
-    [],
-  )
+    store(at, { status: said('no_access'), refreshed_at: null, ...over })
+  const lately = { refreshed_at: NOW - 3600 }
+  const [first] = refusalNeeds([refused(1, lately), store(2)], NOW)
+  assert.equal(first.title, 'App 1 cannot be read on Google Play')
+  assert.equal(first.meta, 'This account has no access')
+  assert.equal(first.href, '/apps/p1?tab=stores')
+  // A store that is down for an hour is nobody's work.
+  const down = { ...lately, status: said('unavailable') }
+  assert.deepEqual(refusalNeeds([store(1, down)], NOW), [])
   const some = refusalNeeds(
     [1, 2, 3].map((at) => refused(at)),
     NOW,
@@ -415,6 +426,21 @@ test('a store that refuses is told after a day, and one key is one row', () => {
         'need',
       ],
     ],
+  )
+})
+
+test('an app that Firebase refuses on both phones is one row', () => {
+  const read = (platform, project_id = 'p1') => ({
+    platform,
+    project_id,
+    project_name: 'Shop',
+    app_id: platform,
+    status: said('no_access'),
+  })
+  const found = firebaseNeeds([read('android'), read('ios')], NOW)
+  assert.deepEqual(
+    found.map((need) => [need.title, need.href]),
+    [['Shop cannot be read on Firebase', '/apps/p1?tab=stores']],
   )
 })
 

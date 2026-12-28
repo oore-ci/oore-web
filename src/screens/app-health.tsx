@@ -2,7 +2,12 @@
 // day by day, and the crashes and ANRs behind the numbers.
 import type { StoreAppVitals } from '@oore/client/models'
 import { createMemo, createSignal, For, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { useNavigate } from '@solidjs/router'
+import { getProjectStoresOptions } from '@oore/client/solid-query'
+import { useQuery } from '@tanstack/solid-query'
+import { answer, known } from '../data/answer'
+import { optional } from '../data/cache'
+import { client } from '../data/client'
 import {
   daysLine,
   issuesOf,
@@ -20,9 +25,17 @@ import {
 } from '../data/health'
 import { webAddress } from '../data/leaving'
 import { links } from '../data/links'
-import { ago, nowSeconds } from '../data/time'
+import {
+  isReading,
+  problemOf,
+  readLine,
+  rowState,
+  statusOf,
+} from '../data/store-status'
+import { nowSeconds } from '../data/time'
 import { useCheckStores, useVitals } from '../data/use-vitals'
 import {
+  Button,
   Lines,
   Meter,
   Mono,
@@ -35,26 +48,67 @@ import {
   type Act,
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
-import { AppVersions, ConnectFirebase, useCounted } from './version-use'
+import { FirebaseHealth } from './app-firebase'
+import { FixButton, useDetails } from './store-trouble'
+import { AppVersions, useCounted } from './version-use'
 import { joinMeta } from '../data/words'
 import { NoStore, Unread } from './empty-states'
 import { useFolded } from './reactive-hooks'
 
 const FIRST = 10
 
-/** "Check now", for the stores of one app or of all of them. */
+/**
+ * "Check now", for the stores of one app or of all of them. It goes on until
+ * the app's reads are over; of all apps, one is always being read.
+ */
 export function useStoreCheck(projectId: () => string | undefined) {
   const runner = useActionRunner()
   const check = useCheckStores()
+  const vitals = useVitals()
+  const reading = createMemo(() => {
+    const id = projectId()
+    if (id === undefined) return false
+    const all = known(vitals)
+    return [...(all?.apps ?? []), ...(all?.firebase ?? [])].some(
+      (app) => app.project_id === id && isReading(app),
+    )
+  })
   return (): Act => ({
     verb: 'Check now',
-    pending: check.isPending,
+    pending: check.isPending || reading(),
     onAct: () =>
       void runner.run(() => check.mutate(projectId()), {
-        describe: (said) => said,
+        done: projectId() === undefined ? 'Reading the stores' : undefined,
         failed: 'Could not read the stores',
       }),
   })
+}
+
+/** "Not readable" with the reason, the button that helps and the rest. */
+function Refused(props: {
+  app: StoreAppVitals
+  onChange: (() => void) | undefined
+}) {
+  const details = useDetails(() => phoneName(props.app))
+  const problem = createMemo(() => problemOf(props.app))
+  return (
+    <Show when={problem()}>
+      {(why) => (
+        <Row
+          wrap
+          title={why().message}
+          meta={oldNumbers(props.app)}
+          badge={{ is: 'bad', text: 'Not readable' }}
+        >
+          <FixButton problem={why()} onChange={props.onChange} />
+          <Button quiet onClick={() => details.open(why())}>
+            Details
+          </Button>
+          <details.Sheet />
+        </Row>
+      )}
+    </Show>
+  )
 }
 
 /**
@@ -130,22 +184,21 @@ function Store(props: {
   /** The app has two packages in this store. */
   several: boolean
   action?: Act
+  onChange: (() => void) | undefined
 }) {
   const measured = createMemo(() => readings(props.app))
   const title = (of = '') => {
     const said = `${phoneName(props.app)}${of}`
     return props.several ? `${said}, ${props.app.app_identifier}` : said
   }
-  const span = () => {
-    const at = props.app.refreshed_at
-    return joinMeta(
+  const span = () =>
+    joinMeta(
       measured().length > 0 &&
         (props.app.store === 'app_store'
           ? 'By version'
           : daysLine([props.app])),
-      at && !props.app.error && `Read ${ago(nowSeconds() - at)}`,
+      !problemOf(props.app) && readLine(statusOf(props.app)),
     )
-  }
   const versions = createMemo(() => versionLines(props.app.versions))
   const counted = useCounted(
     () => props.app.project_id,
@@ -168,21 +221,12 @@ function Store(props: {
   return (
     <>
       <Section title={title()} aside={span()} action={props.action}>
-        <Show when={props.app.error}>
-          {(why) => (
-            <Row
-              wrap
-              title={why()}
-              meta={oldNumbers(props.app)}
-              badge={{ is: 'bad', text: 'Not readable' }}
-            />
-          )}
-        </Show>
+        <Refused app={props.app} onChange={props.onChange} />
         <For
           each={measured()}
           keyed={(reading) => reading.kind}
           fallback={
-            <Show when={!props.app.error}>
+            <Show when={!problemOf(props.app)}>
               <Row
                 title={unmeasured(props.app)}
                 meta={<Mono>{props.app.app_identifier}</Mono>}
@@ -320,11 +364,59 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
   )
 }
 
+/**
+ * An app with no numbers yet: connected and being read, or without the app's
+ * name in a store, or not connected at all. Only the last has no store.
+ */
+function Unmeasured(props: { projectId: string; connects: boolean }) {
+  const asked = useQuery(() =>
+    optional(
+      getProjectStoresOptions({
+        client: client(),
+        path: { project_id: props.projectId },
+      }),
+    ),
+  )
+  const stores = createMemo(() => {
+    const now = answer(asked)
+    return [
+      { title: 'App Store', store: now?.app_store },
+      { title: 'Google Play', store: now?.google_play },
+    ].flatMap(({ title, store }) =>
+      store ? [{ title, status: statusOf(store) }] : [],
+    )
+  })
+  return (
+    <Show
+      when={stores().length > 0}
+      fallback={
+        <NoStore projectId={props.connects ? props.projectId : undefined} />
+      }
+    >
+      <Section title="Stores">
+        <For each={stores()} keyed={(each) => each.title}>
+          {(each) => (
+            <Row
+              state={rowState(each().status)}
+              title={each().title}
+              meta={each().status.problem?.message ?? readLine(each().status)}
+              href={
+                props.connects ? links.appStores(props.projectId) : undefined
+              }
+            />
+          )}
+        </For>
+      </Section>
+    </Show>
+  )
+}
+
 export function AppHealth(props: {
   projectId: string
   /** May connect the app to a store. */
   connects: boolean
 }) {
+  const navigate = useNavigate()
   const vitals = useVitals()
   const apps = createMemo(() =>
     vitalsOf(answer(vitals)?.apps ?? [], props.projectId),
@@ -333,6 +425,7 @@ export function AppHealth(props: {
   const several = (store: StoreAppVitals['store']) =>
     vitalsOf(apps(), props.projectId, store).length > 1
   const check = useStoreCheck(() => props.projectId)
+  const change = () => navigate(links.appStores(props.projectId))
   return (
     <Show
       when={!failed()}
@@ -343,29 +436,28 @@ export function AppHealth(props: {
         />
       }
     >
-      <Show
-        when={apps().length > 0}
+      <For
+        each={apps()}
+        keyed={(app) => `${app.store} ${app.app_identifier}`}
         fallback={
-          <NoStore projectId={props.connects ? props.projectId : undefined} />
+          <Unmeasured projectId={props.projectId} connects={props.connects} />
         }
       >
-        <For
-          each={apps()}
-          keyed={(app) => `${app.store} ${app.app_identifier}`}
-        >
-          {(app, index) => (
-            <Store
-              app={app()}
-              several={several(app().store)}
-              action={index() === 0 ? check() : undefined}
-            />
-          )}
-        </For>
-        <Issues issues={issuesOf(apps(), nowSeconds())} />
-        <Show when={props.connects}>
-          <ConnectFirebase projectId={props.projectId} />
-        </Show>
-      </Show>
+        {(app, index) => (
+          <Store
+            app={app()}
+            several={several(app().store)}
+            action={index() === 0 ? check() : undefined}
+            onChange={props.connects ? change : undefined}
+          />
+        )}
+      </For>
+      <Issues issues={issuesOf(apps(), nowSeconds())} />
+      <FirebaseHealth
+        projectId={props.projectId}
+        connects={props.connects}
+        onChange={change}
+      />
     </Show>
   )
 }
@@ -396,7 +488,7 @@ export function HealthBeside(props: {
         >
           {(app) => (
             <>
-              <Show when={app().error}>
+              <Show when={problemOf(app())}>
                 <Row
                   title={storeName(app())}
                   meta={oldNumbers(app())}

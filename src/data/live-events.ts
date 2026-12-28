@@ -15,6 +15,8 @@ export function tagsForLiveEvent(event: LiveEvent): Array<string> {
       return ['Releases', INBOX_TAG]
     case 'runner':
       return ['Runners']
+    case 'store':
+      return STORE_TAGS
     default:
       return []
   }
@@ -25,7 +27,15 @@ export function tagsForLiveEvent(event: LiveEvent): Array<string> {
  * build or release changes, so it is matched by operation instead.
  */
 const INBOX_TAG = 'Inbox'
-const INBOX_OPERATION = 'getInbox'
+const VITALS_TAG = 'Store vitals'
+/** Tags of the app's own, for one operation of a tag that covers more. */
+const OPERATIONS = new Map([
+  [INBOX_TAG, 'getInbox'],
+  [VITALS_TAG, 'getStoreVitals'],
+])
+
+/** What the stores say of an app, and how they are connected. */
+export const STORE_TAGS = ['App Stores', VITALS_TAG]
 
 export const ALL_LIVE_TAGS = [
   INBOX_TAG,
@@ -34,6 +44,7 @@ export const ALL_LIVE_TAGS = [
   'Artifacts',
   'Releases',
   'Runners',
+  ...STORE_TAGS,
 ]
 
 /** Whether a scoped generated query (`[instanceId, { tags }]`) has any tag. */
@@ -44,7 +55,9 @@ export function queryHasTag(query: Pick<Query, 'queryKey'>, tags: Set<string>) {
     | { _id?: string; tags?: ReadonlyArray<string> }
     | null
     | undefined
-  if (tags.has(INBOX_TAG) && params?._id === INBOX_OPERATION) return true
+  for (const [tag, operation] of OPERATIONS) {
+    if (tags.has(tag) && params?._id === operation) return true
+  }
   return params?.tags?.some((tag) => tags.has(tag)) ?? false
 }
 

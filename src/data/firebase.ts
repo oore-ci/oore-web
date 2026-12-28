@@ -1,12 +1,21 @@
 // The Firebase project an app reports its crashes to.
-import type { ProjectFirebaseConnection } from '@oore/client/models'
-import { NEW } from './credentials'
+import type {
+  FirebaseAppChoice,
+  ProjectFirebaseApp,
+  ProjectFirebaseConnection,
+  StoreProblem,
+} from '@oore/client/models'
+import { accountName, NEW } from './credentials'
 import type { KeyEdit } from './store-keys'
-import { ago, nowSeconds } from './time'
+import { problemOf, readLine, statusOf } from './store-status'
+import { nowSeconds } from './time'
+import { joinMeta } from './words'
 import type { Wrong } from './wrong'
 
+export type Phone = 'android' | 'ios'
+
 export interface FirebaseEdit extends Omit<KeyEdit, 'store' | 'id' | 'name'> {
-  /** The secret with the service account, or `NEW`. */
+  /** The stored service account's ID, or `NEW`. */
   secret: string
   android: string
   ios: string
@@ -14,7 +23,7 @@ export interface FirebaseEdit extends Omit<KeyEdit, 'store' | 'id' | 'name'> {
 
 export const appIdOf = (
   connection: ProjectFirebaseConnection | null | undefined,
-  platform: 'android' | 'ios',
+  platform: Phone,
 ): string =>
   connection?.apps.find((app) => app.platform === platform)?.app_id ?? ''
 
@@ -40,29 +49,94 @@ const PHONES = new Map([
   ['ios', 'iPhone'],
 ])
 
-/** "Android, iPhone · read 4m ago", or why it cannot be read. */
+/** "Android", for the `android` app of a connection. */
+export const phoneOf = (platform: string): string =>
+  PHONES.get(platform) ?? platform
+
+interface Line {
+  text: string
+  wrong: boolean
+}
+
+/** "publisher@acme · Shared · Read 4m ago", with the read that is oldest. */
 export function firebaseLine(
   connection: ProjectFirebaseConnection,
   now = nowSeconds(),
-) {
+): Line {
   if (!connection.service_account_secret_present) {
     return {
-      text: `The secret ${connection.service_account_secret} is gone`,
+      text: `${connection.service_account_secret} was deleted`,
       wrong: true,
     }
   }
-  const failed = connection.apps.find((app) => app.error)
-  if (failed) {
-    const phone = PHONES.get(failed.platform) ?? failed.platform
-    return { text: `${phone}: ${failed.error}`, wrong: true }
+  const reads = connection.apps.map(statusOf)
+  const oldest = reads.toSorted(
+    (a, b) => (a.checked_at ?? 0) - (b.checked_at ?? 0),
+  )[0]
+  const read = reads.find((each) => each.reading) ?? oldest
+  return {
+    text: joinMeta(
+      accountName(connection.account) ?? connection.service_account_secret,
+      connection.shared && 'Shared',
+      read && readLine(read, now),
+    ),
+    wrong: reads.some((each) => each.problem),
   }
-  const reads = connection.apps.flatMap((app) => app.read_at ?? [])
-  const read =
-    reads.length < connection.apps.length
-      ? 'first read soon'
-      : `read ${ago(now - Math.min(...reads))}`
-  const phones = connection.apps.map(
-    (app) => PHONES.get(app.platform) ?? app.platform,
+}
+
+/** What Firebase refuses, each reason once. */
+export interface Refusal {
+  title: string
+  problem: StoreProblem
+  /** It holds for the whole connection, not for one phone. */
+  whole: boolean
+}
+
+export function refusals(
+  apps: ReadonlyArray<ProjectFirebaseApp>,
+): Array<Refusal> {
+  const found = apps.flatMap((app) => {
+    const problem = problemOf(app)
+    const title = `Firebase for ${phoneOf(app.platform)}`
+    return problem ? [{ title, problem, whole: false }] : []
+  })
+  const reasons = new Set(
+    found.map(({ problem }) => `${problem.message} ${problem.fix_url ?? ''}`),
   )
-  return { text: `${phones.join(', ')} · ${read}`, wrong: false }
+  return found.length === apps.length && reasons.size === 1
+    ? [{ ...found[0], title: 'Firebase', whole: true }]
+    : found
+}
+
+/** The app IDs to pick from for one phone, and what stays connected. */
+export function appChoices(
+  apps: ReadonlyArray<FirebaseAppChoice>,
+  platform: Phone,
+  now: string,
+): Array<{ id: string; title: string }> {
+  const found = apps
+    .filter((app) => app.platform === platform)
+    .map((app) => ({
+      id: app.app_id,
+      title: joinMeta(app.identifier || app.name, app.firebase_project),
+    }))
+  return [
+    ...found,
+    ...(now && !found.some((each) => each.id === now)
+      ? [{ id: now, title: now }]
+      : []),
+    { id: '', title: 'None' },
+  ]
+}
+
+/** The one app that has the package name or bundle ID the store knows. */
+export function sameApp(
+  apps: ReadonlyArray<FirebaseAppChoice>,
+  platform: Phone,
+  identifier: string | null | undefined,
+): string {
+  const same = apps.filter(
+    (app) => app.platform === platform && app.identifier === identifier,
+  )
+  return same.length === 1 ? same[0].app_id : ''
 }

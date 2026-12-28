@@ -50,13 +50,30 @@ describe('stored keys in the demo', () => {
     const one = await ask('POST', `${path}/detach`, {
       body: { project_id: COIN },
     })
-    expect(one.body.removed.map((use) => use.project_id)).toEqual([COIN])
+    expect(new Set(one.body.removed.map((use) => use.project_id))).toEqual(
+      new Set([COIN]),
+    )
     expect((await ask('DELETE', path)).status).toBe(409)
 
     await ask('POST', `${path}/detach`, { body: {} })
     expect(demoState.firebase.has(SHOP)).toBe(false)
     expect((await ask('DELETE', path)).status).toBe(200)
     expect(await listed('PLAY_SERVICE_ACCOUNT')).toBe(undefined)
+  })
+
+  test("an app's own key goes with the last use of it", async () => {
+    const own = await listed('PLAY_SERVICE_ACCOUNT_2', 'project')
+    const stores = `/v1/projects/${SHOP}/stores/google-play`
+    const connected = await ask('PUT', stores, {
+      body: { credential_id: own.id, package_name: 'build.oore.demo.shop' },
+    })
+    expect(connected.body.google_play.credential_id).toBe(own.id)
+    expect(connected.body.google_play.shared).toBe(false)
+    const { body } = await ask('POST', `/v1/credentials/${own.id}/detach`, {
+      body: { project_id: SHOP, delete_unused: true },
+    })
+    expect(body.deleted).toBe(true)
+    expect(await listed('PLAY_SERVICE_ACCOUNT_2', 'project')).toBe(undefined)
   })
 
   test('what uses it follows a new name', async () => {

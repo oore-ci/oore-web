@@ -8,6 +8,7 @@ import {
   rotatePipelineSecret,
   rotateProjectSecret,
 } from '@oore/client/operations'
+import type { SecretResponse } from '@oore/client/models'
 import { client } from './client'
 import type { SecretScope } from './credentials'
 import { mutateAction } from './refresh'
@@ -18,22 +19,25 @@ interface Sent {
   value: string
 }
 
-export async function addSecret({ scope, ...body }: Sent): Promise<void> {
+export async function addSecret({
+  scope,
+  ...body
+}: Sent): Promise<SecretResponse> {
   if (scope === 'instance') {
-    await createInstanceSecret({ client: client(), body })
-  } else if ('projectId' in scope) {
-    await createProjectSecret({
+    return createInstanceSecret({ client: client(), body })
+  }
+  if ('projectId' in scope) {
+    return createProjectSecret({
       client: client(),
       path: { project_id: scope.projectId },
       body,
     })
-  } else {
-    await createPipelineSecret({
-      client: client(),
-      path: { pipeline_id: scope.pipelineId },
-      body,
-    })
   }
+  return createPipelineSecret({
+    client: client(),
+    path: { pipeline_id: scope.pipelineId },
+    body,
+  })
 }
 
 export async function replaceSecret(sent: Sent): Promise<void> {

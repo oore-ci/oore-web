@@ -14,6 +14,7 @@ import {
   LIVE_FALLBACK_POLL_MS,
   queryHasTag,
   reconnectDelay,
+  STORE_TAGS,
   tagsForLiveEvent,
 } from './live-events'
 import { shareLive } from './live-tabs'
@@ -23,6 +24,7 @@ import { endSession, session } from './session'
 import { BEGIN_MS, SILENT_MS, unlessSilent } from './silence'
 
 const RESTART_MS = 1500
+const READS_MS = 1000
 const UNAUTHORIZED = 401
 
 const [connected, setConnected] = createSignal(false)
@@ -59,11 +61,18 @@ export function followLiveEvents(): () => void {
   const sessionToken = token
 
   const stream = client()
-  const batcher = createTagBatcher((tags) => {
+  const refetch = (tags: Set<string>) => {
     void cache.invalidateQueries({
       predicate: (query) => queryHasTag(query, tags),
     })
-  })
+  }
+  const batcher = createTagBatcher(refetch)
+  /** With hundreds of apps some store is always being read. */
+  const reads = createTagBatcher(refetch, READS_MS)
+  const stale = (tags: ReadonlyArray<string>) => {
+    batcher.add(tags.filter((tag) => !STORE_TAGS.includes(tag)))
+    reads.add(tags.filter((tag) => STORE_TAGS.includes(tag)))
+  }
   let abort: AbortController | undefined
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let attempt = 0
@@ -120,7 +129,7 @@ export function followLiveEvents(): () => void {
   }
 
   const changed = (tags: Array<string>) => {
-    batcher.add(tags)
+    stale(tags)
     tabs.tell(tags)
   }
   const rest = () => {
@@ -138,7 +147,7 @@ export function followLiveEvents(): () => void {
   const tabs = shareLive(`oore-live ${instance.baseUrl} ${userId ?? ''}`, {
     start,
     rest,
-    heard: (tags) => batcher.add(tags),
+    heard: stale,
   })
   start()
 
@@ -146,5 +155,6 @@ export function followLiveEvents(): () => void {
     tabs.leave()
     rest()
     batcher.cancel()
+    reads.cancel()
   }
 }

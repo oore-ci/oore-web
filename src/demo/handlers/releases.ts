@@ -10,6 +10,7 @@ import { demoStoreVitals } from '../data/store-vitals'
 import type { DemoPersona } from '../personas'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { demoState } from '../state'
+import { startDemoRead } from '../store-reads'
 import {
   nowEpoch,
   demoDelay,
@@ -307,12 +308,13 @@ export const releaseHandlers = [
       demoStoreVitals(
         demoState.projects.filter((p) => getDemoProjectRole(persona, p.id)),
         demoState.storeVitals,
+        demoState.firebase,
       ),
     )
   }),
 
   demoApi.refreshStoreVitals(async ({ request }) => {
-    await demoDelay(900)
+    await demoDelay(150)
     const persona = getDemoPersonaFromRequest(request)
     const seen = demoState.projects.filter((p) =>
       getDemoProjectRole(persona, p.id),
@@ -332,11 +334,12 @@ export const releaseHandlers = [
     const due = all
       .toSorted((a, b) => (a.refreshed_at ?? 0) - (b.refreshed_at ?? 0))
       .slice(0, MOST_READ)
+    for (const { id } of seen) if (!asked || id === asked) startDemoRead(id)
     for (const app of due) {
       if (!app.error) app.refreshed_at = Math.floor(Date.now() / 1000)
     }
     return json({
-      ...demoStoreVitals(seen, demoState.storeVitals),
+      ...demoStoreVitals(seen, demoState.storeVitals, demoState.firebase),
       refresh: {
         total: all.length,
         read: due.length,

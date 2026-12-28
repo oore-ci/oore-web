@@ -5,12 +5,14 @@ import type {
   ApprovalRequest,
   Build,
   BuildInsightsResponse,
+  FirebaseAppRead,
   InboxItem,
   OperatorIncident,
   RecentFeedback,
   Release,
   RunnerPolicyBlockReason,
   StoreAppVitals,
+  StoreProblem,
 } from '@oore/client/models'
 import type { App } from '../kit'
 import { askedOf } from './approval-subject'
@@ -26,6 +28,7 @@ import {
 } from './releases'
 import type { SigningExpiry } from './signing-expiry'
 import type { TestflightExpiry } from './testflight-expiry'
+import { needsSomeone, problemOf } from './store-status'
 import { DAY, span } from './time'
 import { joinMeta, sentence } from './words'
 
@@ -477,43 +480,80 @@ export const healthNeeds = (apps: ReadonlyArray<StoreAppVitals>): Array<Need> =>
     ]
   })
 
-/** The store's own words, without what the title over them already says. */
-function refusalWords(error: string, store: string): string {
-  const said = error.startsWith(`${store} refused: `)
-    ? sentence(error.slice(store.length + ' refused: '.length))
-    : error
-  return said.replace(/\.$/, '')
+/** One place Oore reads an app's numbers from. */
+interface ReadOf {
+  key: string
+  projectId: string
+  projectName: string
+  /** "Google Play", or "Firebase". */
+  store: string
+  problem: StoreProblem | undefined
+  /** When it was last read, if ever. */
+  at?: number
 }
 
 /**
- * A store that has kept its numbers from Oore for a day. Once is a hiccup;
- * after a day the numbers on every page are old.
+ * What Oore cannot read. A refused account is told at once, for nothing but
+ * a person changes that, and builds may not publish with it either. What may
+ * pass by itself is told once the numbers are a day old.
  */
+const unreadable = (reads: ReadonlyArray<ReadOf>, now: number): Array<Need> =>
+  reads.flatMap(({ at, key, problem, projectId, projectName, store }) => {
+    if (!problem) return []
+    const waits = !needsSomeone(problem)
+    if (waits && at && now - at < DAY) return []
+    const title = `cannot be read on ${store}`
+    return [
+      {
+        key: `refused-${key}`,
+        harm: HARM.later,
+        is: 'need' as const,
+        title: `${projectName} ${title}`,
+        here: sentence(title),
+        meta: problem.message,
+        at,
+        verb: 'Open',
+        href: waits ? links.appHealth(projectId) : links.appStores(projectId),
+        app: appOf(projectId, projectName),
+        cause: `refused ${store}`,
+      },
+    ]
+  })
+
 export const refusalNeeds = (
   apps: ReadonlyArray<StoreAppVitals>,
   now: number,
 ): Array<Need> =>
-  apps.flatMap((app) => {
-    const read = app.refreshed_at ?? undefined
-    if (!app.error || (read && now - read < DAY)) return []
-    const store = storeName(app)
-    const title = `cannot be read on ${store}`
-    return [
-      {
-        key: `refused-${app.store}-${app.project_id}-${app.app_identifier}`,
-        harm: HARM.later,
-        is: 'need' as const,
-        title: `${app.project_name} ${title}`,
-        here: sentence(title),
-        meta: refusalWords(app.error, store),
-        at: read,
-        verb: 'Open',
-        href: links.appHealth(app.project_id),
-        app: appOf(app.project_id, app.project_name),
-        cause: `refused ${app.store}`,
-      },
-    ]
-  })
+  unreadable(
+    apps.map((app) => ({
+      key: `${app.store}-${app.project_id}-${app.app_identifier}`,
+      projectId: app.project_id,
+      projectName: app.project_name,
+      store: storeName(app),
+      problem: problemOf(app),
+      at: app.refreshed_at ?? undefined,
+    })),
+    now,
+  )
+
+/** Two phones of one app that Firebase refuses are one trouble. */
+export const firebaseNeeds = (
+  apps: ReadonlyArray<FirebaseAppRead>,
+  now: number,
+): Array<Need> => {
+  const seen = new Set<string>()
+  return unreadable(
+    apps.map((app) => ({
+      key: `firebase-${app.project_id}`,
+      projectId: app.project_id,
+      projectName: app.project_name,
+      store: 'Firebase',
+      problem: problemOf(app),
+      at: app.status.checked_at ?? undefined,
+    })),
+    now,
+  ).filter((need) => !seen.has(need.key) && seen.add(need.key))
+}
 
 /** Builds and releases that wait for this person's approval. */
 export const approvalNeeds = (inbox: ReadonlyArray<InboxItem>): Array<Need> =>
@@ -595,10 +635,11 @@ function shared(cause: string, apps: number, first: Need, now: number) {
     }
   }
   if (cause.startsWith('refused')) {
-    const store = cause.endsWith('app_store') ? 'App Store' : 'Google Play'
     return {
-      title: `${store} refuses ${apps} apps`,
-      href: links.storesUnreadable(),
+      title: `${cause.slice('refused '.length)} refuses ${apps} apps`,
+      href: cause.endsWith('Firebase')
+        ? links.apps()
+        : links.storesUnreadable(),
     }
   }
   const ends = first.until ?? now

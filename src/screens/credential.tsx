@@ -13,6 +13,7 @@ import {
   isSigning,
   KINDS,
   standIn,
+  type AppUsing,
 } from '../data/credentials'
 import { links } from '../data/links'
 import { expiryBand, expiryWords } from '../data/signing-expiry'
@@ -115,6 +116,9 @@ function CredentialPage(props: {
   const destroy = async () => {
     if (await tools.destroy(key())) navigate(back())
   }
+  const remove = async (from: ReadonlyArray<AppUsing>) => {
+    if ((await tools.remove(key(), from))?.deleted) navigate(back())
+  }
   const menu = (): Array<MenuItem> => [
     ...(users().length > 0 && (mayChange(key()) || props.projectId)
       ? [
@@ -123,7 +127,7 @@ function CredentialPage(props: {
               users().length === 1
                 ? `Remove from ${users()[0].app.name}`
                 : `Remove from ${users().length} apps`,
-            onAct: () => void tools.remove(key(), users()),
+            onAct: () => void remove(users()),
           },
         ]
       : []),
@@ -162,7 +166,7 @@ function CredentialPage(props: {
               meta={joinMeta(...user().what)}
               href={links.app(user().app.id)}
             >
-              <Button quiet onClick={() => void tools.remove(key(), [user()])}>
+              <Button quiet onClick={() => void remove([user()])}>
                 Remove
               </Button>
             </Row>

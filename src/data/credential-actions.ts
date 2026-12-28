@@ -27,6 +27,7 @@ import {
   type SecretScope,
 } from './credentials'
 import { base64 } from './files'
+import { STORE_TAGS } from './live-events'
 import { mutateAction, mutateRemoval } from './refresh'
 import { addSecret, replaceSecret } from './secret-actions'
 import type { KeyEdit } from './store-keys'
@@ -34,7 +35,7 @@ import type { KeyEdit } from './store-keys'
 const STALE = [
   'Secrets',
   'Store Credentials',
-  'App Stores',
+  ...STORE_TAGS,
   'Pipelines',
   'Projects',
   'Pipeline Signing',
@@ -70,7 +71,7 @@ export function useCredentials(projectId: () => string | undefined) {
 
 export type Known = ReturnType<typeof useCredentials>
 
-/** Gives back what a connection names it by: a key's id, a secret's name. */
+/** Gives back the ID a connection picks it by. */
 async function addAccount(sent: {
   edit: KeyEdit
   scope: SecretScope
@@ -79,9 +80,8 @@ async function addAccount(sent: {
   const file = edit.files.at(0)
   const name = edit.name.trim()
   if (edit.store === 'google_play') {
-    const secret = { scope, name, value: (await file?.text()) ?? '' }
-    await addSecret(secret)
-    return name
+    const value = (await file?.text()) ?? ''
+    return (await addSecret({ scope, name, value })).secret.id
   }
   const made = await createAppStoreConnectKey({
     client: client(),
@@ -195,13 +195,13 @@ export function useCredentialActions() {
     /** Adds a store account. */
     save: mutateAction(addAccount, ...STALE),
     change: mutateAction(changeCredential, ...STALE),
-    /** Takes it from one app, or from all, and keeps it stored. */
-    detach: mutateAction(
-      (sent: { id: string; projectId?: string }) =>
+    /** Takes it from one app, or from all, and may delete it with that. */
+    detach: mutateRemoval(
+      (sent: { id: string; projectId?: string; goes?: boolean }) =>
         detachCredential({
           client: client(),
           path: { id: sent.id },
-          body: { project_id: sent.projectId },
+          body: { project_id: sent.projectId, delete_unused: sent.goes },
         }),
       ...STALE,
     ),
