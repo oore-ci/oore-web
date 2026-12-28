@@ -136,6 +136,7 @@ const SCENARIOS = [
   'operating',
   'blocked',
   'degraded',
+  'docker',
   'empty',
   'portfolio',
   'quiet',
@@ -542,9 +543,14 @@ const makeProjectRoles = (personas: Array<DemoPersona>) => {
 
 export function createDemoState(scenario: DemoScenario = 'operating') {
   // `solo` and `portfolio` bring every record of their own.
-  const empty = ['empty', 'portfolio', 'setup', 'solo', 'team'].includes(
-    scenario,
-  )
+  const empty = [
+    'docker',
+    'empty',
+    'portfolio',
+    'setup',
+    'solo',
+    'team',
+  ].includes(scenario)
   const isSetup = scenario === 'setup'
   const personas = clone(DEMO_PERSONAS)
   const users: Array<User> = [
@@ -635,7 +641,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
 
   const runners: Array<Runner> = isSetup
     ? []
-    : scenario === 'empty'
+    : scenario === 'empty' || scenario === 'docker'
       ? demoRunners.slice(1, 2).map((r) => ({
           ...clone(r),
           name: 'this-mac',
@@ -898,6 +904,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     remote_auth_mode: 'oidc',
     setup_mode: isSetup,
     is_configured: !isSetup,
+    container: scenario === 'docker',
   }
 
   const pipelines: Array<Pipeline> = empty

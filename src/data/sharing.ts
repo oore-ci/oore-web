@@ -10,6 +10,7 @@ import type {
 import type { StateName } from '../kit'
 import { DAY, HOUR, ago } from './time'
 import { platformName } from './pipelines'
+import { joinMeta } from './words'
 
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
 
@@ -39,6 +40,27 @@ export function shareRow(share: BuildShare): ShareRow {
     at: share.sent_at,
   }
 }
+
+/** Every group that has a build on one line, or nothing before the first. */
+export function testersRow(
+  shares: ReadonlyArray<BuildShare>,
+  installs: string | undefined,
+): { state: StateName; meta: string; sent: boolean } | undefined {
+  if (shares.length === 0 && !installs) return undefined
+  const rows = shares.map(shareRow)
+  const groups = rows.map((row) => `${row.title}: ${lower(row.meta)}`)
+  return {
+    state: rows.some((row) => row.state === 'need')
+      ? 'need'
+      : rows.length > 0 && rows.every((row) => row.state === 'ok')
+        ? 'ok'
+        : 'none',
+    meta: joinMeta(...groups, installs),
+    sent: rows.length > 0,
+  }
+}
+
+const lower = (text: string) => `${text[0].toLowerCase()}${text.slice(1)}`
 
 /** "3 installs, last 40m ago". Nothing before the first one. */
 export function installsLine(

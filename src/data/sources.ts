@@ -16,6 +16,10 @@ export const KINDS: Array<{ id: ScmProvider; title: string }> = [
   { id: 'local_git', title: 'Local folder' },
 ]
 
+/** Folders are for an Oore that runs on the Mac they are on. */
+export const kindsFor = (folder: boolean) =>
+  folder ? KINDS : KINDS.filter((kind) => kind.id !== 'local_git')
+
 export function sourceKind(id: string): ScmProvider | undefined {
   return KINDS.find((each) => each.id === id)?.id
 }
@@ -139,6 +143,18 @@ export function gitlabHost(text: string): string | undefined {
   } catch {
     return undefined
   }
+}
+
+export const TOKEN_SCOPES =
+  'The api scope lets Oore show each build on its commit. With read_user, read_api and read_repository it only reads.'
+
+/** GitLab's page for a new token, filled in with what Oore needs. */
+export function tokenPage(typed: string): string | undefined {
+  const origin = gitlabHost(typed)
+  return (
+    origin &&
+    `${origin}/-/user_settings/personal_access_tokens?name=Oore&scopes=api,read_repository`
+  )
 }
 
 /** The addresses a provider calls Oore on. */

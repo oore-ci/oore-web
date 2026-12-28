@@ -3,7 +3,7 @@
 import type { Runner } from '@oore/client/models'
 import { listRunnersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createEffect, Show } from 'solid-js'
+import { createEffect, createSignal, Show } from 'solid-js'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
@@ -26,27 +26,17 @@ import { since } from '../data/time'
 import {
   Bad,
   Badge,
-  Button,
-  Copy,
   Empty,
   Lines,
   Mono,
   Page,
-  Row,
-  Section,
   Table,
   useOverlays,
+  type Act,
   type Column,
 } from '../kit'
-
-const INSTALL = 'curl -fsSL https://oore.build/install | bash'
-const MAC = '~/.oore/bin/oore install --profile runner'
-/** The installer sets up a service on a Mac only, so Linux asks for its own. */
-const linux = (origin: string) =>
-  [
-    `~/.oore/bin/oore runner register --daemon-url ${origin} --token <token>`,
-    '~/.oore/bin/oore runner install-service',
-  ].join(' && ')
+import { AddRunner } from './add-runner'
+import { useAskedToAdd } from './reactive-hooks'
 
 /** What this machine can build, and what it lacks. */
 function Builds(props: { runner: Runner }) {
@@ -119,6 +109,13 @@ export default function Runners() {
       for (const line of cameUp(before, now)) overlays.notify(line)
     },
   )
+  const [adding, setAdding] = createSignal(false)
+  const adds = () => can(session().role, 'runners:write')
+  useAskedToAdd(() => setAdding(adds()))
+  const add = (): Act | undefined =>
+    adds()
+      ? { verb: 'Add runner', icon: 'plus', onAct: () => void setAdding(true) }
+      : undefined
   const stuck = () => {
     const what = listed.data ? unmatched(listed.data) : undefined
     return what ? { is: 'need' as const, text: what } : undefined
@@ -130,10 +127,11 @@ export default function Runners() {
         listed.data && listed.data.total > 0 ? fleet(listed.data) : undefined
       }
       state={stuck()}
+      action={runners().length > 0 ? add() : undefined}
     >
       <Show
         when={runners().length > 0}
-        fallback={<Empty title="No runners connected" />}
+        fallback={<Empty title="No runners connected" action={add()} />}
       >
         <Table
           label="Runners"
@@ -149,25 +147,7 @@ export default function Runners() {
           total={listed.data?.total}
         />
       </Show>
-      <Show when={can(session().role, 'runners:write')}>
-        <Section title="Add a runner">
-          <Row title="Install Oore on the machine">
-            <Copy value={INSTALL} label="Command" />
-          </Row>
-          <Row title="Make a token for it">
-            <Button href={links.newRunnerToken()}>Create token</Button>
-          </Row>
-          <Row title="On a Mac, it asks for the token">
-            <Copy value={MAC} label="Command for a Mac" />
-          </Row>
-          <Row title="On Linux, put the token in">
-            <Copy
-              value={linux(session().instance.baseUrl)}
-              label="Command for Linux"
-            />
-          </Row>
-        </Section>
-      </Show>
+      <AddRunner open={adding()} onClose={() => setAdding(false)} />
     </Page>
   )
 }

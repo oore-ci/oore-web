@@ -128,9 +128,8 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'App without a release',
-    note: 'What is left before it can reach a store, each with its button',
+    note: 'Its builds; each says where it can go',
     path: '/apps/proj-demo-004',
-    shows: 'text=Publish to a store',
   },
   {
     name: 'Add a release step',
@@ -180,6 +179,53 @@ export const VIEWS: Array<View> = [
     note: 'On how many phones the build is, beside it',
     path: '/builds/build-demo-004',
     waits: 'In use',
+  },
+  {
+    name: 'Build, where it can go',
+    note: 'Send to: testers, a link and each store, with what is missing',
+    path: '/builds/build-demo-017',
+  },
+  {
+    name: 'Build, sent to a store not connected yet',
+    note: 'Asks for the key and says where it comes from, then sends',
+    path: '/builds/build-pipe-solo-12?demoScenario=solo',
+    act: async (page) => {
+      // The rows are testers, a link, Google Play and the App Store.
+      await page
+        .getByRole('button', { name: 'Send', exact: true })
+        .nth(1)
+        .click()
+    },
+    shows: '.drawer',
+  },
+  {
+    name: 'Add the first app, no code connected yet',
+    note: 'Connecting the code is part of adding the app',
+    path: '/apps?demoScenario=docker',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add app' }).first().click()
+    },
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Set up, who signs in',
+    note: 'For one person, choosing it finishes setup',
+    path: '/setup?demoScenario=setup',
+    act: async (page) => {
+      await page.getByLabel('Token').first().fill('demo')
+      await click('Continue')(page)
+      await page.getByText('Who signs in').waitFor()
+    },
+  },
+  {
+    name: 'Add a runner',
+    note: 'One command to run on the machine; the sheet waits for it',
+    path: '/settings/runners',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add runner' }).click()
+      await page.getByText('Run this on the machine').waitFor()
+    },
+    shows: '.drawer',
   },
   {
     name: 'App, the stores it goes to',

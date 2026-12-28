@@ -9,6 +9,7 @@ import { client } from '../data/client'
 import { session } from '../data/session'
 import { selectInstance } from '../data/session-edit'
 import {
+  CONTAINER_LINK,
   ELSEWHERE,
   isLoopback,
   recoveryFrom,
@@ -18,7 +19,7 @@ import {
   wayVerb,
 } from '../data/sign-in'
 import { signIn } from '../data/sign-in-actions'
-import { Field, Page, Section, type StateName } from '../kit'
+import { Copy, Field, Page, Row, Section, type StateName } from '../kit'
 import { useOtherOores } from './other-oores'
 
 // The demo has no daemon to sign in to: it offers its people instead.
@@ -73,7 +74,7 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
 
   const go = async () => {
     const how = way()
-    if (!how || how === 'elsewhere' || pending()) return
+    if (!how || how === 'elsewhere' || how === 'container' || pending()) return
     setPending(true)
     setRefused(undefined)
     const token = recovery()
@@ -97,7 +98,11 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
       history.replaceState(null, '', `${location.pathname}${location.search}`)
     }
     // A set-up Oore behind a proxy has already checked who this is.
-    if (way() === 'trusted_proxy' && props.status?.is_configured) void go()
+    const at = way()
+    const isLink = at === 'recovery' && props.status?.container
+    if (props.status?.is_configured && (at === 'trusted_proxy' || isLink)) {
+      void go()
+    }
   })
 
   const bad: StateName = 'bad'
@@ -113,7 +118,7 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
     if (props.status?.setup_mode && how !== 'local') {
       return { verb: 'Set up Oore', href: '/setup' }
     }
-    if (!how || how === 'elsewhere') return undefined
+    if (!how || how === 'elsewhere' || how === 'container') return undefined
     return { verb: wayVerb(how), pending: pending(), onAct: () => void go() }
   }
 
@@ -136,6 +141,13 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
             onChange={setEmail}
             onEnter={() => void go()}
           />
+        </Section>
+      </Show>
+      <Show when={way() === 'container' && props.status?.is_configured}>
+        <Section title="Sign in with a link">
+          <Row title="Get it where Docker runs">
+            <Copy value={CONTAINER_LINK} label="Command" />
+          </Row>
         </Section>
       </Show>
       <oores.Rows />

@@ -60,6 +60,7 @@ ${B.succeeded3}|art-004|FlutterShop.ipa|ipa|build/ios/ipa/FlutterShop.ipa|325058
 ${B.succeeded6}|art-006|native-payments-release.apk|apk|${APK}/app-release.apk|24117248|171540|d4e5f6a7b8c9
 ${B.succeeded6}|art-007|NativePayments.ipa|ipa|build/ios/ipa/NativePayments.ipa|35651584|171540|e5f6a7b8c9d0
 ${B.succeeded8}|art-008|flutter-shop-release.apk|apk|${APK}/app-release.apk|22649241|240|f6a7b8c9d0e1
+${B.succeeded8}|art-010|app-release.aab|aab|build/app/outputs/bundle/release/app-release.aab|41205760|240|b8c9d0e1f2a3
 ${B.succeeded8}|art-009|FlutterShop.ipa|ipa|build/ios/ipa/FlutterShop.ipa|33240883|240|a7b8c9d0e1f2
 `
   .trim()

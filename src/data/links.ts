@@ -44,7 +44,6 @@ export const links = {
       : undefined,
   appCredentials: (projectId: string): string =>
     `/apps/${projectId}?tab=settings&part=signing`,
-  newRunnerToken: (): string => '/settings/api-tokens?for=runner',
   /** Where the app's releases go, with the accounts they go through. */
   appStores: (projectId: string): string => `/apps/${projectId}?tab=releases`,
   appHealth: (projectId: string): string => `/apps/${projectId}?tab=health`,

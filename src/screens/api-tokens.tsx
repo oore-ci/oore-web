@@ -1,8 +1,7 @@
 // API tokens: what tools and scripts sign in with. A new token's value is
 // shown once, right after it is made.
 import type { ApiTokenSummary } from '@oore/client/models'
-import { useSearchParams } from '@solidjs/router'
-import { createMemo, createSignal, onSettled, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { known } from '../data/answer'
 import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
@@ -16,7 +15,6 @@ import {
   canAskFirst,
   EXPIRIES,
   newToken,
-  runnerToken,
   sortedTokens,
   tokenBody,
   tokenLife,
@@ -80,13 +78,6 @@ export default function ApiTokens() {
 
   // An owner's or admin's token with a lower role would open no apps.
   const open = () => sheet.open(newToken(own() ?? 'developer'))
-  // Runners sends people here for the token its setup asks for.
-  const [search, setSearch] = useSearchParams<{ for?: string }>()
-  onSettled(() => {
-    if (search.for !== 'runner' || !admin()) return
-    sheet.open(runnerToken())
-    setSearch({ for: undefined }, { replace: true })
-  })
   useAskedToAdd(open)
   const create = async () => {
     const now = edit()

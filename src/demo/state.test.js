@@ -223,7 +223,7 @@ test('the solo demo is one app with nothing else to look after', async () => {
   const files = state.artifacts[state.builds[0].id]
   assert.deepEqual(
     files.map((file) => file.artifact_type),
-    ['apk', 'ipa'],
+    ['aab', 'apk', 'ipa'],
   )
 })
 

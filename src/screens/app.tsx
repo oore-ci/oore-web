@@ -44,7 +44,6 @@ import { AppHealth } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
 import { NeedRows } from './need-rows'
-import { PublishSteps } from './publish-steps'
 import { ReadyToInstall } from './ready-to-install'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
@@ -164,16 +163,6 @@ function Overview(props: {
     ),
     ...pipelineNeeds(props.pipelines),
   ]
-  const platforms = () => [
-    ...new Set(
-      props.pipelines.flatMap((each) => each.execution_config.platforms),
-    ),
-  ]
-  /** A build comes first; after a release there is nothing left to set up. */
-  const publishes = () =>
-    owns(props.detail) &&
-    props.releases.length === 0 &&
-    props.recent.some((build) => build.status === 'succeeded')
   const acts = useReleaseActs()
   /** Who reads what needs attention has the stopped ones there. */
   const moving = createMemo(() =>
@@ -191,9 +180,6 @@ function Overview(props: {
         <Section title="Needs attention" count={needs().length}>
           <NeedRows needs={needs()} here />
         </Section>
-      </Show>
-      <Show when={publishes()}>
-        <PublishSteps detail={props.detail} platforms={platforms()} />
       </Show>
       <ReadyToInstall builds={props.recent} />
       <Show when={moving().length > 0}>

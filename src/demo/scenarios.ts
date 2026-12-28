@@ -117,13 +117,13 @@ function phoneFiles(build: Build, app: string): Array<Artifact> {
   const bundle = `dev.example.${slug(app).replaceAll('-', '')}`
   const version = build.version_name ?? '1.0.0'
   const file = (
-    kind: 'apk' | 'ipa',
+    kind: 'aab' | 'apk' | 'ipa',
     size: number,
     metadata: Artifact['metadata'],
   ): Artifact => ({
     id: `${build.id}-${kind}`,
     build_id: build.id,
-    name: kind === 'apk' ? 'app-release.apk' : `${app}.ipa`,
+    name: kind === 'ipa' ? `${app}.ipa` : `app-release.${kind}`,
     artifact_type: kind,
     file_path: `build/${kind}/app-release.${kind}`,
     file_size: size,
@@ -132,6 +132,7 @@ function phoneFiles(build: Build, app: string): Array<Artifact> {
     created_at: build.updated_at,
   })
   return [
+    file('aab', 24_100_000, {}),
     file('apk', 21_400_000, {
       android_app: {
         version_name: version,

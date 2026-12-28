@@ -41,14 +41,15 @@ import {
   listState,
   verdict,
 } from '../data/builds'
-import { installFor, installs, thisDevice } from '../data/installs'
+import { installFor, thisDevice } from '../data/installs'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { copyText, saveText } from '../data/files'
 import { links } from '../data/links'
 import { pollNow } from '../data/live'
 import { pace, typicalRun, usualSteps } from '../data/pace'
-import { can, isTester } from '../data/permissions'
+import { can, isTester, manages, seesEveryApp } from '../data/permissions'
+import { carriers } from '../data/sending'
 import { useRehearsal } from '../data/readiness'
 import { refresh } from '../data/refresh'
 import { session } from '../data/session'
@@ -94,8 +95,8 @@ import {
 } from '../kit'
 import { Analysis } from './build-analysis'
 import { TesterNotes, useNoteSheet } from './build-notes'
-import { Apps, facts, Files, SentTo, Tests } from './build-parts'
-import { ShareLink, useTesters } from './build-share'
+import { Apps, facts, Files, Tests } from './build-parts'
+import { useSendTo } from './build-send'
 import { FailedTests, Said, Why } from './build-why'
 import { DetailRoute } from './detail-route'
 import { BuildUse } from './version-use'
@@ -212,6 +213,10 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   )
   const writes = () =>
     can(session().role, 'builds:write') && role() !== 'viewer'
+  const maintains = () => {
+    const own = role()
+    return own !== undefined && manages(own)
+  }
   const waitsForApproval = () => build().approval?.state === 'pending'
 
   const rejectSheet = useSheetDraft<{ reason: string }>(actions.reject)
@@ -373,19 +378,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         title: `Retry ${retryLabel(step)}`,
         onAct: () => void retry(step),
       })),
-      ...(testers.offers()
-        ? [{ title: 'Send to testers', onAct: testers.open }]
-        : []),
-      ...(writes() && installable()
-        ? [
-            {
-              title: 'Make install link',
-              onAct: () => {
-                setLinking(true)
-              },
-            },
-          ]
-        : []),
       ...(build().status === 'succeeded'
         ? [{ title: 'Write a note', onAct: notes.open }]
         : []),
@@ -502,11 +494,28 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     buildId,
     () => build().rehearsal === true && !going(),
   )
-  const testers = useTesters(build, writes)
+  /** An upload sent from here is a build of its own with these same files. */
+  const sent = createMemo(() => {
+    const own = carriers(buildId(), props.detail.destinations ?? [])
+    return releases().filter((release) => own.has(release.build_id ?? ''))
+  })
+  // An upload that ends leaves a release behind.
+  createEffect(
+    () =>
+      (props.detail.destinations ?? []).filter((at) => at.state === 'sent')
+        .length,
+    (now, before) => {
+      if (before !== undefined && now > before) void refresh('Releases')
+    },
+  )
+  const sending = useSendTo({
+    detail: () => props.detail,
+    files: () => (files.isSuccess ? artifacts() : []),
+    releases: sent,
+    may: writes,
+    manages: () => seesEveryApp(session().role) || maintains(),
+  })
   const notes = useNoteSheet(build)
-  const [linking, setLinking] = createSignal(false)
-  const installable = () =>
-    artifacts().some((file) => installs(file, nowSeconds()))
   const keep = (on: boolean) =>
     runner.run(() => actions.keep.mutate(on), {
       done: on ? 'These files stay' : 'These files may be cleaned up',
@@ -568,8 +577,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const stepLog = (id: string) => steps().find((step) => step.name === id)
 
   const changed = (id: string) => sizeChange(quality.sizes(), id)
-  const sent = () =>
-    releases().filter((release) => release.build_id === buildId())
   const results = () => answer(tests, !going()) ?? undefined
   /** Asked for and not answered, which is not the same as none. */
   const unread = () => !going() && tests.isSuccess && tests.data === null
@@ -596,14 +603,13 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
             )}
           />
           <BuildUse projectId={projectId()} releases={sent()} />
-          <testers.Beside />
         </>
       }
     >
       {/* What the page has at once comes first: what lands later must not
           push Install away from under a finger. */}
       <Apps files={artifacts()} changed={changed} />
-      <SentTo releases={sent()} />
+      <sending.Section />
       <Findings title="Release rehearsal" items={rehearsed()} />
       <TesterNotes buildId={buildId()} action={notes.act()} />
       <RunsSection runs={[build(), ...neighbours.earlier()]} most={AROUND} />
@@ -855,6 +861,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       action={first() ?? again()}
       other={first() && again()}
       menu={menu()}
+      finds={sending.finds()}
     >
       <Show when={build().status !== 'succeeded' || ended()}>
         <Callout
@@ -883,14 +890,8 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         />
       </Show>
       <Tabs label="Build" value={shown()} onChange={setTab} tabs={tabs()} />
-      <testers.Sheet />
+      <sending.Sheets />
       <notes.Sheet />
-      <ShareLink
-        open={linking()}
-        build={build()}
-        files={files.isSuccess ? artifacts() : []}
-        onClose={() => setLinking(false)}
-      />
       <Sheet
         open={rejectSheet.isOpen()}
         title={`Reject build #${build().build_number}`}
@@ -911,11 +912,16 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   )
 }
 
+/** It runs, or its files are on their way to a store. */
+const moves = (detail: BuildDetailResponse) =>
+  isGoing(detail.build) ||
+  (detail.destinations ?? []).some((at) => at.state === 'sending')
+
 function useBuildQuery(id: string) {
   return useQuery(() => ({
     ...scoped(getBuildOptions({ client: client(), path: { build_id: id } })),
     refetchInterval: (query) =>
-      query.state.data && isGoing(query.state.data.build)
+      query.state.data && moves(query.state.data)
         ? pollNow(GOING_POLL_MS)
         : false,
   }))

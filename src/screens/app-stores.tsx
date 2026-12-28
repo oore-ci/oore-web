@@ -1,9 +1,8 @@
 // The stores an app publishes to: one row each, with how its last check went.
 import type {
   Project,
+  ReleaseStore,
   StoreReadStatus,
-  UpdateProjectAppStoreConnectionRequest,
-  UpdateProjectGooglePlayConnectionRequest,
 } from '@oore/client/models'
 import { getProjectStoresOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
@@ -13,17 +12,9 @@ import type { useAppActions } from '../data/app-actions'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
 import {
-  useCredentialActions,
-  useCredentials,
-} from '../data/credential-actions'
-import {
   accountName,
-  appleChoices,
   disconnection,
-  googleChoices,
   lastUse,
-  likely,
-  NEW,
   sharedInstead,
   uploadsOff,
 } from '../data/credentials'
@@ -31,12 +22,11 @@ import { links } from '../data/links'
 import { pollNow } from '../data/live'
 import { isReading, readLine, rowState, statusOf } from '../data/store-status'
 import { READING_MS } from '../data/use-vitals'
-import { freeSecret, keyError, type KeyEdit } from '../data/store-keys'
+import { STORE_NAMES } from '../data/sending'
 import { joinMeta } from '../data/words'
 import {
   Bad,
   Button,
-  Field,
   Menu,
   Row,
   Section,
@@ -46,31 +36,17 @@ import {
   type MenuItem,
 } from '../kit'
 import { useStoreCheck } from './app-health'
-import { AccountFields, WhoField } from './account-fields'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
+import {
+  ConnectFields,
+  newConnect,
+  playConnection,
+  useStoreConnect,
+  type ConnectEdit,
+} from './store-connect'
 import { FixButton, useDetails } from './store-trouble'
 
 type Actions = ReturnType<typeof useAppActions>
-type Store = 'appStore' | 'play'
-
-const STORES = { appStore: 'App Store', play: 'Google Play' }
-
-interface StoreEdit {
-  store: Store
-  /** The key or the account, `NEW`, or '' until someone picks another. */
-  picked: string
-  appId: string
-  /** What is typed for a new one. */
-  who: string
-  keyId: string
-  issuerId: string
-  files: Array<File>
-}
-
-/** What a store connection is saved as, and what the store is asked with. */
-type Saved =
-  | UpdateProjectAppStoreConnectionRequest
-  | UpdateProjectGooglePlayConnectionRequest
 
 /** A connected store: whose account, and how the last read went. */
 function StoreRow(props: {
@@ -128,8 +104,6 @@ export function Stores(props: { project: Project; actions: Actions }) {
         ? pollNow(READING_MS)
         : false,
   }))
-  const known = useCredentials(() => props.project.id)
-  const accounts = useCredentialActions()
   const read = useStoreCheck(() => props.project.id)
   const appStore = () => answer(asked)?.app_store ?? undefined
   const play = () => answer(asked)?.google_play ?? undefined
@@ -155,109 +129,46 @@ export function Stores(props: { project: Project; actions: Actions }) {
     play()
       ? (answer(asked)?.uploads ?? []).filter((upload) => !upload.enabled)
       : []
-  const storeSheet = useSheetDraft<StoreEdit>(
-    props.actions.setAppStore,
-    props.actions.setPlay,
-    accounts.save,
-  )
-  const storeDraft = storeSheet.draft
-  const apple = () => storeDraft()?.store !== 'play'
   /** The account in use, unless it was deleted: then another is wanted. */
   const account = () =>
     play()?.service_account_secret_present ? play()?.credential_id : undefined
-  const choices = () =>
-    apple()
-      ? appleChoices(known.all())
-      : googleChoices(known.all(), {
-          id: account() ?? undefined,
-          name: play()?.service_account_secret ?? '',
-        })
-  /** What is connected, else the first that fits, else a new one. */
-  const picked = () =>
-    storeDraft()?.picked ||
-    (apple() ? appStore()?.key.id : account()) ||
-    likely(choices())
-
-  const open = (store: Store) =>
-    storeSheet.open({
-      store,
-      picked: '',
-      appId:
-        (store === 'appStore' ? appStore()?.bundle_id : play()?.package_name) ??
-        '',
-      who: 'app',
-      keyId: '',
-      issuerId: '',
-      files: [],
-    })
+  const connect = useStoreConnect({
+    app: () => props.project,
+    actions: props.actions,
+    draft: () => sheet.draft(),
+    used: () =>
+      sheet.draft()?.store === 'google_play'
+        ? {
+            id: account() ?? undefined,
+            name: play()?.service_account_secret ?? '',
+          }
+        : { id: appStore()?.key.id, name: '' },
+  })
+  const { known, accounts } = connect
+  const sheet = useSheetDraft<ConnectEdit>(...connect.parts)
+  const open = (store: ReleaseStore) =>
+    sheet.open(
+      newConnect(
+        store,
+        (store === 'app_store'
+          ? appStore()?.bundle_id
+          : play()?.package_name) ?? undefined,
+      ),
+    )
   /**
    * Asks whether the account may publish. The app's row says what comes back,
    * like for the read that goes on beside it.
    */
-  const ask = (saved: Saved) =>
-    ('app_store_connect_key_id' in saved
-      ? props.actions.checkAppStore.mutate(saved)
-      : props.actions.checkPlay.mutate(saved)
-    ).catch(() => undefined)
-  /** A new key or account, as the organization's page would add it. */
-  const typed = (draft: StoreEdit): KeyEdit => ({
-    ...draft,
-    store: draft.store === 'play' ? 'google_play' : 'app_store',
-    name:
-      draft.store === 'play'
-        ? freeSecret(known.all())
-        : `${props.project.name} ${draft.keyId.trim()}`,
-  })
-  /** What stands in the way of saving, said at its own field. */
-  const wrong = (draft: StoreEdit) => {
-    if (picked() !== NEW) return undefined
-    const found = keyError(typed(draft), draft.files.length)
-    // It is named here, so the name is never what is wrong.
-    return found && found[0] !== 'name'
-      ? ([found[0], found[1]] as const)
-      : undefined
-  }
-  const connection = (
-    packageName: string | null | undefined,
-    id: string,
-  ): UpdateProjectGooglePlayConnectionRequest => ({
-    credential_id: id,
-    package_name: packageName?.trim() || null,
-  })
-  const sentFor = (draft: StoreEdit, id: string): Saved =>
-    draft.store === 'play'
-      ? connection(draft.appId, id)
-      : {
-          app_store_connect_key_id: id,
-          bundle_id: draft.appId.trim() || null,
-        }
+  const ask = (saved: Parameters<typeof connect.ask>[0]) =>
+    connect.ask(saved).catch(() => undefined)
   const save = async () => {
-    const draft = storeDraft()
-    if (!draft) return
-    if (storeSheet.stopped(wrong(draft))) return
-    await storeSheet.submit(
+    const store = sheet.draft()?.store
+    if (!store || sheet.stopped(connect.wrong())) return
+    await sheet.submit(
       async () => {
-        let id = picked()
-        if (id === NEW) {
-          id = await accounts.save.mutate({
-            edit: typed(draft),
-            scope:
-              draft.who === 'everyone'
-                ? 'instance'
-                : { projectId: props.project.id },
-          })
-        }
-        // A second try starts from what the first one stored.
-        storeSheet.patch({ picked: id })
-        const sent = sentFor(draft, id)
-        if ('app_store_connect_key_id' in sent) {
-          await props.actions.setAppStore.mutate(sent)
-        } else {
-          await props.actions.setPlay.mutate(sent)
-        }
-        void ask(sent)
+        void ask(await connect.save((picked) => sheet.patch({ picked })))
       },
-      () => overlays.notify(`${STORES[draft.store]} connected`),
+      () => overlays.notify(`${STORE_NAMES[store]} connected`),
     )
   }
   /** Tries each account, then has every store read. */
@@ -274,32 +185,33 @@ export function Stores(props: { project: Project; actions: Actions }) {
             bundle_id: apple.bundle_id ?? null,
           })
         }
-        if (google) void ask(connection(google.package_name, account() ?? ''))
+        if (google)
+          void ask(playConnection(google.package_name, account() ?? ''))
         act.onAct?.()
       },
     }
   }
-  const keyOf = (store: Store) => {
-    const id = store === 'appStore' ? appStore()?.key.id : play()?.credential_id
+  const keyOf = (store: ReleaseStore) => {
+    const id =
+      store === 'app_store' ? appStore()?.key.id : play()?.credential_id
     return known.all().find((each) => each.id === id)
   }
-  const disconnect = (store: Store) => {
-    const name = STORES[store]
-    const purpose = store === 'appStore' ? 'app_store' : 'google_play'
+  const disconnect = (store: ReleaseStore) => {
+    const name = STORE_NAMES[store]
     const key = keyOf(store)
     const publishing = (answer(asked)?.uploads ?? []).filter(
-      (upload) => upload.enabled && upload.store === purpose,
+      (upload) => upload.enabled && upload.store === store,
     )
-    const goes = key && lastUse(key, purpose) ? key.id : undefined
+    const goes = key && lastUse(key, store) ? key.id : undefined
     return runner.confirmAndRun(
       disconnection(
         name,
         publishing.map((upload) => upload.pipeline_name),
         key,
-        purpose,
+        store,
       ),
       async () => {
-        await (store === 'appStore'
+        await (store === 'app_store'
           ? props.actions.clearAppStore.mutate()
           : props.actions.clearPlay.mutate())
         if (goes) await accounts.remove.mutate(goes)
@@ -310,7 +222,8 @@ export function Stores(props: { project: Project; actions: Actions }) {
   const instead = () => sharedInstead(known.all(), account() ?? undefined)
   const useShared = (id: string) =>
     runner.run(
-      () => props.actions.setPlay.mutate(connection(play()?.package_name, id)),
+      () =>
+        props.actions.setPlay.mutate(playConnection(play()?.package_name, id)),
       {
         done: 'Google Play uses the shared account',
         failed: 'Could not change the account',
@@ -322,7 +235,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
     void runner.run(
       () =>
         props.actions.setPlay.mutate({
-          ...connection(play()?.package_name, id),
+          ...playConnection(play()?.package_name, id),
           turn_on_uploads: true,
         }),
       {
@@ -332,13 +245,9 @@ export function Stores(props: { project: Project; actions: Actions }) {
     )
   }
   const any = () => Boolean(appStore() ?? play())
-  const saving = () =>
-    accounts.save.isPending ||
-    props.actions.setAppStore.isPending ||
-    props.actions.setPlay.isPending
-  const menu = (store: Store): Array<MenuItem> => [
+  const menu = (store: ReleaseStore): Array<MenuItem> => [
     { title: 'Change', onAct: () => open(store) },
-    ...(store === 'play' && instead()
+    ...(store === 'google_play' && instead()
       ? [
           {
             title: 'Use the shared account',
@@ -359,8 +268,8 @@ export function Stores(props: { project: Project; actions: Actions }) {
           appStore()?.key.name,
           appStore() && !appStore()?.key.project_id && 'Shared',
         )}
-        actions={menu('appStore')}
-        onOpen={() => open('appStore')}
+        actions={menu('app_store')}
+        onOpen={() => open('app_store')}
       />
       <StoreRow
         title="Google Play"
@@ -370,8 +279,8 @@ export function Stores(props: { project: Project; actions: Actions }) {
           accountName(play()?.account) ?? play()?.service_account_secret,
           play()?.shared && 'Shared',
         )}
-        actions={menu('play')}
-        onOpen={() => open('play')}
+        actions={menu('google_play')}
+        onOpen={() => open('google_play')}
       />
       <Show when={off().length > 0}>
         <Row
@@ -388,56 +297,26 @@ export function Stores(props: { project: Project; actions: Actions }) {
       >
         {(own) => (
           <Row
-            title={own().pipeline_name}
-            meta={joinMeta(
-              own().store === 'app_store' ? STORES.appStore : STORES.play,
-              own().detail,
-            )}
+            title={`Pipeline ${own().pipeline_name}`}
+            meta={joinMeta(STORE_NAMES[own().store], own().detail)}
             href={links.pipeline(props.project.id, own().pipeline_id)}
           />
         )}
       </For>
       <Sheet
-        open={storeSheet.isOpen()}
-        title={STORES[storeDraft()?.store ?? 'appStore']}
+        open={sheet.isOpen()}
+        title={STORE_NAMES[sheet.draft()?.store ?? 'app_store']}
         verb="Save"
-        pending={saving()}
-        error={storeSheet.error(
-          [
-            accounts.save,
-            props.actions.setAppStore,
-            props.actions.setPlay,
-          ].find((sent) => sent.isError),
-          'Could not save the connection',
-        )}
-        onClose={storeSheet.close}
+        pending={connect.saving()}
+        error={sheet.error(connect.failed(), 'Could not save the connection')}
+        onClose={sheet.close}
         onDone={() => void save()}
       >
-        <Field
-          kind="select"
-          label={apple() ? 'Key' : 'Service account'}
-          value={picked()}
-          options={choices()}
-          onChange={storeSheet.field('picked')}
-        />
-        <Show when={picked() === NEW}>
-          <AccountFields
-            apple={apple()}
-            typed={storeDraft()}
-            wrong={storeSheet.wrong}
-            onType={storeSheet.patch}
-          />
-          <WhoField
-            value={storeDraft()?.who}
-            onChange={storeSheet.field('who')}
-          />
-        </Show>
-        <Field
-          kind="code"
-          label={apple() ? 'Bundle ID' : 'Package'}
-          value={storeDraft()?.appId ?? ''}
-          placeholder="com.example.app"
-          onChange={storeSheet.field('appId')}
+        <ConnectFields
+          connect={connect}
+          draft={sheet.draft()}
+          wrong={sheet.wrong}
+          onType={sheet.patch}
         />
       </Sheet>
     </Section>

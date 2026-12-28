@@ -30,9 +30,9 @@ export function accessOf(status: Mode): Access {
 export const ACCESS = [
   {
     id: 'local',
-    title: 'Only me, on this Mac',
-    meta: 'No password, this Mac only',
-    next: 'owner',
+    title: 'Only me, on this computer',
+    meta: 'No password, no accounts',
+    next: 'done',
   },
   {
     id: 'oidc',
@@ -74,7 +74,8 @@ export function setupStep(
   if (at === 'access') return 'access'
   const saved = status.state === 'idp_configured'
   const access = accessOf(status)
-  if (access === 'local') return saved || at === 'owner' ? 'owner' : 'access'
+  // Its one choice sets up everything, so it is asked again until it has.
+  if (access === 'local') return 'access'
   if (access === 'trusted_proxy') return saved ? 'owner' : 'proxy'
   if (at === 'provider') return 'provider'
   return saved ? 'owner' : 'access'
@@ -191,15 +192,8 @@ export function providerAsk(
   return { body }
 }
 
-const MOST_EMAIL = 254
-
-/** The owner's label on a local Oore, or nothing when it is not one. */
-export function ownerLabel(typed: string): string | undefined {
-  const label = typed.trim().toLowerCase()
-  return label.length <= MOST_EMAIL && /^[^@\s]+@[^@\s]+$/.test(label)
-    ? label
-    : undefined
-}
+/** What the only person of a local Oore is called until they say. */
+export const LOCAL_OWNER = 'owner@local'
 
 const ENDED = ['session_expired', 'invalid_session']
 

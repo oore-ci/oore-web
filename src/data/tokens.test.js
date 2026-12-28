@@ -3,7 +3,6 @@ import {
   abilitiesLine,
   asksLine,
   newToken,
-  runnerToken,
   sortedTokens,
   tokenBody,
   tokenReach,
@@ -95,10 +94,4 @@ describe('API tokens in words', () => {
       ]).map((one) => one.id),
     ).toEqual(['new', 'old', 'dead'])
   })
-})
-
-test('a token for a new runner may add one', () => {
-  const body = tokenBody(runnerToken(), NOW)
-  expect(body.role).toBe('admin')
-  expect(body.abilities).toContain('manage')
 })

@@ -15,7 +15,7 @@ import { client, clientWith } from './client'
 import { leaveFor } from './leaving'
 import { queryHasTag } from './live-events'
 import { session } from './session'
-import { SESSION_OVER, type Access } from './setup'
+import { LOCAL_OWNER, SESSION_OVER, type Access } from './setup'
 import {
   extendSetupSession,
   forgetSetupSession,
@@ -26,6 +26,7 @@ import {
   OIDC_FLOW_KEY,
   OIDC_INSTANCE_KEY,
   OIDC_STATE_KEY,
+  signIn,
 } from './sign-in-actions'
 
 const SETUP = new Set(['Setup'])
@@ -79,7 +80,7 @@ export function saveProvider(body: OidcConfigureRequest): Promise<void> {
   return step(() => configureOidc({ client: held(), body }))
 }
 
-export function createLocalOwner(email: string): Promise<void> {
+function createLocalOwner(email: string): Promise<void> {
   return step(() =>
     setupLocalOwnerCreate({
       client: held(),
@@ -104,8 +105,28 @@ export async function proveOwner(): Promise<void> {
   leaveFor(started.authorization_url)
 }
 
-export async function finishSetup(): Promise<void> {
-  await completeSetup({ client: held() })
+/**
+ * Locks setup in. Resolves `true` when the owner is signed in with it, which
+ * an Oore without accounts does at once.
+ */
+export async function finishSetup(access: Access): Promise<boolean> {
+  const done = await completeSetup({ client: held() })
   forgetSetupSession()
+  let entered = false
+  if (access === 'local') {
+    const recovery = done.sign_in_capability ?? undefined
+    // Setup is over either way, and its last page has the way to sign in.
+    entered = await signIn(recovery ? 'recovery' : 'local', { recovery }).catch(
+      () => false,
+    )
+  }
   await asked()
+  return entered
+}
+
+/** Everything an Oore for one person needs. */
+export async function setUpLocal(): Promise<boolean> {
+  await chooseAccess('local')
+  await createLocalOwner(LOCAL_OWNER)
+  return finishSetup('local')
 }

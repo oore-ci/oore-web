@@ -14,7 +14,7 @@ import { Field, Sheet, useOverlays } from '../kit'
 
 export function SigningSheet(props: {
   open: boolean
-  project: Project
+  project: Pick<Project, 'id'>
   onClose: () => void
 }) {
   const overlays = useOverlays()

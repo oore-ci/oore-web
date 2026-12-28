@@ -1,9 +1,20 @@
 // The fields a new store account is typed in, wherever one is added.
-import { Show } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { WHO } from '../data/credentials'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
-import { Field } from '../kit'
+import { copyText } from '../data/files'
+import {
+  APPLE_KEYS,
+  APPLE_RIGHTS,
+  CLOUD_SHELL,
+  emailOf,
+  GOOGLE_KEY,
+  keyIdOf,
+  PLAY_RIGHTS,
+  PLAY_USERS,
+} from '../data/store-help'
+import { Callout, Field } from '../kit'
 
 interface Typed {
   who: string
@@ -30,14 +41,64 @@ export function WhoField(props: {
   )
 }
 
+const away = (url: string) => () => void window.open(url, '_blank', 'noopener')
+const copies = (text: string) => () => void copyText(text)
+
+/** The way to a new key: Apple's page, or a command that makes Google's. */
+function Source(props: { apple: boolean }) {
+  return (
+    <Show
+      when={props.apple}
+      fallback={
+        <Callout
+          is="none"
+          title="Make the file in Google Cloud Shell"
+          code={GOOGLE_KEY}
+          acts={[
+            { verb: 'Copy command', onAct: copies(GOOGLE_KEY) },
+            { verb: 'Open Cloud Shell', onAct: away(CLOUD_SHELL) },
+          ]}
+        />
+      }
+    >
+      <Callout
+        is="none"
+        title="Make a team key"
+        acts={[{ verb: 'Open App Store Connect', onAct: away(APPLE_KEYS) }]}
+      >
+        {APPLE_RIGHTS}
+      </Callout>
+    </Show>
+  )
+}
+
 export function AccountFields(props: {
   apple: boolean
+  /** It publishes to Google Play, which has to know the account too. */
+  play?: boolean
   typed: Typed | undefined
   wrong: (key: 'keyId' | 'issuerId' | 'files') => string | undefined
   onType: (part: Partial<Omit<Typed, 'who'>>) => void
 }) {
+  const [email, setEmail] = createSignal<string>()
+  const pick = (files: Array<File>) => {
+    const file = files.at(0)
+    const keyId = props.apple && file ? keyIdOf(file.name) : undefined
+    props.onType(keyId && !props.typed?.keyId ? { files, keyId } : { files })
+    setEmail(undefined)
+    if (props.play) void file?.text().then((json) => setEmail(emailOf(json)))
+  }
   return (
     <>
+      <Source apple={props.apple} />
+      <Field
+        kind="file"
+        label={props.apple ? 'Private key .p8' : 'Service account .json'}
+        accept={props.apple ? '.p8' : '.json'}
+        value={props.typed?.files ?? []}
+        error={props.wrong('files')}
+        onChange={pick}
+      />
       <Show when={props.apple}>
         <Field
           kind="code"
@@ -54,14 +115,21 @@ export function AccountFields(props: {
           onChange={(issuerId) => props.onType({ issuerId })}
         />
       </Show>
-      <Field
-        kind="file"
-        label={props.apple ? 'Private key .p8' : 'Service account .json'}
-        accept={props.apple ? '.p8' : '.json'}
-        value={props.typed?.files ?? []}
-        error={props.wrong('files')}
-        onChange={(files) => props.onType({ files })}
-      />
+      <Show when={props.play ? email() : undefined}>
+        {(account) => (
+          <Callout
+            is="none"
+            title="Invite this account in Play Console"
+            code={account()}
+            acts={[
+              { verb: 'Copy email', onAct: copies(account()) },
+              { verb: 'Open Play Console', onAct: away(PLAY_USERS) },
+            ]}
+          >
+            {PLAY_RIGHTS}
+          </Callout>
+        )}
+      </Show>
     </>
   )
 }

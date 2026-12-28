@@ -1,11 +1,6 @@
 // The parts of a build's page that only draw: its details, the apps phones can
 // install, every file it left, where it was sent and how its tests went.
-import type {
-  Artifact,
-  Build,
-  BuildTestSummary,
-  Release,
-} from '@oore/client/models'
+import type { Artifact, Build, BuildTestSummary } from '@oore/client/models'
 import { For, Show } from 'solid-js'
 import { startedBy } from '../data/build-cells'
 import { appOf } from '../data/builds'
@@ -13,13 +8,6 @@ import { byPhones, fileLabel } from '../data/file-labels'
 import { fileSize } from '../data/files'
 import { installs } from '../data/installs'
 import { links } from '../data/links'
-import {
-  destination,
-  percent,
-  reaches,
-  releaseDial,
-  stateLabel,
-} from '../data/releases'
 import { retryLabel } from '../data/steps'
 import { moment, nowSeconds } from '../data/time'
 import {
@@ -164,33 +152,6 @@ export function Files(props: {
         },
       ]}
     />
-  )
-}
-
-/** Where this build went, and how it stands there. */
-export function SentTo(props: { releases: ReadonlyArray<Release> }) {
-  return (
-    <Show when={props.releases.length > 0}>
-      <Section title="Sent to">
-        <For each={props.releases} keyed={(release) => release.id}>
-          {(release) => (
-            <Row
-              title={destination(release())}
-              number={
-                reaches(release())
-                  ? percent(release().rollout_fraction)
-                  : undefined
-              }
-              href={links.release(release().id)}
-              badge={{
-                is: releaseDial(release(), nowSeconds()),
-                text: stateLabel(release(), nowSeconds()),
-              }}
-            />
-          )}
-        </For>
-      </Section>
-    </Show>
   )
 }
 

@@ -8,7 +8,7 @@ import {
   installsLine,
   LASTS,
   openLinks,
-  shareRow,
+  testersRow,
   USUAL_LAST,
 } from '../data/sharing'
 import {
@@ -17,13 +17,13 @@ import {
   useSend,
   useShares,
 } from '../data/sharing-actions'
-import { nowSeconds, since } from '../data/time'
+import { nowSeconds } from '../data/time'
 import {
   Button,
   Copy,
   Empty,
   Field,
-  Row,
+  Row as Line,
   Section,
   Sheet,
   useOverlays,
@@ -31,7 +31,7 @@ import {
 import { PhoneCode } from './phone-code'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
-/** Who has the build, for the column beside it, and the sheet that sends it. */
+/** Who has the build, in a row, and the sheet that sends it. */
 export function useTesters(build: () => Build, may: () => boolean) {
   const overlays = useOverlays()
   const buildId = () => build().id
@@ -56,36 +56,26 @@ export function useTesters(build: () => Build, may: () => boolean) {
     )
   }
   const offers = () => ready() && may()
-  const installed = () => installsLine(known.installs(), nowSeconds())
+  /** Who has it and how many put it on a phone, on one line. */
+  const row = createMemo(() =>
+    testersRow(known.shares(), installsLine(known.installs(), nowSeconds())),
+  )
+  const Row = () => (
+    <Show when={row() || offers()}>
+      <Line state={row()?.state} title="Testers" meta={row()?.meta} wrap>
+        <Show when={offers()}>
+          <Button onClick={open}>{row()?.sent ? 'Send again' : 'Send'}</Button>
+        </Show>
+      </Line>
+    </Show>
+  )
 
   return {
     offers,
     open,
-    Beside: () => (
-      <Show when={known.shares().length > 0 || installed() || offers()}>
-        <Section
-          title="Testers"
-          action={offers() ? { verb: 'Send', onAct: open } : undefined}
-        >
-          <For each={known.shares()} keyed={(share) => share.id}>
-            {(share) => {
-              const row = createMemo(() => shareRow(share()))
-              return (
-                <Row
-                  state={row().state}
-                  title={row().title}
-                  meta={row().meta}
-                  when={since(row().at)}
-                />
-              )
-            }}
-          </For>
-          <Show when={installed()} fallback={<Row title="No installs yet" />}>
-            {(line) => <Row title={line()} />}
-          </Show>
-        </Section>
-      </Show>
-    ),
+    /** There is a row to show. */
+    any: () => row() !== undefined || offers(),
+    Row,
     Sheet: () => (
       <Sheet
         open={sheet.isOpen()}
@@ -213,7 +203,7 @@ export function ShareLink(props: {
       >
         {(link) => (
           <>
-            <Row title={<Copy value={link()} label="Link" />} />
+            <Line title={<Copy value={link()} label="Link" />} />
             <PhoneCode value={link()} label="Opens the link on a phone" />
           </>
         )}
@@ -222,14 +212,14 @@ export function ShareLink(props: {
         <Section title="Links that still work" count={open().length}>
           <For each={open()} keyed={(link) => link.id}>
             {(link) => (
-              <Row title={link().title} meta={link().meta}>
+              <Line title={link().title} meta={link().meta}>
                 <Button
                   pending={made.revoke.isPending}
                   onClick={() => void revoke(link().id)}
                 >
                   Turn off
                 </Button>
-              </Row>
+              </Line>
             )}
           </For>
         </Section>
