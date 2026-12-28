@@ -67,8 +67,16 @@ const Router = createRouter({
       component: page(() => import('../screens/credential')),
     },
     {
-      path: '/settings/testers',
-      component: page(() => import('../screens/tester-groups')),
+      path: '/settings/store-accounts',
+      component: page(() => import('../screens/store-accounts')),
+    },
+    {
+      path: '/settings/store-accounts/:credentialId',
+      component: page(() => import('../screens/credential')),
+    },
+    {
+      path: '/testers',
+      component: page(() => import('../screens/testers')),
     },
     {
       path: '/settings/notifications',
@@ -91,6 +99,10 @@ const Router = createRouter({
       component: page(() => import('../screens/general')),
     },
     {
+      path: '/settings/agents',
+      component: page(() => import('../screens/agents')),
+    },
+    {
       path: '/settings/audit-log',
       component: page(() => import('../screens/audit-log')),
     },
@@ -107,8 +119,8 @@ const Router = createRouter({
       component: page(() => import('../screens/user')),
     },
     {
-      path: '/insights',
-      component: page(() => import('../screens/insights')),
+      path: '/health',
+      component: page(() => import('../screens/health')),
     },
     {
       path: '/approvals',

@@ -8,7 +8,7 @@ import type {
 import { getProjectStoresOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { For, Show } from 'solid-js'
-import { answer, known as knownNow } from '../data/answer'
+import { answer } from '../data/answer'
 import type { useAppActions } from '../data/app-actions'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
@@ -28,7 +28,6 @@ import {
   uploadsOff,
 } from '../data/credentials'
 import { links } from '../data/links'
-import { useFirebase } from '../data/use-firebase'
 import { pollNow } from '../data/live'
 import { isReading, readLine, rowState, statusOf } from '../data/store-status'
 import { READING_MS } from '../data/use-vitals'
@@ -46,7 +45,6 @@ import {
   type Act,
   type MenuItem,
 } from '../kit'
-import { Firebase } from './app-firebase'
 import { useStoreCheck } from './app-health'
 import { AccountFields, WhoField } from './account-fields'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
@@ -130,7 +128,6 @@ export function Stores(props: { project: Project; actions: Actions }) {
         ? pollNow(READING_MS)
         : false,
   }))
-  const firebase = useFirebase(() => props.project.id)
   const known = useCredentials(() => props.project.id)
   const accounts = useCredentialActions()
   const read = useStoreCheck(() => props.project.id)
@@ -334,8 +331,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
       },
     )
   }
-  const any = () =>
-    Boolean(appStore() ?? play() ?? knownNow(firebase.asked)?.connection)
+  const any = () => Boolean(appStore() ?? play())
   const saving = () =>
     accounts.save.isPending ||
     props.actions.setAppStore.isPending ||
@@ -385,7 +381,6 @@ export function Stores(props: { project: Project; actions: Actions }) {
           <Button onClick={turnOn}>Turn on</Button>
         </Row>
       </Show>
-      <Firebase projectId={props.project.id} />
       {/* A pipeline whose file names an account of its own. */}
       <For
         each={answer(asked)?.overrides ?? []}

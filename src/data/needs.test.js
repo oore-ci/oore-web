@@ -406,7 +406,7 @@ test('a refused account is told at once, and one key is one row', () => {
   const [first] = refusalNeeds([refused(1, lately), store(2)], NOW)
   assert.equal(first.title, 'App 1 cannot be read on Google Play')
   assert.equal(first.meta, 'This account has no access')
-  assert.equal(first.href, '/apps/p1?tab=stores')
+  assert.equal(first.href, '/apps/p1?tab=releases')
   // A store that is down for an hour is nobody's work.
   const down = { ...lately, status: said('unavailable') }
   assert.deepEqual(refusalNeeds([store(1, down)], NOW), [])
@@ -424,7 +424,7 @@ test('a refused account is told at once, and one key is one row', () => {
     [
       [
         'Google Play refuses 4 apps',
-        '/insights?tab=stores&show=unreadable',
+        '/health?tab=crashes&show=unreadable',
         'need',
       ],
     ],
@@ -442,7 +442,7 @@ test('an app that Firebase refuses on both phones is one row', () => {
   const found = firebaseNeeds([read('android'), read('ios')], NOW)
   assert.deepEqual(
     found.map((need) => [need.title, need.href]),
-    [['Shop cannot be read on Firebase', '/apps/p1?tab=stores']],
+    [['Shop cannot be read on Firebase', '/apps/p1?tab=health']],
   )
 })
 

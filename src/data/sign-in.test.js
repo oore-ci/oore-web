@@ -86,7 +86,11 @@ test('pages that moved keep their old addresses', () => {
   expect(movedPath('/apps/p1/pipelines/l/edit')).toBe('/apps/p1/pipelines/l')
   expect(movedPath('/settings/integrations')).toBe('/settings/sources')
   expect(movedPath('/settings/integrations/i1')).toBe('/settings/sources/i1')
-  expect(movedPath('/settings/store-credentials')).toBe('/settings/secrets')
+  expect(movedPath('/settings/store-credentials')).toBe(
+    '/settings/store-accounts',
+  )
+  expect(movedPath('/settings/testers')).toBe('/testers')
+  expect(movedPath('/insights')).toBe('/health')
   expect(movedPath('/settings/retention')).toBe('/settings/artifacts')
   expect(movedPath('/settings/preferences')).toBe('/settings/general')
   expect(movedPath('/settings')).toBe('/settings/general')

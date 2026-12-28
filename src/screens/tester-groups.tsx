@@ -2,10 +2,12 @@
 import type { TesterGroup } from '@oore/client/models'
 import { listTesterGroupsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { For } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
+import { seesEveryApp } from '../data/permissions'
+import { session } from '../data/session'
 import { useTesterActions } from '../data/tester-actions'
 import {
   candidates,
@@ -22,7 +24,6 @@ import {
   Faces,
   Field,
   Menu,
-  Page,
   Row,
   Section,
   Sheet,
@@ -30,14 +31,16 @@ import {
 } from '../kit'
 import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 
-export default function TesterGroups() {
+export function TesterGroups() {
   const overlays = useOverlays()
   const runner = useActionRunner()
   const actions = useTesterActions()
   const listed = useQuery(() =>
     scoped(listTesterGroupsOptions({ client: client() })),
   )
-  const people = useEveryUser()
+  /** Everyone may see who tests; owners and admins say who does. */
+  const edits = () => seesEveryApp(session().role)
+  const people = useEveryUser(edits)
   const groups = () => listed.data?.groups ?? []
   const sheet = useSheetDraft<GroupEdit>(actions.save)
   const edit = sheet.draft
@@ -74,15 +77,20 @@ export default function TesterGroups() {
     )
 
   return (
-    <Page
-      title="Tester groups"
-      action={{
-        verb: 'New group',
-        icon: 'plus',
-        onAct: () => sheet.open(newGroup()),
-      }}
-    >
-      <Section title="Groups" count={groups().length}>
+    <>
+      <Section
+        title="Groups"
+        count={groups().length || undefined}
+        action={
+          edits()
+            ? {
+                verb: 'New group',
+                icon: 'plus',
+                onAct: () => sheet.open(newGroup()),
+              }
+            : undefined
+        }
+      >
         <For
           each={groups()}
           keyed={(group) => group.id}
@@ -94,16 +102,18 @@ export default function TesterGroups() {
               meta={memberCount(group())}
               drawing={<Faces names={memberNames(group())} />}
             >
-              <Menu
-                label={`${group().name} actions`}
-                items={[
-                  {
-                    title: 'Edit',
-                    onAct: () => sheet.open(editGroup(group())),
-                  },
-                  { title: 'Delete', onAct: () => void remove(group()) },
-                ]}
-              />
+              <Show when={edits()}>
+                <Menu
+                  label={`${group().name} actions`}
+                  items={[
+                    {
+                      title: 'Edit',
+                      onAct: () => sheet.open(editGroup(group())),
+                    },
+                    { title: 'Delete', onAct: () => void remove(group()) },
+                  ]}
+                />
+              </Show>
             </Row>
           )}
         </For>
@@ -135,6 +145,6 @@ export default function TesterGroups() {
           onChange={sheet.field('members')}
         />
       </Sheet>
-    </Page>
+    </>
   )
 }

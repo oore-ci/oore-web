@@ -536,7 +536,11 @@ const unreadable = (reads: ReadonlyArray<ReadOf>, now: number): Array<Need> =>
         meta: problem.message,
         at,
         verb: 'Open',
-        href: waits ? links.appHealth(projectId) : links.appStores(projectId),
+        // Firebase is connected where its numbers are.
+        href:
+          waits || store === 'Firebase'
+            ? links.appHealth(projectId)
+            : links.appStores(projectId),
         app: appOf(projectId, projectName),
         cause: `refused ${store}`,
       },
@@ -676,7 +680,7 @@ function shared(cause: string, apps: number, first: Need, now: number) {
   const when = ends <= now ? 'expired' : inDays(ends, now)
   return {
     title: `Certificate ${when}, ${apps} apps`,
-    href: links.secrets(),
+    href: links.storeAccounts(),
   }
 }
 

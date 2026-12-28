@@ -1,7 +1,6 @@
-// General: who can reach this Oore and how they sign in, then what agents
-// and AI may do.
+// General: who can reach this Oore and how they sign in, and whether it
+// builds on its own Mac.
 import type {
-  AiSettings,
   ExternalAccessNetworkSettings,
   ExternalAccessPreflightResponse,
   GetExternalAccessOidcResponse,
@@ -9,7 +8,6 @@ import type {
   TrustedProxySettingsPublic,
 } from '@oore/client/models'
 import {
-  getAiSettingsOptions,
   getExternalAccessNetworkSettingsOptions,
   getExternalAccessOidcOptions,
   getExternalAccessPreflightOptions,
@@ -17,20 +15,16 @@ import {
   getInstancePreferencesOptions,
 } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import {
-  aiError,
-  aiSaid,
-  aiUse,
   blockers,
   generalEdit,
   networkEdit,
   networkError,
   networkLine,
-  PROVIDERS,
   SIGN_INS,
   signInEdit,
   signInError,
@@ -63,7 +57,6 @@ import {
 function GeneralPage(props: {
   preferences: InstancePreferences
   network: ExternalAccessNetworkSettings
-  ai: AiSettings | undefined
   oidc: GetExternalAccessOidcResponse | undefined
   proxy: TrustedProxySettingsPublic | undefined
   preflight: ExternalAccessPreflightResponse | undefined
@@ -75,27 +68,12 @@ function GeneralPage(props: {
   const remote = () => props.preferences.runtime_mode === 'remote'
   const stops = () => (remote() ? [] : blockers(props.preflight))
 
-  const before = createMemo(() => generalEdit(props.preferences, props.ai))
+  const before = createMemo(() => generalEdit(props.preferences, undefined))
   const address = createMemo(() => networkLine(props.network))
   const { now, set, discard } = useUnsavedDraft<GeneralEdit>(before)
-  const changes = () => {
-    const count = unsaved(before(), now())
-    return count.preferences + count.ai
-  }
-  const [asked, setAsked] = createSignal(false)
-  /** Said once somebody tried to save, and gone when it is put right. */
-  const wrong = (key: keyof GeneralEdit) => {
-    const stops = asked()
-      ? aiError(now(), props.ai?.has_api_key ?? false)
-      : undefined
-    return stops?.[0] === key ? stops[1] : undefined
-  }
-  const send = () => {
-    if (aiError(now(), props.ai?.has_api_key ?? false)) {
-      setAsked(true)
-      return undefined
-    }
-    return runner.run(
+  const changes = () => unsaved(before(), now()).preferences
+  const send = () =>
+    runner.run(
       async () => {
         await actions.save.mutate({
           preferences: props.preferences,
@@ -105,20 +83,6 @@ function GeneralPage(props: {
         discard()
       },
       { done: 'General settings saved', failed: 'Could not save' },
-    )
-  }
-
-  const forgetAiKey = () =>
-    runner.confirmAndRun(
-      {
-        title: 'Remove the API key?',
-        consequence:
-          'Failed builds are not explained until you add another key.',
-        verb: 'Remove',
-        danger: true,
-      },
-      () => actions.forgetAiKey.mutate(props.ai?.provider),
-      { done: 'The API key is removed', failed: 'Could not remove the key' },
     )
 
   const netSheet = useSheetDraft<NetworkEdit>(actions.network)
@@ -192,12 +156,6 @@ function GeneralPage(props: {
       ? [{ title: 'Check', onAct: () => void checkSignIn(issuer) }]
       : []
   }
-  const checkAi = () =>
-    runner.run(() => actions.testAi.mutate(), {
-      describe: aiSaid,
-      failed: 'Could not ask the AI',
-    })
-
   return (
     <Page
       title="General"
@@ -235,13 +193,7 @@ function GeneralPage(props: {
           )}
         </For>
       </Section>
-      <Section title="Automation">
-        <Field
-          kind="toggle"
-          label="MCP server for agents"
-          value={now().mcp}
-          onChange={set('mcp')}
-        />
+      <Section title="Builds">
         <Field
           kind="toggle"
           label="Pause builds on this Mac"
@@ -249,78 +201,6 @@ function GeneralPage(props: {
           onChange={set('paused')}
         />
       </Section>
-      <Show when={props.ai}>
-        <Section
-          title="AI explanations"
-          aside={aiUse(props.ai)}
-          action={
-            props.ai?.enabled && unsaved(before(), now()).ai === 0
-              ? {
-                  verb: 'Test the AI',
-                  pending: actions.testAi.isPending,
-                  onAct: () => void checkAi(),
-                }
-              : undefined
-          }
-          rest={
-            props.ai?.has_api_key && unsaved(before(), now()).ai === 0
-              ? {
-                  verb: 'Remove the API key',
-                  plain: true,
-                  pending: actions.forgetAiKey.isPending,
-                  onAct: () => void forgetAiKey(),
-                }
-              : undefined
-          }
-        >
-          <Field
-            kind="toggle"
-            label="Explain failed builds"
-            value={now().ai}
-            onChange={set('ai')}
-          />
-          <Show when={now().ai}>
-            <Field
-              kind="select"
-              label="Provider"
-              value={now().provider}
-              options={PROVIDERS}
-              onChange={set('provider')}
-            />
-            <Show when={now().provider === 'openai_compatible'}>
-              <Field
-                kind="code"
-                label="Base URL"
-                value={now().baseUrl}
-                error={wrong('baseUrl')}
-                onChange={set('baseUrl')}
-              />
-            </Show>
-            <Field
-              kind="code"
-              label="Model"
-              value={now().model}
-              error={wrong('model')}
-              onChange={set('model')}
-              onEnter={() => void send()}
-            />
-            <Field
-              kind="secret"
-              label="API key"
-              stored={props.ai?.has_api_key}
-              value={now().key}
-              error={wrong('key')}
-              onChange={set('key')}
-            />
-            <Field
-              kind="toggle"
-              label="Explain without being asked"
-              value={now().auto}
-              onChange={set('auto')}
-            />
-          </Show>
-        </Section>
-      </Show>
       <Sheet
         open={netSheet.isOpen()}
         title="Address"
@@ -432,9 +312,6 @@ export default function General() {
   const network = useQuery(() =>
     scoped(getExternalAccessNetworkSettingsOptions({ client: client() })),
   )
-  const ai = useQuery(() =>
-    optional(getAiSettingsOptions({ client: client() })),
-  )
   const oidc = useQuery(() =>
     optional(getExternalAccessOidcOptions({ client: client() })),
   )
@@ -446,13 +323,10 @@ export default function General() {
   const preflight = useQuery(() =>
     optional(getExternalAccessPreflightOptions({ client: client() })),
   )
-  // AI settings are optional; the page waits for them so its fields do not
-  // jump, and opens without them when they fail.
   const loaded = () => {
     const first = preferences.data?.preferences
     const second = network.data?.settings
-    const third = ai.data
-    return first && second ? { first, second, third } : undefined
+    return first && second ? { first, second } : undefined
   }
   return (
     <Show when={loaded()}>
@@ -460,7 +334,6 @@ export default function General() {
         <GeneralPage
           preferences={all().first}
           network={all().second}
-          ai={all().third ?? undefined}
           oidc={answer(oidc)}
           proxy={answer(proxy)?.settings}
           preflight={answer(preflight)}

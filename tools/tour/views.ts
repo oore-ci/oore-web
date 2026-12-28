@@ -182,22 +182,22 @@ export const VIEWS: Array<View> = [
     waits: 'In use',
   },
   {
-    name: 'App, stores and Firebase',
+    name: 'App, the stores it goes to',
     note: 'Each row says whose account it uses and when it was read',
-    path: `${FLUTTER_SHOP}?tab=stores`,
-    waits: 'Firebase',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    waits: 'Google Play',
   },
   {
     name: 'App, a refused account',
     note: 'A short reason, and the button that fixes it',
-    path: `${NATIVE_PAYMENTS}?tab=stores`,
-    waits: 'Firebase',
+    path: `${NATIVE_PAYMENTS}?tab=releases`,
+    waits: 'Google Play',
   },
   {
     name: 'App, what the store said',
     note: 'The account to let in, and the whole answer of the store',
-    path: `${NATIVE_PAYMENTS}?tab=stores`,
-    waits: 'Firebase',
+    path: `${NATIVE_PAYMENTS}?tab=releases`,
+    waits: 'Google Play',
     act: async (page) => {
       await click('Google Play actions')(page)
       await page.getByRole('menuitem', { name: 'Details' }).click()
@@ -206,8 +206,8 @@ export const VIEWS: Array<View> = [
   {
     name: 'Disconnect Google Play',
     note: 'Who stops publishing is named, and nothing has to be done first',
-    path: `${FLUTTER_SHOP}?tab=stores`,
-    waits: 'Firebase',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    waits: 'Google Play',
     act: async (page) => {
       await click('Google Play actions')(page)
       await page.getByRole('menuitem', { name: 'Disconnect' }).click()
@@ -216,7 +216,7 @@ export const VIEWS: Array<View> = [
   {
     name: 'Connect Firebase',
     note: 'One service account, and the apps it sees in Firebase',
-    path: `${INTERNAL_ADMIN}?tab=stores`,
+    path: `${INTERNAL_ADMIN}?tab=health`,
     waits: 'Firebase',
     act: async (page) => {
       await page.getByRole('button', { name: 'Connect' }).last().click()
@@ -226,8 +226,8 @@ export const VIEWS: Array<View> = [
   {
     name: "Connect Google Play with the organization's account",
     note: 'What every app can use is there to pick, beside a new file',
-    path: `${INTERNAL_ADMIN}?tab=stores`,
-    waits: 'Firebase',
+    path: `${INTERNAL_ADMIN}?tab=releases`,
+    waits: 'Google Play',
     act: async (page) => {
       await page.getByRole('button', { name: 'Connect' }).nth(1).click()
       await page
@@ -239,22 +239,22 @@ export const VIEWS: Array<View> = [
     },
   },
   {
-    name: 'App, credentials',
+    name: 'App, signing and secrets',
     note: 'Everything stored for the app, what uses it, and what is shared',
-    path: `${FLUTTER_SHOP}?tab=credentials&part=signing`,
+    path: `${FLUTTER_SHOP}?tab=settings`,
     shows: 'text=Signing files',
   },
   {
-    name: 'App, credentials on a phone',
+    name: 'App, signing and secrets on a phone',
     note: 'The names and what uses them fold over the row',
-    path: `${FLUTTER_SHOP}?tab=credentials&part=signing`,
+    path: `${FLUTTER_SHOP}?tab=settings`,
     size: 'phone',
     shows: 'text=Signing files',
   },
   {
     name: 'Delete a key in use',
     note: 'It has to leave its apps first; the question names them and offers it',
-    path: '/settings/secrets',
+    path: '/settings/store-accounts',
     act: async (page) => {
       await page
         .getByRole('button', {
@@ -267,20 +267,20 @@ export const VIEWS: Array<View> = [
     shows: 'text=Remove from all',
   },
   {
-    name: 'Secrets and credentials',
-    note: 'What every app shares, with the logos of the apps that use each',
+    name: 'Signing and secrets',
+    note: 'What every app shares',
     path: '/settings/secrets',
     waits: 'SENTRY_AUTH_TOKEN',
   },
   {
-    name: 'Secrets and credentials on a phone',
-    note: 'The logos go under the name',
+    name: 'Signing and secrets on a phone',
+    note: 'One line for each',
     path: '/settings/secrets',
     size: 'phone',
     shows: 'text=SENTRY_AUTH_TOKEN',
   },
   {
-    name: 'Secrets and credentials, in apps',
+    name: 'Signing and secrets, in apps',
     note: "Every app's own keys in one place, to find and change",
     path: '/settings/secrets?tab=apps',
     shows: 'text=Coin contractor',
@@ -288,7 +288,7 @@ export const VIEWS: Array<View> = [
   {
     name: 'One key',
     note: 'Every app and workflow file that uses it, and who changed it last',
-    path: '/settings/secrets/secret-PLAY_SERVICE_ACCOUNT',
+    path: '/settings/store-accounts/secret-PLAY_SERVICE_ACCOUNT',
     shows: 'text=Named in workflow files',
   },
   {
@@ -311,9 +311,9 @@ export const VIEWS: Array<View> = [
     waits: 'Firebase',
   },
   {
-    name: 'App, health while it is read',
+    name: 'App, stores while they are read',
     note: 'Check now answers at once, and the page says when it is done',
-    path: `${FLUTTER_SHOP}?tab=health`,
+    path: `${FLUTTER_SHOP}?tab=releases`,
     act: click('Check now'),
     shows: 'text=Reading now',
   },
@@ -343,26 +343,26 @@ export const VIEWS: Array<View> = [
     shows: '[role=dialog]',
   },
   {
-    name: 'Insights',
+    name: 'Health',
     note: 'The period in four numbers, builds per day and what fails',
-    path: '/insights',
+    path: '/health',
   },
   {
-    name: 'Insights, stores',
+    name: 'Health, crashes',
     note: 'One row an app: over a limit or not readable first, each limit drawn',
-    path: '/insights?tab=stores',
+    path: '/health?tab=crashes',
     shows: 'text=Crashes and ANRs',
   },
   {
-    name: 'Insights, stores of 300 apps',
+    name: 'Health, crashes of 300 apps',
     note: 'The same table, searched, narrowed and 50 rows at a time',
-    path: '/insights?tab=stores&demoScenario=portfolio',
+    path: '/health?tab=crashes&demoScenario=portfolio',
     shows: 'text=Over a limit',
   },
   {
-    name: 'Insights, stores on a phone',
+    name: 'Health, crashes on a phone',
     note: 'A line for each store under the name of the app',
-    path: '/insights?tab=stores',
+    path: '/health?tab=crashes',
     size: 'phone',
     shows: 'text=Crashes and ANRs',
   },
@@ -386,8 +386,34 @@ export const VIEWS: Array<View> = [
     shows: 'text=Joined',
   },
   {
+    name: 'App, builds and pipelines',
+    note: 'What makes the builds stands over what it made',
+    path: `${FLUTTER_SHOP}?tab=builds`,
+  },
+  {
+    name: 'App, testers',
+    note: 'Links to the newest build, who gets it, and what they wrote',
+    path: `${FLUTTER_SHOP}?tab=testers`,
+    waits: 'QA team',
+  },
+  {
+    name: 'Testers',
+    note: 'The groups builds are sent to, and the latest notes on every app',
+    path: '/testers',
+  },
+  {
+    name: 'Store accounts',
+    note: 'What Oore signs in to the stores with, and the apps that use each',
+    path: '/settings/store-accounts',
+  },
+  {
+    name: 'AI and agents',
+    note: 'How an agent connects, and what explains a failed build',
+    path: '/settings/agents',
+  },
+  {
     name: 'General settings',
-    note: 'Access from outside, agents and explanations, each with a test',
+    note: 'Access from outside and how people sign in',
     path: '/settings/general',
   },
   {
@@ -492,7 +518,7 @@ export const VIEWS: Array<View> = [
   {
     name: 'Insights, apps on a phone',
     note: 'Whole app names, with how many builds passed under them',
-    path: '/insights',
+    path: '/health',
     size: 'phone',
     act: downTo('Build success'),
   },
@@ -505,7 +531,7 @@ export const VIEWS: Array<View> = [
   {
     name: 'Insights on a small phone',
     note: 'What a row says at its end stands under its words',
-    path: '/insights',
+    path: '/health',
     size: 'small',
     act: downTo('Failures by pipeline'),
   },

@@ -20,7 +20,6 @@ import { ownBuild, sendsEvents } from '../data/pipelines'
 import { usePublishReadiness } from '../data/readiness'
 import { minutesAhead } from '../data/time'
 import { Field, Row, Section, useUnsaved, type Act } from '../kit'
-import { InstallLinks } from './install-links'
 import { PipelineBuilds } from './pipeline-builds'
 import {
   Approval,
@@ -200,7 +199,6 @@ function Beside(props: { pipeline: Pipeline }) {
       </Show>
       <PipelineSecrets pipeline={props.pipeline} />
       <Findings title="What the stores say" items={ready()} />
-      <InstallLinks pipeline={props.pipeline} />
     </>
   )
 }

@@ -244,15 +244,17 @@ function Answered<Answer>(props: {
   )
 }
 
-const TABS = ['builds', 'trends', 'stores'] as const
+const TABS = ['builds', 'trends', 'crashes'] as const
 
-export default function Insights() {
+export default function Health() {
   const [search, setSearch] = useSearchParams()
   const one = (value: string | Array<string> | undefined) =>
     Array.isArray(value) ? value[0] : value
   const days = (): Period =>
     PERIODS.find((period) => String(period) === one(search.days)) ?? 7
-  const [tab, setTab] = useTabParam(TABS, 'builds')
+  const [tab, setTab] = useTabParam(TABS, 'builds', 'tab', [
+    ['stores', 'crashes'],
+  ])
 
   const insights = useQuery(() =>
     optional(
@@ -292,15 +294,15 @@ export default function Insights() {
     },
   ]
   /** The stores measure their own 28 days, whatever period is picked. */
-  const stores = () => tab() === 'stores'
+  const stores = () => tab() === 'crashes'
   return (
     <Page
-      title="Insights"
+      title="Health"
       picks={stores() ? [] : picks()}
       meta={stores() ? (storesMeta() ?? periodTitle(28)) : builds()}
     >
       <Tabs
-        label="Insights"
+        label="Health"
         value={tab()}
         onChange={setTab}
         tabs={[
@@ -323,8 +325,8 @@ export default function Insights() {
             ),
           },
           {
-            id: 'stores',
-            title: 'Stores',
+            id: 'crashes',
+            title: 'Crashes',
             body: () => <InsightsStores />,
           },
         ]}

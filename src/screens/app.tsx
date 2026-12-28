@@ -63,6 +63,24 @@ const AppSettings = lazy(() =>
 const Stores = lazy(() =>
   import('./app-stores').then((module) => ({ default: module.Stores })),
 )
+const Crashlytics = lazy(() =>
+  import('./app-crashlytics').then((module) => ({
+    default: module.Crashlytics,
+  })),
+)
+const InstallLinks = lazy(() =>
+  import('./install-links').then((module) => ({
+    default: module.InstallLinks,
+  })),
+)
+const TesterGroups = lazy(() =>
+  import('./tester-groups').then((module) => ({
+    default: module.TesterGroups,
+  })),
+)
+const LatestNotes = lazy(() =>
+  import('./latest-notes').then((module) => ({ default: module.LatestNotes })),
+)
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
 )
@@ -205,7 +223,15 @@ function Overview(props: {
   )
 }
 
-const TABS = ['overview', 'builds', 'releases', 'stores', 'settings'] as const
+// The sidebar's names, in its order.
+const TABS = [
+  'overview',
+  'builds',
+  'testers',
+  'releases',
+  'health',
+  'settings',
+] as const
 
 function AppPage(props: { data: AppData }) {
   const runner = useActionRunner()
@@ -222,8 +248,8 @@ function AppPage(props: { data: AppData }) {
   }
   const [tab, setTab] = useTabParam(TABS, 'overview', 'tab', [
     ['environments', 'releases'],
-    ['health', 'stores'],
-    ['pipelines', 'settings'],
+    ['stores', 'releases'],
+    ['pipelines', 'builds'],
     ['credentials', 'settings'],
   ])
   const meta = () => {
@@ -322,29 +348,67 @@ function AppPage(props: { data: AppData }) {
       title: 'Builds',
       count: detail().build_count,
       body: () => (
-        <BuildList
-          filter={{ project_id: project().id }}
-          nothing="No builds yet"
-          app={false}
-        />
+        <>
+          <Show when={!isTester(session().role)}>
+            <Pipelines
+              app={project()}
+              pipelines={pipelines()}
+              onRetry={props.data.askAgain()}
+              builds={props.data.recent()}
+              add={adds()}
+            />
+          </Show>
+          <Show when={detail().pipeline_count > 0}>
+            <Section title="Every build" bare>
+              <BuildList
+                filter={{ project_id: project().id }}
+                nothing="No builds yet"
+                app={false}
+              />
+            </Section>
+          </Show>
+        </>
       ),
     },
+    ...(isTester(session().role)
+      ? []
+      : [
+          {
+            id: 'testers',
+            title: 'Testers',
+            body: () => (
+              <>
+                <InstallLinks pipelines={pipelines()} edits={builds()} />
+                <TesterGroups />
+                <LatestNotes projectId={project().id} />
+              </>
+            ),
+          },
+        ]),
     {
       id: 'releases',
       title: 'Releases',
       body: () => (
-        <AppReleases projectId={project().id} edits={owns(detail())} />
+        <AppReleases
+          projectId={project().id}
+          edits={owns(detail())}
+          stores={
+            owns(detail())
+              ? () => <Stores project={project()} actions={actions} />
+              : undefined
+          }
+        />
       ),
     },
     {
-      id: 'stores',
-      title: 'Stores',
+      id: 'health',
+      title: 'Health',
       body: () => (
         <>
-          <Show when={owns(detail())}>
-            <Stores project={project()} actions={actions} />
-          </Show>
           <AppHealth projectId={project().id} connects={owns(detail())} />
+          <Show when={owns(detail())}>
+            <Crashlytics projectId={project().id} />
+          </Show>
         </>
       ),
     },
@@ -358,15 +422,6 @@ function AppPage(props: { data: AppData }) {
                 project={project()}
                 logo={logo}
                 owns={owns(detail())}
-                pipelines={() => (
-                  <Pipelines
-                    app={project()}
-                    pipelines={pipelines()}
-                    onRetry={props.data.askAgain()}
-                    builds={props.data.recent()}
-                    add={adds()}
-                  />
-                )}
               />
             ),
           },

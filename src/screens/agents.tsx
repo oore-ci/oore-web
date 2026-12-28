@@ -1,0 +1,206 @@
+// AI and agents: how an agent connects to this Oore, and what explains a
+// failed build.
+import type { AiSettings, InstancePreferences } from '@oore/client/models'
+import {
+  getAiSettingsOptions,
+  getInstancePreferencesOptions,
+} from '@oore/client/solid-query'
+import { useQuery } from '@tanstack/solid-query'
+import { createMemo, createSignal, Show } from 'solid-js'
+import { optional, scoped } from '../data/cache'
+import { client } from '../data/client'
+import {
+  aiError,
+  aiSaid,
+  aiUse,
+  generalEdit,
+  PROVIDERS,
+  unsaved,
+  type GeneralEdit,
+} from '../data/general'
+import { useGeneralActions } from '../data/general-actions'
+import { session } from '../data/session'
+import { Copy, Field, Page, Row, Section } from '../kit'
+import { useActionRunner, useUnsavedDraft } from './screen-helpers'
+
+function AgentsPage(props: {
+  preferences: InstancePreferences
+  ai: AiSettings | undefined
+}) {
+  const runner = useActionRunner()
+  const actions = useGeneralActions()
+  const before = createMemo(() => generalEdit(props.preferences, props.ai))
+  const { now, set, discard } = useUnsavedDraft<GeneralEdit>(before)
+  const changes = () => {
+    const count = unsaved(before(), now())
+    return count.preferences + count.ai
+  }
+  const address = () =>
+    new URL('/mcp', session().instance.baseUrl || location.origin).href
+  const [asked, setAsked] = createSignal(false)
+  /** Said once somebody tried to save, and gone when it is put right. */
+  const wrong = (key: keyof GeneralEdit) => {
+    const stops = asked()
+      ? aiError(now(), props.ai?.has_api_key ?? false)
+      : undefined
+    return stops?.[0] === key ? stops[1] : undefined
+  }
+  const send = () => {
+    if (aiError(now(), props.ai?.has_api_key ?? false)) {
+      setAsked(true)
+      return undefined
+    }
+    return runner.run(
+      async () => {
+        await actions.save.mutate({
+          preferences: props.preferences,
+          before: before(),
+          now: now(),
+        })
+        discard()
+      },
+      { done: 'Saved', failed: 'Could not save' },
+    )
+  }
+
+  const forgetAiKey = () =>
+    runner.confirmAndRun(
+      {
+        title: 'Remove the API key?',
+        consequence:
+          'Failed builds are not explained until you add another key.',
+        verb: 'Remove',
+        danger: true,
+      },
+      () => actions.forgetAiKey.mutate(props.ai?.provider),
+      { done: 'The API key is removed', failed: 'Could not remove the key' },
+    )
+
+  const checkAi = () =>
+    runner.run(() => actions.testAi.mutate(), {
+      describe: aiSaid,
+      failed: 'Could not ask the AI',
+    })
+
+  return (
+    <Page
+      title="AI and agents"
+      unsaved={{
+        count: changes(),
+        pending: actions.save.isPending,
+        onDiscard: discard,
+        onSave: () => void send(),
+      }}
+    >
+      <Section title="Connect an agent">
+        <Field
+          kind="toggle"
+          label="MCP server for agents"
+          value={now().mcp}
+          onChange={set('mcp')}
+        />
+        <Show when={before().mcp}>
+          <Row title="Address">
+            <Copy value={address()} label="Address" />
+          </Row>
+          <Row title="Make a token for it" href="/settings/api-tokens?add=1" />
+        </Show>
+      </Section>
+      <Show when={props.ai}>
+        <Section
+          title="AI explanations"
+          aside={aiUse(props.ai)}
+          action={
+            props.ai?.enabled && unsaved(before(), now()).ai === 0
+              ? {
+                  verb: 'Test the AI',
+                  pending: actions.testAi.isPending,
+                  onAct: () => void checkAi(),
+                }
+              : undefined
+          }
+          rest={
+            props.ai?.has_api_key && unsaved(before(), now()).ai === 0
+              ? {
+                  verb: 'Remove the API key',
+                  plain: true,
+                  pending: actions.forgetAiKey.isPending,
+                  onAct: () => void forgetAiKey(),
+                }
+              : undefined
+          }
+        >
+          <Field
+            kind="toggle"
+            label="Explain failed builds"
+            value={now().ai}
+            onChange={set('ai')}
+          />
+          <Show when={now().ai}>
+            <Field
+              kind="select"
+              label="Provider"
+              value={now().provider}
+              options={PROVIDERS}
+              onChange={set('provider')}
+            />
+            <Show when={now().provider === 'openai_compatible'}>
+              <Field
+                kind="code"
+                label="Base URL"
+                value={now().baseUrl}
+                error={wrong('baseUrl')}
+                onChange={set('baseUrl')}
+              />
+            </Show>
+            <Field
+              kind="code"
+              label="Model"
+              value={now().model}
+              error={wrong('model')}
+              onChange={set('model')}
+              onEnter={() => void send()}
+            />
+            <Field
+              kind="secret"
+              label="API key"
+              stored={props.ai?.has_api_key}
+              value={now().key}
+              error={wrong('key')}
+              onChange={set('key')}
+            />
+            <Field
+              kind="toggle"
+              label="Explain without being asked"
+              value={now().auto}
+              onChange={set('auto')}
+            />
+          </Show>
+        </Section>
+      </Show>
+    </Page>
+  )
+}
+
+export default function Agents() {
+  const preferences = useQuery(() =>
+    scoped(getInstancePreferencesOptions({ client: client() })),
+  )
+  const ai = useQuery(() =>
+    optional(getAiSettingsOptions({ client: client() })),
+  )
+  // The page waits for both so its fields do not jump, and opens without
+  // the second when it fails.
+  const loaded = () => {
+    const first = preferences.data?.preferences
+    const second = ai.data
+    return first ? { first, second } : undefined
+  }
+  return (
+    <Show when={loaded()}>
+      {(all) => (
+        <AgentsPage preferences={all().first} ai={all().second ?? undefined} />
+      )}
+    </Show>
+  )
+}

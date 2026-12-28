@@ -7,18 +7,36 @@ import { latestLinkRow } from '../data/sharing'
 import { useLatestLinks } from '../data/sharing-actions'
 import { nowSeconds } from '../data/time'
 import { Copy, Empty, Field, Menu, Row, Section, Sheet } from '../kit'
+import { joinMeta } from '../data/words'
 import { PhoneCode } from './phone-code'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
-export function InstallLinks(props: { pipeline: Pipeline }) {
+interface LinkEdit {
+  pipeline: string
+  platform: BuildPlatform
+  branch: string
+}
+
+/** The links of an app's pipelines. */
+export function InstallLinks(props: {
+  pipelines: ReadonlyArray<Pipeline>
+  /** May make and delete them, not only see them. */
+  edits: boolean
+}) {
   const runner = useActionRunner()
-  const latest = useLatestLinks(() => props.pipeline.id)
-  const platforms = () => props.pipeline.execution_config.platforms
-  const sheet = useSheetDraft<{ platform: BuildPlatform; branch: string }>(
-    latest.create,
-  )
+  const latest = useLatestLinks(() => props.pipelines.map(({ id }) => id))
+  const named = (id: string | undefined) =>
+    props.pipelines.find((pipeline) => pipeline.id === id)
+  const platformsOf = (id: string | undefined) =>
+    named(id)?.execution_config.platforms ?? []
+  const platforms = () => platformsOf(sheet.draft()?.pipeline)
+  const sheet = useSheetDraft<LinkEdit>(latest.create)
+  const pick = (pipeline: string) => ({
+    pipeline,
+    platform: platformsOf(pipeline)[0] ?? 'android',
+  })
   const open = () =>
-    sheet.open({ platform: platforms()[0] ?? 'android', branch: '' })
+    sheet.open({ ...pick(props.pipelines[0]?.id ?? ''), branch: '' })
   const made = () =>
     latest.create.isSuccess ? latest.create.data?.url : undefined
   const done = async () => {
@@ -46,7 +64,11 @@ export function InstallLinks(props: { pipeline: Pipeline }) {
     <Section
       title="Links to the newest build"
       count={latest.links().length || undefined}
-      action={{ verb: 'New link', onAct: open }}
+      action={
+        props.edits && props.pipelines.length > 0
+          ? { verb: 'New link', icon: 'plus', onAct: open }
+          : undefined
+      }
     >
       <For
         each={latest.links()}
@@ -70,16 +92,24 @@ export function InstallLinks(props: { pipeline: Pipeline }) {
         {(link) => {
           const row = () => latestLinkRow(link(), nowSeconds())
           return (
-            <Row title={row().title} meta={row().meta}>
-              <Menu
-                label={`Actions for the ${row().title} link`}
-                items={[
-                  {
-                    title: 'Delete link',
-                    onAct: () => void remove(link().id, row().title),
-                  },
-                ]}
-              />
+            <Row
+              title={row().title}
+              meta={joinMeta(
+                props.pipelines.length > 1 && named(link().pipeline_id)?.name,
+                row().meta,
+              )}
+            >
+              <Show when={props.edits}>
+                <Menu
+                  label={`Actions for the ${row().title} link`}
+                  items={[
+                    {
+                      title: 'Delete link',
+                      onAct: () => void remove(link().id, row().title),
+                    },
+                  ]}
+                />
+              </Show>
             </Row>
           )
         }}
@@ -96,6 +126,18 @@ export function InstallLinks(props: { pipeline: Pipeline }) {
           when={made()}
           fallback={
             <>
+              <Show when={props.pipelines.length > 1}>
+                <Field
+                  kind="select"
+                  label="Pipeline"
+                  value={sheet.draft()?.pipeline ?? ''}
+                  options={props.pipelines.map(({ id, name }) => ({
+                    id,
+                    title: name,
+                  }))}
+                  onChange={(next) => sheet.patch(pick(next))}
+                />
+              </Show>
               <Field
                 kind="select"
                 label="Platform"
