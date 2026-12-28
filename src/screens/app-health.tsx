@@ -48,7 +48,6 @@ import {
   type Act,
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
-import { FirebaseHealth } from './app-firebase'
 import { FixButton, useDetails } from './store-trouble'
 import { AppVersions, useCounted } from './version-use'
 import { joinMeta } from '../data/words'
@@ -221,7 +220,9 @@ function Store(props: {
   return (
     <>
       <Section title={title()} aside={span()} action={props.action}>
-        <Refused app={props.app} onChange={props.onChange} />
+        <Show when={!props.onChange}>
+          <Refused app={props.app} onChange={undefined} />
+        </Show>
         <For
           each={measured()}
           keyed={(reading) => reading.kind}
@@ -440,7 +441,9 @@ export function AppHealth(props: {
         each={apps()}
         keyed={(app) => `${app.store} ${app.app_identifier}`}
         fallback={
-          <Unmeasured projectId={props.projectId} connects={props.connects} />
+          <Show when={!props.connects}>
+            <Unmeasured projectId={props.projectId} connects={false} />
+          </Show>
         }
       >
         {(app, index) => (
@@ -453,11 +456,6 @@ export function AppHealth(props: {
         )}
       </For>
       <Issues issues={issuesOf(apps(), nowSeconds())} />
-      <FirebaseHealth
-        projectId={props.projectId}
-        connects={props.connects}
-        onChange={change}
-      />
     </Show>
   )
 }

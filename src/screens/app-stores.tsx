@@ -43,6 +43,7 @@ import {
   useOverlays,
   type MenuItem,
 } from '../kit'
+import { Firebase } from './app-firebase'
 import { AccountFields, WhoField } from './account-fields'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 import { FixButton, useDetails } from './store-trouble'
@@ -377,6 +378,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
           <Button onClick={turnOn}>Turn on</Button>
         </Row>
       </Show>
+      <Firebase projectId={props.project.id} />
       <Sheet
         open={storeSheet.isOpen()}
         title={STORES[storeDraft()?.store ?? 'appStore']}

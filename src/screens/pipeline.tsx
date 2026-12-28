@@ -66,9 +66,9 @@ import {
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
 )
-const PipelineSecrets = lazy(() =>
-  import('./pipeline-secrets').then((module) => ({
-    default: module.PipelineSecrets,
+const PipelineSettings = lazy(() =>
+  import('./pipeline-settings').then((module) => ({
+    default: module.PipelineSettings,
   })),
 )
 
@@ -160,7 +160,7 @@ function Overview(props: {
   )
 }
 
-const TABS = ['overview', 'builds', 'setup', 'secrets'] as const
+const TABS = ['overview', 'builds', 'settings'] as const
 
 function PipelinePage(props: {
   detail: PipelineDetailResponse
@@ -183,7 +183,10 @@ function PipelinePage(props: {
     if (search.run) setSearch({ run: undefined }, { replace: true })
   }
   const sheet = useSheetDraft<PipelineEdit>(actions.update)
-  const [tab, setTab] = useTabParam(TABS, 'overview')
+  const [tab, setTab] = useTabParam(TABS, 'overview', 'tab', [
+    ['setup', 'settings'],
+    ['secrets', 'settings'],
+  ])
   const edits = () => buildsIn(props.projectRole)
   const wrong = () => trouble(pipeline())
   const state = () => {
@@ -322,19 +325,14 @@ function PipelinePage(props: {
         />
       ),
     },
-    {
-      id: 'setup',
-      title: 'Setup',
-      body: () => (
-        <Setup pipeline={pipeline()} project={props.project} edits={edits()} />
-      ),
-    },
     ...(edits()
       ? [
           {
-            id: 'secrets',
-            title: 'Secrets',
-            body: () => <PipelineSecrets pipeline={pipeline()} />,
+            id: 'settings',
+            title: 'Settings',
+            body: () => (
+              <PipelineSettings pipeline={pipeline()} project={props.project} />
+            ),
           },
         ]
       : []),

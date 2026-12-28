@@ -130,10 +130,13 @@ export function PipelineRules(props: {
 
 interface PartProps {
   edit: RuleEdit
-  sheet: ReturnType<typeof useSheetDraft<RuleEdit>>
+  sheet: Pick<
+    ReturnType<typeof useSheetDraft<RuleEdit>>,
+    'field' | 'patch' | 'wrong'
+  >
 }
 
-function Starts(props: PartProps & { events: boolean }) {
+export function Starts(props: PartProps & { events: boolean }) {
   const timed = () => !['never', 'cron'].includes(props.edit.every)
   return (
     <>
@@ -211,7 +214,7 @@ function Starts(props: PartProps & { events: boolean }) {
   )
 }
 
-function Approval(props: PartProps) {
+export function Approval(props: PartProps) {
   return (
     <>
       <Field
@@ -240,7 +243,7 @@ function Approval(props: PartProps) {
   )
 }
 
-function Limits(props: PartProps) {
+export function Limits(props: PartProps) {
   return (
     <>
       <Field
@@ -260,7 +263,7 @@ function Limits(props: PartProps) {
   )
 }
 
-function Sizes(props: PartProps & { pipeline: Pipeline }) {
+export function Sizes(props: PartProps & { pipeline: Pipeline }) {
   return (
     <>
       <For each={sizeKinds(props.pipeline)} keyed={(kind) => kind.id}>

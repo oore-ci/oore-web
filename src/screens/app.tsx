@@ -39,6 +39,7 @@ import { AppHealth, useStoreCheck } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
 import { NeedRows } from './need-rows'
+import { PublishSteps } from './publish-steps'
 import { ReadyToInstall } from './ready-to-install'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
@@ -51,19 +52,11 @@ import {
 } from './screen-helpers'
 import { joinMeta } from '../data/words'
 
-const AppCredentials = lazy(() =>
-  import('./app-credentials').then((module) => ({
-    default: module.AppCredentials,
-  })),
-)
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
 )
 const Stores = lazy(() =>
   import('./app-stores').then((module) => ({ default: module.Stores })),
-)
-const Firebase = lazy(() =>
-  import('./app-firebase').then((module) => ({ default: module.Firebase })),
 )
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
@@ -155,6 +148,9 @@ function Overview(props: {
           <NeedRows needs={needs()} here />
         </Section>
       </Show>
+      <Show when={owns(props.detail) && props.releases.length === 0}>
+        <PublishSteps projectId={project().id} />
+      </Show>
       <ReadyToInstall builds={props.recent} />
       <Show when={moving().length > 0}>
         <Section
@@ -188,16 +184,7 @@ function Overview(props: {
   )
 }
 
-const TABS = [
-  'overview',
-  'pipelines',
-  'builds',
-  'releases',
-  'health',
-  'stores',
-  'credentials',
-  'settings',
-] as const
+const TABS = ['overview', 'builds', 'releases', 'stores', 'settings'] as const
 
 function AppPage(props: { data: AppData }) {
   const runner = useActionRunner()
@@ -214,6 +201,9 @@ function AppPage(props: { data: AppData }) {
   }
   const [tab, setTab] = useTabParam(TABS, 'overview', 'tab', [
     ['environments', 'releases'],
+    ['health', 'stores'],
+    ['pipelines', 'settings'],
+    ['credentials', 'settings'],
   ])
   const meta = () => {
     const now = project()
@@ -308,20 +298,6 @@ function AppPage(props: { data: AppData }) {
       ),
     },
     {
-      id: 'pipelines',
-      title: 'Pipelines',
-      count: detail().pipeline_count,
-      body: () => (
-        <Pipelines
-          app={project()}
-          pipelines={pipelines()}
-          onRetry={props.data.askAgain()}
-          builds={props.data.recent()}
-          add={adds()}
-        />
-      ),
-    },
-    {
       id: 'builds',
       title: 'Builds',
       count: detail().build_count,
@@ -341,41 +317,38 @@ function AppPage(props: { data: AppData }) {
       ),
     },
     {
-      id: 'health',
-      title: 'Health',
+      id: 'stores',
+      title: 'Stores',
       body: () => (
-        <AppHealth projectId={project().id} connects={owns(detail())} />
+        <>
+          <Show when={owns(detail())}>
+            <Stores project={project()} actions={actions} />
+          </Show>
+          <AppHealth projectId={project().id} connects={owns(detail())} />
+        </>
       ),
     },
-    ...(owns(detail())
-      ? [
-          {
-            id: 'stores',
-            title: 'Stores',
-            body: () => (
-              <>
-                <Stores project={project()} actions={actions} />
-                <Firebase projectId={project().id} />
-              </>
-            ),
-          },
-        ]
-      : []),
     ...(builds() || owns(detail())
-      ? [
-          {
-            id: 'credentials',
-            title: 'Credentials',
-            body: () => <AppCredentials project={project()} />,
-          },
-        ]
-      : []),
-    ...(owns(detail())
       ? [
           {
             id: 'settings',
             title: 'Settings',
-            body: () => <AppSettings project={project()} logo={logo} />,
+            body: () => (
+              <AppSettings
+                project={project()}
+                logo={logo}
+                owns={owns(detail())}
+                pipelines={() => (
+                  <Pipelines
+                    app={project()}
+                    pipelines={pipelines()}
+                    onRetry={props.data.askAgain()}
+                    builds={props.data.recent()}
+                    add={adds()}
+                  />
+                )}
+              />
+            ),
           },
         ]
       : []),

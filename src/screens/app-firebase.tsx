@@ -292,7 +292,7 @@ export function Firebase(props: { projectId: string }) {
     { title: 'Disconnect', onAct: () => void disconnect() },
   ]
   return (
-    <Section title="App health">
+    <>
       <Row
         state={
           connection() && (gone() ? 'bad' : stateOf(connection()?.apps ?? []))
@@ -388,6 +388,6 @@ export function Firebase(props: { projectId: string }) {
           />
         </Show>
       </Sheet>
-    </Section>
+    </>
   )
 }
