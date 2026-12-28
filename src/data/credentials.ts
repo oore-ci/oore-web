@@ -261,6 +261,13 @@ export function blockedDeletion(
   apps: ReadonlyArray<AppUsing>,
 ): Question {
   const one = apps.length === 1
+  if (goesWith(credential, credential.used_by ?? [])) {
+    return {
+      title: `${credential.name} is in use`,
+      consequence: `This stops working until you pick another: ${stopped(apps)}.`,
+      verb: 'Remove and delete',
+    }
+  }
   return {
     title: `${credential.name} is in use`,
     consequence: `Remove it from ${stopped(apps)} first. What uses it stops working until you pick another. Then you can delete it.`,

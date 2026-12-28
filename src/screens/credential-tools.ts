@@ -28,7 +28,9 @@ export function useCredentialTools(known: Known) {
     const goes = goesWith(credential, credential.used_by ?? [])
     return {
       work: () =>
-        actions.detach.mutate({ id: credential.id, projectId: one?.id, goes }),
+        goes
+          ? actions.detachLast.mutate(credential.id)
+          : actions.detach.mutate({ id: credential.id, projectId: one?.id }),
       messages: {
         done: goes
           ? `${credential.name} is deleted`
@@ -50,12 +52,12 @@ export function useCredentialTools(known: Known) {
     const users = appsUsing(holding(credential, known.all()))
     if (users.length > 0) {
       const { messages, work } = detach(credential, users)
-      await runner.confirmAndRun(
+      const done = await runner.confirmAndRun(
         { ...blockedDeletion(credential, users), danger: true },
         work,
         messages,
       )
-      return false
+      return Boolean(done?.deleted)
     }
     const gone = await runner.confirmAndRun(
       { ...deletionOf(credential, known.all()), danger: true },

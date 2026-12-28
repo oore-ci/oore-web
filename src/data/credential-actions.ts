@@ -195,13 +195,23 @@ export function useCredentialActions() {
     /** Adds a store account. */
     save: mutateAction(addAccount, ...STALE),
     change: mutateAction(changeCredential, ...STALE),
-    /** Takes it from one app, or from all, and may delete it with that. */
-    detach: mutateRemoval(
-      (sent: { id: string; projectId?: string; goes?: boolean }) =>
+    /** Takes it from one app, or from all, and keeps it stored. */
+    detach: mutateAction(
+      (sent: { id: string; projectId?: string }) =>
         detachCredential({
           client: client(),
           path: { id: sent.id },
-          body: { project_id: sent.projectId, delete_unused: sent.goes },
+          body: { project_id: sent.projectId },
+        }),
+      ...STALE,
+    ),
+    /** Takes it from its app, which was its last use, and deletes it. */
+    detachLast: mutateRemoval(
+      (id: string) =>
+        detachCredential({
+          client: client(),
+          path: { id },
+          body: { delete_unused: true },
         }),
       ...STALE,
     ),

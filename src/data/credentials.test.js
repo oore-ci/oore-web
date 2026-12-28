@@ -92,12 +92,17 @@ describe('credentials', () => {
     // A pipeline asks by name, and finds the shared one from then on.
     const asked = { ...own, used_by: [{ ...play, pipeline_id: 'l' }] }
     expect(holding(asked, [asked, org])).toEqual([])
+    // Nothing but its own app uses it, so one step does both.
     expect(blockedDeletion(used, appsUsing([play, firebase]))).toEqual({
       title: 'PLAY is in use',
       consequence:
-        'Remove it from Google Play and Firebase of Shop first. What uses it stops working until you pick another. Then you can delete it.',
-      verb: 'Remove from Shop',
+        'This stops working until you pick another: Google Play and Firebase of Shop.',
+      verb: 'Remove and delete',
     })
+    const all = { ...org, used_by: [play] }
+    expect(blockedDeletion(all, appsUsing([play])).verb).toBe(
+      'Remove from Shop',
+    )
     expect(blockedDeletion(org, appsUsing([play, coin]))).toMatchObject({
       consequence: expect.stringContaining('from Shop and Coin first'),
       verb: 'Remove from all',
