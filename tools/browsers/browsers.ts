@@ -1,6 +1,6 @@
 // Takes one browser through every page of a demo build at every size, then
 // does what people do most. It fails on an error in the console, on a page
-// wider than its window, and on a button nobody can reach.
+// wider or taller than its window, and on a button nobody can reach.
 //
 //   node tools/browsers/browsers.ts <dist> <chromium|firefox|webkit> [pictures] [part/parts]
 //
@@ -46,7 +46,9 @@ const wrong: Array<string> = []
 function outside() {
   const width = document.documentElement.clientWidth
   const found: Array<string> = []
-  if (document.documentElement.scrollWidth > width) found.push('the page')
+  const { scrollWidth, scrollHeight, clientHeight } = document.documentElement
+  // The panel is what scrolls, never the window.
+  if (scrollWidth > width || scrollHeight > clientHeight) found.push('the page')
   const scrolls = (from: Element) => {
     for (let at = from.parentElement; at; at = at.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(at).overflowX)) return true

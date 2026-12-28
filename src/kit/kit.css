@@ -221,6 +221,12 @@
     box-shadow: var(--rest);
     overflow: hidden;
   }
+  /* Both hold what is placed inside them, such as words only a screen reader
+     gets. Without that it makes the window itself scroll. */
+  .stage,
+  .side-body {
+    position: relative;
+  }
   .stage {
     flex: 1;
     display: flex;
