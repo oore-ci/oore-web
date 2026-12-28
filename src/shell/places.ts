@@ -64,10 +64,6 @@ const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
         place: { title: 'Notifications', href: '/settings/notifications' },
         for: 'admins',
       },
-      {
-        place: { title: 'AI and agents', href: '/settings/agents' },
-        for: 'admins',
-      },
     ],
   },
   {
@@ -84,6 +80,10 @@ const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
       },
       {
         place: { title: 'Signing and secrets', href: '/settings/secrets' },
+        for: 'admins',
+      },
+      {
+        place: { title: 'AI and agents', href: '/settings/agents' },
         for: 'admins',
       },
       {

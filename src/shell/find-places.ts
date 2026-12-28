@@ -19,7 +19,10 @@ const NAMES = new Map([
   ['/wall', 'office screen tv dashboard'],
   ['/account', 'profile me password preferences sessions passkey'],
   ['/settings/general', 'address url external access https sso oidc sign-in'],
-  ['/settings/agents', 'mcp claude cursor llm explain failure assistant bot'],
+  [
+    '/settings/agents',
+    'mcp claude cursor llm explain failure assistant bot openai chatgpt codex gpt',
+  ],
   ['/settings/updates', 'upgrade version changelog'],
   ['/settings/runners', 'machines mac linux agents workers'],
   ['/settings/sources', 'github gitlab repository repositories integrations'],

@@ -7,6 +7,7 @@ const MODELS = [
   ['claude-opus-5-5', 'Claude Opus 5.5'],
   ['claude-sonnet-5-5', 'Claude Sonnet 5.5'],
   ['claude-haiku-5-5', 'Claude Haiku 5.5'],
+  ['gpt-6.2-sol', 'GPT-6.2 Sol'],
 ] as const
 
 /** A model's name as people say it. Providers answer with dated ids. */
