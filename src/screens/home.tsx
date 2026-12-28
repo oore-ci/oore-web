@@ -6,7 +6,6 @@ import { links } from '../data/links'
 import { leading } from '../data/needs'
 import { can, isTester } from '../data/permissions'
 import { session } from '../data/session'
-import { useAddsFromFolder } from '../data/use-add-app'
 import { Page, Section, type Act } from '../kit'
 import { AddApp } from './add-app'
 import { BuildRow } from './build-row'
@@ -116,7 +115,6 @@ function Builds(props: { glance: Glance }) {
 /** An Oore without apps: what it still needs, and the first one. */
 function NewOore() {
   const [adding, setAdding] = createSignal(false)
-  const folder = useAddsFromFolder()
   const firstApp = (): Act | undefined =>
     can(session().role, 'projects:write')
       ? {
@@ -130,11 +128,7 @@ function NewOore() {
   return (
     <Page title="Home">
       <FirstSteps add={firstApp()} />
-      <AddApp
-        open={adding()}
-        folder={folder()}
-        onClose={() => setAdding(false)}
-      />
+      <AddApp open={adding()} onClose={() => setAdding(false)} />
     </Page>
   )
 }

@@ -7,6 +7,7 @@ import {
   needsAuthorization,
   newSource,
   sourceError,
+  tokenPage,
   sourceLine,
   sourceState,
   sourceTrouble,
@@ -93,5 +94,12 @@ describe('sources', () => {
       client_id: undefined,
       client_secret: undefined,
     })
+  })
+
+  test('the page for a new token follows the host that was typed', () => {
+    expect(tokenPage('https://gitlab.acme.dev')).toBe(
+      'https://gitlab.acme.dev/-/user_settings/personal_access_tokens?name=Oore&scopes=api,read_repository',
+    )
+    expect(tokenPage('gitlab')).toBe(undefined)
   })
 })

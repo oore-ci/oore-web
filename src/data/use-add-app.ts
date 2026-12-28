@@ -5,11 +5,17 @@ import {
   createSampleProject,
   refreshRepositoryConfigFiles,
 } from '@oore/client/operations'
-import { getSetupStatusOptions } from '@oore/client/solid-query'
+import {
+  getSetupStatusOptions,
+  listIntegrationsOptions,
+} from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { addsFromFolder } from './add-app'
-import { scoped, spared, unsigned } from './cache'
+import { answer, unanswered } from './answer'
+import { optional, scoped, spared, unsigned, when } from './cache'
 import { client } from './client'
+import { can } from './permissions'
+import { session } from './session'
 import { mutateActionAsked } from './refresh'
 
 /**
@@ -21,6 +27,29 @@ export function useAddsFromFolder(): () => boolean {
     spared(unsigned(scoped(getSetupStatusOptions({ client: client() })))),
   )
   return () => addsFromFolder(status.isSuccess ? status.data : undefined)
+}
+
+/**
+ * Whether there is no source to add an app from, for someone who can connect
+ * one. Undefined until it is known.
+ */
+export function useLacksSource(asked: () => boolean) {
+  const folder = useAddsFromFolder()
+  const asks = () =>
+    asked() && !folder() && can(session().role, 'integrations:write')
+  const sources = useQuery(() =>
+    when(
+      optional(
+        listIntegrationsOptions({ client: client(), query: { limit: 1 } }),
+      ),
+      asks(),
+    ),
+  )
+  return () => {
+    if (!asks() || unanswered(sources)) return asked() ? false : undefined
+    const found = answer(sources, asks())
+    return found && found.integrations.length === 0
+  }
 }
 
 /**

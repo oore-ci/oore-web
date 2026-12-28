@@ -1,6 +1,6 @@
 // Add app: pick the repository, or on a Local Only Oore type the folder; its
-// name and branch are filled in.
-import type { SourceRepository } from '@oore/client/models'
+// name and branch are filled in. Without a source yet, it connects one first.
+import type { Integration, IntegrationRepository } from '@oore/client/models'
 import { listSourceRepositories } from '@oore/client/operations'
 import { useNavigate } from '@solidjs/router'
 import { createEffect, createSignal, onFlush, Show } from 'solid-js'
@@ -13,23 +13,61 @@ import {
 import { client } from '../data/client'
 import { listed } from '../data/credentials'
 import { links } from '../data/links'
-import { useAddApp } from '../data/use-add-app'
+import { needsAuthorization } from '../data/sources'
+import {
+  useAddApp,
+  useAddsFromFolder,
+  useLacksSource,
+} from '../data/use-add-app'
 import { Button, Field, Row, Sheet, useOverlays } from '../kit'
+import { ConnectSource } from './connect-source'
 
 const MATCHES = 20
 
-export function AddApp(props: {
+interface Asked {
   open: boolean
-  /** Apps come from a folder on this Mac, not from a connected repository. */
-  folder: boolean
+  /** The repository it is for, when it was opened from that. */
+  repository?: IntegrationRepository
   /** The folder `oore setup` was told the app is in. */
   path?: string
   onClose: () => void
-}) {
+}
+
+/** Where there is no source yet, connects one before it asks for the app. */
+export function AddApp(props: Asked) {
+  const navigate = useNavigate()
+  const folder = useAddsFromFolder()
+  const lacksSource = useLacksSource(() => props.open && !props.repository)
+  const [connected, setConnected] = createSignal(false)
+  /** Nothing opens in the moment before it is known. */
+  const ready = (first: boolean) =>
+    props.open && (connected() ? !first : lacksSource() === first)
+  const next = (source: Integration) => {
+    if (needsAuthorization(source)) {
+      props.onClose()
+      navigate(links.source(source.id))
+      return
+    }
+    setConnected(true)
+  }
+  return (
+    <>
+      <ConnectSource
+        open={ready(true)}
+        title="Where the code is"
+        onClose={() => props.onClose()}
+        onConnected={next}
+      />
+      <AppSheet {...props} open={ready(false)} folder={folder()} />
+    </>
+  )
+}
+
+function AppSheet(props: Asked & { folder: boolean }) {
   const navigate = useNavigate()
   const overlays = useOverlays()
   const add = useAddApp()
-  const seen = new Map<string, SourceRepository>()
+  const seen = new Map<string, IntegrationRepository>()
   const [repositoryId, setRepositoryId] = createSignal('')
   const [path, setPath] = createSignal(() => props.path ?? '')
   const [typedName, setTypedName] = createSignal<string>()
@@ -42,7 +80,9 @@ export function AddApp(props: {
 
   const resetDraft = () => {
     add.reset()
-    setRepositoryId('')
+    const { repository: from } = props
+    if (from) seen.set(from.id, from)
+    setRepositoryId(from?.id ?? '')
     setPath(props.path ?? '')
     setTypedName(undefined)
     setTypedBranch(undefined)
@@ -134,15 +174,22 @@ export function AddApp(props: {
       <Show
         when={props.folder}
         fallback={
-          <Field
-            kind="search"
-            label="Repository"
-            value={repositoryId()}
-            none="No repositories"
-            error={wrong('repository')}
-            find={find}
-            onChange={setRepositoryId}
-          />
+          <Show
+            when={props.repository}
+            fallback={
+              <Field
+                kind="search"
+                label="Repository"
+                value={repositoryId()}
+                none="No repositories"
+                error={wrong('repository')}
+                find={find}
+                onChange={setRepositoryId}
+              />
+            }
+          >
+            {(from) => <Row title="Repository">{from().full_name}</Row>}
+          </Show>
         }
       >
         <Field

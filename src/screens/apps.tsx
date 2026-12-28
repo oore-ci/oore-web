@@ -90,12 +90,7 @@ export default function Apps() {
       >
         <AppRows apps={apps()} builds={runs()} total={projects.data?.total} />
       </Show>
-      <AddApp
-        open={adding()}
-        folder={folder()}
-        path={asked()}
-        onClose={close}
-      />
+      <AddApp open={adding()} path={asked()} onClose={close} />
     </Page>
   )
 }

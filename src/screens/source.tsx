@@ -14,6 +14,7 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { leaveFor } from '../data/leaving'
 import { links } from '../data/links'
+import { can } from '../data/permissions'
 import { session } from '../data/session'
 import { useSourceActions } from '../data/source-actions'
 import {
@@ -28,6 +29,7 @@ import {
 } from '../data/sources'
 import { ago, nowSeconds } from '../data/time'
 import {
+  ActButton,
   Chip,
   Copy,
   Field,
@@ -41,6 +43,7 @@ import {
   type Fact,
   type MenuItem,
 } from '../kit'
+import { AddApp } from './add-app'
 import { DetailRoute } from './detail-route'
 import { useActionRunner, usePagedList, useSheetDraft } from './screen-helpers'
 import { ShowMoreRow } from './show-more'
@@ -131,6 +134,8 @@ function SourcePage(props: { data: SourceData }) {
     ]
   }
 
+  const adds = can(session().role, 'projects:write')
+  const [adding, setAdding] = createSignal<IntegrationRepository>()
   const sheet = useSheetDraft<{ token: string }>(actions.replace)
   /** A webhook secret is shown once, right after it is made. */
   const [hook, setHook] = createSignal<{ name: string; secret: string }>()
@@ -271,6 +276,14 @@ function SourcePage(props: { data: SourceData }) {
                 <Show when={repository().is_private}>
                   <Chip>Private</Chip>
                 </Show>
+                <Show when={adds}>
+                  <ActButton
+                    act={{
+                      verb: 'Add app',
+                      onAct: () => setAdding(repository()),
+                    }}
+                  />
+                </Show>
                 <Show when={gitlab()}>
                   <Menu
                     label={`${repository().full_name} actions`}
@@ -293,6 +306,11 @@ function SourcePage(props: { data: SourceData }) {
           />
         </Section>
       </Show>
+      <AddApp
+        open={adding() !== undefined}
+        repository={adding()}
+        onClose={() => setAdding(undefined)}
+      />
       <Sheet
         open={sheet.isOpen()}
         title="Replace token"

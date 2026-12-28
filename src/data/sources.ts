@@ -145,6 +145,18 @@ export function gitlabHost(text: string): string | undefined {
   }
 }
 
+export const TOKEN_SCOPES =
+  'The api scope lets Oore show each build on its commit. With read_user, read_api and read_repository it only reads.'
+
+/** GitLab's page for a new token, filled in with what Oore needs. */
+export function tokenPage(typed: string): string | undefined {
+  const origin = gitlabHost(typed)
+  return (
+    origin &&
+    `${origin}/-/user_settings/personal_access_tokens?name=Oore&scopes=api,read_repository`
+  )
+}
+
 /** The addresses a provider calls Oore on. */
 export function endpoints(
   publicUrl: string | null | undefined,

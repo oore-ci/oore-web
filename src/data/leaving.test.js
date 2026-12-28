@@ -101,7 +101,7 @@ test('setup and sources leave through the same check', async () => {
   for (const file of [
     'data/setup-actions.ts',
     'screens/source.tsx',
-    'screens/sources.tsx',
+    'screens/connect-source.tsx',
   ]) {
     const code = await Bun.file(new URL(file, screens)).text()
     expect(code).toContain('leaveFor(')
