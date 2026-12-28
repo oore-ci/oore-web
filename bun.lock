@@ -37,6 +37,7 @@
   },
   "patchedDependencies": {
     "@tanstack/solid-query@6.0.0-rc.6": "tools/patches/@tanstack%2Fsolid-query@6.0.0-rc.6.patch",
+    "@ui-sdk/core@0.1.0-beta.24": "tools/patches/@ui-sdk%2Fcore@0.1.0-beta.24.patch",
   },
   "overrides": {
     "vite": "8.2.4",
