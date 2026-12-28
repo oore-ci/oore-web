@@ -296,7 +296,7 @@ const makeGeneratedRepositories = (): Array<IntegrationRepository> =>
     }
   })
 
-const wf = (
+export const wf = (
   path: string,
   platforms: Array<'android' | 'ios'>,
   workflows: Array<string> = [],

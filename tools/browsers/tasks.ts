@@ -90,8 +90,32 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Add an app whose workflow file is found',
+    path: '/apps',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add app' }).click()
+      const sheet = page.getByRole('dialog')
+      await sheet.getByLabel('Repository').click()
+      await page.keyboard.type('field-kit')
+      await page.getByRole('option', { name: 'mobile/field-kit' }).click()
+      await sheet.getByRole('button', { name: 'Add', exact: true }).click()
+      await page.getByText('added with the pipeline').first().waitFor()
+      await sheet.waitFor({ state: 'detached' })
+    },
+  },
+  {
+    name: 'Change a pipeline and save it',
+    path: '/apps/proj-demo-001/pipelines/pipe-demo-001?tab=settings',
+    act: async (page) => {
+      await page.getByLabel('Name', { exact: true }).fill('Android Store')
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await page.getByRole('heading', { name: 'Android Store' }).waitFor()
+      await page.getByText('unsaved change').waitFor({ state: 'detached' })
+    },
+  },
+  {
     name: 'Ask before app settings are left with something typed',
-    path: '/apps/proj-demo-001?tab=settings',
+    path: '/apps/proj-demo-001?tab=settings&part=app',
     act: async (page) => {
       const branch = page.getByLabel('Default branch')
       await branch.fill('develop')
@@ -162,10 +186,13 @@ export const TASKS: Array<Task> = [
           .getByRole('button', { name: verb, exact: true })
           .click()
       }
-      await pick('PLAY_SERVICE_ACCOUNT', 'Delete', 'Remove from all')
+      await pick('oore-publisher@oore-demo', 'Delete', 'Remove from all')
       await page.getByText('is removed from 2 apps').first().waitFor()
-      await pick('PLAY_SERVICE_ACCOUNT', 'Delete', 'Delete')
-      await page.getByText('PLAY_SERVICE_ACCOUNT is deleted').first().waitFor()
+      await pick('oore-publisher@oore-demo', 'Delete', 'Delete')
+      await page
+        .getByText('oore-publisher@oore-demo is deleted')
+        .first()
+        .waitFor()
     },
   },
   {
@@ -182,7 +209,7 @@ export const TASKS: Array<Task> = [
   },
   {
     name: 'Give a person an app',
-    path: '/apps/proj-demo-002?tab=settings',
+    path: '/apps/proj-demo-002?tab=settings&part=app',
     act: async (page) => {
       await button(page, 'Add person').click()
       const sheet = page.getByRole('dialog')
@@ -244,8 +271,8 @@ export const TASKS: Array<Task> = [
     name: 'Move between tabs and back',
     path: '/apps/proj-demo-001',
     act: async (page) => {
-      await page.getByRole('tab', { name: 'Health' }).click()
-      await page.waitForURL('**tab=health**')
+      await page.getByRole('tab', { name: 'Stores' }).click()
+      await page.waitForURL('**tab=stores**')
       await page.getByText('Crashes and ANRs').first().waitFor()
       await page.goBack()
     },
@@ -255,7 +282,7 @@ export const TASKS: Array<Task> = [
     path: '/insights?tab=stores',
     act: async (page) => {
       await page.locator('.tbl a.t').first().click()
-      await page.waitForURL('**/apps/proj-demo-002?tab=health')
+      await page.waitForURL('**/apps/proj-demo-002?tab=stores')
       await page.getByText('Over the 1.09% limit').first().waitFor()
     },
   },

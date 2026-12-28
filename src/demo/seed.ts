@@ -20,6 +20,8 @@ export const PROJECT_IDS = {
   flutterShop: 'proj-demo-001',
   internalAdmin: 'proj-demo-002',
   nativePayments: 'proj-demo-003',
+  /** It builds and has never been published. */
+  fieldNotes: 'proj-demo-004',
 } as const
 
 export const PIPELINE_IDS = {
@@ -27,6 +29,7 @@ export const PIPELINE_IDS = {
   shopIos: 'pipe-demo-002',
   adminAndroid: 'pipe-demo-003',
   paymentsAll: 'pipe-demo-004',
+  notesAndroid: 'pipe-demo-005',
 } as const
 
 export const BUILD_IDS = {
@@ -47,6 +50,8 @@ export const BUILD_IDS = {
   failedPublish1: 'build-demo-015',
   succeeded7: 'build-demo-016',
   succeeded8: 'build-demo-017',
+  notesFirst: 'build-demo-032',
+  notesSecond: 'build-demo-033',
   rehearsalFailed: 'build-demo-018',
   rehearsalPassed: 'build-demo-019',
   deviceTestsFailed: 'build-demo-030',

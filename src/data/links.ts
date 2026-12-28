@@ -32,11 +32,21 @@ export const links = {
   appBuilds: (projectId: string): string => `/apps/${projectId}?tab=builds`,
   pipeline: (projectId: string, pipelineId: string): string =>
     `/apps/${projectId}/pipelines/${pipelineId}`,
+  /** A file of the repository, where its host is known. */
+  repositoryFile: (
+    host: string | null | undefined,
+    repository: string | null | undefined,
+    branch: string | null | undefined,
+    path: string,
+  ): string | undefined =>
+    host && repository
+      ? `${host}/${repository}/blob/${branch ?? 'HEAD'}/${path}`
+      : undefined,
   appCredentials: (projectId: string): string =>
-    `/apps/${projectId}?tab=credentials`,
+    `/apps/${projectId}?tab=settings&part=signing`,
   newRunnerToken: (): string => '/settings/api-tokens?for=runner',
   appStores: (projectId: string): string => `/apps/${projectId}?tab=stores`,
-  appHealth: (projectId: string): string => `/apps/${projectId}?tab=health`,
+  appHealth: (projectId: string): string => `/apps/${projectId}?tab=stores`,
   appReleases: (projectId: string): string => `/apps/${projectId}?tab=releases`,
   release: (releaseId: string): string => `/releases/${releaseId}`,
   approvals: (): string => '/approvals',

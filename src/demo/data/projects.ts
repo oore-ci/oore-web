@@ -48,4 +48,18 @@ export const demoProjects: Array<DemoProject> = [
     created_at: ago(86400 * 20),
     updated_at: ago(86400 * 2),
   },
+  {
+    id: PROJECT_IDS.fieldNotes,
+    name: 'FieldNotes',
+    description: 'Notes for the support team on site visits',
+    repository_id: `${INTEGRATION_IDS.github}:repo-004`,
+    repository_full_name: 'acme-corp/field-notes',
+    repository_avatar_url: GITHUB_DEMO_AVATAR_URL,
+    default_branch: 'main',
+    settings: {},
+    auto_add_pipelines: true,
+    created_by: USER_IDS.owner,
+    created_at: ago(86400 * 2),
+    updated_at: ago(3600 * 5),
+  },
 ]

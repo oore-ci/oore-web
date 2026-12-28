@@ -115,6 +115,52 @@ function findVisiblePipeline(request: Request, pipelineId: string) {
     : null
 }
 
+/** As the daemon does for an app that takes a pipeline for each new file. */
+function addFoundPipelines(projectId: string) {
+  const project = demoState.projects.find((app) => app.id === projectId)
+  if (!project?.auto_add_pipelines) return
+  for (const file of demoRepositoryConfigFiles(projectId).files) {
+    if (!file.valid || file.pipelines.length > 0) continue
+    demoState.pipelines.unshift(
+      newPipeline(projectId, {
+        name: file.suggested_name,
+        config_path: file.path,
+      }),
+    )
+  }
+}
+
+const newPipeline = (
+  projectId: string,
+  body: CreatePipelineRequest,
+): Pipeline => {
+  const now = nowEpoch()
+  return {
+    id: uid('pipe-demo-new'),
+    project_id: projectId,
+    name: body.name,
+    config_path: body.config_path ?? '.oore.yaml',
+    config_path_explicit: true,
+    execution_config: body.execution_config ?? {
+      platforms: ['android'],
+      commands: { pre_build: [], build: [], post_build: [] },
+      artifact_patterns: [],
+    },
+    trigger_config: body.trigger_config ?? { events: [], branches: [] },
+    concurrency: body.concurrency ?? {
+      cancel_previous: false,
+      max_concurrent: null,
+    },
+    timeout_minutes: body.timeout_minutes ?? 60,
+    approval: body.approval ?? { required: false, events: [] },
+    size_budget: body.size_budget ?? { mode: 'warn', rules: [] },
+    workflow: body.workflow ?? null,
+    enabled: true,
+    created_at: now,
+    updated_at: now,
+  }
+}
+
 export const pipelineHandlers = [
   demoApi.listPipelines(
     projectRead(150, (_, projectId) => {
@@ -137,12 +183,13 @@ export const pipelineHandlers = [
   ),
 
   demoApi.refreshRepositoryConfigFiles(
-    projectRead(600, (_, projectId) =>
-      json({
+    projectRead(600, (_, projectId) => {
+      addFoundPipelines(projectId)
+      return json({
         ...demoRepositoryConfigFiles(projectId),
         scanned_at: nowEpoch(),
-      }),
-    ),
+      })
+    }),
   ),
 
   demoApi.listPipelineWorkflows(async ({ params, request }) => {
@@ -171,31 +218,7 @@ export const pipelineHandlers = [
   demoApi.createPipeline(
     projectOnly('pipelines:write', 300, async ({ request }, projectId) => {
       const body = await parseBody(request, createPipelineSchema)
-      const now = nowEpoch()
-      const pipeline: Pipeline = {
-        id: uid('pipe-demo-new'),
-        project_id: projectId,
-        name: body.name,
-        config_path: body.config_path ?? '.oore.yaml',
-        config_path_explicit: true,
-        execution_config: body.execution_config ?? {
-          platforms: ['android'],
-          commands: { pre_build: [], build: [], post_build: [] },
-          artifact_patterns: [],
-        },
-        trigger_config: body.trigger_config ?? { events: [], branches: [] },
-        concurrency: body.concurrency ?? {
-          cancel_previous: false,
-          max_concurrent: null,
-        },
-        timeout_minutes: body.timeout_minutes ?? 60,
-        approval: body.approval ?? { required: false, events: [] },
-        size_budget: body.size_budget ?? { mode: 'warn', rules: [] },
-        workflow: body.workflow ?? null,
-        enabled: true,
-        created_at: now,
-        updated_at: now,
-      }
+      const pipeline = newPipeline(projectId, body)
       demoState.pipelines.unshift(pipeline)
       return json({ pipeline: withDemoHealth(pipeline) }, 201)
     }),

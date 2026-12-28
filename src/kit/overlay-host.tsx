@@ -9,26 +9,46 @@ import {
   createConfirm,
 } from '@ui-sdk/solid/alert-dialog'
 import { createOverlays, OverlayHost } from '@ui-sdk/solid/overlays'
+import { Popover, PopoverContent } from '@ui-sdk/solid/popover'
 import { createToaster, Toast, ToastTitle } from '@ui-sdk/solid/toast'
 import { useLocation } from '@solidjs/router'
-import { createEffect, onSettled } from 'solid-js'
+import { createEffect, createSignal, onSettled } from 'solid-js'
+import { Button } from './button'
+import { Icon } from './icon'
 import type { Ask, Overlays } from './overlays'
+import { State } from './state'
 
 export default function Host(props: { onReady: (api: Overlays) => void }) {
   const overlays = createOverlays()
   const toast = createToaster({ overlays })
   const confirm = createConfirm<Ask>({ overlays })
+  const [failure, setFailure] = createSignal<{ line: string; at: Element }>()
+  const fail = (line: string, at?: Element | null) => {
+    // What was pressed may be gone, or the page may have been left.
+    const button = at?.isConnected ? at : document.activeElement
+    if (!button || button === document.body) return void toast(line)
+    setFailure({ line, at: button })
+  }
+  // Pressing the same again is the next try.
+  createEffect(failure, (now) => {
+    if (!now) return undefined
+    const gone = () => setFailure(undefined)
+    now.at.addEventListener('click', gone, { once: true })
+    return () => now.at.removeEventListener('click', gone)
+  })
   // A question about one page never stays up over another.
   const location = useLocation()
   createEffect(
     () => location.pathname,
     () => {
       confirm.controller.close()
+      setFailure(undefined)
     },
   )
   onSettled(() => {
     props.onReady({
       notify: (line) => void toast(line),
+      fail,
       confirm: (ask) => confirm(ask),
     })
   })
@@ -44,6 +64,25 @@ export default function Host(props: { onReady: (api: Overlays) => void }) {
           ),
         }}
       />
+      <Popover open={failure() !== undefined}>
+        <PopoverContent
+          class="needs"
+          role="alert"
+          anchor={failure()?.at}
+          align="end"
+          sideOffset={8}
+          initialFocus="none"
+          finalFocus="none"
+        >
+          <div class="todo">
+            <State is="bad" />
+            <span class="nm">{failure()?.line}</span>
+            <Button quiet label="Close" onClick={() => setFailure(undefined)}>
+              <Icon name="close" />
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
       <AlertDialog controller={confirm.controller}>
         <AlertDialogBackdrop />
         <AlertDialogContent<Ask>>

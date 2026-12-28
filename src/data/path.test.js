@@ -4,6 +4,7 @@ import {
   channelSent,
   goesToReview,
   keyOf,
+  named,
   newStep,
   policy,
   sharesOf,
@@ -161,4 +162,17 @@ test('releases an App Store step early only within limits someone typed', () => 
     policy({ ...whole, store: 'google_play', track: 'production' })
       .phased_release_policy,
   ).toBeUndefined()
+})
+
+test('a step without a name goes by its group or its track', () => {
+  const step = newStep()
+  expect(named(step).name).toBe('Internal testing')
+  const flight = { ...step, store: 'app_store', track: 'testflight' }
+  expect(named({ ...flight, group: 'QA' }).name).toBe('QA')
+  expect(named({ ...flight, track: 'app_store', group: 'QA' }).name).toBe(
+    'App Store',
+  )
+  expect(named({ ...step, name: 'Beta' }).name).toBe('Beta')
+  // One that is there already is asked for its name.
+  expect(stepError(named({ ...step, id: 'env' }))[0]).toBe('name')
 })

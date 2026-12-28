@@ -43,13 +43,14 @@ export function useActionRunner() {
     work: () => Promise<Made>,
     messages: ActionMessages<Made>,
   ): Promise<Made | undefined> => {
+    const pressed = document.activeElement
     try {
       const made = await work()
       const line = messages.describe ? messages.describe(made) : messages.done
       if (line) overlays.notify(line)
       return made
     } catch (cause) {
-      overlays.notify(refusal(cause, messages.failed))
+      overlays.fail(refusal(cause, messages.failed), pressed)
       return undefined
     }
   }
@@ -87,7 +88,7 @@ export function useArtifactOpen() {
       else saveFrom(file.name, await downloadAddress(file.id))
       return true
     } catch (cause) {
-      overlays.notify(refusal(cause, `Could not ${how} ${file.name}`))
+      overlays.fail(refusal(cause, `Could not ${how} ${file.name}`))
       return false
     } finally {
       setOpeningId((current) => (current === file.id ? undefined : current))

@@ -148,6 +148,29 @@ export const demoPipelines: Array<Pipeline> = [
     created_at: ago(86400 * 18),
     updated_at: ago(86400 * 2),
   },
+  {
+    id: PIPELINE_IDS.notesAndroid,
+    project_id: PROJECT_IDS.fieldNotes,
+    name: 'Android',
+    config_path: '.oore.yaml',
+    config_path_explicit: false,
+    execution_config: {
+      platforms: ['android'],
+      flutter_version: '3.24.3',
+      commands: { pre_build: ['flutter pub get'], build: [], post_build: [] },
+      platform_commands: { android: 'flutter build apk --release' },
+      env: [],
+      artifact_patterns: ['build/app/outputs/flutter-apk/*.apk'],
+    },
+    trigger_config: { events: ['push'], branches: ['main'] },
+    concurrency: { cancel_previous: true, max_concurrent: 1 },
+    timeout_minutes: 60,
+    approval: { required: false, events: [] },
+    size_budget: { mode: 'warn', rules: [] },
+    enabled: true,
+    created_at: ago(86400 * 2),
+    updated_at: ago(86400 * 2),
+  },
 ]
 
 /** A pipeline that builds one platform, or several, from a file. */

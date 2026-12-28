@@ -40,7 +40,7 @@ import {
   Views,
   type Column,
 } from '../kit'
-import { Issues, useStoreCheck } from './app-health'
+import { Issues } from './app-health'
 import { Unread } from './empty-states'
 import { useTabParam } from './screen-helpers'
 
@@ -141,7 +141,6 @@ function NoStoreYet() {
 }
 
 function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
-  const check = useStoreCheck(() => undefined)
   const [show, setShow] = useTabParam(SHOWS, 'all', 'show')
   const rows = createMemo(() => {
     const { apps } = props
@@ -189,7 +188,6 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
         aside={
           rows().some((row) => row.play) ? daysLine(props.apps) : undefined
         }
-        action={check()}
         bare
       >
         <Table

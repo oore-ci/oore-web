@@ -2,12 +2,13 @@
 // on each is in the rows above it, so only an empty step says anything here.
 // People who own the app change it from here.
 import type { ProjectEnvironment } from '@oore/client/models'
-import { For, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import {
   APPLE_TRACKS,
   APP_STORE,
   channelOptions,
   isStaged,
+  named,
   newStep,
   PLAY_TRACKS,
   stepEdit,
@@ -21,6 +22,7 @@ import { seesEveryApp } from '../data/permissions'
 import { useTracks } from '../data/promotion-actions'
 import { session } from '../data/session'
 import {
+  Button,
   Empty,
   Field,
   Menu,
@@ -47,9 +49,16 @@ export function AppPath(props: {
   const steps = tracks.environments
   const sheet = useSheetDraft<StepEdit>(actions.save)
   const edit = sheet.draft
+  /** A new step asks where it goes; the rest has its usual value. */
+  const [more, setMore] = createSignal(false)
+  const open = (step: StepEdit) => {
+    setMore(step.id !== undefined)
+    sheet.open(step)
+  }
   const save = async () => {
-    const now = edit()
-    if (!now) return
+    const typed = edit()
+    if (!typed) return
+    const now = named(typed)
     if (sheet.stopped(stepError(now))) return
     await sheet.submit(
       () =>
@@ -79,7 +88,7 @@ export function AppPath(props: {
       },
     )
   const menu = (step: ProjectEnvironment, at: number): Array<MenuItem> => [
-    { title: 'Edit', onAct: () => sheet.open(stepEdit(step)) },
+    { title: 'Edit', onAct: () => open(stepEdit(step)) },
     ...(at > 0
       ? [{ title: 'Move up', onAct: () => void move(step, at - 1) }]
       : []),
@@ -94,6 +103,10 @@ export function AppPath(props: {
   const channelNow = () =>
     steps().find((step) => step.id === edit()?.id)?.notification_channel
   const apple = () => edit()?.store === 'app_store'
+  const usualName = () => {
+    const now = edit()
+    return now && named({ ...now, name: '' }).name
+  }
   const staged = () => {
     const now = edit()
     return now ? isStaged(now) : false
@@ -108,7 +121,7 @@ export function AppPath(props: {
             ? {
                 verb: 'Add',
                 says: 'Add step',
-                onAct: () => sheet.open(newStep()),
+                onAct: () => open(newStep()),
               }
             : undefined
         }
@@ -142,13 +155,6 @@ export function AppPath(props: {
           onClose={sheet.close}
           onDone={() => void save()}
         >
-          <Field
-            kind="text"
-            label="Name"
-            value={edit()?.name ?? ''}
-            error={sheet.wrong('name')}
-            onChange={sheet.field('name')}
-          />
           <Show when={!edit()?.id}>
             <Field
               kind="select"
@@ -189,93 +195,114 @@ export function AppPath(props: {
               onChange={sheet.field('group')}
             />
           </Show>
-          <Show when={staged()}>
+          <Show
+            when={more()}
+            fallback={
+              <Row
+                title={
+                  <Button quiet onClick={() => setMore(true)}>
+                    More options
+                  </Button>
+                }
+              />
+            }
+          >
             <Field
-              kind="code"
-              label="Opens to, in percent"
-              placeholder="5, 20, 50, 100"
-              value={edit()?.shares ?? ''}
-              error={sheet.wrong('shares')}
-              onChange={sheet.field('shares')}
+              kind="text"
+              label="Name"
+              value={edit()?.name ?? ''}
+              placeholder={usualName()}
+              error={sheet.wrong('name')}
+              onChange={sheet.field('name')}
             />
-            <Field
-              kind="number"
-              label="Time between"
-              unit="hours"
-              value={edit()?.hours ?? 0}
-              onChange={sheet.field('hours')}
-            />
-            <Field
-              kind="number"
-              label="Stop at a crash rate of"
-              unit="%"
-              none="Never"
-              value={edit()?.crashes ?? 0}
-              onChange={sheet.field('crashes')}
-            />
-          </Show>
-          <Show when={apple() && edit()?.track === APP_STORE}>
-            <Field
-              kind="toggle"
-              label="Send for review"
-              value={edit()?.review ?? false}
-              onChange={sheet.field('review')}
-            />
-            <Field
-              kind="toggle"
-              label="Release to everyone early when healthy"
-              value={edit()?.early ?? false}
-              onChange={sheet.field('early')}
-            />
-            <Show when={edit()?.early}>
+            <Show when={staged()}>
               <Field
-                kind="number"
-                label="Not before day"
-                unit="of 7"
-                value={edit()?.earlyDay ?? 0}
-                error={sheet.wrong('earlyDay')}
-                onChange={sheet.field('earlyDay')}
+                kind="code"
+                label="Opens to, in percent"
+                placeholder="5, 20, 50, 100"
+                value={edit()?.shares ?? ''}
+                error={sheet.wrong('shares')}
+                onChange={sheet.field('shares')}
               />
               <Field
                 kind="number"
-                label="Hang rate at most"
-                unit="s/hr"
-                none="Not set"
-                value={edit()?.earlyHangs ?? 0}
-                error={sheet.wrong('earlyHangs')}
-                onChange={sheet.field('earlyHangs')}
+                label="Time between"
+                unit="hours"
+                value={edit()?.hours ?? 0}
+                onChange={sheet.field('hours')}
               />
               <Field
                 kind="number"
-                label="Launch time at most"
-                unit="ms"
-                none="Not set"
-                value={edit()?.earlyLaunch ?? 0}
-                error={sheet.wrong('earlyLaunch')}
-                onChange={sheet.field('earlyLaunch')}
+                label="Stop at a crash rate of"
+                unit="%"
+                none="Never"
+                value={edit()?.crashes ?? 0}
+                onChange={sheet.field('crashes')}
               />
             </Show>
-          </Show>
-          <Field
-            kind="toggle"
-            label="Needs approval"
-            value={edit()?.approval ?? false}
-            onChange={sheet.field('approval')}
-          />
-          <Show when={channels()}>
-            {(listed) => (
+            <Show when={apple() && edit()?.track === APP_STORE}>
               <Field
-                kind="select"
-                label="Notifies"
-                value={edit()?.channel ?? ''}
-                options={channelOptions(
-                  listed(),
-                  props.projectId,
-                  channelNow(),
-                )}
-                onChange={sheet.field('channel')}
+                kind="toggle"
+                label="Send for review"
+                value={edit()?.review ?? false}
+                onChange={sheet.field('review')}
               />
-            )}
+              <Field
+                kind="toggle"
+                label="Release to everyone early when healthy"
+                value={edit()?.early ?? false}
+                onChange={sheet.field('early')}
+              />
+              <Show when={edit()?.early}>
+                <Field
+                  kind="number"
+                  label="Not before day"
+                  unit="of 7"
+                  value={edit()?.earlyDay ?? 0}
+                  error={sheet.wrong('earlyDay')}
+                  onChange={sheet.field('earlyDay')}
+                />
+                <Field
+                  kind="number"
+                  label="Hang rate at most"
+                  unit="s/hr"
+                  none="Not set"
+                  value={edit()?.earlyHangs ?? 0}
+                  error={sheet.wrong('earlyHangs')}
+                  onChange={sheet.field('earlyHangs')}
+                />
+                <Field
+                  kind="number"
+                  label="Launch time at most"
+                  unit="ms"
+                  none="Not set"
+                  value={edit()?.earlyLaunch ?? 0}
+                  error={sheet.wrong('earlyLaunch')}
+                  onChange={sheet.field('earlyLaunch')}
+                />
+              </Show>
+            </Show>
+            <Field
+              kind="toggle"
+              label="Needs approval"
+              value={edit()?.approval ?? false}
+              onChange={sheet.field('approval')}
+            />
+            <Show when={channels()}>
+              {(listed) => (
+                <Field
+                  kind="select"
+                  label="Notifies"
+                  value={edit()?.channel ?? ''}
+                  options={channelOptions(
+                    listed(),
+                    props.projectId,
+                    channelNow(),
+                  )}
+                  onChange={sheet.field('channel')}
+                />
+              )}
+            </Show>
           </Show>
         </Sheet>
       </Section>

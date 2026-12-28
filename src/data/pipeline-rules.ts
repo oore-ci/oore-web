@@ -311,6 +311,26 @@ export function ruleChanges(
   }
 }
 
+const PARTS: ReadonlyArray<RulePart> = ['starts', 'approval', 'limits', 'sizes']
+
+/** What to send for every part that is not as it was. */
+export function changedRules(
+  pipeline: Pipeline,
+  was: RuleEdit,
+  now: RuleEdit,
+  offset: number,
+): UpdatePipelineRequest {
+  let changed: UpdatePipelineRequest = {}
+  for (const part of PARTS) {
+    const sent = ruleChanges(pipeline, { ...now, part }, offset)
+    const before = ruleChanges(pipeline, { ...was, part }, offset)
+    if (JSON.stringify(sent) !== JSON.stringify(before)) {
+      changed = { ...changed, ...sent }
+    }
+  }
+  return changed
+}
+
 /** "Pushes and tags wait for approval". Nothing where nobody is asked. */
 export function approvalLine(approval: ApprovalPolicy): string | undefined {
   if (!approval.required) return undefined

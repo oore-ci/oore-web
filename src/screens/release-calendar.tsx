@@ -1,4 +1,4 @@
-// The release calendar on Home: a month of submissions, releases and rollout
+// The release calendar on Releases: a month of submissions, releases and rollout
 // steps across every app the person can see.
 import { createMemo, createSignal, Show } from 'solid-js'
 import { answer, unanswered } from '../data/answer'

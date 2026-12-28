@@ -1,5 +1,10 @@
 // One app: what needs someone here, its pipelines and its builds.
-import type { Build, ProjectDetailResponse, Release } from '@oore/client/models'
+import type {
+  Build,
+  Pipeline,
+  ProjectDetailResponse,
+  Release,
+} from '@oore/client/models'
 import {
   getProjectOptions,
   listBuildsOptions,
@@ -14,6 +19,7 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useAppActions } from '../data/app-actions'
+import { withoutApprovals } from '../data/needs'
 import { buildsIn, isTester, manages, seesEveryApp } from '../data/permissions'
 import { movingReleases } from '../data/releases'
 import { startable } from '../data/run-build'
@@ -35,10 +41,11 @@ import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
 import { AppReleases } from './app-releases'
 import { useAppFreeze } from './app-freeze'
-import { AppHealth, useStoreCheck } from './app-health'
+import { AppHealth } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
 import { NeedRows } from './need-rows'
+import { PublishSteps } from './publish-steps'
 import { ReadyToInstall } from './ready-to-install'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
@@ -51,19 +58,11 @@ import {
 } from './screen-helpers'
 import { joinMeta } from '../data/words'
 
-const AppCredentials = lazy(() =>
-  import('./app-credentials').then((module) => ({
-    default: module.AppCredentials,
-  })),
-)
 const AppSettings = lazy(() =>
   import('./app-settings').then((module) => ({ default: module.AppSettings })),
 )
 const Stores = lazy(() =>
   import('./app-stores').then((module) => ({ default: module.Stores })),
-)
-const Firebase = lazy(() =>
-  import('./app-firebase').then((module) => ({ default: module.Firebase })),
 )
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
@@ -129,6 +128,7 @@ const owns = (detail: ProjectDetailResponse) =>
 function Overview(props: {
   detail: ProjectDetailResponse
   recent: Array<Build>
+  pipelines: Array<Pipeline>
   releases: Array<Release>
   /** What comes next while there is nothing to show: a pipeline, a build. */
   next: Act | undefined
@@ -142,10 +142,20 @@ function Overview(props: {
   const project = () => props.detail.project
   const everyNeed = useNeeds()
   const needs = () =>
-    everyNeed().filter((need) => need.app?.id === project().id)
+    withoutApprovals(everyNeed()).filter(
+      (need) => need.app?.id === project().id,
+    )
+  const platforms = () => [
+    ...new Set(
+      props.pipelines.flatMap((each) => each.execution_config.platforms),
+    ),
+  ]
+  /** A build comes first; after a release there is nothing left to set up. */
+  const publishes = () =>
+    owns(props.detail) &&
+    props.releases.length === 0 &&
+    props.recent.some((build) => build.status === 'succeeded')
   const acts = useReleaseActs()
-  const read = useStoreCheck(() => project().id)
-  const check = () => (owns(props.detail) ? read() : undefined)
   const moving = createMemo(() => movingReleases(props.releases))
   return (
     <>
@@ -155,14 +165,12 @@ function Overview(props: {
           <NeedRows needs={needs()} here />
         </Section>
       </Show>
+      <Show when={publishes()}>
+        <PublishSteps detail={props.detail} platforms={platforms()} />
+      </Show>
       <ReadyToInstall builds={props.recent} />
       <Show when={moving().length > 0}>
-        <Section
-          title="Releases"
-          count={moving().length}
-          tiled
-          action={check()}
-        >
+        <Section title="Releases" count={moving().length} tiled>
           <For each={moving()} keyed={(release) => release.id}>
             {(release) => (
               <ReleaseStage release={release()} app={false} acts={acts} />
@@ -188,16 +196,7 @@ function Overview(props: {
   )
 }
 
-const TABS = [
-  'overview',
-  'pipelines',
-  'builds',
-  'releases',
-  'health',
-  'stores',
-  'credentials',
-  'settings',
-] as const
+const TABS = ['overview', 'builds', 'releases', 'stores', 'settings'] as const
 
 function AppPage(props: { data: AppData }) {
   const runner = useActionRunner()
@@ -214,6 +213,9 @@ function AppPage(props: { data: AppData }) {
   }
   const [tab, setTab] = useTabParam(TABS, 'overview', 'tab', [
     ['environments', 'releases'],
+    ['health', 'stores'],
+    ['pipelines', 'settings'],
+    ['credentials', 'settings'],
   ])
   const meta = () => {
     const now = project()
@@ -302,22 +304,9 @@ function AppPage(props: { data: AppData }) {
         <Overview
           detail={detail()}
           recent={props.data.recent()}
+          pipelines={pipelines()}
           releases={props.data.releases()}
           next={next()}
-        />
-      ),
-    },
-    {
-      id: 'pipelines',
-      title: 'Pipelines',
-      count: detail().pipeline_count,
-      body: () => (
-        <Pipelines
-          app={project()}
-          pipelines={pipelines()}
-          onRetry={props.data.askAgain()}
-          builds={props.data.recent()}
-          add={adds()}
         />
       ),
     },
@@ -341,41 +330,38 @@ function AppPage(props: { data: AppData }) {
       ),
     },
     {
-      id: 'health',
-      title: 'Health',
+      id: 'stores',
+      title: 'Stores',
       body: () => (
-        <AppHealth projectId={project().id} connects={owns(detail())} />
+        <>
+          <Show when={owns(detail())}>
+            <Stores project={project()} actions={actions} />
+          </Show>
+          <AppHealth projectId={project().id} connects={owns(detail())} />
+        </>
       ),
     },
-    ...(owns(detail())
-      ? [
-          {
-            id: 'stores',
-            title: 'Stores',
-            body: () => (
-              <>
-                <Stores project={project()} actions={actions} />
-                <Firebase projectId={project().id} />
-              </>
-            ),
-          },
-        ]
-      : []),
     ...(builds() || owns(detail())
-      ? [
-          {
-            id: 'credentials',
-            title: 'Credentials',
-            body: () => <AppCredentials project={project()} />,
-          },
-        ]
-      : []),
-    ...(owns(detail())
       ? [
           {
             id: 'settings',
             title: 'Settings',
-            body: () => <AppSettings project={project()} logo={logo} />,
+            body: () => (
+              <AppSettings
+                project={project()}
+                logo={logo}
+                owns={owns(detail())}
+                pipelines={() => (
+                  <Pipelines
+                    app={project()}
+                    pipelines={pipelines()}
+                    onRetry={props.data.askAgain()}
+                    builds={props.data.recent()}
+                    add={adds()}
+                  />
+                )}
+              />
+            ),
           },
         ]
       : []),

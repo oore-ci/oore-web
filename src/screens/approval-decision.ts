@@ -26,10 +26,10 @@ export function useDecision() {
       } else if (answer.status === 'approved') {
         overlays.notify(`Approved. ${request.summary} ran.`)
       } else {
-        overlays.notify('Approved, but the call could not run.')
+        overlays.fail('Approved, but the call could not run.')
       }
     } catch (cause) {
-      overlays.notify(refusal(cause, 'Could not record the decision'))
+      overlays.fail(refusal(cause, 'Could not record the decision'))
     }
   }
   return {

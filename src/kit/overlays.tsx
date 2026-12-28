@@ -29,6 +29,11 @@ export interface Ask {
 export interface Overlays {
   /** One short line, shown for a few seconds. */
   notify: (line: string) => void
+  /**
+   * Why something did not work. It stands at the button that was pressed
+   * until it is pressed again or the line is closed.
+   */
+  fail: (line: string, at?: Element | null) => void
   /** Destructive actions only. Resolves true when the person confirms. */
   confirm: (ask: Ask) => Promise<boolean>
 }
@@ -48,6 +53,10 @@ export function OverlayRoot(props: { children: JSX.Element }) {
     notify: (line) => {
       setWanted(true)
       void host.then((loaded) => loaded.notify(line))
+    },
+    fail: (line, at = document.activeElement) => {
+      setWanted(true)
+      void host.then((loaded) => loaded.fail(line, at))
     },
     confirm: (ask) => {
       setWanted(true)

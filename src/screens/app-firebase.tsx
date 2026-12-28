@@ -1,9 +1,6 @@
 // The Firebase project an app reports to. Oore reads its Crashlytics with a
 // service account, which may be the one Google Play uses.
-import type {
-  ProjectFirebaseApp,
-  ProjectFirebaseConnection,
-} from '@oore/client/models'
+import type { ProjectFirebaseApp } from '@oore/client/models'
 import { getProjectStoresOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
@@ -33,10 +30,8 @@ import {
   type Phone,
   type Refusal,
 } from '../data/firebase'
-import { links } from '../data/links'
 import { rowState } from '../data/store-status'
 import { useFirebase, useFirebaseApps } from '../data/use-firebase'
-import { useCheckStores } from '../data/use-vitals'
 import { freeSecret, newKey } from '../data/store-keys'
 import {
   Bad,
@@ -44,7 +39,6 @@ import {
   Field,
   Menu,
   Row,
-  Section,
   Sheet,
   useOverlays,
   type MenuItem,
@@ -89,43 +83,6 @@ function Refused(props: {
   )
 }
 
-/** On the Health tab: always there, connected or not. */
-export function FirebaseHealth(props: {
-  projectId: string
-  connects: boolean
-  onChange: () => void
-}) {
-  const { asked } = useFirebase(() => props.projectId)
-  const now = () => knownNow(asked)
-  const connection = () => now()?.connection ?? undefined
-  const refused = createMemo(() => refusals(connection()?.apps ?? []))
-  return (
-    <Show when={now() && (connection() || props.connects)}>
-      <Section>
-        <Show when={!refused().some((each) => each.whole)}>
-          <Row
-            state={connection() && stateOf(connection()?.apps ?? [])}
-            title={connection() ? 'Firebase' : 'Connect Firebase'}
-            meta={lineOf(connection()) ?? 'Devices and crashes by version'}
-            href={props.connects ? links.appStores(props.projectId) : undefined}
-          />
-        </Show>
-        <For each={refused()} keyed={(each) => each.title}>
-          {(refusal) => (
-            <Refused
-              refusal={refusal()}
-              onChange={props.connects ? () => props.onChange() : undefined}
-            />
-          )}
-        </For>
-      </Section>
-    </Show>
-  )
-}
-
-const lineOf = (now: ProjectFirebaseConnection | undefined) =>
-  now && firebaseLine(now).text
-
 /** One mark for both phones. One that is refused has a row of its own. */
 function stateOf(apps: ReadonlyArray<ProjectFirebaseApp>) {
   const states = apps.map((app) => rowState(app.status))
@@ -141,7 +98,6 @@ export function Firebase(props: { projectId: string }) {
   const { asked, save, clear } = useFirebase(() => props.projectId)
   const known = useCredentials(() => props.projectId)
   const accounts = useCredentialActions()
-  const read = useCheckStores()
   const connection = () => answer(asked)?.connection ?? undefined
   const line = createMemo(() => {
     const now = connection()
@@ -273,13 +229,6 @@ export function Firebase(props: { projectId: string }) {
     )
   const menu = (): Array<MenuItem> => [
     ...details.item(whole()),
-    {
-      title: 'Check now',
-      onAct: () =>
-        void runner.run(() => read.mutate(props.projectId), {
-          failed: 'Could not check Firebase',
-        }),
-    },
     { title: 'Change', onAct: open },
     ...(instead()
       ? [
@@ -292,7 +241,7 @@ export function Firebase(props: { projectId: string }) {
     { title: 'Disconnect', onAct: () => void disconnect() },
   ]
   return (
-    <Section title="App health">
+    <>
       <Row
         state={
           connection() && (gone() ? 'bad' : stateOf(connection()?.apps ?? []))
@@ -388,6 +337,6 @@ export function Firebase(props: { projectId: string }) {
           />
         </Show>
       </Sheet>
-    </Section>
+    </>
   )
 }

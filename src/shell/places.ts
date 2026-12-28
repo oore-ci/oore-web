@@ -51,28 +51,16 @@ interface Setting {
 /** The settings pages, under what they are about. */
 const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
   {
-    pages: [
-      { place: { title: 'General', href: '/settings/general' }, for: 'admins' },
-      { place: { title: 'Updates', href: '/settings/updates' }, for: 'owners' },
-    ],
-  },
-  {
-    title: 'Build',
+    // The workspace itself, right under "Settings".
     pages: [
       {
-        place: { title: 'Runners', href: '/settings/runners' },
-        for: 'operators',
-      },
-      { place: { title: 'Sources', href: '/settings/sources' }, for: 'admins' },
-      {
-        place: { title: 'Storage', href: '/settings/artifacts' },
+        place: { title: 'General', href: '/settings/general' },
         for: 'admins',
       },
-    ],
-  },
-  {
-    title: 'Release',
-    pages: [
+      {
+        place: { title: 'Sources', href: '/settings/sources' },
+        for: 'admins',
+      },
       {
         place: { title: 'Secrets and credentials', href: '/settings/secrets' },
         for: 'admins',
@@ -81,16 +69,19 @@ const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
         place: { title: 'Notifications', href: '/settings/notifications' },
         for: 'admins',
       },
+    ],
+  },
+  {
+    title: 'People',
+    pages: [
+      {
+        place: { title: 'Users', href: '/settings/users' },
+        for: 'admins',
+      },
       {
         place: { title: 'Tester groups', href: '/settings/testers' },
         for: 'admins',
       },
-    ],
-  },
-  {
-    title: 'Access',
-    pages: [
-      { place: { title: 'Users', href: '/settings/users' }, for: 'admins' },
       {
         place: { title: 'API tokens', href: '/settings/api-tokens' },
         for: 'operators',
@@ -98,6 +89,23 @@ const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
       {
         place: { title: 'Audit log', href: '/settings/audit-log' },
         for: 'admins',
+      },
+    ],
+  },
+  {
+    title: 'Machines',
+    pages: [
+      {
+        place: { title: 'Runners', href: '/settings/runners' },
+        for: 'operators',
+      },
+      {
+        place: { title: 'Storage', href: '/settings/artifacts' },
+        for: 'admins',
+      },
+      {
+        place: { title: 'Updates', href: '/settings/updates' },
+        for: 'owners',
       },
     ],
   },

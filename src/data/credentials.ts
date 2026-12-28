@@ -54,6 +54,21 @@ export const isLeftBehind = (credential: Credential): boolean =>
 export const isAccount = (credential: Pick<Credential, 'kind'>): boolean =>
   isGoogle(credential) || isAppleKey(credential)
 
+/** "publisher@acme": what tells two service accounts apart. */
+export const accountName = (
+  email: string | null | undefined,
+): string | undefined =>
+  email?.replace(/\.iam\.gserviceaccount\.com$/, '') || undefined
+
+/**
+ * What a question calls a key: a Google account by its email, as the name of
+ * the secret it is kept under means nothing outside a workflow file.
+ */
+export const called = (
+  credential: Pick<Credential, 'detail' | 'kind' | 'name'>,
+): string =>
+  (isGoogle(credential) && accountName(credential.detail)) || credential.name
+
 const PURPOSES = {
   app_store: 'App Store',
   firebase: 'Firebase',
@@ -111,17 +126,27 @@ export function appsUsing(uses: ReadonlyArray<CredentialUse>): Array<AppUsing> {
   return [...apps.values()]
 }
 
-/** "Google · oore-publisher@acme.iam.gserviceaccount.com · Used by Firebase". */
+/** What a row is titled: a Google account by what it is for. */
+export function rowTitle(credential: Credential): string {
+  if (!isGoogle(credential)) return credential.name
+  const uses = credential.used_by ?? []
+  if (uses.length === 0) return 'Google account'
+  return uses.every((use) => use.purpose === 'firebase')
+    ? PURPOSES.firebase
+    : PURPOSES.google_play
+}
+
+/** "oore-publisher@acme.iam.gserviceaccount.com · Used by Firebase". */
 export function credentialLine(
   credential: Credential,
   /** Over all apps their logos say who uses it. */
   inApp: boolean,
 ): string {
   return joinMeta(
-    !isSecret(credential) && KINDS[credential.kind],
+    !isSecret(credential) && !isGoogle(credential) && KINDS[credential.kind],
     credential.detail && credential.kind === 'android_keystore'
       ? `alias ${credential.detail}`
-      : credential.detail,
+      : (credential.detail ?? (isGoogle(credential) && credential.name)),
     credential.pipeline_name &&
       (isLeftBehind(credential)
         ? `Kept by ${credential.pipeline_name}`
@@ -219,7 +244,7 @@ export const keyGoes = (
   key: Credential | undefined,
   purpose: CredentialUse['purpose'],
 ): string =>
-  key && lastUse(key, purpose) ? ` Its key ${key.name} is deleted too.` : ''
+  key && lastUse(key, purpose) ? ` Its key ${called(key)} is deleted too.` : ''
 
 interface Question {
   title: string
@@ -244,8 +269,8 @@ export function removalOf(
     : `These lose it until you pick another: ${stopped(from)}.`
   return {
     title: one
-      ? `Remove ${credential.name} from ${from[0].app.name}?`
-      : `Remove ${credential.name} from ${from.length} apps?`,
+      ? `Remove ${called(credential)} from ${from[0].app.name}?`
+      : `Remove ${called(credential)} from ${from.length} apps?`,
     consequence: `${consequence} ${
       goesWith(credential, credential.used_by ?? [])
         ? 'Nothing else uses the key, so it is deleted too.'
@@ -263,13 +288,13 @@ export function blockedDeletion(
   const one = apps.length === 1
   if (goesWith(credential, credential.used_by ?? [])) {
     return {
-      title: `${credential.name} is in use`,
+      title: `${called(credential)} is in use`,
       consequence: `This stops working until you pick another: ${stopped(apps)}.`,
       verb: 'Remove and delete',
     }
   }
   return {
-    title: `${credential.name} is in use`,
+    title: `${called(credential)} is in use`,
     consequence: `Remove it from ${stopped(apps)} first. What uses it stops working until you pick another. Then you can delete it.`,
     verb: one ? `Remove from ${apps[0].app.name}` : 'Remove from all',
   }
@@ -294,7 +319,7 @@ export function deletionOf(
       : isSecret(credential)
         ? 'Builds that read it fail until it is added again.'
         : 'Nothing uses it. Oore cannot bring it back.'
-  return { title: `Delete ${credential.name}?`, consequence, verb: 'Delete' }
+  return { title: `Delete ${called(credential)}?`, consequence, verb: 'Delete' }
 }
 
 /**
@@ -353,27 +378,33 @@ export const NEW = 'new'
 interface Choice {
   id: string
   title: string
+  /** Named as Google Play's usually is. */
+  usual?: boolean
 }
 
 const shared = (credential: Credential) => isShared(credential) && 'Shared'
-
-/** "publisher@acme": what tells two service accounts apart. */
-export const accountName = (
-  email: string | null | undefined,
-): string | undefined =>
-  email?.replace(/\.iam\.gserviceaccount\.com$/, '') || undefined
 
 /** The Google accounts an app can use, each by the ID it is stored under. */
 export function googleChoices(
   known: ReadonlyArray<Credential>,
   now?: { id: string | undefined; name: string },
 ): Array<Choice> {
-  const choices = ownFirst(known)
-    .filter((each) => isGoogle(each) && !each.pipeline_id)
-    .map((each) => ({
-      id: each.id,
-      title: joinMeta(each.name, accountName(each.detail), shared(each)),
-    }))
+  const accounts = ownFirst(known).filter(
+    (each) => isGoogle(each) && !each.pipeline_id,
+  )
+  /** One account stored under two names is told apart by them. */
+  const twice = (one: Credential) =>
+    accounts.some(
+      (each) =>
+        each.id !== one.id &&
+        each.scope === one.scope &&
+        called(each) === called(one),
+    )
+  const choices: Array<Choice> = accounts.map((each) => ({
+    id: each.id,
+    title: joinMeta(called(each), twice(each) && each.name, shared(each)),
+    usual: each.name.startsWith(PLAY_SECRET),
+  }))
   // One in use that could not be told apart still shows its name.
   if (now?.id && !choices.some((each) => each.id === now.id)) {
     choices.unshift({ id: now.id, title: now.name })
@@ -408,7 +439,7 @@ export function appleChoices(known: ReadonlyArray<Credential>): Array<Choice> {
 
 /** The one to start from: named as Google Play's usually is, else the first. */
 export const likely = (choices: ReadonlyArray<Choice>): string =>
-  (choices.find((each) => each.title.startsWith(PLAY_SECRET)) ?? choices[0]).id
+  (choices.find((each) => each.usual) ?? choices[0]).id
 
 export const WHO = [
   { id: 'app', title: 'This app' },

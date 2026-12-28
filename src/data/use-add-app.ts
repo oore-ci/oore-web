@@ -1,6 +1,10 @@
 // Adding an app: which way this Oore adds one, and the requests.
 import type { CreateProjectRequest } from '@oore/client/models'
-import { createProject, createSampleProject } from '@oore/client/operations'
+import {
+  createProject,
+  createSampleProject,
+  refreshRepositoryConfigFiles,
+} from '@oore/client/operations'
 import { getSetupStatusOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { addsFromFolder } from './add-app'
@@ -19,9 +23,22 @@ export function useAddsFromFolder(): () => boolean {
   return () => addsFromFolder(status.isSuccess ? status.data : undefined)
 }
 
+/**
+ * Adds the app and looks for its workflow files, which adds a pipeline for
+ * each. Where that does not work, the app is there and asks for one.
+ */
 export function useAddApp() {
   return mutateActionAsked(
-    (body: CreateProjectRequest) => createProject({ client: client(), body }),
+    async (body: CreateProjectRequest) => {
+      const { project } = await createProject({ client: client(), body })
+      const path = { project_id: project.id }
+      const read = await refreshRepositoryConfigFiles({
+        client: client(),
+        path,
+      }).catch(() => undefined)
+      const pipelines = (read?.files ?? []).flatMap((file) => file.pipelines)
+      return { project, pipelines }
+    },
     // Only the list of apps changed; nothing is cached for the new one.
     'listProjects',
   )

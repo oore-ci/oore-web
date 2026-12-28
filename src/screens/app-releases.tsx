@@ -10,7 +10,12 @@ import { answer } from '../data/answer'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
 import { useTracks } from '../data/promotion-actions'
-import { standings, versionLabel, type Standing } from '../data/releases'
+import {
+  byVersion,
+  standings,
+  versionLabel,
+  type Standing,
+} from '../data/releases'
 import { ActButton, Empty, Menu, Section, type Act } from '../kit'
 import { useStoreCheck } from './app-health'
 import { AppPath } from './app-path'
@@ -217,13 +222,13 @@ export function AppReleases(props: { projectId: string; edits: boolean }) {
       >
         <Store
           title="Google Play"
-          rows={sorted().play}
+          rows={byVersion(sorted().play)}
           acts={acts}
           action={check()}
         />
         <Store
           title="App Store"
-          rows={sorted().appStore}
+          rows={byVersion(sorted().appStore)}
           acts={acts}
           action={sorted().play.length === 0 ? check() : undefined}
         />
@@ -234,7 +239,12 @@ export function AppReleases(props: { projectId: string; edits: boolean }) {
         starts={!unconnected()}
         taken={taken()}
       />
-      <Earlier rows={sorted().earlier} />
+      <Earlier
+        rows={byVersion(sorted().earlier, [
+          ...sorted().play,
+          ...sorted().appStore,
+        ])}
+      />
       <acts.Sheet />
     </Show>
   )

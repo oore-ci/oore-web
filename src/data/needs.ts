@@ -607,6 +607,13 @@ const inOrder = (a: Need, b: Need) =>
   (b.at ?? 0) - (a.at ?? 0) ||
   (a.until ?? Number.MAX_SAFE_INTEGER) - (b.until ?? Number.MAX_SAFE_INTEGER)
 
+/**
+ * The rest, for Home and an app: the bell and Approvals already list what
+ * waits for a yes, and the build or release itself asks for it.
+ */
+export const withoutApprovals = (needs: ReadonlyArray<Need>): Array<Need> =>
+  needs.filter((need) => !/^(approval|agent)-/.test(need.key))
+
 /** The most harm first. */
 export const ranked = (found: ReadonlyArray<Need>): Array<Need> =>
   found.toSorted(inOrder)

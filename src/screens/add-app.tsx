@@ -11,9 +11,10 @@ import {
   folderName,
 } from '../data/add-app'
 import { client } from '../data/client'
+import { listed } from '../data/credentials'
 import { links } from '../data/links'
 import { useAddApp } from '../data/use-add-app'
-import { Button, Field, Row, Sheet } from '../kit'
+import { Button, Field, Row, Sheet, useOverlays } from '../kit'
 
 const MATCHES = 20
 
@@ -26,6 +27,7 @@ export function AddApp(props: {
   onClose: () => void
 }) {
   const navigate = useNavigate()
+  const overlays = useOverlays()
   const add = useAddApp()
   const seen = new Map<string, SourceRepository>()
   const [repositoryId, setRepositoryId] = createSignal('')
@@ -104,7 +106,16 @@ export function AddApp(props: {
     try {
       const made = await add.mutate(body)
       onFlush(() => props.onClose())
-      navigate(links.addPipeline(made.project.id))
+      const { pipelines, project } = made
+      if (pipelines.length === 0) {
+        navigate(links.addPipeline(project.id))
+        return
+      }
+      navigate(links.app(project.id))
+      const names = listed(pipelines.map((each) => each.name))
+      overlays.notify(
+        `${project.name} added with ${pipelines.length === 1 ? 'the pipeline' : 'pipelines'} ${names}`,
+      )
     } catch {
       // The sheet stays open and says so.
     }

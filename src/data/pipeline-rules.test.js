@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   approvalLine,
+  changedRules,
   limitsLine,
   ruleChanges,
   ruleEdit,
@@ -135,4 +136,13 @@ test('rules in words, and nothing where there are none', () => {
   )
   expect(limitsLine({ cancel_previous: false })).toBeUndefined()
   expect(sizesLine({ mode: 'warn', rules: [] })).toBeUndefined()
+})
+
+test('a page of rules sends only the parts that changed', () => {
+  const was = ruleEdit(pipeline, 'starts', INDIA)
+  expect(changedRules(pipeline, was, was, INDIA)).toEqual({})
+  const now = { ...was, sizes: new Map([['aab', 60]]), fails: true }
+  expect(Object.keys(changedRules(pipeline, was, now, INDIA))).toEqual([
+    'size_budget',
+  ])
 })

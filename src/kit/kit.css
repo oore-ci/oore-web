@@ -1383,7 +1383,7 @@
     grid-column: 2;
     white-space: pre-line;
   }
-  .callout pre {
+  .callout > pre:not(.st, b) {
     margin: 0;
     padding: 8px 10px;
     border: 1px solid var(--line);

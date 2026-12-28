@@ -112,8 +112,15 @@ export const VIEWS: Array<View> = [
     shows: 'text=On the way',
   },
   {
+    name: 'Release calendar',
+    note: 'What went out this month and what is next, under all the releases',
+    path: '/releases',
+    act: downTo('Calendar'),
+    shows: '.page :text-is("Calendar")',
+  },
+  {
     name: 'Approvals',
-    note: 'What an agent asks for, and exactly what it would send',
+    note: 'Builds and releases that wait for a yes, and what agents ask for',
     path: '/approvals',
   },
   {
@@ -125,6 +132,21 @@ export const VIEWS: Array<View> = [
     name: 'App',
     note: 'What is stuck, each pipeline with its runs, and what is in the stores',
     path: FLUTTER_SHOP,
+  },
+  {
+    name: 'App without a release',
+    note: 'What is left before it can reach a store, each with its button',
+    path: '/apps/proj-demo-004',
+    shows: 'text=Publish to a store',
+  },
+  {
+    name: 'Add a release step',
+    note: 'Where it goes is all it asks',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add step' }).click()
+    },
+    shows: '[role=dialog]',
   },
   {
     name: 'App, releases',
@@ -170,19 +192,19 @@ export const VIEWS: Array<View> = [
     name: 'App, stores and Firebase',
     note: 'Each row says whose account it uses and when it was read',
     path: `${FLUTTER_SHOP}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
   },
   {
     name: 'App, a refused account',
     note: 'A short reason, and the button that fixes it',
     path: `${NATIVE_PAYMENTS}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
   },
   {
     name: 'App, what the store said',
     note: 'The account to let in, and the whole answer of the store',
     path: `${NATIVE_PAYMENTS}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
     act: async (page) => {
       await click('Google Play actions')(page)
       await page.getByRole('menuitem', { name: 'Details' }).click()
@@ -192,7 +214,7 @@ export const VIEWS: Array<View> = [
     name: 'Disconnect Google Play',
     note: 'Who stops publishing is named, and nothing has to be done first',
     path: `${FLUTTER_SHOP}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
     act: async (page) => {
       await click('Google Play actions')(page)
       await page.getByRole('menuitem', { name: 'Disconnect' }).click()
@@ -202,7 +224,7 @@ export const VIEWS: Array<View> = [
     name: 'Connect Firebase',
     note: 'One service account, and the apps it sees in Firebase',
     path: `${INTERNAL_ADMIN}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
     act: async (page) => {
       await page.getByRole('button', { name: 'Connect' }).last().click()
       await page.getByText('Android app').first().waitFor()
@@ -212,32 +234,41 @@ export const VIEWS: Array<View> = [
     name: "Connect Google Play with the organization's account",
     note: 'What every app can use is there to pick, beside a new file',
     path: `${INTERNAL_ADMIN}?tab=stores`,
-    waits: 'App health',
+    waits: 'Firebase',
     act: async (page) => {
       await page.getByRole('button', { name: 'Connect' }).nth(1).click()
-      await page.getByRole('dialog').getByText('PLAY_SERVICE').first().click()
+      await page
+        .getByRole('dialog')
+        .getByText(/PLAY_SERVICE|oore-publisher/)
+        .first()
+        .click()
       await page.getByRole('option').first().waitFor()
     },
   },
   {
     name: 'App, credentials',
     note: 'Everything stored for the app, what uses it, and what is shared',
-    path: `${FLUTTER_SHOP}?tab=credentials`,
-    shows: 'text=Store accounts',
+    path: `${FLUTTER_SHOP}?tab=credentials&part=signing`,
+    shows: 'text=Signing files',
   },
   {
     name: 'App, credentials on a phone',
     note: 'The names and what uses them fold over the row',
-    path: `${FLUTTER_SHOP}?tab=credentials`,
+    path: `${FLUTTER_SHOP}?tab=credentials&part=signing`,
     size: 'phone',
-    shows: 'text=Store accounts',
+    shows: 'text=Signing files',
   },
   {
     name: 'Delete a key in use',
     note: 'It has to leave its apps first; the question names them and offers it',
     path: '/settings/secrets',
     act: async (page) => {
-      await click('PLAY_SERVICE_ACCOUNT actions')(page)
+      await page
+        .getByRole('button', {
+          name: /^(PLAY_SERVICE_ACCOUNT|oore-publisher@oore-demo) actions$/,
+        })
+        .first()
+        .click()
       await page.getByRole('menuitem', { name: 'Delete' }).click()
     },
     shows: 'text=Remove from all',
@@ -296,21 +327,20 @@ export const VIEWS: Array<View> = [
   {
     name: 'App, settings',
     note: 'The app, who has access and how long files stay',
-    path: `${FLUTTER_SHOP}?tab=settings`,
+    path: `${FLUTTER_SHOP}?tab=settings&part=app`,
     shows: 'text=Old builds',
   },
   {
     name: 'Give people an app',
     note: 'Several people at once, with what they may do',
-    path: `${INTERNAL_ADMIN}?tab=settings`,
+    path: `${INTERNAL_ADMIN}?tab=settings&part=app`,
     act: click('Add person'),
     shows: '[role=dialog]',
   },
   {
     name: 'Pipeline, setup',
-    note: 'When it starts, who approves, and what the stores say',
-    path: `${IOS}?tab=setup`,
-    shows: 'text=What the stores say',
+    note: 'Its name, what starts it, its limits and what its file says',
+    path: `${NATIVE_PAYMENTS}/pipelines/pipe-demo-004?tab=setup`,
   },
   {
     name: 'Run a build',
@@ -489,7 +519,7 @@ export const VIEWS: Array<View> = [
   {
     name: 'App settings on a small phone',
     note: 'The button stays at the end of its row',
-    path: `${FLUTTER_SHOP}?tab=settings`,
+    path: `${FLUTTER_SHOP}?tab=settings&part=app`,
     size: 'small',
     act: downTo('Logo'),
   },
@@ -550,7 +580,7 @@ export const VIEWS: Array<View> = [
   {
     name: 'Changing a logo',
     note: 'Upload one, or go back to the one from the repository',
-    path: `${FLUTTER_SHOP}?tab=settings`,
+    path: `${FLUTTER_SHOP}?tab=settings&part=app`,
     act: click('Change logo'),
     shows: '[role=dialog] >> text=Picture',
   },

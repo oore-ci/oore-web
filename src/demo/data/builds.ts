@@ -17,6 +17,7 @@ const PIPE_PROJECT = new Map<string, string>([
   [PIPELINE_IDS.shopIos, PROJECT_IDS.flutterShop],
   [PIPELINE_IDS.adminAndroid, PROJECT_IDS.internalAdmin],
   [PIPELINE_IDS.paymentsAll, PROJECT_IDS.nativePayments],
+  [PIPELINE_IDS.notesAndroid, PROJECT_IDS.fieldNotes],
 ])
 
 function step(
@@ -255,6 +256,7 @@ ${B.succeeded8}|${P.shopIos}|146|succeeded|f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f
 ${B.succeeded7}|${P.shopAndroid}|145|succeeded|e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4|5400,5340,4800|${R.macStudio}|main||push|refs/heads/main
 ${B.succeeded1}|${P.shopAndroid}|141|succeeded|b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1|7560,7500,7020|${R.macStudio}|main|octocat|push|refs/heads/main
 ${B.succeeded2}|${P.adminAndroid}|89|succeeded|c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2|14460,14400,14160|${R.linuxBuilder}|develop|priya-shah|push|
+${B.notesSecond}|${P.notesAndroid}|2|succeeded|0a1b2c3d4e5f60718293a4b5c6d7e8f901234567|18060,18000,17580|${R.macStudio}|main|mina-patel|push|refs/heads/main
 ${B.succeeded3}|${P.shopIos}|140|succeeded|d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3|28860,28800,28260|${R.macStudio}|main|demo+owner@oore.build||
 ${B.failedPublish1}|${P.shopAndroid}|143|failed|b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6|6820,6800,6190|${R.macStudio}|main|mina-patel|push|refs/heads/main
 ${B.failed1}|${P.paymentsAll}|46|failed|e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4|43260,43200,43080|${R.macStudio}|feature/stripe-v3|jordan-kim|push|
@@ -264,6 +266,7 @@ ${B.canceled1}|${P.shopAndroid}|139|canceled|a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f
 ${B.timedOut1}|${P.paymentsAll}|45|timed_out|b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7|86460,86400,84480|${R.macMini}|main|priya-shah|push|
 ${B.succeeded4}|${P.shopAndroid}|138|succeeded|c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8|100800,100740,100260|${R.macStudio}|main|mina-patel|push|
 ${B.succeeded5}|${P.adminAndroid}|87|succeeded|d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9|115200,115140,114900|${R.linuxBuilder}|develop|jordan-kim|push|
+${B.notesFirst}|${P.notesAndroid}|1|succeeded|1b2c3d4e5f60718293a4b5c6d7e8f9012345678a|170060,170000,169500|${R.macStudio}|main|mina-patel|push|refs/heads/main
 ${B.succeeded6}|${P.paymentsAll}|44|succeeded|e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0|172560,172500,171540|${R.macStudio}|release/3.2.0|demo+developer@oore.build||
 `
   .trim()
