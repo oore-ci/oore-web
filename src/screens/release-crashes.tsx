@@ -9,8 +9,10 @@ import { links } from '../data/links'
 import { APP_STORE } from '../data/path'
 import { crashShare, isStaged, percent } from '../data/releases'
 import { useVitals } from '../data/use-vitals'
+import { ofRelease } from '../data/version-use'
 import { Meter, Row, Section } from '../kit'
 import { HealthBeside } from './app-health'
+import { useCounted } from './version-use'
 
 /** This version's own rate, or that nobody knows it yet. */
 export function VersionCrashes(props: { release: Release }) {
@@ -62,8 +64,12 @@ function PlayCrashes(props: { release: Release }) {
       ? readings(known).filter((reading) => WHOLE.has(reading.kind))
       : []
   })
-  const compared = createMemo(
-    () => versionBeside(app()?.versions, props.release.version_code) ?? [],
+  const counted = useCounted(() => props.release.project_id)
+  /** Where Crashlytics has this version, the page compares it already. */
+  const compared = createMemo(() =>
+    ofRelease({ stores: counted() }, props.release)
+      ? []
+      : (versionBeside(app()?.versions, props.release.version_code) ?? []),
   )
   const own = () => isStaged(props.release) || props.release.crash_rate != null
   return (

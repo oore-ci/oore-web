@@ -43,7 +43,6 @@ import { useVitals } from '../data/use-vitals'
 import {
   Badge,
   Chart,
-  Columns,
   Empty,
   Lines,
   Page,
@@ -53,6 +52,7 @@ import {
   Stats,
   Table,
   Tabs,
+  Views,
   type Column,
   type Picked,
 } from '../kit'
@@ -108,28 +108,93 @@ const apps: [
   },
 ]
 
-function Failing(props: { insights: BuildInsightsResponse }) {
-  const failing = () => props.insights.failing_pipelines
-  return (
-    <Section title="Failures by pipeline" aside={worstLine(failing())}>
-      <For
-        each={failing()}
-        keyed={(pipeline) => pipeline.pipeline_id}
-        fallback={<Empty title="No failures" />}
+type Failing = BuildInsightsResponse['failing_pipelines'][number]
+
+const pipelines: [Column<Failing>, ...Array<Column<Failing>>] = [
+  {
+    title: 'Pipeline',
+    cell: (pipeline) => (
+      <Lines
+        sub={pipeline.project_name}
+        phone={{ under: [failingLine(pipeline)] }}
       >
-        {(pipeline) => (
-          <Row
-            title={`${pipeline().project_name} · ${pipeline().pipeline_name}`}
-            meta={failingLine(pipeline())}
-            href={links.build(pipeline().last_failed_build_id)}
-            badge={
-              pipeline().current_streak > 0
-                ? { is: 'bad', text: 'Failing' }
-                : { is: 'none', text: 'Recovered' }
-            }
+        {pipeline.pipeline_name}
+      </Lines>
+    ),
+    sort: (a, b) => a.pipeline_name.localeCompare(b.pipeline_name),
+  },
+  {
+    title: 'Failures',
+    cell: failingLine,
+    sort: (a, b) => a.failures - b.failures,
+  },
+  {
+    title: 'State',
+    keep: true,
+    cell: (pipeline) =>
+      pipeline.current_streak > 0 ? (
+        <Badge is="bad" text="Failing" />
+      ) : (
+        <Badge is="none" text="Recovered" />
+      ),
+  },
+]
+
+const BY = ['apps', 'pipelines'] as const
+const BY_CHOICES = [
+  { id: 'apps', title: 'Apps' },
+  { id: 'pipelines', title: 'Failing pipelines' },
+]
+
+/** The same builds by app, or by the pipelines that failed. */
+function Results(props: { insights: BuildInsightsResponse }) {
+  const [by, setBy] = useTabParam(BY, 'apps', 'show')
+  const failing = () => props.insights.failing_pipelines
+  const aside = () => {
+    if (by() === 'pipelines') return worstLine(failing())
+    return isCut(props.insights.projects) ? '50 busiest' : undefined
+  }
+  return (
+    <Section
+      title="Build success"
+      aside={aside()}
+      views={
+        <Views
+          label="Results by"
+          value={by()}
+          onChange={setBy}
+          options={BY_CHOICES}
+        />
+      }
+      bare
+    >
+      <Show
+        when={by() === 'pipelines'}
+        fallback={
+          <Table
+            label="Build success"
+            find={{ label: 'Search apps', text: (app) => app.project_name }}
+            columns={apps}
+            items={busiest(props.insights.projects)}
+            id={(app) => app.project_id}
+            app={(app) => ({ id: app.project_id, name: app.project_name })}
+            href={(app) => links.app(app.project_id)}
           />
-        )}
-      </For>
+        }
+      >
+        <Table
+          label="Failing pipelines"
+          columns={pipelines}
+          items={failing()}
+          id={(pipeline) => pipeline.pipeline_id}
+          app={(pipeline) => ({
+            id: pipeline.project_id,
+            name: pipeline.project_name,
+          })}
+          href={(pipeline) => links.build(pipeline.last_failed_build_id)}
+          nothing="No failures"
+        />
+      </Show>
     </Section>
   )
 }
@@ -144,31 +209,15 @@ function Builds(props: { insights: BuildInsightsResponse }) {
       fallback={<Empty title="No builds in this period" />}
     >
       <Stats of={healthFigures(props.insights)} />
-      <Columns side={<Failing insights={props.insights} />}>
-        <Section title="Builds per day">
-          <Chart
-            label={failedLine(props.insights)}
-            marks={marks()}
-            top={top()}
-            ends={[dateName(days()[0]?.day_start ?? 0), 'Today']}
-          />
-        </Section>
-      </Columns>
-      <Section
-        title="Build success"
-        aside={isCut(props.insights.projects) ? '50 busiest' : undefined}
-        bare
-      >
-        <Table
-          label="Build success"
-          find={{ label: 'Search apps', text: (app) => app.project_name }}
-          columns={apps}
-          items={busiest(props.insights.projects)}
-          id={(app) => app.project_id}
-          app={(app) => ({ id: app.project_id, name: app.project_name })}
-          href={(app) => links.app(app.project_id)}
+      <Section title="Builds per day">
+        <Chart
+          label={failedLine(props.insights)}
+          marks={marks()}
+          top={top()}
+          ends={[dateName(days()[0]?.day_start ?? 0), 'Today']}
         />
       </Section>
+      <Results insights={props.insights} />
     </Show>
   )
 }

@@ -1,33 +1,22 @@
-// Who has a version and how it does for them, on a release, on a build and
-// on an app's Health tab.
-import type {
-  Release,
-  ReleaseStore,
-  StoreVersionUse,
-  StoreVersionVitals,
-  VersionUse,
-} from '@oore/client/models'
+// Who has a version and how it does for them, on a release and on a build.
+import type { Release, StoreVersionUse, VersionUse } from '@oore/client/models'
 import { createMemo, For, Show } from 'solid-js'
 import { answer } from '../data/answer'
-import { phoneName, versionLines } from '../data/health'
+import { versionsDrawing } from '../data/app-health'
+import { phoneName } from '../data/health'
 import { webAddress } from '../data/leaving'
 import { links } from '../data/links'
 import { useVersionUse } from '../data/use-version-use'
 import {
-  buildKey,
-  dayNames,
   devicesText,
   latestShare,
   rateText,
   readLine,
-  shareText,
   testerStats,
-  shareLines,
-  storeOf,
   ofRelease,
   versionStats,
 } from '../data/version-use'
-import { Lines, Row, Section, Shares, Stats, Table } from '../kit'
+import { Graph, Row, Section, Stats } from '../kit'
 
 /** The answer, once it is there: no page waits for it. */
 function useKnown(projectId: () => string) {
@@ -35,21 +24,18 @@ function useKnown(projectId: () => string) {
   return () => (asked.isSuccess ? (answer(asked) ?? undefined) : undefined)
 }
 
-function Spread(props: {
-  title: string
-  store: StoreVersionUse
-  own?: VersionUse
-}) {
-  const lines = createMemo(() => shareLines(props.store, props.own))
+function Spread(props: { store: StoreVersionUse; own: VersionUse }) {
+  const drawing = createMemo(() => versionsDrawing([props.store], props.own))
   return (
-    <Show when={lines().length > 0}>
-      <Section title={props.title} aside={readLine(props.store)}>
-        <Shares
-          label="Share of active devices"
-          days={dayNames(props.store)}
-          lines={lines()}
-        />
-      </Section>
+    <Show when={drawing()}>
+      {(drawn) => (
+        <Section
+          title="Which version devices have"
+          aside={readLine(props.store)}
+        >
+          <Graph {...drawn()} />
+        </Section>
+      )}
     </Show>
   )
 }
@@ -100,11 +86,7 @@ export function ReleaseUse(props: { release: Release }) {
               <>
                 <Stats of={versionStats(use().own)} />
                 <Show when={latestShare(use().own)}>
-                  <Spread
-                    title="Which version devices have"
-                    store={use().store}
-                    own={use().own}
-                  />
+                  <Spread store={use().store} own={use().own} />
                 </Show>
               </>
             )}
@@ -165,85 +147,11 @@ export function BuildUse(props: {
   )
 }
 
-function UseTable(props: {
-  store: StoreVersionUse
-  /** What Google Play says about each version: ANRs, which only it rates. */
-  rated: ReadonlyArray<StoreVersionVitals>
-}) {
-  const anrs = createMemo(
-    () =>
-      new Map(
-        versionLines(props.rated).map((line) => [String(line.code), line.anrs]),
-      ),
-  )
-  const today = (version: VersionUse) => {
-    const latest = latestShare(version)
-    return latest ? shareText(latest.share) : 'Unknown'
-  }
-  return (
-    <Table
-      label="Versions"
-      items={props.store.versions}
-      id={buildKey}
-      columns={[
-        { title: 'Version', cell: (version) => buildKey(version) },
-        { title: 'Today', fit: true, keep: true, cell: today },
-        {
-          title: 'Devices, 7 days',
-          fit: true,
-          cell: (version) => version.devices?.toLocaleString('en') ?? 'Unknown',
-        },
-        {
-          title: 'Crash-free',
-          fit: true,
-          keep: true,
-          cell: (version) =>
-            version.crash_free == null
-              ? 'Unknown'
-              : rateText(version.crash_free),
-        },
-        ...(anrs().size > 0
-          ? [
-              {
-                title: 'ANRs',
-                fit: true,
-                cell: (version: VersionUse) => (
-                  <Lines quiet={!anrs().get(version.build)}>
-                    {anrs().get(version.build) ?? 'Too few users'}
-                  </Lines>
-                ),
-              },
-            ]
-          : []),
-      ]}
-    />
-  )
-}
-
-/** Whether Crashlytics says who has each version of an app on a store. */
+/** The stores of an app whose versions Crashlytics counts. */
 export function useCounted(
   projectId: () => string,
-  store: () => ReleaseStore,
-): () => StoreVersionUse | undefined {
+): () => Array<StoreVersionUse> {
   const app = useKnown(projectId)
-  return () => {
-    const found = storeOf(app(), store())
-    return found && found.versions.length > 0 ? found : undefined
-  }
-}
-
-/** On the Health tab: every version of a store, over time and now. */
-export function AppVersions(props: {
-  store: StoreVersionUse
-  rated: ReadonlyArray<StoreVersionVitals>
-}) {
-  return (
-    <>
-      <Spread
-        title={`${phoneName(props.store)} versions`}
-        store={props.store}
-      />
-      <UseTable store={props.store} rated={props.rated} />
-    </>
-  )
+  return () =>
+    (app()?.stores ?? []).filter((store) => store.versions.length > 0)
 }

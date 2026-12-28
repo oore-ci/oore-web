@@ -37,6 +37,12 @@
   --glow: light-dark(oklch(0.555 0.163 48.998), oklch(0.68 0.16 50));
   --on-pri: oklch(0.987 0.022 95.277);
 
+  /* What a line in a graph is of. Told apart by everyone, on both grounds. */
+  --line-1: light-dark(#bb4d00, #e76624);
+  --line-2: #338ced;
+  --line-3: light-dark(#00a07f, #00a888);
+  --line-4: light-dark(#5b34c4, #7a4fe0);
+
   --log: light-dark(#fafafa, #0f0f0f);
   --log-bad: light-dark(oklch(0.96 0.02 20), oklch(0.26 0.05 22));
   --on-log-bad: light-dark(oklch(0.5 0.2 27), oklch(0.78 0.13 22));
@@ -418,12 +424,29 @@
     margin-left: auto;
     flex: none;
   }
+  /* An app in the sidebar, and what pins it, for a pointer or a key. */
+  .keeps {
+    position: relative;
+    &:hover .spot {
+      visibility: hidden;
+    }
+    & .nm .icon {
+      display: inline;
+      width: 12px;
+      margin-left: 6px;
+    }
+    & > .btn {
+      position: absolute;
+      inset: 1px 1px auto auto;
+    }
+    &:not(:hover) > .btn:not(:focus-visible) {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
   .nav .n {
     font-size: 12px;
     font-weight: 500;
-  }
-  .nav.more {
-    color: var(--mute);
   }
   .spot {
     width: 8px;
@@ -448,7 +471,7 @@
       padding-inline: 4px;
     }
     :is(.nav-title, .nav-sub):not(button),
-    :is(.pinned, .machines),
+    :is(.pinned, .machines, .keeps > .btn),
     .who-btn > .icon {
       display: none;
     }
@@ -1599,9 +1622,6 @@
   }
   .chart .keys {
     gap: 14px;
-    & span {
-      color: var(--mute);
-    }
     margin-bottom: 18px;
     & span::before {
       content: '';
@@ -1642,45 +1662,115 @@
     text-align: center;
   }
 
-  /* ---- Shares: what part of a whole each thing has, a line for each. */
-  .shares {
-    --names: 128px;
-    padding: 24px 16px 14px;
+  /* ---- Figures: numbers that pick what the graph under them draws. */
+  .figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    background: var(--line);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .figure {
+    position: relative;
+    display: grid;
+    flex: 1 1 148px;
+    gap: 2px;
+    align-content: start;
+    padding: 14px 16px;
+    border: 0;
+    background: var(--canvas);
+    text-align: left;
+    & > b {
+      font-size: 20px;
+      line-height: 28px;
+    }
+    & > small {
+      font-size: 12px;
+    }
+    &[data-pressed] > span:first-child {
+      color: var(--ink);
+    }
+    &[data-pressed]::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: 2px;
+      background: var(--ink);
+    }
+  }
+
+  /* ---- Graph: values over days, a line for each thing. */
+  .graph {
+    --names: 0px;
+    padding: 24px 16px 16px;
+    &.named {
+      --names: 140px;
+    }
+    font-size: 12px;
+    line-height: 16px;
+    & > .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin: -12px 0 24px -8px;
+      & > .btn {
+        height: 26px;
+        padding: 0 8px;
+        font-size: 12px;
+      }
+      & > .btn:not([data-pressed]) {
+        color: var(--mute);
+        text-decoration: line-through;
+      }
+      & > .on {
+        --tone: var(--mute);
+        margin-left: 12px;
+      }
+    }
+    & > .legend > .btn::after {
+      order: -1;
+    }
+    & > .legend > .btn::after,
+    & .told > span + span::before,
+    & .on::before {
+      content: '';
+      width: 16px;
+      border-top: 2px var(--dash, solid) var(--tone);
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: 3px;
+    }
+    & .dashed {
+      --dash: dashed;
+    }
     & .plot {
       position: relative;
-      height: 168px;
+      height: 200px;
     }
     & .rule {
       position: absolute;
-      inset-inline: 0 calc(var(--names) + 4px);
+      inset-inline: 56px var(--names);
+      text-indent: -56px;
       height: 0;
       line-height: 0;
       border-top: 1px solid var(--line);
-      color: var(--mute);
-      font-size: 12px;
     }
     & .area {
       position: absolute;
-      inset: 0 calc(var(--names) + 12px) 0 44px;
-      border-radius: 4px;
+      inset: 0 calc(var(--names) + 6px) 0 56px;
+      touch-action: pan-y;
     }
     & svg {
-      width: 100%;
-      height: 100%;
       overflow: visible;
-      fill: none;
-      stroke-width: 2px;
-      stroke-linejoin: round;
-      stroke-linecap: round;
     }
     & path {
       vector-effect: non-scaling-stroke;
-      stroke: var(--off);
+      fill: none;
+      stroke: var(--tone);
+      stroke-width: 2px;
     }
-    & path.own {
-      stroke: var(--glow);
-    }
-    & path.at {
+    & path:is(.at, .limit) {
       stroke: var(--edge);
       stroke-width: 1px;
     }
@@ -1690,36 +1780,38 @@
       height: 8px;
       margin: -4px;
       border-radius: 50%;
-      background: var(--off);
-      box-shadow: 0 0 0 2px var(--card);
+      background: var(--tone);
     }
-    & i.own {
-      background: var(--glow);
+    & .told {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      display: grid;
+      margin-inline: 12px;
+      gap: 4px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--pop);
+      box-shadow: var(--lift);
+      white-space: nowrap;
+      pointer-events: none;
     }
     & .names {
       position: absolute;
       inset: 0 0 0 auto;
-      width: var(--names);
-      color: var(--mute);
-      font-size: 12px;
-      line-height: 16px;
+      width: calc(var(--names) - 8px);
+      color: var(--sub);
       white-space: nowrap;
+      & > span {
+        position: absolute;
+        left: 0;
+        margin-top: -8px;
+      }
     }
-    & .names > span {
-      position: absolute;
-      left: 0;
-      margin-top: -8px;
-    }
-    & .names > .own {
-      color: var(--ink);
-      font-weight: 600;
-    }
-    & .said {
-      margin: 14px calc(var(--names) + 12px) 0 44px;
-      color: var(--mute);
-      font-size: 12px;
-      line-height: 16px;
-      text-align: center;
+    & > .ends {
+      display: flex;
+      justify-content: space-between;
+      margin: 12px calc(var(--names) + 6px) 0 56px;
     }
   }
 
@@ -3276,30 +3368,6 @@
     .row:has(.covers) > .r {
       order: 1;
     }
-    /* A measured number ends the title's line, over its drawing. */
-    .row:has(.measured) {
-      position: relative;
-      & > .r {
-        padding: 0;
-      }
-      & .num {
-        position: absolute;
-        inset: var(--row) var(--pad) auto auto;
-        font-size: 14px;
-      }
-    }
-    .row .measured:has(.limit) {
-      & path:not(.limit) {
-        stroke-width: 6px;
-      }
-      & svg {
-        width: 100%;
-        margin-bottom: 0;
-      }
-    }
-    .row .drawing:has(.limit) {
-      width: 100%;
-    }
     .place {
       flex-wrap: wrap;
       & > :not(.mono) {
@@ -3366,10 +3434,10 @@
     .values > div {
       grid-template-columns: 100px minmax(0, 1fr);
     }
-    .shares {
-      --names: 92px;
-      & .said {
-        margin-inline: 0;
+    .graph.named {
+      --names: 0px;
+      & .names {
+        display: none;
       }
     }
     .part-head .more {

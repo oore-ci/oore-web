@@ -7,12 +7,12 @@ import type {
   StoreVersionUse,
   VersionUse,
 } from '@oore/client/models'
-import type { ShareLine, Stat } from '../kit'
+import type { Stat } from '../kit'
 import { ago, nowSeconds } from './time'
 
 const PERCENT = 100
 export const storeOf = (
-  app: ProjectVersionUseResponse | undefined,
+  app: Pick<ProjectVersionUseResponse, 'stores'> | undefined,
   store: ReleaseStore,
 ): StoreVersionUse | undefined =>
   app?.stores.find((each) => each.store === store)
@@ -23,7 +23,7 @@ export const buildKey = (
 
 /** The version a release brought, among the ones of its store. */
 export function ofRelease(
-  app: ProjectVersionUseResponse | undefined,
+  app: Pick<ProjectVersionUseResponse, 'stores'> | undefined,
   release: Release,
 ) {
   const store = storeOf(app, release.store)
@@ -135,70 +135,5 @@ export function testerStats(
       value: usage.crashes.toLocaleString('en'),
       note: times(usage.feedback, 'comment', 'comments'),
     },
-  ]
-}
-
-const shortDay = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-})
-
-export const dayNames = (store: Pick<StoreVersionUse, 'days'>) =>
-  store.days.map((day) => shortDay.format(Date.parse(day)))
-
-/** As many lines as can be told apart; the others are one. */
-const LINES = 3
-
-/** The version the page is about, or the newest, and the ones most have. */
-export function shareLines(
-  store: Pick<StoreVersionUse, 'days' | 'versions'>,
-  own?: VersionUse,
-): Array<ShareLine> {
-  const drawn = store.versions
-    .map((each) => ({
-      key: buildKey(each),
-      name: each.version_name,
-      points: store.days.map((_, day) => each.shares?.[day] ?? null),
-    }))
-    .filter((each) => each.points.some((share) => (share ?? 0) >= 0.01))
-  const lead = own
-    ? drawn.find((each) => each.key === buildKey(own))
-    : drawn.at(0)
-  const top = (each: { points: Array<number | null> }) =>
-    Math.max(...each.points.map((share) => share ?? 0))
-  const shown = [
-    ...(lead ? [lead] : []),
-    ...drawn
-      .filter((each) => each !== lead)
-      .toSorted((a, b) => top(b) - top(a))
-      .slice(0, lead ? LINES - 1 : LINES),
-  ]
-  const rest = drawn.filter((each) => !shown.includes(each))
-  // Two builds of one version are told apart by their numbers.
-  const twice = (name: string) =>
-    shown.filter((each) => each.name === name).length > 1
-  return [
-    ...shown.map((each) => ({
-      name: twice(each.name) ? each.key : each.name,
-      points: each.points,
-      own: each === lead,
-    })),
-    ...(rest.length > 0
-      ? [
-          {
-            name: 'Others',
-            points: store.days.map((_, day) => {
-              const known = rest.flatMap((each) => each.points[day] ?? [])
-              return known.length > 0
-                ? Math.min(
-                    1,
-                    known.reduce((sum, share) => sum + share, 0),
-                  )
-                : null
-            }),
-          },
-        ]
-      : []),
   ]
 }

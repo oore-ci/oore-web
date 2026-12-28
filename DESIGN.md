@@ -61,7 +61,9 @@ people to learn the product again has to be worth more than that.
    running it again is not the way forward. An app wears its logo: the one a
    person uploaded, else the icon in its repository, else the picture of the
    repository or its owner. Without any, it is its first letters in grey,
-   never a colour picked for it. Every colour is a token in `kit.css`; the
+   never a colour picked for it. A line in a `Graph` has one of the four
+   `--line` colours, which hold for everyone's eyes and ignore the accent.
+   Every colour is a token in `kit.css`; the
    kit test fails on any other.
 6. Text is 14 pixels on a 20 pixel line, its second line 12 on 16. A page's
    title is 24.
@@ -75,7 +77,11 @@ people to learn the product again has to be worth more than that.
 10. A drawing is data: a build's steps on their own time, a run of builds, a
     release's way to everyone, a value against its limit. Each mark links to
     what it stands for where it can, and has the same fact in text. Only
-    `Chart` has a scale. A value against a limit is grey with the limit as a
+    `Chart` and `Graph` have a scale. The same measure of two platforms, or of
+    several versions, is lines in one `Graph`: a colour is a version, dashes
+    are iPhone, and toggles pick what is drawn. Never a chart, a table or a
+    section for each platform; a table has a column for it. `Figures` over a
+    `Graph` pick the measure. A value against a limit is grey with the limit as a
     line, on one scale wherever two can be compared; only the number over its
     limit is red. No gradients.
 11. Motion answers a hand or shows what runs, and nothing else. It uses the
