@@ -22,6 +22,7 @@ import {
   signingNeeds,
   testflightNeeds,
   unknownNeed,
+  pipelineNeeds,
 } from './needs'
 
 const NOW = 1_800_000_000
@@ -593,4 +594,21 @@ test('Home leaves approvals to the bell and their own page', () => {
     left.map((need) => need.key),
     ['failing-p1', 'unknown'],
   )
+})
+
+test('a pipeline whose file is gone says so, and leads to its settings', () => {
+  const pipeline = {
+    id: 'p1',
+    project_id: 'a1',
+    name: 'iOS Release',
+    enabled: true,
+    workflow: 'store',
+    config_path: '.oore.yaml',
+    health: { state: 'file_missing', branch: 'main' },
+  }
+  const [need] = pipelineNeeds([pipeline])
+  assert.equal(need.title, 'iOS Release cannot build')
+  assert.equal(need.meta, '.oore.yaml is not on main')
+  assert.equal(need.href, '/apps/a1/pipelines/p1?tab=settings')
+  assert.deepEqual(pipelineNeeds([{ ...pipeline, enabled: false }]), [])
 })

@@ -55,8 +55,7 @@ export default function Apps() {
   const add = (): Act | undefined =>
     writes()
       ? {
-          verb: 'Add',
-          says: 'Add app',
+          verb: 'Add app',
           icon: 'plus',
           onAct: () => setAdding(true),
         }

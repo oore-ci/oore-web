@@ -19,12 +19,11 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { useAppActions } from '../data/app-actions'
-import { withoutApprovals } from '../data/needs'
+import { pipelineNeeds, withoutApprovals } from '../data/needs'
 import { buildsIn, isTester, manages, seesEveryApp } from '../data/permissions'
-import { movingReleases } from '../data/releases'
+import { isStopped, movingReleases, releaseState } from '../data/releases'
 import { startable } from '../data/run-build'
 import { session } from '../data/session'
-import { since } from '../data/time'
 import { useNeeds } from '../data/use-needs'
 import {
   Empty,
@@ -141,10 +140,12 @@ function Overview(props: {
   }
   const project = () => props.detail.project
   const everyNeed = useNeeds()
-  const needs = () =>
-    withoutApprovals(everyNeed()).filter(
+  const needs = () => [
+    ...withoutApprovals(everyNeed()).filter(
       (need) => need.app?.id === project().id,
-    )
+    ),
+    ...pipelineNeeds(props.pipelines),
+  ]
   const platforms = () => [
     ...new Set(
       props.pipelines.flatMap((each) => each.execution_config.platforms),
@@ -156,7 +157,15 @@ function Overview(props: {
     props.releases.length === 0 &&
     props.recent.some((build) => build.status === 'succeeded')
   const acts = useReleaseActs()
-  const moving = createMemo(() => movingReleases(props.releases))
+  /** Who reads what needs attention has the stopped ones there. */
+  const moving = createMemo(() =>
+    movingReleases(props.releases).filter(
+      (release) =>
+        isTester(session().role) ||
+        !isStopped(release) ||
+        releaseState(release) !== 'bad',
+    ),
+  )
   return (
     <>
       {/* A tester cannot do anything about them. */}
@@ -184,7 +193,7 @@ function Overview(props: {
         fallback={<Empty title={nothing()} action={props.next} />}
       >
         <Section
-          title="Recent activity"
+          title="Recent builds"
           all={{ title: 'View all', href: links.appBuilds(project().id) }}
         >
           <For each={props.recent.slice(0, RECENT)} keyed={(build) => build.id}>
@@ -220,10 +229,8 @@ function AppPage(props: { data: AppData }) {
   const meta = () => {
     const now = project()
     return joinMeta(
-      now.default_branch,
       now.repository_full_name,
       now.live_version && `Live ${now.live_version}`,
-      `Updated ${since(now.updated_at)}`,
     )
   }
   const builds = () => buildsIn(detail().current_user_role)

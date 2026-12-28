@@ -159,8 +159,7 @@ export default function Sources() {
     <Page
       title="Sources"
       action={{
-        verb: 'Connect',
-        says: 'Connect source',
+        verb: 'Connect source',
         icon: 'plus',
         onAct: open,
       }}

@@ -109,7 +109,7 @@ function ApprovalPage(props: { request: ApprovalRequest }) {
       ? {
           verb: 'Approve',
           pending: decision.deciding() === request().id,
-          onAct: () => void decision.settle(request(), true),
+          onAct: () => void decision.settle(request(), true, subject.title()),
         }
       : undefined
   const deny = (): Act | undefined =>

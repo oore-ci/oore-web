@@ -55,11 +55,9 @@ describe('insights in words', () => {
     ])
   })
 
-  test('the line under the title is there before the builds are', () => {
+  test('the line under the title names the days', () => {
     const now = new Date(2026, 11, 23, 12).getTime() / 1000
-    const line = periodLine(insights({}), 7, now)
-    expect(line).toStartWith('124 builds · 91% succeeded · 17 Dec')
-    expect(line).toEndWith(periodLine(undefined, 7, now))
+    expect(periodLine(7, now)).toBe('17 Dec to 23 Dec')
   })
 
   test('too few builds in either period are not compared', () => {

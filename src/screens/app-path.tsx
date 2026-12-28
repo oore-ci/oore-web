@@ -114,13 +114,12 @@ export function AppPath(props: {
   return (
     <Show when={steps().length > 0 || (props.edits && props.starts)}>
       <Section
-        title="Path"
+        title="Release steps"
         count={steps().length || undefined}
         action={
           props.edits
             ? {
-                verb: 'Add',
-                says: 'Add step',
+                verb: 'Add step',
                 onAct: () => open(newStep()),
               }
             : undefined
@@ -129,7 +128,7 @@ export function AppPath(props: {
         <For
           each={steps()}
           keyed={(step) => step.id}
-          fallback={<Empty title="Releases go straight to their track" />}
+          fallback={<Empty title="Releases go straight to the store" />}
         >
           {(step, index) => (
             <Row

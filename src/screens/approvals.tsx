@@ -1,5 +1,5 @@
-// What waits for a yes: builds and releases, which are answered on their own
-// page, and calls from agents, answered right here. Then those decided.
+// What waits for a yes, each answered right here: builds, and calls from
+// agents. A release is answered on its own page. Then those decided.
 import type { ApprovalRequest } from '@oore/client/models'
 import { listApprovalRequestsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
@@ -18,13 +18,63 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { nowSeconds, since } from '../data/time'
-import { approvalNeeds } from '../data/needs'
+import { useBuildActions } from '../data/build-actions'
+import { approvalNeeds, type Need } from '../data/needs'
 import { useEveryRelease, useInbox } from '../data/use-needs'
+import { joinMeta } from '../data/words'
 import { Button, Empty, Page, Row, Section, stayNear } from '../kit'
-import { NeedRows } from './need-rows'
 import { useDecision } from './approval-decision'
+import { useActionRunner } from './screen-helpers'
 
 const MOST = 100
+
+/** A build that waits for this person, or the way to a release that does. */
+function OwnRow(props: { need: Need }) {
+  const actions = useBuildActions(() => props.need.buildId ?? '')
+  const runner = useActionRunner()
+  const pending = () => actions.approve.isPending || actions.reject.isPending
+  const approve = async () => {
+    const stay = stayNear()
+    await runner.run(() => actions.approve.mutate(), {
+      done: 'Approved. The build starts.',
+      failed: 'Could not approve the build',
+    })
+    stay()
+  }
+  const reject = async () => {
+    const stay = stayNear()
+    await runner.confirmAndRun(
+      {
+        title: 'Reject this build?',
+        consequence: 'It ends without running.',
+        verb: 'Reject',
+      },
+      () => actions.reject.mutate(''),
+      { done: 'Rejected', failed: 'Could not reject the build' },
+    )
+    stay()
+  }
+  return (
+    <Row
+      app={props.need.app}
+      title={props.need.title}
+      meta={joinMeta(props.need.meta, props.need.at && since(props.need.at))}
+      href={props.need.href}
+    >
+      <Show
+        when={props.need.buildId}
+        fallback={<Button href={props.need.href}>Review</Button>}
+      >
+        <Button pending={pending()} onClick={() => void reject()}>
+          Reject
+        </Button>
+        <Button pending={pending()} onClick={() => void approve()}>
+          Approve
+        </Button>
+      </Show>
+    </Row>
+  )
+}
 
 export default function Approvals() {
   const listed = useQuery(() =>
@@ -49,7 +99,7 @@ export default function Approvals() {
   const people = usePeople()
   const settle = async (request: ApprovalRequest, approve: boolean) => {
     const stay = stayNear()
-    await decision.settle(request, approve)
+    await decision.settle(request, approve, says(request))
     stay()
   }
   return (
@@ -59,7 +109,9 @@ export default function Approvals() {
         fallback={<Empty title="Nothing waits for approval" />}
       >
         <Section title="Waiting" count={count()}>
-          <NeedRows needs={own()} />
+          <For each={own()} keyed={(need) => need.key}>
+            {(need) => <OwnRow need={need()} />}
+          </For>
           <For
             each={waiting()}
             keyed={(request) => request.id}

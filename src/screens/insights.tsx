@@ -277,12 +277,7 @@ export default function Insights() {
     const now = nowSeconds()
     return told && untrack(() => storesLine(told, storeRows(told), now))
   })
-  const builds = () =>
-    periodLine(
-      insights.isSuccess ? (insights.data ?? undefined) : undefined,
-      days(),
-      nowSeconds(),
-    )
+  const builds = () => periodLine(days(), nowSeconds())
   const picks = (): Array<Picked> => [
     {
       label: 'Period',
@@ -320,9 +315,9 @@ export default function Insights() {
           },
           {
             id: 'trends',
-            title: 'Trends',
+            title: 'Flaky and slow',
             body: () => (
-              <Answered title="Trends did not load" of={trends}>
+              <Answered title="Flaky tests did not load" of={trends}>
                 {(found) => <Trends trends={found()} />}
               </Answered>
             ),

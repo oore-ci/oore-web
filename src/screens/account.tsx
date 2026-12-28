@@ -107,7 +107,7 @@ function AccountPage(props: {
           <Show when={preferences()}>
             {(chosen) => (
               <>
-                <Section title="Tell me about">
+                <Section title="Notify me about">
                   <Field
                     kind="select"
                     label="Builds I start"
@@ -137,7 +137,7 @@ function AccountPage(props: {
                 </Section>
                 <Show when={reaches().email_available}>
                   <Section
-                    title="By email"
+                    title="Email"
                     aside={reaches().email_address}
                     action={{
                       verb: 'Send summary now',
@@ -147,13 +147,13 @@ function AccountPage(props: {
                   >
                     <Field
                       kind="toggle"
-                      label="Each of these"
+                      label="Email me these too"
                       value={chosen().email}
                       onChange={(email) => choose({ email })}
                     />
                     <Field
                       kind="toggle"
-                      label="A summary every Monday"
+                      label="Weekly summary, every Monday"
                       value={chosen().weekly_digest}
                       onChange={(weekly_digest) => choose({ weekly_digest })}
                     />

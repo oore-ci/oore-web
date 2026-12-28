@@ -380,12 +380,7 @@ export function Table<Item>(props: {
           </div>
         </div>
       </Show>
-      <Show
-        when={
-          rows().length > 0 &&
-          (props.total !== undefined || rows().length > PAGE)
-        }
-      >
+      <Show when={rows().length > 0 && total() > FEW}>
         <div class="foot">
           <span>
             {total() === 1 ? '1' : `1–${shown().length}`} of {total()}

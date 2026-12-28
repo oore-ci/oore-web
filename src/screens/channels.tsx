@@ -78,8 +78,7 @@ export default function Channels() {
     <Page
       title="Notifications"
       action={{
-        verb: 'Add',
-        says: 'Add channel',
+        verb: 'Add channel',
         icon: 'plus',
         onAct: () => sheet.open(newChannel('slack')),
       }}

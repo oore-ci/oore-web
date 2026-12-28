@@ -1,4 +1,4 @@
-// Quick open, and the keys that go with it. It opens with a click, with Cmd or
+// The search button, and the keys that go with it. It opens with a click, with Cmd or
 // Ctrl + K, or when a page asks. The command bar itself loads on first use, and
 // is on its way as soon as the pointer reaches the button.
 import { useLocation, useNavigate } from '@solidjs/router'
@@ -91,12 +91,12 @@ export function Search() {
       <Button
         class="btn find"
         aria-keyshortcuts={hint.ariaKeyshortcuts()}
-        aria-label="Quick open"
+        aria-label="Search"
         onPointerEnter={() => void loadPalette()}
         onClick={find}
       >
         <Icon name="search" />
-        <span>Quick open</span>
+        <span>Search</span>
         <kbd class="key" aria-hidden="true">
           {hint.text()}
         </kbd>

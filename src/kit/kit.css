@@ -639,101 +639,12 @@
   .box:empty {
     display: none;
   }
-  .cal {
-    container: cal / inline-size;
-    color: var(--mute);
-    .cal-head {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 8px 8px 8px var(--pad);
-      color: var(--ink);
-    }
-    h3 {
-      flex: 1;
-      font-weight: 500;
-    }
-    .cal-back {
-      display: flex;
-      rotate: 180deg;
-    }
-    .cal-names,
-    ol {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      font-size: 12px;
-      line-height: 16px;
-    }
-    .cal-names {
-      padding-bottom: 6px;
-      text-indent: 6px;
-    }
-    li {
-      min-height: 76px;
-      padding: 6px;
-      border: solid var(--line);
-      border-width: 1px 0 0 1px;
-    }
-    li:nth-child(7n + 1) {
-      border-left: 0;
-    }
-    .out {
-      background: var(--side);
-    }
-    .now > .cal-day {
-      color: var(--ink);
-      font-weight: 600;
-    }
-    a {
-      display: flex;
-      gap: 6px;
-      margin-top: 4px;
-    }
-    .st {
-      width: 14px;
-      height: 1lh;
-    }
-    .cal-words {
-      display: grid;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    b {
-      color: var(--ink);
-      font-weight: 400;
-    }
-    p {
-      padding: 12px var(--pad);
-      border-top: 1px solid var(--line);
-    }
-  }
-  @container cal (width < 640px) {
-    .cal :is(.cal-names, .bare, [aria-hidden='true']:not(svg)) {
-      display: none;
-    }
-    .cal ol {
-      display: block;
-      font-size: 14px;
-      line-height: 20px;
-    }
-    .cal li {
-      min-height: 0;
-      padding: 12px var(--pad);
-      border-width: 1px 0 0;
-      background: none;
-    }
-    .cal .sr {
-      all: unset;
-    }
-  }
   .part.tiled > .box {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 1px;
   }
-  /* The last line is shared by the tiles that are left: no empty cells. */
   .part.tiled :is(.row, .stage-row) {
-    flex: 1 1 300px;
     border: 0;
     box-shadow: 0 0 0 1px var(--line);
   }
@@ -1914,6 +1825,16 @@
     background: none;
     color: var(--mute);
     font-weight: 500;
+  }
+  /* Words too long to share a phone's width: they scroll, never wrap. */
+  .views {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .views button {
+    flex: none;
+    white-space: nowrap;
   }
   .views button[data-pressed] {
     background: light-dark(var(--canvas), var(--off));

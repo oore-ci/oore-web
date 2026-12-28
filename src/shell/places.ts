@@ -111,6 +111,8 @@ const SETTINGS: ReadonlyArray<{ title?: string; pages: Array<Setting> }> = [
   },
 ]
 
+const FEW_PAGES = 3
+
 /** The settings pages a role may open, in their groups. */
 export function settingGroups(
   role: UserRole | undefined,
@@ -118,12 +120,17 @@ export function settingGroups(
   const admin = role === 'owner' || role === 'admin'
   const operator = admin || role === 'developer'
   const sees = { operators: operator, admins: admin, owners: role === 'owner' }
-  return SETTINGS.map((group) => ({
+  const groups = SETTINGS.map((group) => ({
     title: group.title,
     places: group.pages
       .filter((page) => sees[page.for])
       .map((page) => page.place),
   })).filter((group) => group.places.length > 0)
+  const places = groups.flatMap((group) => group.places)
+  // So few need no headings between them.
+  return places.length > FEW_PAGES || places.length === 0
+    ? groups
+    : [{ title: undefined, places }]
 }
 
 /**

@@ -8,6 +8,7 @@ import type {
   FirebaseAppRead,
   InboxItem,
   OperatorIncident,
+  Pipeline,
   RecentFeedback,
   Release,
   RunnerPolicyBlockReason,
@@ -18,6 +19,7 @@ import type { App } from '../kit'
 import { askedOf } from './approval-subject'
 import { overLine, overNumbers, storeName } from './health'
 import { links } from './links'
+import { trouble } from './pipelines'
 import {
   crashLine,
   movingReleases,
@@ -208,6 +210,27 @@ export function blockedNeeds(blocked: ReadonlyArray<Build>): Array<Need> {
   }
   return found
 }
+
+/** Pipelines of one app whose file cannot be built from. */
+export const pipelineNeeds = (
+  pipelines: ReadonlyArray<Pipeline>,
+): Array<Need> =>
+  pipelines.flatMap((pipeline) => {
+    const what = pipeline.enabled && trouble(pipeline)
+    if (!what) return []
+    const title = `${pipeline.name} cannot build`
+    return [
+      {
+        key: `pipeline-${pipeline.id}`,
+        harm: HARM.failing,
+        is: 'bad' as const,
+        title,
+        meta: what,
+        verb: 'Open',
+        href: `${links.pipeline(pipeline.project_id, pipeline.id)}?tab=settings`,
+      },
+    ]
+  })
 
 /** How many `failing_pipelines` an older daemon sends, whatever is asked. */
 const FAILING_SENT = 5

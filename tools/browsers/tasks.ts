@@ -474,8 +474,7 @@ export const TASKS: Array<Task> = [
       await sheet.waitFor({ state: 'detached' })
       // The keyboard goes on from the button that opened it.
       await page.waitForFunction(
-        () =>
-          document.activeElement?.getAttribute('aria-label') === 'New group',
+        () => document.activeElement?.textContent.trim() === 'New group',
       )
     },
   },
@@ -648,7 +647,7 @@ export const TASKS: Array<Task> = [
       await button(page, 'Show more').click()
       await page.getByText('1–100 of 300').waitFor()
       await page.getByLabel('Search apps').fill('cedar returns')
-      await page.getByText('1 of 1').waitFor()
+      await page.getByText('of 300').waitFor({ state: 'detached' })
       await page.getByRole('link', { name: 'Cedar Returns' }).click()
       await page.waitForURL('**/apps/*')
     },

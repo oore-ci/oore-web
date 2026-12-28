@@ -8,7 +8,7 @@ import { buildState } from '../data/builds'
 import { links } from '../data/links'
 import { byApp, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
-import { Badge, Lines, Mono, Strip, Table } from '../kit'
+import { Badge, Lines, Strip, Table } from '../kit'
 import { joinMeta } from '../data/words'
 
 /** The runs one app's strip shows. */
@@ -20,7 +20,10 @@ function LastBuild(props: { app: AppLine }) {
   const begun = () => props.app.project.last_build_at
   const rate = () => props.app.passed
   return (
-    <Show when={props.app.last} fallback={begun() ? since(begun() ?? 0) : '–'}>
+    <Show
+      when={props.app.last}
+      fallback={begun() ? since(begun() ?? 0) : 'No builds yet'}
+    >
       {(last) => (
         <Lines
           sub={joinMeta(
@@ -66,7 +69,7 @@ export function AppRows(props: {
           sort: (a, b) => a.project.name.localeCompare(b.project.name),
           cell: ({ project }) => (
             <Lines
-              sub={aboutApp(project)}
+              sub={aboutApp({ ...project, live_version: null })}
               phone={{
                 under: [
                   aboutApp({ ...project, repository_full_name: null }) ||
@@ -98,14 +101,8 @@ export function AppRows(props: {
           },
         },
         {
-          title: 'Default branch',
-          spare: true,
-          cell: (app) => <Mono>{app.project.default_branch ?? '–'}</Mono>,
-        },
-        {
-          title: 'Updated',
-          sort: (a, b) => b.project.updated_at - a.project.updated_at,
-          cell: (app) => since(app.project.updated_at),
+          title: 'Live',
+          cell: ({ project }) => project.live_version ?? '–',
         },
       ]}
     />
