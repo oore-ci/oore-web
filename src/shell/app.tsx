@@ -47,6 +47,10 @@ const Router = createRouter({
       component: page(() => import('../screens/runners')),
     },
     {
+      path: '/settings/runners/new',
+      component: page(() => import('../screens/add-runner')),
+    },
+    {
       path: '/settings/runners/:runnerId',
       component: page(() => import('../screens/runner')),
     },

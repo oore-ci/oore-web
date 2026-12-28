@@ -2605,7 +2605,20 @@
     min-width: 0;
     color: var(--ink);
   }
-  .copy .btn {
+  .command {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px var(--pad);
+  }
+  .command pre {
+    flex: 1;
+    margin: 0;
+    font: 400 13px/20px var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  :is(.copy, .command) .btn {
     min-width: 76px;
   }
   .copy .mono {

@@ -62,6 +62,7 @@ export const links = {
       : `/settings/${account ? 'store-accounts' : 'secrets'}/${id}`,
   general: (): string => '/settings/general',
   runners: (): string => '/settings/runners',
+  addRunner: (): string => '/settings/runners/new',
   runner: (runnerId: string): string => `/settings/runners/${runnerId}`,
   users: (): string => '/settings/users',
   /** What one person did, or everybody. */

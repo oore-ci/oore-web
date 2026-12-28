@@ -224,13 +224,14 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Add a runner',
-    note: 'One command to run on the machine; the sheet waits for it',
-    path: '/settings/runners',
-    act: async (page) => {
-      await page.getByRole('button', { name: 'Add runner' }).click()
-      await page.getByText('Run this on the machine').waitFor()
-    },
-    shows: '.drawer',
+    note: 'A machine, then one short command under the other',
+    path: '/settings/runners/new',
+  },
+  {
+    name: 'Add a runner on a phone',
+    note: 'The commands wrap',
+    path: '/settings/runners/new',
+    size: 'phone',
   },
   {
     name: 'App, the stores it goes to',
