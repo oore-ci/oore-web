@@ -19,13 +19,16 @@ const VITAL = {
   launch_time: 'Launch',
 } satisfies Record<StoreVitalKind, string>
 
+export const measureName = (kind: StoreVitalKind): string => VITAL[kind]
+
 const PERCENT = 100
 /** The limit stands in the middle, so a rate past it has room to show. */
 const LIMIT_AT = 0.5
 /** From this share of the limit on, how close it is to the limit is worth a line. */
 export const NEAR = 0.75
 
-const amount = (value: number, unit: string) =>
+/** "0.44%", "640 ms". */
+export const sayMeasure = (value: number, unit: string) =>
   unit === 'ratio'
     ? `${(value * PERCENT).toFixed(2)}%`
     : `${Math.round(value * 10) / 10} ${unit}`
@@ -76,7 +79,7 @@ const storeDay = new Intl.DateTimeFormat(LANGUAGE, {
 })
 
 /** "2026-11-30" reads as "30 Nov"; a version stays as it is. */
-function pointName(label: string): string {
+export function pointName(label: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(label)
     ? storeDay.format(Date.parse(label))
     : label
@@ -137,7 +140,7 @@ function marksOf(vital: StoreVital, known: ReadonlyArray<Measured>) {
       : {
           is: 'plain',
           size: Math.min(1, value / top),
-          title: `${name}: ${amount(value, vital.unit)}`,
+          title: `${name}: ${sayMeasure(value, vital.unit)}`,
         }
   })
 }
@@ -146,8 +149,8 @@ function rangeOf(vital: StoreVital, known: ReadonlyArray<Measured>): string {
   const title = VITAL[vital.kind]
   if (known.length === 0) return title
   const values = known.map((point) => point.value)
-  const low = amount(Math.min(...values), vital.unit)
-  const high = amount(Math.max(...values), vital.unit)
+  const low = sayMeasure(Math.min(...values), vital.unit)
+  const high = sayMeasure(Math.max(...values), vital.unit)
   return low === high ? `${title} ${low}` : `${title} from ${low} to ${high}`
 }
 
@@ -170,17 +173,17 @@ export function readings(
         kind: vital.kind,
         title: VITAL[vital.kind],
         value,
-        text: amount(value, unit),
-        limit: limit === undefined ? undefined : amount(limit, unit),
+        text: sayMeasure(value, unit),
+        limit: limit === undefined ? undefined : sayMeasure(limit, unit),
         used,
         share: used === undefined ? LIMIT_AT : Math.min(1, used * LIMIT_AT),
         limitAt: limit === undefined ? undefined : LIMIT_AT,
         over,
-        was: previous === undefined ? undefined : amount(previous, unit),
+        was: previous === undefined ? undefined : sayMeasure(previous, unit),
         overSince: over ? overSince(vital) : undefined,
         version: last?.label,
         before: before && {
-          text: amount(before.value, unit),
+          text: sayMeasure(before.value, unit),
           at: before.label,
         },
         marks: marksOf(vital, known),
@@ -356,6 +359,7 @@ export interface VersionLine {
   /** "62%" of the people. */
   people: string | undefined
   crashes: string | undefined
+  crashRate: number | undefined
   anrs: string | undefined
   /** Enough people have it for its rates to say something. */
   typical: boolean
@@ -368,7 +372,7 @@ const people = (share: number): string =>
   share < WORTH_A_ROW ? 'Under 1%' : `${Math.round(share * PERCENT)}%`
 
 const rate = (value: number | null | undefined) =>
-  value === null || value === undefined ? undefined : amount(value, 'ratio')
+  value === null || value === undefined ? undefined : sayMeasure(value, 'ratio')
 
 /** The versions people have, newest first. Nothing when the store told none. */
 export function versionLines(
@@ -384,6 +388,7 @@ export function versionLines(
         name: version.version_name ?? versionName(version),
         people: share === undefined ? undefined : people(share),
         crashes: rate(version.crash_rate),
+        crashRate: version.crash_rate ?? undefined,
         anrs: rate(version.anr_rate),
         typical: share === undefined || share >= TYPICAL,
         leads: at === 0 || share === undefined || share >= WORTH_A_ROW,

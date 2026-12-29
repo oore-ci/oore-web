@@ -19,6 +19,8 @@ export function Section(props: {
   tiled?: boolean
   /** A value for the whole section, such as "Last run 1h ago". */
   aside?: string
+  /** What the section shows, picked in its head: Views. */
+  views?: JSX.Element
   /** Where the full list lives, when this section shows only part of it. */
   all?: { title: string; href: string }
   /** Adds a row to the section: "Add", as the title says what. */
@@ -43,6 +45,7 @@ export function Section(props: {
             <Show when={props.aside}>
               <span>{props.aside}</span>
             </Show>
+            {props.views}
             <Show when={props.all}>
               {(all) => (
                 <Button quiet href={all().href}>

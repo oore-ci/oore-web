@@ -29,6 +29,7 @@ import {
   Page,
   Section,
   Table,
+  Views,
   When,
   type Column,
 } from '../kit'
@@ -37,6 +38,7 @@ import { useStoreCheck } from './app-health'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
 import { Unread } from './empty-states'
+import { useTabParam } from './reactive-hooks'
 
 /** Over this many apps, what goes by itself is a table to look through. */
 const FEW_APPS = 12
@@ -114,65 +116,75 @@ function Tiles(props: { title: string; releases: Array<Release>; acts: Acts }) {
   )
 }
 
-function OnTheWay(props: { releases: Array<Release>; acts: Acts }) {
-  const next = (release: Release) =>
-    nextStep(release, nowSeconds(), props.acts.frozen(release))
-  return (
-    <Show when={props.releases.length > 0}>
-      <Section title="On the way" count={props.releases.length} bare>
-        <Table
-          label="Releases on the way"
-          items={props.releases}
-          id={(release) => release.id}
-          href={(release) => links.release(release.id)}
-          app={appOf}
-          find={{ label: 'Search releases', text: found }}
-          menu={(release) => props.acts.menu(release)}
-          columns={[
-            named(next),
-            version(next),
-            STORE,
-            STATE,
-            {
-              title: 'Next step',
-              grow: 1.6,
-              cell: next,
-            },
-          ]}
-        />
-      </Section>
-    </Show>
-  )
-}
+const SHOWS = ['all', 'moving', 'live'] as const
+const SHOW_CHOICES = [
+  { id: 'all', title: 'All' },
+  { id: 'moving', title: 'On the way' },
+  { id: 'live', title: 'Live' },
+]
 
-function Live(props: { releases: Array<Release>; unread: number }) {
+/** What goes by itself and what everyone has, in one table. */
+function Listed(props: {
+  moving: Array<Release>
+  live: Array<Release>
+  /** Live releases that were not read, since there are too many. */
+  unread: number
+  acts: Acts
+}) {
+  const [show, setShow] = useTabParam(SHOWS, 'all', 'show')
+  const both = () => props.moving.length > 0 && props.live.length > 0
+  const picked = () => (both() ? show() : 'all')
+  const items = createMemo(() => [
+    ...(picked() === 'live' ? [] : props.moving),
+    ...(picked() === 'moving' ? [] : props.live),
+  ])
+  const moves = createMemo(() => new Set(props.moving.map(({ id }) => id)))
+  /** What comes next, or for one that is live what is unusual about it. */
+  const next = (release: Release) =>
+    moves().has(release.id)
+      ? nextStep(release, nowSeconds(), props.acts.frozen(release))
+      : unlessLive(release)
   return (
-    <Show when={props.releases.length > 0}>
+    <Show when={props.moving.length + props.live.length > 0}>
       <Section
-        title="Live"
-        count={props.releases.length}
+        title={props.moving.length > 0 ? 'Releases' : 'Live'}
+        count={items().length}
         aside={
-          props.unread > 0
+          props.unread > 0 && picked() !== 'moving'
             ? `${props.unread.toLocaleString('en')} older not searched`
             : undefined
+        }
+        views={
+          <Show when={both()}>
+            <Views
+              label="Which releases"
+              value={show()}
+              onChange={setShow}
+              options={SHOW_CHOICES}
+            />
+          </Show>
         }
         bare
       >
         <Table
-          label="Live releases"
-          place="live"
-          items={props.releases}
+          label="Releases"
+          items={items()}
           id={(release) => release.id}
           href={(release) => links.release(release.id)}
           app={appOf}
-          find={{ label: 'Search live releases', text: found }}
+          find={{ label: 'Search releases', text: found }}
+          menu={(release) =>
+            moves().has(release.id) ? props.acts.menu(release) : []
+          }
           columns={[
-            named(unlessLive),
-            version(unlessLive),
+            named(next),
+            version(next),
             STORE,
+            ...(props.moving.length > 0 && picked() !== 'live'
+              ? [STATE, { title: 'Next step', grow: 1.6, cell: next }]
+              : []),
             {
-              title: 'Released',
-              keep: true,
+              title: 'Updated',
               cell: (release) => <When at={release.updated_at} />,
               sort: (a, b) => b.updated_at - a.updated_at,
             },
@@ -226,11 +238,8 @@ export default function ReleasesScreen() {
           />
         </Show>
         <Tiles title="Stopped" releases={stopped()} acts={acts} />
-        <Show
-          when={many()}
-          fallback={<Tiles title="On the way" releases={going()} acts={acts} />}
-        >
-          <OnTheWay releases={going()} acts={acts} />
+        <Show when={!many()}>
+          <Tiles title="On the way" releases={going()} acts={acts} />
         </Show>
         <Show when={unanswered(live)}>
           <Unread
@@ -238,7 +247,12 @@ export default function ReleasesScreen() {
             onRetry={() => void live.refetch()}
           />
         </Show>
-        <Live releases={out()} unread={answer(live)?.unread ?? 0} />
+        <Listed
+          moving={many() ? going() : []}
+          live={out()}
+          unread={answer(live)?.unread ?? 0}
+          acts={acts}
+        />
       </Show>
       <acts.Sheet />
     </Page>

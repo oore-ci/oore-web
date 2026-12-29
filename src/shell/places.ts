@@ -1,6 +1,7 @@
 // Every place the sidebar and the command bar can take you. A place appears here
 // in the same change that adds its screen, so no link leads to nothing.
 import type { UserRole } from '@oore/client/models'
+import { look } from '../data/look'
 import { isTester } from '../data/permissions'
 
 export interface Place {
@@ -32,6 +33,10 @@ export function placesFor(role: UserRole | undefined): Array<Place> {
         : place,
   )
 }
+
+/** Whether the sidebar lists the apps themselves, which a person can ask for. */
+export const listsApps = (role: UserRole | undefined): boolean =>
+  look().apps && !isTester(role)
 
 /** The office screen. It has no sidebar, so nothing in it links there. */
 export const WALL: Place = { title: 'Wall', href: '/wall' }

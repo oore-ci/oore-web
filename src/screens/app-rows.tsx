@@ -10,6 +10,7 @@ import { byApp, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
 import { Badge, Lines, Strip, Table } from '../kit'
 import { joinMeta } from '../data/words'
+import { pinItem } from './screen-helpers'
 
 /** The runs one app's strip shows. */
 const RUNS = 20
@@ -58,6 +59,9 @@ export function AppRows(props: {
       href={(app) => links.app(app.project.id)}
       app={(app) => ({ id: app.project.id, name: app.project.name })}
       total={props.total}
+      menu={({ project }) => [
+        pinItem({ title: project.name, href: links.app(project.id) }),
+      ]}
       find={{
         label: 'Search apps',
         text: (app) => `${app.project.name} ${aboutApp(app.project)}`,

@@ -112,6 +112,11 @@ export const VIEWS: Array<View> = [
     shows: 'text=On the way',
   },
   {
+    name: 'Releases, live only',
+    note: 'One table for what moves and what is live, narrowed by a toggle',
+    path: '/releases?show=live',
+  },
+  {
     name: 'Approvals',
     note: 'Every row that waits has its answer beside it',
     path: '/approvals',
@@ -347,9 +352,28 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'App, health',
-    note: 'Crashes, ANRs, hangs and launch time from both stores, and what crashes',
+    note: 'The numbers of both stores pick what one graph shows',
     path: `${FLUTTER_SHOP}?tab=health`,
-    shows: 'text=ANRs',
+    shows: '.graph',
+  },
+  {
+    name: 'App, health on iPhone',
+    note: 'The platform is picked once for the graph, the table and the crashes',
+    path: `${FLUTTER_SHOP}?tab=health&platform=app_store`,
+    shows: '.graph',
+  },
+  {
+    name: 'App, health, crashes over time',
+    note: 'The rate against the limit of the store',
+    path: `${FLUTTER_SHOP}?tab=health&show=crash_rate`,
+    shows: '.graph',
+  },
+  {
+    name: 'App, health on a phone',
+    note: 'The numbers stand two and two over the graph',
+    path: `${FLUTTER_SHOP}?tab=health`,
+    size: 'phone',
+    shows: '.graph',
   },
   {
     name: 'App, health of a refused account',
@@ -391,8 +415,14 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Health',
-    note: 'The period in four numbers, builds per day and what fails',
+    note: 'The period in four numbers, builds per day and each app',
     path: '/health',
+  },
+  {
+    name: 'Health, failing pipelines',
+    note: 'The same table by pipeline',
+    path: '/health?show=pipelines',
+    shows: 'text=Recovered',
   },
   {
     name: 'Health, crashes',
@@ -578,9 +608,9 @@ export const VIEWS: Array<View> = [
   {
     name: 'Insights on a small phone',
     note: 'What a row says at its end stands under its words',
-    path: '/health',
+    path: '/health?show=pipelines',
     size: 'small',
-    act: downTo('Failures by pipeline'),
+    act: downTo('Build success'),
   },
   {
     name: 'App settings on a small phone',

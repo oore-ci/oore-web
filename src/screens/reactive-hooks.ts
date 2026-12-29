@@ -21,7 +21,14 @@ export interface SheetMutationState {
 }
 
 /** What a table was narrowed to in one tab says nothing about the next. */
-const NARROWED = { q: undefined, sort: undefined, rows: undefined }
+const NARROWED = {
+  q: undefined,
+  sort: undefined,
+  rows: undefined,
+  show: undefined,
+  platform: undefined,
+  store: undefined,
+}
 
 /** The tab an address asks for, or the first where this page has no such tab. */
 export const offered = (
@@ -214,13 +221,15 @@ export function usePagedList(resetKey?: () => string, key?: string) {
 export function useFolded<Item>(
   all: () => ReadonlyArray<Item>,
   first: (all: ReadonlyArray<Item>) => ReadonlyArray<Item>,
+  /** What the rest is called: "4 older versions". */
+  called = (left: number) => `${left} more`,
 ) {
   const [every, setEvery] = createSignal(false)
   const shown = () => (every() ? all() : first(all()))
   const rest = (): Act | undefined => {
     const left = all().length - shown().length
     return left > 0
-      ? { verb: `${left} more`, onAct: () => void setEvery(true) }
+      ? { verb: called(left), onAct: () => void setEvery(true) }
       : undefined
   }
   return { shown, rest }

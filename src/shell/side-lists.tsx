@@ -3,6 +3,7 @@
 // the questions Home asks, so the two never disagree.
 import type { Runner } from '@oore/client/models'
 import { listRunnersOptions } from '@oore/client/solid-query'
+import { Button } from '@ui-sdk/solid/button'
 import { useLocation } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
@@ -14,15 +15,15 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { look } from '../data/look'
 import { can, isTester } from '../data/permissions'
-import { pins } from '../data/pins'
+import { isPinned, pin, pins, unpin } from '../data/pins'
 import { ALL_RUNNERS, standsAt } from '../data/runners'
 import { session } from '../data/session'
 import { homeQueries, useNeeds } from '../data/use-needs'
 import { Cover } from '../kit/cover'
 import { Drawing } from '../kit/drawing'
-import { Icon } from '../kit/icon'
 import { MACHINE_ICON, PIN_ICON } from './settings-icons'
-import { isHere } from './places'
+import { PLACE_ICONS } from './place-icons'
+import { isHere, listsApps } from './places'
 
 const MOST_APPS = 8
 const MOST_MACHINES = 5
@@ -36,7 +37,7 @@ function Apps() {
   const apps = createMemo(() => {
     const kept = pins().map((place) => APP.exec(place.href)?.[1])
     const rank = (id: string) =>
-      kept.includes(id) ? kept.indexOf(id) : MOST_APPS
+      kept.includes(id) ? kept.indexOf(id) : kept.length
     return (home.projects.data?.projects ?? [])
       .filter((app) => app.last_build_at || kept.includes(app.id))
       .toSorted(
@@ -44,7 +45,7 @@ function Apps() {
           rank(a.id) - rank(b.id) ||
           (b.last_build_at ?? 0) - (a.last_build_at ?? 0),
       )
-      .slice(0, MOST_APPS)
+      .slice(0, Math.max(MOST_APPS, kept.length))
   })
   const tone = (id: string) => {
     const own = needs().filter((need) => need.app?.id === id)
@@ -55,53 +56,73 @@ function Apps() {
       ? 'run'
       : undefined
   }
-  const rest = () => (home.projects.data?.total ?? 0) - apps().length
+  /** The list of all of them, or an app that has no row of its own. */
+  const elsewhere = () =>
+    isHere(location.pathname, links.apps()) &&
+    !apps().some((app) => isHere(location.pathname, links.app(app.id)))
   return (
-    <Show when={apps().length > 0}>
-      <nav aria-label="Apps">
-        <a class="nav-title" href={links.apps()}>
-          Apps
-        </a>
-        <For each={apps()} keyed={(app) => app.id}>
-          {(app) => {
-            const href = () => links.app(app().id)
-            return (
+    <nav aria-label="Apps">
+      <a class="nav-title" href={links.apps()}>
+        Apps
+      </a>
+      <For each={apps()} keyed={(app) => app.id}>
+        {(app) => {
+          const href = () => links.app(app().id)
+          const kept = () => isPinned(href())
+          return (
+            <div class="keeps">
               <a
-                class={[
-                  'nav',
-                  {
-                    on: isHere(location.pathname, href()),
-                  },
-                ]}
+                class={['nav', { on: isHere(location.pathname, href()) }]}
                 href={href()}
                 title={app().name}
               >
                 <Cover app={{ id: app().id, name: app().name }} size="s" />
-                <span class="nm">{app().name}</span>
+                <span class="nm">
+                  {app().name}
+                  <Show when={kept()}>
+                    <Drawing d={PIN_ICON} />
+                  </Show>
+                </span>
                 <Show when={tone(app().id)}>
                   {(is) => <span class={['spot', is()]} />}
                 </Show>
               </a>
-            )
-          }}
-        </For>
-        <Show when={rest() > 0}>
-          <a class="nav more" href={links.apps()} title="All apps">
-            <Icon name="more" />
-            <span class="nm">{rest()} more</span>
-          </a>
-        </Show>
-      </nav>
-    </Show>
+              <Button
+                class="btn q icon"
+                aria-label={`${kept() ? 'Unpin' : 'Pin'} ${app().name}`}
+                aria-pressed={kept() ? 'true' : 'false'}
+                title={kept() ? 'Unpin' : 'Pin to the top'}
+                onClick={() =>
+                  kept()
+                    ? unpin(href())
+                    : pin({ title: app().name, href: href() })
+                }
+              >
+                <Drawing d={PIN_ICON} />
+              </Button>
+            </div>
+          )
+        }}
+      </For>
+      <a
+        class={['nav', { on: elsewhere() }]}
+        href={links.apps()}
+        aria-current={elsewhere() ? 'page' : undefined}
+        title="All apps"
+      >
+        <Drawing d={PLACE_ICONS.get(links.apps()) ?? ''} />
+        <span class="nm">All apps</span>
+      </a>
+    </nav>
   )
 }
 
 /** A pinned app leads the list of apps, where there is one. */
-const listsApps = () => look().apps && !isTester(session().role)
-
 function Pinned() {
   const places = () =>
-    pins().filter((place) => !listsApps() || !APP.test(place.href))
+    pins().filter(
+      (place) => !listsApps(session().role) || !APP.test(place.href),
+    )
   return (
     <Show when={places().length > 0}>
       <nav class="pinned" aria-label="Pinned">
@@ -174,7 +195,7 @@ export default function SideLists() {
   return (
     <Show when={!isTester(session().role)} fallback={<Pinned />}>
       <Pinned />
-      <Show when={listsApps()}>
+      <Show when={listsApps(session().role)}>
         <Apps />
       </Show>
       <Show when={look().machines}>
