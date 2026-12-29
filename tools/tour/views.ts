@@ -326,14 +326,8 @@ export const VIEWS: Array<View> = [
     },
   },
   {
-    name: 'App, signing and secrets',
-    note: 'Everything stored for the app, what uses it, and what is shared',
-    path: `${FLUTTER_SHOP}?tab=settings`,
-    shows: 'text=Signing files',
-  },
-  {
-    name: 'App, signing and secrets on a phone',
-    note: 'The names and what uses them fold over the row',
+    name: 'App, settings on a phone',
+    note: 'One page, a heading for each kind of setting',
     path: `${FLUTTER_SHOP}?tab=settings`,
     size: 'phone',
     shows: 'text=Signing files',
@@ -468,14 +462,14 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'App, settings',
-    note: 'The app, who has access and how long files stay',
-    path: `${FLUTTER_SHOP}?tab=settings&part=app`,
+    note: 'The app, what it signs with, who has access and how long files stay',
+    path: `${FLUTTER_SHOP}?tab=settings`,
     shows: 'text=Retention',
   },
   {
     name: 'Give people an app',
     note: 'Several people at once, with what they may do',
-    path: `${INTERNAL_ADMIN}?tab=settings&part=app`,
+    path: `${INTERNAL_ADMIN}?tab=settings`,
     act: click('Add person'),
     shows: '[role=dialog]',
   },
@@ -712,7 +706,7 @@ export const VIEWS: Array<View> = [
   {
     name: 'App settings on a small phone',
     note: 'The button stays at the end of its row',
-    path: `${FLUTTER_SHOP}?tab=settings&part=app`,
+    path: `${FLUTTER_SHOP}?tab=settings`,
     size: 'small',
     act: downTo('Logo'),
   },
@@ -773,7 +767,7 @@ export const VIEWS: Array<View> = [
   {
     name: 'Changing a logo',
     note: 'Upload one, or go back to the one from the repository',
-    path: `${FLUTTER_SHOP}?tab=settings&part=app`,
+    path: `${FLUTTER_SHOP}?tab=settings`,
     act: click('Change logo'),
     shows: '[role=dialog] >> text=Picture',
   },

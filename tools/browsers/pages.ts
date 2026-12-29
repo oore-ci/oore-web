@@ -13,7 +13,6 @@ export const PAGES = [
   `${APP}?tab=releases`,
   `${APP}?tab=health`,
   `${APP}?tab=settings`,
-  `${APP}?tab=settings&part=app`,
   ANDROID,
   `${ANDROID}?tab=settings`,
   `${IOS}?tab=settings`,

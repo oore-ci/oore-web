@@ -76,7 +76,11 @@ people to learn the product again has to be worth more than that.
    kit test fails on any other.
 6. Text is 14 pixels on a 20 pixel line, its second line 12 on 16. A page's
    title is 24.
-7. At most three sections in a route or tab (`kit/max-sections`).
+7. At most three sections in a route or tab (`kit/max-sections`). Settings are
+   one page of short sections under their own headings, however many. A page
+   has one row of tabs, never a second under it. `Views` picks the rows of the
+   list or the lines of the graph it stands beside, or the value of a setting,
+   and never what page is open.
 8. Nothing renders empty: a section with no rows is not drawn, and a link in
    `shell/places.ts` arrives with its screen.
 9. A budget, in `budget.json`: the runtime dependencies allowed, the script a

@@ -115,7 +115,7 @@ export const TASKS: Array<Task> = [
   },
   {
     name: 'Ask before app settings are left with something typed',
-    path: '/apps/proj-demo-001?tab=settings&part=app',
+    path: '/apps/proj-demo-001?tab=settings',
     act: async (page) => {
       const branch = page.getByLabel('Default branch')
       await branch.fill('develop')
@@ -209,7 +209,7 @@ export const TASKS: Array<Task> = [
   },
   {
     name: 'Give a person an app',
-    path: '/apps/proj-demo-002?tab=settings&part=app',
+    path: '/apps/proj-demo-002?tab=settings',
     act: async (page) => {
       await button(page, 'Add person').click()
       const sheet = page.getByRole('dialog')
