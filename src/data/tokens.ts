@@ -54,11 +54,6 @@ export function tokenRoles(own: UserRole | undefined, account?: UserRole) {
   }))
 }
 
-interface TokenReach {
-  line: string
-  names?: string
-}
-
 /**
  * The apps a token works in. One that is kept to some apps says so even when
  * their names are not known here, for it must never read as "All apps".
@@ -66,14 +61,14 @@ interface TokenReach {
 export function tokenReach(
   token: Pick<ApiTokenSummary, 'project_ids'>,
   apps: ReadonlyArray<{ id: string; name: string }>,
-): TokenReach {
+): string {
   const ids = token.project_ids ?? []
-  if (ids.length === 0) return { line: 'All apps' }
+  if (ids.length === 0) return 'All apps'
   const names = ids
     .flatMap((id) => apps.find((app) => app.id === id)?.name ?? [])
     .toSorted((one, other) => one.localeCompare(other))
-  if (ids.length === 1) return { line: names[0] ?? '1 app' }
-  return { line: `${ids.length} apps`, names: names.join(', ') || undefined }
+  if (names.length === ids.length) return names.join(', ')
+  return ids.length === 1 ? '1 app' : `${ids.length} apps`
 }
 
 /** The form for a new token. */
@@ -147,12 +142,12 @@ export function abilitiesLine(
     .join(', ')
 }
 
-/** What a person is asked about first: "Asks first: Build". */
+/** What a person is asked about first: "Build". */
 export function asksLine(
   token: Pick<ApiTokenSummary, 'approval_abilities'>,
 ): string | undefined {
   const asks = (token.approval_abilities ?? []).map(abilityTitle).join(', ')
-  return asks ? `Asks first: ${asks}` : undefined
+  return asks || undefined
 }
 
 export function tokenWord(

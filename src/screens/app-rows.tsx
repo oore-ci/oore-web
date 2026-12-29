@@ -1,45 +1,23 @@
 // Every app as a table: what it is, how its last build went, its recent runs
-// and the version its users have.
+// and the version its users have. A fact a column.
 import type { Build } from '@oore/client/models'
-import { createMemo, Show } from 'solid-js'
+import { createMemo } from 'solid-js'
 import { aboutApp, type AppLine } from '../data/apps'
 import { statusWord } from '../data/build-cells'
 import { buildState } from '../data/builds'
 import { links } from '../data/links'
+import { platformName } from '../data/pipelines'
 import { byApp, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
 import { Badge, Lines, Strip, Table } from '../kit'
-import { joinMeta } from '../data/words'
 import { useAppMenu } from './app-menu'
 
 /** The runs one app's strip shows. */
 const RUNS = 20
 const NONE: ReadonlyArray<Build> = []
 
-/** How the last build that ended went, and when that very build did. */
-function LastBuild(props: { app: AppLine }) {
-  const begun = () => props.app.project.last_build_at
-  const rate = () => props.app.passed
-  return (
-    <Show
-      when={props.app.last}
-      fallback={begun() ? since(begun() ?? 0) : 'No builds yet'}
-    >
-      {(last) => (
-        <Lines
-          sub={joinMeta(
-            since(last().at),
-            rate() !== undefined &&
-              `${Math.round((rate() ?? 0) * 100)}% succeeded`,
-          )}
-          phone={{ under: [since(last().at)] }}
-        >
-          <Badge is={buildState(last().status)} text={statusWord(last())} />
-        </Lines>
-      )}
-    </Show>
-  )
-}
+const rateOf = ({ passed }: AppLine) =>
+  passed === undefined ? '–' : `${Math.round(passed * 100)}%`
 
 /** Newest first: the build that ended last, or began where none has ended. */
 const builtAt = (app: AppLine) => app.last?.at ?? app.project.last_build_at ?? 0
@@ -72,7 +50,6 @@ export function AppRows(props: {
           sort: (a, b) => a.project.name.localeCompare(b.project.name),
           cell: ({ project }) => (
             <Lines
-              sub={aboutApp({ ...project, live_version: null })}
               phone={{
                 under: [
                   aboutApp({ ...project, repository_full_name: null }) ||
@@ -85,14 +62,46 @@ export function AppRows(props: {
           ),
         },
         {
-          title: 'Last build',
-          grow: 1.25,
-          keep: true,
-          sort: (a, b) => builtAt(b) - builtAt(a),
-          cell: (app) => <LastBuild app={app} />,
+          title: 'Platforms',
+          spare: true,
+          cell: ({ project }) =>
+            project.platforms.map(platformName).join(', ') || '–',
         },
         {
-          title: 'Recent builds',
+          title: 'Repository',
+          spare: true,
+          cut: true,
+          grow: 1.5,
+          // Its owner is mostly the same all the way down.
+          cell: ({ project }) =>
+            project.repository_full_name?.split('/').at(-1) ?? '–',
+        },
+        {
+          title: 'Last build',
+          keep: true,
+          cell: (app) => {
+            const { last } = app
+            return last ? (
+              <Lines phone={{ under: [since(last.at)] }}>
+                <Badge is={buildState(last.status)} text={statusWord(last)} />
+              </Lines>
+            ) : (
+              '–'
+            )
+          },
+        },
+        {
+          title: 'Built',
+          sort: (a, b) => builtAt(b) - builtAt(a),
+          cell: (app) => (builtAt(app) ? since(builtAt(app)) : 'Never'),
+        },
+        {
+          title: 'Success rate',
+          sort: (a, b) => (a.passed ?? -1) - (b.passed ?? -1),
+          cell: rateOf,
+        },
+        {
+          title: 'History',
           cell: (app) => {
             const own = () => runs().get(app.project.id) ?? NONE
             return (

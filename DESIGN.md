@@ -115,6 +115,13 @@ people to learn the product again has to be worth more than that.
 
 ## Building a screen
 
+- A table's column holds one fact, on one line. A state, when it happened and
+  how often it passes are three columns; nothing is joined with a dot and
+  nothing stands under it in small print. `Lines` has no second line but for a
+  phone, where the other columns are gone. What only some rows have, a problem
+  above all, is a column that is there while a row has it (`has`). What does
+  not fit is on the thing's own page. Short facts are never cut: words of any
+  length are (`cut`), and pointing at them says the rest.
 - Many things people look for are a `Table`: search over it once there are
   more than 12, columns that sort, 50 rows and then "Show more", the true total
   below. The address keeps all three, so Back finds the list as it was. As the
@@ -137,9 +144,14 @@ people to learn the product again has to be worth more than that.
   thing that does not exist is the title itself: "App not found".
 - What did not load is said in words, with `Try again`: an unknown is never
   drawn as none, and never as fine (`data/answer.ts`).
-- Home, the bell and the wall show one list (`data/needs.ts`), most harm
+- Home, the bell and the wall read one list (`data/needs.ts`), most harm
   first: a stopped release, a store limit, what expires this week, builds,
   what waits for a person, the rest. One trouble in four apps is one row.
+  Home and the bell list all of it, never "8 more".
+- The bell is news, Home is the state. Opening the bell takes its dot away,
+  and each notice can be cleared, one or all. A cleared one comes back only
+  when something new happened: another failed build, or the same trouble after
+  it was over (`data/notices.ts`). Clearing never takes trouble off Home.
 - Rows do not move under a hand. A list that changes while a pointer moves
   waits for it to rest (`data/hand.ts`), and a row keeps its place after its
   own button was pressed. A button that goes leaves the focus to the row that

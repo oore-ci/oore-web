@@ -1,5 +1,5 @@
 // Kit: Table. Rows that share columns, with what narrows them above and how
-// many there are below. The first column names the row and, when the row leads
+// many there are below. A column holds one fact, on one line. The first column names the row and, when the row leads
 // somewhere, is its link; the link covers the whole row. What was looked for,
 // the order and how far down it went stay in the address.
 import { Button as Press } from '@ui-sdk/solid/button'
@@ -38,12 +38,16 @@ export interface Column<Item> {
   cell: (item: Item) => JSX.Element
   /** Share of the free width. Defaults to 1. */
   grow?: number
+  /** Words of any length: cut with dots where there is no room for them. */
+  cut?: boolean
   /** As wide as its content and aligned to the end: times, sizes, counts. */
   fit?: boolean
   /** Stays on a phone. The first column always does. */
   keep?: boolean
   /** The first to go where the table has less room. */
   spare?: boolean
+  /** The column is there only while some row has something to say in it. */
+  has?: (item: Item) => boolean
   /** Which of two rows comes first when its heading is pressed. */
   sort?: (a: Item, b: Item) => number
 }
@@ -114,6 +118,18 @@ function useKept(place: () => string) {
   }
 }
 
+/** What had no room is read in full by pointing at it. */
+function tellCut(event: PointerEvent) {
+  const { target } = event
+  const cell = target instanceof Element && target.closest<HTMLElement>('.cell')
+  if (!cell) return
+  const cut = [cell, ...cell.querySelectorAll('span')].some(
+    (part) => part.scrollWidth > part.clientWidth + 1 && part.clientWidth > 0,
+  )
+  if (cut) cell.title = cell.innerText
+  else cell.removeAttribute('title')
+}
+
 export function Table<Item>(props: {
   label: string
   columns: [Column<Item>, ...Array<Column<Item>>]
@@ -147,6 +163,9 @@ export function Table<Item>(props: {
 }) {
   const place = createMemo(() => (props.place ? `${props.place}-` : ''))
   const kept = useKept(place)
+  const columns = createMemo((): Array<Column<Item>> =>
+    props.columns.filter(({ has }) => !has || props.items.some(has)),
+  )
   /** A few rows need no search. A box that is there stays. */
   const many = createMemo(
     (before?: boolean) =>
@@ -160,7 +179,7 @@ export function Table<Item>(props: {
   const order = createMemo(() =>
     orderFrom(
       kept.sort(),
-      props.columns.map((column) => column.title),
+      columns().map((column) => column.title),
     ),
   )
   const needle = () => (props.find ? kept.words().trim().toLowerCase() : '')
@@ -173,7 +192,7 @@ export function Table<Item>(props: {
           )
         : props.items
     const { by, down } = order() ?? {}
-    const rule = props.columns.find((column) => column.title === by)?.sort
+    const rule = columns().find((column) => column.title === by)?.sort
     if (!rule) return left
     const sorted = left.toSorted(rule)
     return down ? sorted.toReversed() : sorted
@@ -205,12 +224,12 @@ export function Table<Item>(props: {
         ?.focus({ preventScroll: true }),
     )
   }
-  const lasts = createMemo(() => ranks(props.columns))
+  const lasts = createMemo(() => ranks(columns()))
   const tracks = (most: number) => {
     if (props.whole && most > 0 && most < 99) {
-      return `minmax(150px, 1fr) repeat(${props.columns.length - 1}, auto)`
+      return `minmax(150px, 1fr) repeat(${columns().length - 1}, auto)`
     }
-    const columns = props.columns
+    const wide = columns()
       .filter((column, index) =>
         most ? (lasts()[index] ?? 0) < most : index === 0 || column.keep,
       )
@@ -219,15 +238,26 @@ export function Table<Item>(props: {
         if (!most && props.columns[0].fit) {
           return index === 0 ? 'minmax(0, 1fr)' : 'auto'
         }
-        return column.fit ? 'auto' : `minmax(auto, ${column.grow ?? 1}fr)`
+        if (column.fit) return 'auto'
+        // A short fact is never cut; words give way to it.
+        const least = !most
+          ? 'auto'
+          : index === 0
+            ? '140px'
+            : column.cut
+              ? '80px'
+              : 'max-content'
+        return `minmax(${least}, ${column.grow ?? 1}fr)`
       })
-    return [props.state ? '16px' : '', ...columns, props.menu ? '28px' : '']
+    return [props.state ? '16px' : '', ...wide, props.menu ? '28px' : '']
       .filter(Boolean)
       .join(' ')
   }
   const style = createMemo(
     () => ({
       '--cols': tracks(99),
+      '--cols-9': tracks(9),
+      '--cols-7': tracks(7),
       '--cols-5': tracks(5),
       '--cols-4': tracks(4),
       '--cols-phone': tracks(0),
@@ -244,6 +274,8 @@ export function Table<Item>(props: {
       hs: index > 0 && !column.keep,
       x4: (lasts()[index] ?? 0) >= 4,
       x5: (lasts()[index] ?? 0) >= 5,
+      x7: (lasts()[index] ?? 0) >= 7,
+      x9: (lasts()[index] ?? 0) >= 9,
     },
   ]
   const named = (item: Item) =>
@@ -282,6 +314,7 @@ export function Table<Item>(props: {
           role="table"
           aria-label={props.label}
           style={style()}
+          onPointerOver={tellCut}
         >
           <div role="rowgroup">
             <div class="th" role="row">
@@ -290,7 +323,7 @@ export function Table<Item>(props: {
                   <span class="sr">State</span>
                 </span>
               </Show>
-              <For each={props.columns} keyed={(column) => column.title}>
+              <For each={columns()} keyed={(column) => column.title}>
                 {(column, index) => (
                   <span
                     class={look(column(), index())}
@@ -338,7 +371,7 @@ export function Table<Item>(props: {
                         </span>
                       )}
                     </Show>
-                    <For each={props.columns} keyed={(column) => column.title}>
+                    <For each={columns()} keyed={(column) => column.title}>
                       {(column, index) => (
                         <span class={look(column(), index())} role="cell">
                           <Show

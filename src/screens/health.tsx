@@ -17,7 +17,7 @@ import { buildState } from '../data/builds'
 import { optional, when } from '../data/cache'
 import { client } from '../data/client'
 import {
-  buildsLine,
+  failures,
   busiest,
   failingLine,
   failedLine,
@@ -88,8 +88,13 @@ const apps: [
   },
   {
     title: 'Builds',
-    cell: (app) => buildsLine(app.totals),
+    cell: (app) => app.totals.finished,
     sort: (a, b) => a.totals.finished - b.totals.finished,
+  },
+  {
+    title: 'Failed',
+    cell: (app) => failures(app.totals),
+    sort: (a, b) => failures(a.totals) - failures(b.totals),
   },
   {
     title: 'Median time',
@@ -101,10 +106,15 @@ const apps: [
     title: 'Last build',
     keep: true,
     cell: (app) => (
-      <Lines sub={since(app.last_finished_at)}>
+      <Lines phone={{ under: [since(app.last_finished_at)] }}>
         <Badge is={buildState(app.last_status)} />
       </Lines>
     ),
+  },
+  {
+    title: 'Built',
+    cell: (app) => since(app.last_finished_at),
+    sort: (a, b) => b.last_finished_at - a.last_finished_at,
   },
 ]
 
@@ -114,19 +124,32 @@ const pipelines: [Column<Failing>, ...Array<Column<Failing>>] = [
   {
     title: 'Pipeline',
     cell: (pipeline) => (
-      <Lines
-        sub={pipeline.project_name}
-        phone={{ under: [failingLine(pipeline)] }}
-      >
+      <Lines phone={{ under: [failingLine(pipeline)] }}>
         {pipeline.pipeline_name}
       </Lines>
     ),
     sort: (a, b) => a.pipeline_name.localeCompare(b.pipeline_name),
   },
   {
-    title: 'Failures',
-    cell: failingLine,
+    title: 'App',
+    cut: true,
+    cell: (pipeline) => pipeline.project_name,
+    sort: (a, b) => a.project_name.localeCompare(b.project_name),
+  },
+  {
+    title: 'Failed',
+    cell: (pipeline) => pipeline.failures,
     sort: (a, b) => a.failures - b.failures,
+  },
+  {
+    title: 'Builds',
+    cell: (pipeline) => pipeline.finished,
+    sort: (a, b) => a.finished - b.finished,
+  },
+  {
+    title: 'Failed in a row',
+    cell: (pipeline) => pipeline.current_streak,
+    sort: (a, b) => a.current_streak - b.current_streak,
   },
   {
     title: 'State',

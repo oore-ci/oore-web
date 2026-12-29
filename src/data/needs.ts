@@ -82,8 +82,11 @@ export interface Need {
    * has another name, so it shows again.
    */
   note?: string
-  /** Something runs out within days, on a day that will not move. */
-  expires?: boolean
+  /**
+   * What the bell remembers it by, where its key alone would hide news: the
+   * build that failed last, say. A row for many apps has one of each.
+   */
+  news?: ReadonlyArray<string>
   /** The day it runs out, in seconds. */
   until?: number
   /** What it shares with the same trouble in other apps. */
@@ -92,16 +95,12 @@ export interface Need {
   again?: boolean
 }
 
-/**
- * The first `most`, and any expiry after them: a date that passes stops
- * every build of an app, so a list that is cut short still says it.
- */
-export function leading(needs: ReadonlyArray<Need>, most: number): Array<Need> {
-  return needs.filter((need, index) => index < most || need.expires)
-}
-
 /** A week is enough to replace a certificate before builds stop. */
 const SOON = 7 * DAY
+/** What the bell remembers a need by. */
+export const newsOf = (need: Need): ReadonlyArray<string> =>
+  need.news ?? [need.key]
+
 /** So many apps with one trouble are one thing to deal with. */
 const SHARED = 4
 const EXCERPT = 90
@@ -269,6 +268,7 @@ export function failingNeeds(
         meta: where,
         at: Math.max(...failing.map((each) => each.last_failed_at)),
         buildId: worst.last_failed_build_id,
+        news: failing.map((each) => `failed-${each.last_failed_build_id}`),
         href: links.build(worst.last_failed_build_id),
       } satisfies Need,
     ]
@@ -320,6 +320,7 @@ const failingApp = (id: string, name: string) => ({
 
 export const incidentNeed = (incident: OperatorIncident): Need => ({
   key: `incident-${incident.id}`,
+  news: [`incident-${incident.id}-${incident.reason}`],
   harm: incident.severity === 'critical' ? HARM.failing : HARM.later,
   is: incident.severity === 'critical' ? 'bad' : 'need',
   title: `${incident.resource_name} ${INCIDENT_SUFFIX.get(incident.reason) ?? 'needs attention'}`,
@@ -360,12 +361,12 @@ export function signingNeeds(
     return [
       {
         harm: week ? HARM.ending : HARM.later,
-        expires: week,
         until: first.expiresAt,
         cause:
           certificate &&
           `certificate ${Math.floor(certificate.expiresAt / DAY)}`,
         key: `signing-${alone ? first.key : key}`,
+        news: items.map((item) => `signing-${item.key}-${item.band}`),
         is: first.band === 'month' ? 'need' : 'bad',
         title: `${app} ${phrase}`,
         here: sentence(phrase),
@@ -397,8 +398,8 @@ export function testflightNeeds(
       : 'build'
     return {
       key: `testflight-${r.project_id}-${r.track}`,
+      news: [`testflight-${r.id}-${band}`],
       harm: week ? HARM.ending : HARM.later,
-      expires: week,
       until: expiresAt,
       is: week ? 'bad' : 'need',
       title: `${r.project_name ?? 'An app'} TestFlight ${version} ${when}`,
@@ -427,6 +428,7 @@ export function feedbackNeeds(
         msg.length > EXCERPT ? `${msg.slice(0, EXCERPT - 1)}…` : msg
       return {
         key: `feedback-${buildId}`,
+        news: [`feedback-${newest.feedback.id}`],
         harm: HARM.later,
         is: 'need',
         title: `${newest.project_name} #${newest.build_number} has ${count}`,
@@ -468,6 +470,7 @@ export const releaseNeeds = (
     return [
       {
         key: `release-${r.id}`,
+        news: [`release-${r.id}-${r.state}-${r.health}`],
         harm: HARM.stopped,
         is: 'bad' as const,
         mark: r.state === 'halted' ? ('halted' as const) : undefined,
@@ -529,6 +532,7 @@ const unreadable = (reads: ReadonlyArray<ReadOf>, now: number): Array<Need> =>
     return [
       {
         key: `refused-${key}`,
+        news: [`refused-${key}-${problem.code}`],
         harm: HARM.later,
         is: 'need' as const,
         title: `${projectName} ${title}`,
@@ -703,6 +707,7 @@ export function folded(found: ReadonlyArray<Need>, now: number): Array<Need> {
     const times = all.flatMap((need) => need.at ?? [])
     rows.push({
       key: `shared-${cause}`,
+      news: all.flatMap(newsOf),
       harm: first.harm,
       is: first.is,
       // The daemon names only some of them, so no number is claimed.
@@ -712,7 +717,6 @@ export function folded(found: ReadonlyArray<Need>, now: number): Array<Need> {
         : names([...apps.values()], 2),
       at: times.length > 0 ? Math.max(...times) : undefined,
       until: first.until,
-      expires: first.expires,
       verb: 'Open',
       href,
     })

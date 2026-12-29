@@ -2,16 +2,9 @@
 // what needs someone first. What a store refuses, what too few people used and
 // what was never read are three different things, and each is said.
 import type { StoreAppVitals, StoreVitalKind } from '@oore/client/models'
-import {
-  NEAR,
-  oldNumbers,
-  readings,
-  underNumber,
-  unmeasured,
-  type Reading,
-} from './health'
+import { NEAR, oldNumbers, readings, unmeasured, type Reading } from './health'
 import { problemOf } from './store-status'
-import { ago } from './time'
+import { ago, dateName } from './time'
 import { joinMeta } from './words'
 
 type Side = 'play' | 'apple'
@@ -35,7 +28,7 @@ interface Told {
   readings: Map<StoreVitalKind, Reading>
   /** The store's words for not answering. */
   refusal: string | undefined
-  /** How old the numbers beside a refusal are. */
+  /** How old the numbers beside a refusal are: "Not read since 20 Dec". */
   old: string | undefined
   /** Why there is no number, where it is not a refusal. */
   empty: string
@@ -60,7 +53,8 @@ function told(app: StoreAppVitals | undefined): Told | undefined {
     app && {
       readings: new Map(readings(app).map((each) => [each.kind, each])),
       refusal: problemOf(app)?.message,
-      old: oldNumbers(app),
+      old:
+        oldNumbers(app) && `Not read since ${dateName(app.refreshed_at ?? 0)}`,
       empty: unmeasured(app),
     }
   )
@@ -170,46 +164,39 @@ export function measuresIn(rows: ReadonlyArray<StoreRow>): Array<Measure> {
   })
 }
 
-/** What stands in one cell of the table. */
+/** What stands in one cell of the table: a number, or why there is none. */
 export type StoreCell =
   | {
       is: 'number'
       reading: Reading
-      sub: string | undefined
       /** Where its limit stands in its strip. Old days are not drawn. */
       drawn: number | undefined
-      /** The store's refusal is said here, once. */
-      refused: boolean
     }
-  /** `across` when it speaks for the store's next column too. */
-  | { is: 'refused'; why: string; across: boolean }
   | { is: 'words'; text: string }
 
-export function cellOf(
-  row: StoreRow,
-  measure: Measure,
-  shown: ReadonlyArray<Measure>,
-): StoreCell {
-  const store = row[measure.side]
-  if (!store) return { is: 'words', text: '–' }
-  const own = shown.filter((each) => each.side === measure.side)
-  const first = own[0]?.kind === measure.kind
-  const reading = store.readings.get(measure.kind)
+export function cellOf(row: StoreRow, { kind, side }: Measure): StoreCell {
+  const store = row[side]
+  const reading = store?.readings.get(kind)
   if (reading) {
     return {
       is: 'number',
       reading,
-      sub: store.old ?? underNumber(reading),
-      drawn: store.old === undefined ? reading.limitAt : undefined,
-      refused: first && store.refusal !== undefined,
+      drawn: store?.old === undefined ? reading.limitAt : undefined,
     }
   }
-  if (store.refusal !== undefined) {
-    return store.readings.size === 0 && first
-      ? { is: 'refused', why: store.refusal, across: own.length > 1 }
-      : { is: 'words', text: '' }
+  // What a store refused is said once, under Problem.
+  return {
+    is: 'words',
+    text: store && store.refusal === undefined ? store.empty : '–',
   }
-  return { is: 'words', text: store.empty }
+}
+
+/** Why a store did not answer, and how old the numbers that stayed are. */
+export function storeProblem(row: StoreRow): string | undefined {
+  const said = [row.play, row.apple].flatMap((store) =>
+    store?.refusal === undefined ? [] : [store.old ?? store.refusal],
+  )
+  return said.length > 0 ? [...new Set(said)].join(', ') : undefined
 }
 
 /** "Crashes 1.22%" and "ANRs 0.20%", the first in red. */
