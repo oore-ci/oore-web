@@ -4,7 +4,7 @@
 import type { Build, Project } from '@oore/client/models'
 import { listRunnersOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createSignal, Show } from 'solid-js'
+import { createMemo, Show } from 'solid-js'
 import { answer, unanswered } from '../data/answer'
 import { statusWord } from '../data/build-cells'
 import { isGoing, listState } from '../data/builds'
@@ -15,7 +15,6 @@ import { can } from '../data/permissions'
 import { machine } from '../data/runners'
 import { session } from '../data/session'
 import { ActButton, Row, Section, type Act } from '../kit'
-import { AddRunner } from './add-runner'
 
 const UNKNOWN = 'Did not load'
 
@@ -49,7 +48,6 @@ export function FirstSteps(props: {
     const { build } = props
     return build && `#${build.build_number} · ${statusWord(build)}`
   }
-  const [joining, setJoining] = createSignal(false)
   return (
     <Section title="Before the first build">
       <Show when={may('runners:read')}>
@@ -61,7 +59,7 @@ export function FirstSteps(props: {
           <Show when={noRunner() && may('runners:write')}>
             <ActButton
               primary={lead() === 'runner'}
-              act={{ verb: 'Add runner', onAct: () => void setJoining(true) }}
+              act={{ verb: 'Add runner', href: links.addRunner() }}
             />
           </Show>
         </Row>
@@ -92,7 +90,6 @@ export function FirstSteps(props: {
           {(run) => <ActButton primary={lead() === 'build'} act={run()} />}
         </Show>
       </Row>
-      <AddRunner open={joining()} onClose={() => setJoining(false)} />
     </Section>
   )
 }
