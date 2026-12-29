@@ -509,6 +509,15 @@ export const VIEWS: Array<View> = [
     path: '/settings/agents',
   },
   {
+    name: 'AI on a ChatGPT plan',
+    note: 'A company token, and where to get what it needs',
+    path: '/settings/agents',
+    act: async (page) => {
+      await page.getByLabel('Provider').click()
+      await page.getByRole('option', { name: 'ChatGPT plan' }).click()
+    },
+  },
+  {
     name: 'General settings',
     note: 'Access from outside and how people sign in',
     path: '/settings/general',

@@ -22,8 +22,21 @@ import { wordsIn } from './words'
 
 export const PROVIDERS: Array<{ id: AiProvider; title: string }> = [
   { id: 'anthropic', title: 'Anthropic' },
+  { id: 'chatgpt', title: 'ChatGPT plan' },
   { id: 'openai_compatible', title: 'OpenAI compatible' },
 ]
+
+/** What each provider starts from. */
+const FIRST_MODEL = {
+  anthropic: 'claude-opus-5-5',
+  chatgpt: 'gpt-6.2-sol',
+  openai_compatible: '',
+} satisfies Record<AiProvider, string>
+
+/** Where a person gets what the ChatGPT plan is used with. */
+export const CHATGPT_TOKENS = 'https://chatgpt.com/admin/access-tokens'
+export const CODEX_GUIDE =
+  'https://docs.oore.build/build/run/explain-failure#use-your-chatgpt-plan'
 
 export const SIGN_INS: Array<{ id: RemoteAuthMode; title: string }> = [
   { id: 'oidc', title: 'OIDC' },
@@ -60,6 +73,28 @@ export function generalEdit(
   }
 }
 
+/** Another provider brings its own model, and takes no key of the last one. */
+export function withProvider(
+  provider: AiProvider,
+  ai: Pick<AiSettings, 'model' | 'provider'> | undefined,
+): Pick<GeneralEdit, 'key' | 'model' | 'provider'> {
+  return {
+    provider,
+    model: provider === ai?.provider ? ai.model : FIRST_MODEL[provider],
+    key: '',
+  }
+}
+
+/** Whether the key that is stored is this provider's. */
+export const keyKept = (
+  ai: Pick<AiSettings, 'has_api_key' | 'provider'> | undefined,
+  provider: AiProvider,
+): boolean => ai?.has_api_key === true && ai.provider === provider
+
+/** What a provider calls its key. */
+export const keyWord = (provider: AiProvider | undefined): string =>
+  provider === 'chatgpt' ? 'access token' : 'API key'
+
 const PREFERENCES = ['mcp', 'paused'] as const
 const AI = ['ai', 'provider', 'model', 'key', 'baseUrl', 'auto'] as const
 
@@ -93,8 +128,8 @@ export function aiError(
     return ['baseUrl', 'Add an address that starts with https://']
   }
   if (now.model.trim() === '') return ['model', 'Name the model']
-  return now.key === '' && !keyStored && now.provider === 'anthropic'
-    ? ['key', 'Add the API key']
+  return now.key === '' && !keyStored && now.provider !== 'openai_compatible'
+    ? ['key', `Add the ${keyWord(now.provider)}`]
     : undefined
 }
 
@@ -110,7 +145,7 @@ export function aiBody(now: GeneralEdit): UpdateAiSettingsRequest {
   }
 }
 
-/** Forgets the key. Claude cannot answer without one, so it is turned off. */
+/** Forgets the key. Where nothing answers without one, AI is turned off. */
 export const withoutAiKey = (
   provider: UpdateAiSettingsRequest['provider'],
 ): UpdateAiSettingsRequest => ({
@@ -120,6 +155,7 @@ export const withoutAiKey = (
 
 const AI_SAYS = new Map([
   ['ai_auth_failed', 'The AI does not take this key'],
+  ['ai_codex_missing', 'Codex is not on the Oore server yet'],
   ['ai_rate_limited', 'The AI is busy, try again in a minute'],
   ['ai_timeout', 'The AI did not answer in time'],
 ])

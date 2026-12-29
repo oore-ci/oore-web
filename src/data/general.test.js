@@ -2,6 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import {
   aiBody,
   aiUse,
+  aiError,
+  keyKept,
+  withProvider,
   blockers,
   generalEdit,
   networkBody,
@@ -118,4 +121,20 @@ describe('general settings', () => {
     ).toEqual(['b'])
     expect(blockers(undefined)).toEqual([])
   })
+})
+
+test("a provider takes its own model and never the last one's key", () => {
+  const edit = {
+    ...generalEdit(preferences, { ...ai, enabled: true, has_api_key: true }),
+    ...withProvider('chatgpt', ai),
+  }
+  expect(edit.model).toBe('gpt-6.2-sol')
+  const stored = { has_api_key: true, provider: 'anthropic' }
+  expect(keyKept(stored, 'anthropic')).toBe(true)
+  expect(aiError(edit, keyKept(stored, 'chatgpt'))).toEqual([
+    'key',
+    'Add the access token',
+  ])
+  expect(aiError({ ...edit, key: 'at-1' }, false)).toBe(undefined)
+  expect(withProvider(ai.provider, ai).model).toBe(ai.model)
 })

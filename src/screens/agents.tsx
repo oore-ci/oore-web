@@ -13,9 +13,14 @@ import {
   aiError,
   aiSaid,
   aiUse,
+  CHATGPT_TOKENS,
+  CODEX_GUIDE,
   generalEdit,
+  keyKept,
+  keyWord,
   PROVIDERS,
   unsaved,
+  withProvider,
   type GeneralEdit,
 } from '../data/general'
 import { useGeneralActions } from '../data/general-actions'
@@ -37,16 +42,22 @@ function AgentsPage(props: {
   }
   const address = () =>
     new URL('/mcp', session().instance.baseUrl || location.origin).href
+  const kept = () => keyKept(props.ai, now().provider)
+  const chatgpt = () => now().provider === 'chatgpt'
+  const pickProvider = (provider: GeneralEdit['provider']) => {
+    const next = withProvider(provider, props.ai)
+    set('provider')(next.provider)
+    set('model')(next.model)
+    set('key')(next.key)
+  }
   const [asked, setAsked] = createSignal(false)
   /** Said once somebody tried to save, and gone when it is put right. */
   const wrong = (key: keyof GeneralEdit) => {
-    const stops = asked()
-      ? aiError(now(), props.ai?.has_api_key ?? false)
-      : undefined
+    const stops = asked() ? aiError(now(), kept()) : undefined
     return stops?.[0] === key ? stops[1] : undefined
   }
   const send = () => {
-    if (aiError(now(), props.ai?.has_api_key ?? false)) {
+    if (aiError(now(), kept())) {
       setAsked(true)
       return undefined
     }
@@ -66,14 +77,16 @@ function AgentsPage(props: {
   const forgetAiKey = () =>
     runner.confirmAndRun(
       {
-        title: 'Remove the API key?',
-        consequence:
-          'Failed builds are not explained until you add another key.',
+        title: `Remove the ${keyWord(props.ai?.provider)}?`,
+        consequence: 'Failed builds are not explained until you add another.',
         verb: 'Remove',
         danger: true,
       },
       () => actions.forgetAiKey.mutate(props.ai?.provider),
-      { done: 'The API key is removed', failed: 'Could not remove the key' },
+      {
+        done: `The ${keyWord(props.ai?.provider)} is removed`,
+        failed: 'Could not remove the key',
+      },
     )
 
   const checkAi = () =>
@@ -122,7 +135,7 @@ function AgentsPage(props: {
           rest={
             props.ai?.has_api_key && unsaved(before(), now()).ai === 0
               ? {
-                  verb: 'Remove the API key',
+                  verb: `Remove the ${keyWord(props.ai.provider)}`,
                   icon: 'trash',
                   plain: true,
                   pending: actions.forgetAiKey.isPending,
@@ -143,7 +156,7 @@ function AgentsPage(props: {
               label="Provider"
               value={now().provider}
               options={PROVIDERS}
-              onChange={set('provider')}
+              onChange={pickProvider}
             />
             <Show when={now().provider === 'openai_compatible'}>
               <Field
@@ -164,8 +177,8 @@ function AgentsPage(props: {
             />
             <Field
               kind="secret"
-              label="API key"
-              stored={props.ai?.has_api_key}
+              label={chatgpt() ? 'Access token' : 'API key'}
+              stored={kept()}
               value={now().key}
               error={wrong('key')}
               onChange={set('key')}
@@ -176,6 +189,10 @@ function AgentsPage(props: {
               value={now().auto}
               onChange={set('auto')}
             />
+            <Show when={chatgpt()}>
+              <Row title="Get a token in ChatGPT" href={CHATGPT_TOKENS} />
+              <Row title="Put Codex on the Oore server" href={CODEX_GUIDE} />
+            </Show>
           </Show>
         </Section>
       </Show>
