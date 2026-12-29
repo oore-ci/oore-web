@@ -278,12 +278,55 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'List the apps in the sidebar instead of one place',
+    path: '/account',
+    act: async (page) => {
+      const side = page.locator('.side')
+      await page.getByRole('checkbox', { name: 'Apps' }).click()
+      // Phones have no sidebar, so the lists are not there to look at.
+      if (!(await side.isVisible())) return
+      await side.getByRole('link', { name: 'All apps' }).waitFor()
+      if (
+        (await side.locator('nav[aria-label=Main] [href="/apps"]').count()) > 0
+      )
+        throw new Error('Apps is in the sidebar twice')
+      const rows = side.locator('nav[aria-label=Apps] .keeps')
+      await rows.nth(2).hover()
+      await rows.nth(2).getByRole('button', { name: /^Pin / }).click()
+      await rows
+        .first()
+        .getByRole('button', { name: /^Unpin / })
+        .waitFor()
+      await side.getByRole('link', { name: 'All apps' }).click()
+      await page.waitForURL('**/apps')
+    },
+  },
+  {
+    name: 'Pick what the health graph shows',
+    path: '/apps/proj-demo-001?tab=health',
+    act: async (page) => {
+      const pressed = (name: RegExp) =>
+        page.getByRole('button', { name, pressed: true }).waitFor()
+      await page.getByRole('button', { name: 'iPhone', exact: true }).click()
+      await page.waitForURL('**platform=app_store**')
+      await pressed(/^iPhone$/)
+      // One version away and back.
+      await page.getByRole('button', { name: '2.3.0', exact: true }).click()
+      await page.locator('.graph .names:not(:has-text("2.3.0"))').waitFor({
+        state: 'attached',
+      })
+      await page.getByRole('button', { name: 'Launch' }).click()
+      await page.waitForURL('**show=launch_time**')
+      await pressed(/^Launch/)
+    },
+  },
+  {
     name: 'Go from the app over a limit to its health',
     path: '/health?tab=crashes',
     act: async (page) => {
       await page.locator('.tbl a.t').first().click()
       await page.waitForURL('**/apps/proj-demo-002?tab=health')
-      await page.getByText('Over the 1.09% limit').first().waitFor()
+      await page.getByText('over 1.09%').first().waitFor()
     },
   },
   {

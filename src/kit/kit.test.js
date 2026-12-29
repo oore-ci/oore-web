@@ -18,6 +18,8 @@ const PARTS = [
   'Empty',
   'Faces',
   'Field',
+  'Figures', // numbers that pick what the Graph under them draws
+  'Graph', // values over days, a line for each version or app
   'Group', // rows of a list under a day or a state
   'Icon',
   'Log',
@@ -28,7 +30,6 @@ const PARTS = [
   'Runs', // a line of its own for a Strip
   'Search',
   'Section',
-  'Shares', // which version people have, day by day
   'Sheet',
   'Stage', // a release in a list: its state, its bar, what is next
   'Stats', // a few numbers beside each other

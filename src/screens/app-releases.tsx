@@ -1,5 +1,5 @@
-// An app's releases: what stands in each store, a step of the path at a
-// time, then the path itself, then what those versions took the place of.
+// An app's releases: what stands in the stores, a step of the path at a
+// time, over what those versions took the place of, then the path itself.
 import {
   getProjectStoresOptions,
   listReleasesOptions,
@@ -17,13 +17,13 @@ import {
   versionLabel,
   type Standing,
 } from '../data/releases'
-import { ActButton, Empty, Menu, Section, type Act } from '../kit'
+import { ActButton, Empty, Menu, Section, Views, type Act } from '../kit'
 import { AppPath } from './app-path'
 import { useReleaseActs } from './release-acts'
 import { usePromotion } from './release-promote'
 import { ReleaseRow } from './release-row'
 import { NoStore } from './empty-states'
-import { useFolded } from './reactive-hooks'
+import { useFolded, useTabParam } from './reactive-hooks'
 
 const MOST = 200
 
@@ -75,54 +75,78 @@ function StandingRow(props: { at: Standing; beside: boolean; acts: Acts }) {
   )
 }
 
-function Store(props: {
-  title: string
-  rows: ReadonlyArray<Standing>
+const beside = (above: Standing | undefined, row: Standing) =>
+  above?.release.store === row.release.store &&
+  above.release.track === row.release.track
+
+const SHOWS = ['all', 'google_play', 'app_store'] as const
+const SHOW_CHOICES = [
+  { id: 'all', title: 'All' },
+  { id: 'google_play', title: 'Google Play' },
+  { id: 'app_store', title: 'App Store' },
+]
+
+/** What stands in the stores now, and on request what stood there before. */
+function Versions(props: {
+  now: ReadonlyArray<Standing>
+  earlier: ReadonlyArray<Standing>
   acts: Acts
 }) {
-  return (
-    <Show when={props.rows.length > 0}>
-      <Section title={props.title}>
-        <For each={props.rows} keyed={(row) => row.release.id}>
-          {(row, index) => (
-            <StandingRow
-              at={row()}
-              acts={props.acts}
-              // The one above it is the newer version on the same track.
-              beside={
-                props.rows[index() - 1]?.release.track === row().release.track
-              }
-            />
-          )}
-        </For>
-      </Section>
-    </Show>
-  )
-}
-
-const FOLDED = 5
-
-function Earlier(props: { rows: ReadonlyArray<Standing> }) {
+  const [show, setShow] = useTabParam(SHOWS, 'all', 'store')
+  const both = () =>
+    new Set(props.now.map(({ release }) => release.store)).size > 1
+  const all = () => !both() || show() === 'all'
+  const here = (rows: ReadonlyArray<Standing>) =>
+    all() ? rows : rows.filter(({ release }) => release.store === show())
+  const now = createMemo(() => here(props.now))
   const { shown, rest } = useFolded(
-    () => props.rows,
-    (rows) => rows.slice(0, FOLDED),
+    () => here(props.earlier),
+    () => [],
+    (count) =>
+      count === 1 ? '1 earlier version' : `${count} earlier versions`,
   )
+  /** A track of Google Play says whose it is where both stores are listed. */
+  const place = (at: Standing) =>
+    both() && all() && at.release.store === 'google_play'
+      ? `Google Play ${at.place}`
+      : at.place
   return (
-    <Show when={props.rows.length > 0}>
-      <Section title="Earlier" rest={rest()}>
-        <For each={shown()} keyed={(row) => row.release.id}>
-          {(row) => (
-            <ReleaseRow
-              release={row().release}
-              by="version"
-              place={row().place}
-              replaced
-              dated
-            />
-          )}
-        </For>
-      </Section>
-    </Show>
+    <Section
+      title="Versions"
+      views={
+        <Show when={both()}>
+          <Views
+            label="Store"
+            value={show()}
+            onChange={setShow}
+            options={SHOW_CHOICES}
+          />
+        </Show>
+      }
+      rest={rest()}
+    >
+      <For each={now()} keyed={(row) => row.release.id}>
+        {(row, index) => (
+          <StandingRow
+            at={{ ...row(), place: place(row()) }}
+            acts={props.acts}
+            // The one above it is the newer version on the same track.
+            beside={beside(now()[index() - 1], row())}
+          />
+        )}
+      </For>
+      <For each={shown()} keyed={(row) => row.release.id}>
+        {(row) => (
+          <ReleaseRow
+            release={row().release}
+            by="version"
+            place={place(row())}
+            replaced
+            dated
+          />
+        )}
+      </For>
+    </Section>
   )
 }
 
@@ -181,10 +205,11 @@ export function AppReleases(props: {
   const sorted = createMemo(() =>
     standings(listed.data?.releases ?? [], tracks.environments()),
   )
-  const empty = createMemo(
-    () =>
-      listed.isSuccess && sorted().play.length + sorted().appStore.length === 0,
-  )
+  const now = createMemo(() => [
+    ...byVersion(sorted().play),
+    ...byVersion(sorted().appStore),
+  ])
+  const empty = createMemo(() => listed.isSuccess && now().length === 0)
   const unconnected = useUnconnected(() => props.projectId, empty)
   const taken = createMemo(
     () =>
@@ -209,21 +234,19 @@ export function AppReleases(props: {
       }
     >
       <Show
-        when={sorted().play.length + sorted().appStore.length > 0}
+        when={now().length > 0}
         fallback={
           <Show when={!(props.stores && unconnected())}>
             <Nothing unconnected={unconnected()} />
           </Show>
         }
       >
-        <Store
-          title="Google Play"
-          rows={byVersion(sorted().play)}
-          acts={acts}
-        />
-        <Store
-          title="App Store"
-          rows={byVersion(sorted().appStore)}
+        <Versions
+          now={now()}
+          earlier={byVersion(sorted().earlier, [
+            ...sorted().play,
+            ...sorted().appStore,
+          ])}
           acts={acts}
         />
       </Show>
@@ -233,12 +256,6 @@ export function AppReleases(props: {
         edits={props.edits}
         starts={!unconnected()}
         taken={taken()}
-      />
-      <Earlier
-        rows={byVersion(sorted().earlier, [
-          ...sorted().play,
-          ...sorted().appStore,
-        ])}
       />
       <acts.Sheet />
     </Show>
