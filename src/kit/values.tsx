@@ -1,20 +1,8 @@
 // Kit: values. What may sit inside a row or a cell besides plain text.
 import type { JSX } from '@solidjs/web'
-import {
-  children,
-  createMemo,
-  createSignal,
-  Errored,
-  For,
-  Loading,
-  onCleanup,
-  Show,
-} from 'solid-js'
-import { copyText } from '../data/files'
-import { Button } from './button'
+import { children, createMemo, Errored, For, Loading, Show } from 'solid-js'
 import { Cover, type App } from './cover'
 import { Icon } from './icon'
-import { useOverlays } from './overlays'
 
 /** Text for something that failed. The only red text a screen can write. */
 export function Bad(props: { children: JSX.Element }) {
@@ -146,49 +134,6 @@ export function Sentence(props: { parts: ReadonlyArray<Said> }) {
         </Show>
       )}
     </For>
-  )
-}
-
-/** Copies, and says so where the press was. */
-function CopyButton(props: { value: string; label: string }) {
-  const overlays = useOverlays()
-  const [copied, setCopied] = createSignal(false)
-  let back: ReturnType<typeof setTimeout> | undefined
-  onCleanup(() => clearTimeout(back))
-  // The answer stands where the press was; only a refusal needs the toast.
-  const copy = async () => {
-    if (!(await copyText(props.value))) {
-      overlays.notify(`Could not copy ${props.label.toLowerCase()}`)
-      return
-    }
-    setCopied(true)
-    clearTimeout(back)
-    back = setTimeout(() => setCopied(false), 1500)
-  }
-  return (
-    <Button quiet onClick={() => void copy()}>
-      <span aria-live="polite">{copied() ? 'Copied' : 'Copy'}</span>
-    </Button>
-  )
-}
-
-/** A value people paste elsewhere: shown in mono with a copy button. */
-export function Copy(props: { value: string; label: string }) {
-  return (
-    <span class="copy">
-      <span class="mono">{props.value}</span>
-      <CopyButton value={props.value} label={props.label} />
-    </span>
-  )
-}
-
-/** A line to run or paste, across its section. */
-export function Command(props: { value: string; label: string }) {
-  return (
-    <div class="command" role="group" aria-label={props.label}>
-      <pre>{props.value}</pre>
-      <CopyButton value={props.value} label={props.label} />
-    </div>
   )
 }
 

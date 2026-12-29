@@ -63,6 +63,9 @@ function RunnerPage(props: { runner: Runner }) {
     writes()
       ? {
           verb: 'Edit',
+          icon: 'edit',
+          bare: true,
+          plain: true,
           onAct: () =>
             sheet.open({
               name: runner().name,
@@ -160,7 +163,7 @@ function RunnerPage(props: { runner: Runner }) {
                       : undefined
                   }
                 >
-                  {(fix) => <Copy value={fix()} label="Command" />}
+                  {(fix) => <Copy value={fix()} label="Command" lang="sh" />}
                 </Show>
               </Row>
             )}

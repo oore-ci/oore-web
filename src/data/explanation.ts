@@ -68,8 +68,13 @@ export interface TextPart {
 
 /** A sentence split at its backticks: what sat between them is code. */
 export function codeParts(text: string): Array<TextPart> {
-  return text
-    .split('`')
+  const parts = text.split('`')
+  // One that nobody closed is only a character.
+  if (parts.length % 2 === 0) {
+    const [before, rest] = parts.splice(-2)
+    parts.push(`${before}\`${rest}`)
+  }
+  return parts
     .map((part, index) => ({ text: part, code: index % 2 === 1 }))
     .filter((part) => part.text !== '')
 }

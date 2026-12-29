@@ -48,12 +48,14 @@ const PARTS = [
 // Values: the details beside a build's summary.
 // When: how long ago, with the exact time and zone on hover.
 // Coming: a word or lines whose answer is on its way.
+// Coded: a sentence that names a file, an option or a command.
 // Command: a line to run on another machine, as wide as its section.
 // Place: where a crash is, cut at its front.
 // Shot: the screenshot a tester sent with a note.
 const VALUES = [
   'Bad',
   'Chip',
+  'Coded',
   'Coming',
   'Command',
   'Copy',

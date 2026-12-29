@@ -34,7 +34,7 @@ import { Findings } from './readiness'
 import { useActionRunner, useUnsavedDraft } from './screen-helpers'
 
 const opens = (href: string | undefined): Act | undefined =>
-  href ? { verb: 'Open file', href } : undefined
+  href ? { verb: 'Open file', icon: 'out', href } : undefined
 
 /** What the repository's file says, a row for each of its workflows. */
 function FromFile(props: {

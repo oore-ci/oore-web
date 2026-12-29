@@ -208,7 +208,7 @@ function SourcePage(props: { data: SourceData }) {
     }
     return source().provider === 'local_git'
       ? undefined
-      : { verb: 'Sync repositories', onAct: () => void sync() }
+      : { verb: 'Sync repositories', icon: 'again', onAct: () => void sync() }
   }
   const menu = (): Array<MenuItem> => {
     const items: Array<MenuItem> = []

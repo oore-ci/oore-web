@@ -6,7 +6,6 @@ import type {
 } from '@oore/client/models'
 import { createSignal, For, Show } from 'solid-js'
 import {
-  codeParts,
   fixSteps,
   mayAskAgain,
   modelName,
@@ -16,20 +15,7 @@ import {
 import { testLine, type LogSpot, type StepLog } from '../data/steps'
 import { failedTests, unlisted, type FailedTest } from '../data/tests'
 import { nowSeconds } from '../data/time'
-import { Button, Coming, Icon, Log, Mono, Row, Section } from '../kit'
-
-/** A sentence with what sat between backticks set as code. */
-export function Said(props: { text: string }) {
-  return (
-    <For each={codeParts(props.text)} keyed={false}>
-      {(part) => (
-        <Show when={part().code} fallback={part().text}>
-          <Mono>{part().text}</Mono>
-        </Show>
-      )}
-    </For>
-  )
-}
+import { Button, Coded, Coming, Icon, Log, Mono, Row, Section } from '../kit'
 
 export function Why(props: {
   /** Nothing yet while the first one is asked for. */
@@ -90,22 +76,28 @@ export function Why(props: {
             aside={writtenBy(told())}
             action={
               props.mayAsk && mayAskAgain(told(), nowSeconds())
-                ? { verb: 'Explain again', plain: true, onAct: props.onAsk }
+                ? {
+                    verb: 'Explain again',
+                    icon: 'again',
+                    bare: true,
+                    plain: true,
+                    onAct: props.onAsk,
+                  }
                 : undefined
             }
           >
             <Row
               wrap
-              title={<Said text={told().summary ?? ''} />}
+              title={<Coded text={told().summary ?? ''} />}
               meta={
                 <Show when={told().cause}>
-                  {(cause) => <Said text={cause()} />}
+                  {(cause) => <Coded text={cause()} />}
                 </Show>
               }
             />
             <Show when={steps()}>
               {(all) => (
-                <Row wrap title="To fix it" meta={<Said text={all()} />} />
+                <Row wrap title="To fix it" meta={<Coded text={all()} />} />
               )}
             </Show>
             <Show when={told().relevant_lines?.length}>

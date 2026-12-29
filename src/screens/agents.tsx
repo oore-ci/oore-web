@@ -123,6 +123,7 @@ function AgentsPage(props: {
             props.ai?.has_api_key && unsaved(before(), now()).ai === 0
               ? {
                   verb: 'Remove the API key',
+                  icon: 'trash',
                   plain: true,
                   pending: actions.forgetAiKey.isPending,
                   onAct: () => void forgetAiKey(),

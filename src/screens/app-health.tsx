@@ -35,7 +35,9 @@ import {
 import { nowSeconds } from '../data/time'
 import { useCheckStores, useVitals } from '../data/use-vitals'
 import {
+  type Act,
   Button,
+  Icon,
   Lines,
   Meter,
   Mono,
@@ -45,7 +47,6 @@ import {
   Sheet,
   Strip,
   Table,
-  type Act,
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
 import { FixButton, useDetails } from './store-trouble'
@@ -74,6 +75,9 @@ export function useStoreCheck(projectId: () => string | undefined) {
   })
   return (): Act => ({
     verb: 'Check now',
+    icon: 'again',
+    bare: true,
+    plain: true,
     pending: check.isPending || reading(),
     onAct: () =>
       void runner.run(() => check.mutate(projectId()), {
@@ -100,8 +104,8 @@ function Refused(props: {
           badge={{ is: 'bad', text: 'Not readable' }}
         >
           <FixButton problem={why()} onChange={props.onChange} />
-          <Button quiet onClick={() => details.open(why())}>
-            Details
+          <Button quiet label="Details" onClick={() => details.open(why())}>
+            <Icon name="info" />
           </Button>
           <details.Sheet />
         </Row>

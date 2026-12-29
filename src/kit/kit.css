@@ -41,6 +41,11 @@
   --log-bad: light-dark(oklch(0.96 0.02 20), oklch(0.26 0.05 22));
   --on-log-bad: light-dark(oklch(0.5 0.2 27), oklch(0.78 0.13 22));
 
+  /* Code: a program or a key, an option, a string or an address. */
+  --k-name: light-dark(#6f42c1, #d2a8ff);
+  --k-flag: light-dark(#0550ae, #79c0ff);
+  --k-text: light-dark(#116329, #7ee787);
+
   --code-paper: #ffffff;
   --code-ink: #000000;
 
@@ -710,7 +715,7 @@
   .box > .row:not(.set) + .row,
   .box > .row + .row:not(.set),
   .group > .row + .row,
-  .box > :is(.values, .runs, .track, .log, .group, .meter) + .row,
+  .box > :is(.values, .runs, .track, .log, .group, .meter, .command) + .row,
   .box > .row + :is(.values, .runs, .track, .group) {
     border-top: 1px solid var(--line);
   }
@@ -1293,16 +1298,6 @@
   .callout > :not(.st, b) {
     grid-column: 2;
     white-space: pre-line;
-  }
-  .callout > pre:not(.st, b) {
-    margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--log);
-    font: 400 12px/18px var(--mono);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
   .callout .acts {
     justify-content: flex-start;
@@ -2506,32 +2501,66 @@
     max-height: 200px;
     overflow-y: auto;
   }
-  .copy {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+  /* ---- Code: what is run or pasted elsewhere, with a clipboard. */
+  .codebox {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     min-width: 0;
+    padding: 3px 3px 3px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--log);
     color: var(--ink);
   }
-  .command {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px var(--pad);
-  }
-  .command pre {
+  .codebox > :is(pre, code) {
     flex: 1;
     margin: 0;
+    padding: 4px 0;
     font: 400 13px/20px var(--mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  :is(.copy, .command) .btn {
-    min-width: 76px;
+  /* Drawn and never copied. */
+  .codebox > .sh::before {
+    content: '$ ';
+    color: var(--mute);
   }
-  .copy .mono {
-    max-width: min(56ch, 52vw);
+  .codebox .btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    color: var(--mute);
+  }
+  .copy {
+    display: inline-flex;
+    max-width: min(60ch, 52vw);
+  }
+  /* The card is its box: one edge, never two. */
+  .command > .codebox {
+    padding: 8px 8px 8px var(--pad);
+    border: 0;
+    border-radius: 0;
+  }
+  .code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--raised);
+    color: var(--ink);
+    font: 400 0.92em var(--mono);
     overflow-wrap: anywhere;
+  }
+  .k-name {
+    color: var(--k-name);
+  }
+  .k-flag {
+    color: var(--k-flag);
+  }
+  .k-text {
+    color: var(--k-text);
+  }
+  .k-mark {
+    color: var(--mute);
   }
   .qr {
     width: 128px;
@@ -2797,8 +2826,8 @@
   .drawer .row.set.cks.long > .r {
     max-height: none;
   }
-  .drawer .copy .mono {
-    max-width: 30ch;
+  .drawer .copy {
+    max-width: 34ch;
   }
   .drawer > .err {
     padding: 8px 20px 0;
@@ -3399,8 +3428,8 @@
         grid-column: 1 / -1;
       }
     }
-    .copy .mono {
-      max-width: 60vw;
+    .copy {
+      max-width: 100%;
     }
     [data-slot='tabs-list'] {
       margin-inline: -16px;
