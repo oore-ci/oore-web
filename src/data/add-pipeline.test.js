@@ -78,6 +78,36 @@ test('a starter is sent as settings Oore keeps, not as a file', () => {
   assert.equal(sent.config_path, undefined)
 })
 
+test('another app is offered the first builds the server proposes', () => {
+  const [android] = offers([], {
+    ...flutter(['android', 'ios']),
+    flutter: false,
+    framework: 'react_native',
+    starters: [
+      {
+        platform: 'android',
+        prepare: [{ name: 'Install packages', run: 'npm ci' }],
+        build: 'cd android && ./gradlew app:assembleRelease',
+        artifacts: ['android/app/build/outputs/apk/**/*.apk'],
+      },
+    ],
+  })
+  assert.equal(android.title, 'Android test app')
+  const { execution_config } = pipelineRequest({
+    offer: android,
+    path: '',
+    name: android.name,
+    workflow: '',
+  })
+  assert.deepEqual(execution_config.commands.pre_build, ['npm ci'])
+  assert.deepEqual(execution_config.platform_commands, {
+    android: 'cd android && ./gradlew app:assembleRelease',
+  })
+  assert.deepEqual(execution_config.artifact_patterns, [
+    'android/app/build/outputs/apk/**/*.apk',
+  ])
+})
+
 test('a file is sent by its path, with a workflow only when it has that one', () => {
   const [found] = offers([file('.oore.yaml', { workflows: ['qa', 'store'] })])
   const ask = { offer: found, path: 'ignored.yaml', name: 'Release' }

@@ -55,6 +55,8 @@ const SHOP_CL =
   'Faster checkout, clearer payment errors, and fixes for saved delivery addresses.'
 
 const EXTRA = new Map<string, Partial<Build>>([
+  [B.notesFirst, { commit_title: 'Bump react-native to 0.89' }],
+  [B.notesSecond, { commit_title: 'Attach photos to a visit' }],
   [
     B.running1,
     {

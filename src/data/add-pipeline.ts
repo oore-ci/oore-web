@@ -1,6 +1,7 @@
-// What Add pipeline offers: the repository's pipeline files, and for a
-// Flutter app with none a starter per platform that needs no signing, which
-// builds from settings Oore keeps until the repository has a file.
+// What Add pipeline offers: the repository's pipeline files, and a starter
+// per platform that needs no signing, which builds from settings Oore keeps
+// until the repository has a file. The starters of a Flutter app are here;
+// the server proposes those of any other app it knows.
 import type {
   BuildPlatform,
   CreatePipelineRequest,
@@ -13,29 +14,54 @@ interface Starter {
   title: string
   /** Left out where the runner's own build command is the right one. */
   command?: string
-  files: string
+  /** What runs before the build, besides what the runner adds. */
+  prepare?: Array<string>
+  files: Array<string>
 }
 
-const STARTERS: ReadonlyArray<Starter> = [
+const FLUTTER_STARTERS: ReadonlyArray<Starter> = [
   {
     platform: 'android',
     title: 'Android test app',
     command: 'flutter build apk --debug',
-    files: 'build/app/outputs/flutter-apk/*.apk',
+    files: ['build/app/outputs/flutter-apk/*.apk'],
   },
   // The runner builds it with --no-codesign, so it installs nowhere. An .ipa
   // needs the signing its workflow file names.
   {
     platform: 'ios',
     title: 'iOS app, unsigned',
-    files: 'build/ios/iphoneos/*.app',
+    files: ['build/ios/iphoneos/*.app'],
   },
   {
     platform: 'macos',
     title: 'macOS app',
-    files: 'build/macos/Build/Products/Release/*.app',
+    files: ['build/macos/Build/Products/Release/*.app'],
   },
 ]
+
+const TITLES = {
+  android: 'Android test app',
+  ios: 'iOS app',
+  macos: 'macOS app',
+} satisfies Record<BuildPlatform, string>
+
+function starters(
+  detection: ProjectAppDetection | null | undefined,
+): ReadonlyArray<Starter> {
+  if (!detection) return []
+  if (detection.flutter)
+    return FLUTTER_STARTERS.filter((starter) =>
+      detection.platforms.includes(starter.platform),
+    )
+  return (detection.starters ?? []).map((starter) => ({
+    platform: starter.platform,
+    title: TITLES[starter.platform],
+    command: starter.build,
+    prepare: starter.prepare.map((command) => command.run),
+    files: starter.artifacts,
+  }))
+}
 
 /** One thing a pipeline can build from. */
 export interface Offer {
@@ -67,10 +93,7 @@ export function offers(
       workflows: file.workflows.length > 1 ? file.workflows : [],
       runsNow: false,
     }))
-  const platforms = detection?.flutter ? detection.platforms : []
-  const starters = STARTERS.filter((starter) =>
-    platforms.includes(starter.platform),
-  ).map((starter) => ({
+  const proposed = starters(detection).map((starter) => ({
     id: starter.platform,
     title: starter.title,
     name: starter.title,
@@ -78,7 +101,7 @@ export function offers(
     runsNow: true,
     starter,
   }))
-  return [...found, ...starters]
+  return [...found, ...proposed]
 }
 
 export interface PipelineAsked {
@@ -101,11 +124,15 @@ export function pipelineRequest(
       name,
       execution_config: {
         platforms: [starter.platform],
-        commands: { pre_build: [], build: [], post_build: [] },
+        commands: {
+          pre_build: starter.prepare ?? [],
+          build: [],
+          post_build: [],
+        },
         platform_commands: starter.command
           ? { [starter.platform]: starter.command }
           : {},
-        artifact_patterns: [starter.files],
+        artifact_patterns: starter.files,
       },
       concurrency: { cancel_previous: true },
     }

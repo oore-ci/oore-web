@@ -156,11 +156,16 @@ export const demoPipelines: Array<Pipeline> = [
     config_path_explicit: false,
     execution_config: {
       platforms: ['android'],
-      flutter_version: '3.24.3',
-      commands: { pre_build: ['flutter pub get'], build: [], post_build: [] },
-      platform_commands: { android: 'flutter build apk --release' },
+      commands: {
+        pre_build: ['npm ci', 'npm test'],
+        build: [],
+        post_build: [],
+      },
+      platform_commands: {
+        android: 'cd android && ./gradlew app:assembleRelease',
+      },
       env: [],
-      artifact_patterns: ['build/app/outputs/flutter-apk/*.apk'],
+      artifact_patterns: ['android/app/build/outputs/apk/**/*.apk'],
     },
     trigger_config: { events: ['push'], branches: ['main'] },
     concurrency: { cancel_previous: true, max_concurrent: 1 },
