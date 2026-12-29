@@ -8,6 +8,7 @@ export const RELEASE_IDS = {
   adminInternal: 'rel-demo-003',
   shopInternal: 'rel-demo-004',
   shopBeta: 'rel-demo-005',
+  shopAlpha: 'rel-demo-014',
   shopInternalNext: 'rel-demo-006',
   shopTestflight: 'rel-demo-007',
   shopAppStore: 'rel-demo-008',
@@ -205,6 +206,7 @@ ${R.shopTestflight}|${P.flutterShop}|app_store|Internal|2.5.0|145|complete|4300|
 ${R.shopProduction}|${P.flutterShop}|google_play|production|2.4.0|141|rolling|${D * 2 + H}|${H * 15}|${B.succeeded1}|141
 ${R.shopInternalNext}|${P.flutterShop}|google_play|internal|2.5.0|145|complete|4700|4700|${B.succeeded7}|145
 ${R.shopBeta}|${P.flutterShop}|google_play|open|2.4.0|141|halted|${D * 4}|${H * 6}|${B.succeeded1}|141
+${R.shopAlpha}|${P.flutterShop}|google_play|closed|2.4.1|143|complete|${D * 3}|${D * 3}||
 ${R.shopInternal}|${P.flutterShop}|google_play|internal|2.4.0|141|complete|${D * 5}|${D * 5}|${B.succeeded1}|141
 ${R.adminInternal}|${P.internalAdmin}|google_play|internal|1.8.2|89|paused|${D}|${H * 3}|${B.succeeded2}|89
 ${R.shopPrevious}|${P.flutterShop}|google_play|production|2.3.1|140|complete|${D * 9}|${D * 5}|${B.succeeded3}|140

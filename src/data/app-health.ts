@@ -1,6 +1,7 @@
 // An app's health in one place: the numbers of both stores beside each other,
 // the lines each of them draws, and one list of the versions people have.
 import type {
+  Release,
   ReleaseStore,
   StoreAppVitals,
   StoreVersionUse,
@@ -13,17 +14,26 @@ import {
   measureName,
   NEAR,
   phoneName,
+  storeName,
   pointName,
   readings,
   sayMeasure,
   versionLines,
   type Reading,
 } from './health'
+import {
+  CHANNELS,
+  countedOf,
+  latestOf,
+  rolloutText,
+  type Latest,
+} from './release-channels'
+import { versionLabel } from './releases'
 import { buildKey, latestShare, rateText, shareText } from './version-use'
 import { joinMeta } from './words'
 
 /** The app, or its share of devices by version. */
-export type Measure = 'versions' | StoreVitalKind
+export type Measure = 'versions' | 'crash_free' | StoreVitalKind
 
 export interface Drawing {
   label: string
@@ -32,6 +42,7 @@ export interface Drawing {
   lines: Array<GraphLine>
   say: (value: number) => string
   most?: number
+  least?: number
   limit?: number
 }
 
@@ -69,6 +80,36 @@ function namesOf(stores: ReadonlyArray<Use>) {
     twice.has(version.version_name) ? buildKey(version) : version.version_name
 }
 
+const dayName = (day: string) => shortDay.format(Date.parse(day))
+
+/** The days of every store at once. Theirs differ when one was read later. */
+const daysOf = (stores: ReadonlyArray<Pick<Use, 'days'>>) =>
+  [...new Set(stores.flatMap((store) => store.days))].toSorted()
+
+/** What part of a store's devices has any of these versions, day by day. */
+const pointsOf = (
+  days: ReadonlyArray<string>,
+  store: Use,
+  versions: ReadonlyArray<VersionUse>,
+) =>
+  days.map((day) => {
+    const at = store.days.indexOf(day)
+    const known = versions.flatMap((version) => version.shares?.[at] ?? [])
+    return known.length > 0
+      ? Math.min(
+          1,
+          known.reduce((sum, share) => sum + share, 0),
+        )
+      : null
+  })
+
+const ofDevices = (days: ReadonlyArray<string>) => ({
+  label: 'Share of active devices',
+  days: days.map(dayName),
+  say: (share: number) => shareText(share).toLowerCase(),
+  most: 1,
+})
+
 const mostOf = (version: VersionUse) =>
   Math.max(0, ...(version.shares ?? []).map((share) => share ?? 0))
 
@@ -88,7 +129,7 @@ export function versionsDrawing(
       .map((version) => ({ store, version, name: nameOf(version) })),
   )
   if (all.length === 0) return undefined
-  const days = [...new Set(stores.flatMap((store) => store.days))].toSorted()
+  const days = daysOf(stores)
   const most = new Map<string, number>()
   for (const { name, version } of all) {
     most.set(name, Math.max(most.get(name) ?? 0, mostOf(version)))
@@ -101,17 +142,6 @@ export function versionsDrawing(
       .filter((name) => name !== lead)
       .toSorted((a, b) => (most.get(b) ?? 0) - (most.get(a) ?? 0)),
   ].slice(0, TONES.length)
-  const pointsOf = (store: Use, versions: ReadonlyArray<VersionUse>) =>
-    days.map((day) => {
-      const at = store.days.indexOf(day)
-      const known = versions.flatMap((version) => version.shares?.[at] ?? [])
-      return known.length > 0
-        ? Math.min(
-            1,
-            known.reduce((sum, share) => sum + share, 0),
-          )
-        : null
-    })
   const lines = stores.flatMap((store) => {
     const here = all.filter((each) => each.store === store)
     const told = {
@@ -125,7 +155,7 @@ export function versionsDrawing(
         .map(({ name, version }) => ({
           ...told,
           of: name,
-          points: pointsOf(store, [version]),
+          points: pointsOf(days, store, [version]),
         })),
       ...(rest.length > 0
         ? [
@@ -133,6 +163,7 @@ export function versionsDrawing(
               ...told,
               of: REST,
               points: pointsOf(
+                days,
                 store,
                 rest.map(({ version }) => version),
               ),
@@ -142,15 +173,90 @@ export function versionsDrawing(
     ]
   })
   return {
-    label: 'Share of active devices',
-    days: days.map((day) => shortDay.format(Date.parse(day))),
+    ...ofDevices(days),
     keys: [
       ...shown.map((name, at) => ({ name, tone: TONES[at] })),
       { name: REST, tone: undefined },
     ],
     lines,
-    say: (share) => shareText(share).toLowerCase(),
+  }
+}
+
+/**
+ * The newest version of each channel, and every other version as one line. A
+ * colour is a channel, on both kinds of phone. A version on several channels
+ * is drawn for the widest. Nothing where no channel's version is counted.
+ */
+export function channelsDrawing(
+  stores: ReadonlyArray<Use>,
+  latest: ReadonlyArray<Latest>,
+): Drawing | undefined {
+  const days = daysOf(stores)
+  const told = (store: Use) => ({
+    on: stores.length > 1 ? phoneName(store) : undefined,
+    dashed: stores.length > 1 && store.store === 'app_store',
+  })
+  const drawn = (store: Use, versions: ReadonlyArray<VersionUse>) => {
+    const points = pointsOf(days, store, versions)
+    return points.some((point) => point !== null) ? [points] : []
+  }
+  const newest = stores.flatMap((store) =>
+    latest
+      .filter((each) => each.store === store.store)
+      .flatMap((each) => {
+        const versions = countedOf(each, store.versions)
+        return drawn(store, versions).map((points) => ({
+          ...told(store),
+          of: each.channels[0],
+          version: versions[0].version_name,
+          points,
+        }))
+      }),
+  )
+  if (newest.length === 0) return undefined
+  const rest = stores.flatMap((store) =>
+    drawn(
+      store,
+      store.versions.filter((version) => !latestOf(latest, store, version)),
+    ).map((points) => ({ ...told(store), of: REST, points })),
+  )
+  return {
+    ...ofDevices(days),
+    keys: [...CHANNELS, { name: REST, tone: undefined }],
+    lines: [...newest, ...rest],
+  }
+}
+
+/** A scale from just under the lowest rate up to all of them. */
+const FLOORS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]
+
+/** The devices without a crash, day by day, as Crashlytics counts them. */
+export function crashFreeDrawing(
+  stores: ReadonlyArray<StoreVersionUse>,
+): Drawing | undefined {
+  const measured = stores.flatMap((store) =>
+    store.crashes?.crash_free_days.some((rate) => rate != null)
+      ? [{ store, rates: store.crashes.crash_free_days }]
+      : [],
+  )
+  if (measured.length === 0) return undefined
+  const days = daysOf(measured.map(({ store }) => store))
+  const label = 'Crash-free'
+  const lost =
+    1 - Math.min(...measured.flatMap(({ rates }) => rates.map((r) => r ?? 1)))
+  return {
+    label,
+    days: days.map(dayName),
+    keys: [{ name: label, tone: 1 }],
+    lines: measured.map(({ store, rates }) => ({
+      of: label,
+      on: stores.length > 1 ? phoneName(store) : undefined,
+      dashed: stores.length > 1 && store.store === 'app_store',
+      points: days.map((day) => rates[store.days.indexOf(day)] ?? null),
+    })),
+    say: rateText,
     most: 1,
+    least: 1 - (FLOORS.find((floor) => floor >= lost) ?? 1),
   }
 }
 
@@ -222,12 +328,27 @@ function beside(reading: Reading): string | undefined {
   return reading.before && `was ${reading.before.text}`
 }
 
-/** The newest version people have, and how many of them on each phone. */
-function newestVersion(stores: ReadonlyArray<StoreVersionUse>) {
+/**
+ * The newest version everyone gets, and how many have it on each phone. Where
+ * no channel is known it is the newest that people have at all.
+ */
+function newestVersion(
+  stores: ReadonlyArray<StoreVersionUse>,
+  latest: ReadonlyArray<Latest>,
+) {
+  const stable = latest.filter(({ channels }) => channels[0] === 'Stable')
+  const isLead = (
+    store: StoreVersionUse,
+    version: VersionUse,
+    share: number,
+  ) =>
+    stable.some((each) => each.store === store.store)
+      ? latestOf(stable, store, version) !== undefined
+      : share >= SEEN
   const live = stores.flatMap((store) =>
     store.versions.flatMap((version) => {
       const share = latestShare(version)?.share
-      return share !== undefined && share >= SEEN
+      return share !== undefined && isLead(store, version, share)
         ? [{ store, name: version.version_name, share }]
         : []
     }),
@@ -243,12 +364,32 @@ function newestVersion(stores: ReadonlyArray<StoreVersionUse>) {
   return { name, note: joinMeta(...note) }
 }
 
+/** The worse of the two platforms' crash-free rates over the week. */
+function crashFree(stores: ReadonlyArray<StoreVersionUse>) {
+  const [worst] = stores
+    .flatMap((store) => {
+      const rate = store.crashes?.crash_free_users
+      return rate == null ? [] : [{ store, rate }]
+    })
+    .toSorted((a, b) => a.rate - b.rate)
+  return (
+    worst && {
+      value: rateText(worst.rate),
+      note: joinMeta(
+        stores.length > 1 && phoneName(worst.store),
+        'Crashlytics',
+      ),
+    }
+  )
+}
+
 export type HealthFigure = Figure & { id: Measure }
 
 /** Every number there is, in the order it matters. */
 export function healthFigures(
   apps: ReadonlyArray<StoreAppVitals>,
   counted: ReadonlyArray<StoreVersionUse>,
+  latest: ReadonlyArray<Latest> = [],
 ): Array<HealthFigure> {
   const worst = new Map<
     StoreVitalKind,
@@ -263,7 +404,8 @@ export function healthFigures(
     }
   }
   const both = new Set([...apps, ...counted].map(({ store }) => store)).size > 1
-  const newest = newestVersion(counted)
+  const newest = newestVersion(counted, latest)
+  const free = crashFree(counted)
   return [
     ...(newest
       ? [
@@ -275,21 +417,39 @@ export function healthFigures(
           },
         ]
       : []),
+    ...(free
+      ? [{ id: 'crash_free' as const, title: 'Crash-free', ...free }]
+      : []),
     ...[...worst.values()].map(({ app, reading }) => ({
       id: reading.kind,
       title: reading.title,
       value: reading.text,
-      note: joinMeta(both && phoneName(app), beside(reading)) || undefined,
+      // Beside Crashlytics' own, a store's number says whose it is.
+      note:
+        joinMeta(
+          free ? storeName(app) : both && phoneName(app),
+          beside(reading),
+        ) || undefined,
       over: reading.over,
     })),
   ]
 }
+
+/** A release found in Play Console often has its code in its name already. */
+const titleOf = (r: Release) =>
+  r.version_name?.includes(String(r.version_code))
+    ? r.version_name
+    : versionLabel(r)
 
 /** One version on one kind of phone. */
 export interface VersionRow {
   id: string
   title: string
   phone: string
+  /** Where it is the newest version: "Stable, Beta". */
+  channel?: string
+  /** How far it is let out there: "20%". */
+  rollout?: string
   share: string | undefined
   devices: string | undefined
   crashFree: string | undefined
@@ -305,6 +465,7 @@ export interface VersionRow {
 export function versionRows(
   apps: ReadonlyArray<StoreAppVitals>,
   counted: ReadonlyArray<StoreVersionUse>,
+  latest: ReadonlyArray<Latest> = [],
 ): Array<VersionRow> {
   const stores = new Set([...counted, ...apps].map(({ store }) => store))
   const rows = [...stores].map((store): Array<VersionRow> => {
@@ -330,9 +491,32 @@ export function versionRows(
         rare: !line.leads,
       }))
     }
-    return use.versions.map((version, at) => {
+    const channelOf = (each: Latest | undefined) => ({
+      channel: each?.channels.join(', '),
+      rollout: each && rolloutText(each.release),
+    })
+    /** Out on a channel, and on no device that Crashlytics counts yet. */
+    const uncounted = latest
+      .filter(
+        (each) =>
+          each.store === store && countedOf(each, use.versions).length === 0,
+      )
+      .map((each) => ({
+        id: `${store} ${each.release.id}`,
+        title: titleOf(each.release),
+        phone,
+        ...channelOf(each),
+        share: undefined,
+        devices: undefined,
+        crashFree: undefined,
+        anrs: undefined,
+        rare: false,
+      }))
+    const rows = use.versions.map((version, at) => {
       const share = latestShare(version)?.share
+      const newest = latestOf(latest, use, version)
       return {
+        ...channelOf(newest),
         id: `${store} ${buildKey(version)}`,
         title: buildKey(version),
         phone,
@@ -341,9 +525,14 @@ export function versionRows(
         crashFree:
           version.crash_free == null ? undefined : rateText(version.crash_free),
         anrs: rated.find((line) => String(line.code) === version.build)?.anrs,
-        rare: at > 0 && (share ?? 0) < SEEN,
+        rare: !newest && at > 0 && (share ?? 0) < SEEN,
       }
     })
+    return uncounted.length > 0
+      ? [...rows, ...uncounted].toSorted((a, b) =>
+          newestFirst(a.title, b.title),
+        )
+      : rows
   })
   // One store is in its own order: it numbers what has no name here.
   return rows.length > 1

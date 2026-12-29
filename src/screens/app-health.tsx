@@ -1,6 +1,7 @@
 // An app on people's phones: the numbers of both stores over one graph, the
 // versions people have in one table, and the crashes and ANRs behind them.
 import type {
+  Release,
   ReleaseStore,
   StoreAppVitals,
   StoreVersionUse,
@@ -8,10 +9,15 @@ import type {
 import type { JSX } from '@solidjs/web'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useNavigate, useSearchParams } from '@solidjs/router'
-import { getProjectStoresOptions } from '@oore/client/solid-query'
+import {
+  getProjectStoresOptions,
+  listReleasesOptions,
+} from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { answer, known } from '../data/answer'
 import {
+  channelsDrawing,
+  crashFreeDrawing,
   healthFigures,
   versionRows,
   versionsDrawing,
@@ -19,9 +25,11 @@ import {
   vitalDrawing,
   type VersionRow,
 } from '../data/app-health'
-import { optional } from '../data/cache'
+import { optional, scoped } from '../data/cache'
+import { latestVersions, type Latest } from '../data/release-channels'
 import { client } from '../data/client'
 import {
+  crashlyticsIssues,
   issuesOf,
   oldNumbers,
   phoneName,
@@ -68,6 +76,8 @@ import { NoStore, Unread } from './empty-states'
 import { useFolded, useTabParam } from './reactive-hooks'
 
 const FIRST = 10
+/** As many releases as the server lists at once, newest first. */
+const MOST = 200
 
 /**
  * "Check now", for the stores of one app or of all of them. It goes on until
@@ -141,13 +151,17 @@ function Trends(props: {
   counted: ReadonlyArray<StoreVersionUse>
   /** The versions of every store, whose colours hold for each of them. */
   every: ReadonlyArray<StoreVersionUse>
+  /** The newest version on each channel of every store. */
+  latest: ReadonlyArray<Latest>
   phones: Phones
   /** The choice of platform, where there is one. */
   views: JSX.Element
   onChange: (() => void) | undefined
 }) {
   const [search, setSearch] = useSearchParams()
-  const figures = createMemo(() => healthFigures(props.apps, props.counted))
+  const figures = createMemo(() =>
+    healthFigures(props.apps, props.counted, props.latest),
+  )
   /** The one asked for, else what is over its limit, else the first. */
   const picked = createMemo(
     () =>
@@ -158,18 +172,21 @@ function Trends(props: {
   const drawing = createMemo(() => {
     const id = picked()?.id
     if (id === undefined) return undefined
-    return id === 'versions'
-      ? versionsIn(
-          versionsDrawing(props.every),
-          props.every,
-          props.phones === 'all' ? undefined : props.phones,
-        )
-      : vitalDrawing(props.apps, id)
+    if (id === 'crash_free') return crashFreeDrawing(props.counted)
+    if (id !== 'versions') return vitalDrawing(props.apps, id)
+    return (
+      channelsDrawing(props.counted, props.latest) ??
+      versionsIn(
+        versionsDrawing(props.every),
+        props.every,
+        props.phones === 'all' ? undefined : props.phones,
+      )
+    )
   })
   /** When the numbers that are drawn were read. */
   const aside = () => {
     const id = picked()?.id
-    if (id === 'versions') {
+    if (id === 'versions' || id === 'crash_free') {
       return props.counted[0] && countedLine(props.counted[0])
     }
     const from = props.apps.find((app) =>
@@ -252,7 +269,7 @@ function Versions(props: { rows: ReadonlyArray<VersionRow> }) {
             {
               title: 'Version',
               cell: (row) => (
-                <Lines phone={{ under: [both() && row.phone] }}>
+                <Lines phone={{ under: [both() && row.phone, row.channel] }}>
                   {row.title}
                 </Lines>
               ),
@@ -260,6 +277,15 @@ function Versions(props: { rows: ReadonlyArray<VersionRow> }) {
             ...(both()
               ? [{ title: 'Platform', cell: (row: VersionRow) => row.phone }]
               : []),
+            ...(has((row) => row.channel)
+              ? [
+                  {
+                    title: 'Channel',
+                    cell: (row: VersionRow) => row.channel ?? '–',
+                  },
+                ]
+              : []),
+            ...number('Rollout', (row) => row.rollout),
             ...number('Share', (row) => row.share, { keep: true }),
             ...number('Devices', (row) => row.devices),
             ...number('Crash-free', (row) => row.crashFree, {
@@ -287,7 +313,7 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
     <Sheet
       open={props.issue !== undefined}
       title={shown()?.anr ? 'ANR' : 'Crash'}
-      verb={shown()?.url ? 'Open in Play Console' : 'Close'}
+      verb={shown()?.url ? `Open in ${shown()?.at}` : 'Close'}
       reads={!shown()?.url}
       leave="Close"
       onClose={() => props.onClose()}
@@ -306,14 +332,22 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
             <Row title="Last seen" end={{ text: issue().last ?? 'Unknown' }} />
             <Show when={issue().versions}>
               {(range) => (
-                <Row title="Versions, last 28 days" end={{ text: range() }} />
+                <Row
+                  title={issue().app ? 'Versions, last 28 days' : 'Versions'}
+                  end={{ text: range() }}
+                />
               )}
             </Show>
-            <Row
-              title="App"
-              meta={<Mono>{issue().app.app_identifier}</Mono>}
-              end={{ text: issue().app.project_name }}
-            />
+            <Row title="Platform" end={{ text: issue().phone }} />
+            <Show when={issue().app}>
+              {(app) => (
+                <Row
+                  title="App"
+                  meta={<Mono>{app().app_identifier}</Mono>}
+                  end={{ text: app().project_name }}
+                />
+              )}
+            </Show>
           </>
         )}
       </Show>
@@ -322,7 +356,13 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
 }
 
 /** Crashes and ANRs, the ones most people meet first. */
-export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
+export function Issues(props: {
+  issues: Array<Issue>
+  apps?: boolean
+  aside?: string
+  /** The choice of who reports them, where there is one. */
+  views?: JSX.Element
+}) {
   const [opened, setOpened] = createSignal<Issue>()
   const { shown, rest } = useFolded(
     () => props.issues,
@@ -333,16 +373,18 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
       <Section
         title="Crashes and ANRs"
         count={props.issues.length}
+        aside={props.aside}
+        views={props.views}
         rest={rest()}
       >
         <For each={shown()} keyed={(issue) => issue.key}>
           {(issue) => (
             <Row
               app={
-                props.apps
+                props.apps && issue().app
                   ? {
-                      id: issue().app.project_id,
-                      name: issue().app.project_name,
+                      id: issue().app?.project_id ?? '',
+                      name: issue().app?.project_name ?? '',
                     }
                   : undefined
               }
@@ -351,7 +393,7 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
                 <Place
                   of={
                     joinMeta(
-                      props.apps ? issue().app.project_name : undefined,
+                      props.apps ? issue().app?.project_name : issue().phone,
                       issue().versions,
                     ) || undefined
                   }
@@ -371,6 +413,59 @@ export function Issues(props: { issues: Array<Issue>; apps?: boolean }) {
       <IssueSheet issue={opened()} onClose={() => setOpened(undefined)} />
     </Show>
   )
+}
+
+const SOURCES = ['firebase', 'stores'] as const
+const SOURCE_CHOICES = [
+  { id: 'firebase', title: 'Crashlytics' },
+  { id: 'stores', title: 'Google Play' },
+]
+
+/** Crashlytics sees both platforms and says more, so it is asked first. */
+function Crashes(props: {
+  apps: ReadonlyArray<StoreAppVitals>
+  counted: ReadonlyArray<StoreVersionUse>
+}) {
+  const [source, setSource] = useTabParam(SOURCES, 'firebase', 'source')
+  const firebase = createMemo(() =>
+    crashlyticsIssues(props.counted, nowSeconds()),
+  )
+  const stores = createMemo(() => issuesOf(props.apps, nowSeconds()))
+  const both = () => firebase().length > 0 && stores().length > 0
+  const counts = () =>
+    both() ? source() === 'firebase' : firebase().length > 0
+  return (
+    <Issues
+      issues={counts() ? firebase() : stores()}
+      aside={counts() ? (both() ? '7 days' : 'Crashlytics, 7 days') : undefined}
+      views={
+        <Show when={both()}>
+          <Views
+            label="Reported by"
+            value={source()}
+            onChange={setSource}
+            options={SOURCE_CHOICES}
+          />
+        </Show>
+      }
+    />
+  )
+}
+
+/** The newest version of each channel, once the releases are there. */
+function useLatest(projectId: () => string) {
+  const listed = useQuery(() =>
+    scoped(
+      listReleasesOptions({
+        client: client(),
+        query: { project_id: projectId(), limit: MOST },
+      }),
+    ),
+  )
+  return createMemo(() => {
+    const all: ReadonlyArray<Release> = answer(listed)?.releases ?? []
+    return latestVersions(all)
+  })
 }
 
 /**
@@ -432,6 +527,7 @@ export function AppHealth(props: {
     vitalsOf(answer(vitals)?.apps ?? [], props.projectId),
   )
   const every = useCounted(() => props.projectId)
+  const latest = useLatest(() => props.projectId)
   const failed = createMemo(() => vitals.data === null)
   /** An app in one store has nothing to choose between. */
   const both = () =>
@@ -464,6 +560,7 @@ export function AppHealth(props: {
           apps={shown()}
           counted={counted()}
           every={every()}
+          latest={latest()}
           phones={picked()}
           onChange={props.connects ? change : undefined}
           views={
@@ -477,9 +574,9 @@ export function AppHealth(props: {
             </Show>
           }
         />
-        <Versions rows={versionRows(shown(), counted())} />
+        <Versions rows={versionRows(shown(), counted(), latest())} />
       </Show>
-      <Issues issues={issuesOf(shown(), nowSeconds())} />
+      <Crashes apps={shown()} counted={counted()} />
     </Show>
   )
 }

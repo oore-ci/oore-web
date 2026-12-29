@@ -91,8 +91,11 @@ people to learn the product again has to be worth more than that.
     release's way to everyone, a value against its limit. Each mark links to
     what it stands for where it can, and has the same fact in text. Only
     `Chart` and `Graph` have a scale. The same measure of two platforms, or of
-    several versions, is lines in one `Graph`: a colour is a version, dashes
-    are iPhone, and toggles pick what is drawn. Never a chart, a table or a
+    several versions, is lines in one `Graph`: dashes are iPhone, and toggles
+    pick what is drawn. Adoption has a colour for each channel (Stable, Beta,
+    Alpha, Internal), whose line is its newest version, and one grey line for
+    all other versions. Crashlytics comes before the stores' own numbers, and
+    a number says whose it is where both are shown. Never a chart, a table or a
     section for each platform; a table has a column for it. `Figures` over a
     `Graph` pick the measure. A value against a limit is grey with the limit as a
     line, on one scale wherever two can be compared; only the number over its

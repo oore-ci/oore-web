@@ -435,6 +435,12 @@ export const VIEWS: Array<View> = [
     shows: '.graph',
   },
   {
+    name: 'App, health, crash-free devices',
+    note: 'What Crashlytics counts, drawn close up',
+    path: `${FLUTTER_SHOP}?tab=health&show=crash_free`,
+    shows: '.graph',
+  },
+  {
     name: 'App, health, crashes over time',
     note: 'The rate against the limit of the store',
     path: `${FLUTTER_SHOP}?tab=health&show=crash_rate`,
