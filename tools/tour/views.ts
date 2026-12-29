@@ -528,15 +528,20 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Keyboard shortcuts',
-    note: 'Press ? anywhere; every key can be turned off in Account',
+    note: 'Press ? anywhere; every key can be turned off in Preferences',
     path: '/',
     act: press('?'),
     shows: '[role=dialog]',
   },
   {
-    name: 'Account',
+    name: 'My notifications',
+    note: 'What reaches a person, by email and in this browser',
+    path: '/account/notifications',
+  },
+  {
+    name: 'Preferences',
     note: 'Theme, accent, row height, times, sidebar and shortcuts',
-    path: '/account',
+    path: '/account/preferences',
   },
   {
     name: 'Office wall',

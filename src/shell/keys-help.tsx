@@ -15,6 +15,7 @@ import { lettersFor } from './keys'
 const MOVES = [
   { keys: 'j k', title: 'Next and previous row' },
   { keys: '[ ]', title: 'Previous and next build' },
+  { keys: 'p', title: 'Pin or unpin this page' },
   { keys: '?', title: 'This list' },
 ]
 

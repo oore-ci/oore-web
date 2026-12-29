@@ -34,12 +34,18 @@ export function placesFor(role: UserRole | undefined): Array<Place> {
   )
 }
 
-/** Whether the sidebar lists the apps themselves, which a person can ask for. */
+/** Whether the sidebar lists the apps themselves, unless a person left them out. */
 export const listsApps = (role: UserRole | undefined): boolean =>
-  look().apps && !isTester(role)
+  look().listed && !isTester(role)
 
-/** The office screen. It has no sidebar, so nothing in it links there. */
-export const WALL: Place = { title: 'Wall', href: '/wall' }
+/** What is a person's own, in the menu under their name. */
+export const MINE: ReadonlyArray<Place> = [
+  { title: 'My notifications', href: '/account/notifications' },
+  { title: 'Preferences', href: '/account/preferences' },
+]
+
+/** The office screen, in the menu under a person's name. */
+export const WALL: Place = { title: 'Office wall', href: '/wall' }
 
 export function wallFor(role: UserRole | undefined): Array<Place> {
   return isTester(role) ? [] : [WALL]

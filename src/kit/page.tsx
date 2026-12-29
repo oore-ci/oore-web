@@ -91,6 +91,8 @@ export function Page(props: {
    * "NativePayments > Builds > #46", where Builds are that app's builds.
    */
   app?: App
+  /** What a pin of it opens, when that is more than its address. */
+  keeps?: { title: string; href: string }
   /** Counts and values that describe the page, such as "2 running". */
   meta?: string
   /** Its state on a badge, and what follows from it in plain words. */
@@ -150,6 +152,7 @@ export function Page(props: {
     appId: props.app?.id,
     progress: props.progress,
     crumbs: props.crumbs,
+    keeps: props.keeps,
     thing: props.app !== undefined || (props.crumbs?.length ?? 0) > 0,
     acts,
   }))

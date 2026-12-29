@@ -277,9 +277,6 @@
   .crumbs > span:last-child {
     color: var(--ink);
   }
-  .crumbs > a {
-    padding-block: 2px;
-  }
   .crumbs > .icon {
     width: 14px;
     height: 14px;
@@ -326,13 +323,14 @@
     min-height: 0;
     overflow-y: auto;
     padding: 8px;
-    scrollbar-width: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--off) transparent;
   }
   .side-head,
   .side-foot {
     padding: 8px;
   }
-  .side nav + nav {
+  .side-body > * + * {
     margin-top: 16px;
   }
   .who-btn {
@@ -380,9 +378,9 @@
   .nav-title {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 4px;
     width: 100%;
-    height: 32px;
+    height: 34px;
     padding: 0 10px;
     border: 0;
     border-radius: 16px;
@@ -424,25 +422,36 @@
     margin-left: auto;
     flex: none;
   }
-  /* An app in the sidebar, and what pins it, for a pointer or a key. */
+  /* A row or a heading of the sidebar, and what can be done with it. A
+     finger sees that at once; a pointer or a key once it is there. */
   .keeps {
     position: relative;
-    &:hover .spot {
-      visibility: hidden;
-    }
-    & .nm .icon {
-      display: inline;
-      width: 12px;
-      margin-left: 6px;
-    }
-    & > .btn {
+    & > .btn,
+    & > .ends {
       position: absolute;
-      inset: 1px 1px auto auto;
+      inset: 3px 3px auto auto;
+      display: flex;
     }
-    &:not(:hover) > .btn:not(:focus-visible) {
-      opacity: 0;
-      pointer-events: none;
+  }
+  .nav:has(+ .ends) {
+    padding-right: 64px;
+  }
+  @media (hover: hover) {
+    .keeps:not(:hover, :has(:focus-visible, [data-open])) {
+      & > .ends {
+        opacity: 0;
+      }
+      & > .nav {
+        padding-right: 10px;
+      }
     }
+  }
+  .topbar [data-pressed] .icon {
+    fill: currentColor;
+  }
+  .onto {
+    border-radius: 17px;
+    box-shadow: 0 0 0 1px var(--pri);
   }
   .nav .n {
     font-size: 12px;
@@ -470,15 +479,11 @@
     > * {
       padding-inline: 4px;
     }
-    :is(.nav-title, .nav-sub):not(button),
-    :is(.pinned, .machines, .keeps > .btn),
+    :is(.nav-title, .nav-sub),
+    [aria-label='Runners'],
+    .keeps > :is(.btn, .ends),
     .who-btn > .icon {
       display: none;
-    }
-    button.nav-title {
-      justify-content: center;
-      padding: 0;
-      font-size: 0;
     }
     :is(.nav, .who-btn) {
       position: relative;
@@ -1028,9 +1033,10 @@
     font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
-  }
-  .btn[data-open] {
-    background: var(--raised);
+    /* Colour comes at once and leaves slowly; a press gives a little. */
+    transition:
+      background-color var(--quick),
+      scale var(--quick) var(--out);
   }
   .btn.pri {
     border-color: transparent;
@@ -1041,7 +1047,7 @@
     border-color: transparent;
     background: none;
   }
-  .btn.q:is([data-open], [data-pressed]) {
+  .btn:is([data-open], .q[data-pressed]) {
     background: var(--raised);
   }
   .btn.danger {
@@ -1054,12 +1060,6 @@
     background: light-dark(var(--bad), oklch(0.52 0.2 26));
     color: var(--on-pri);
   }
-  /* Colour comes at once and leaves slowly; a press gives a little. */
-  .btn {
-    transition:
-      background-color var(--quick),
-      scale var(--quick) var(--out);
-  }
   .btn:active {
     scale: 0.97;
   }
@@ -1068,12 +1068,11 @@
     padding: 0;
     stroke: none;
   }
-  .row .btn,
-  .part-head .btn {
+  :is(.row, .part-head, .keeps) .btn {
     height: 28px;
     padding: 0 11px;
   }
-  :is(.row, .part-head) .btn:is(.icon, [data-slot='menu-trigger'].q) {
+  :is(.row, .part-head, .keeps) .btn:is(.icon, [data-slot='menu-trigger'].q) {
     width: 28px;
     padding: 0;
   }
@@ -2391,7 +2390,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    padding: 8px 20px;
+    padding: 8px var(--pad);
   }
   .row.set > .r {
     max-width: none;
@@ -2754,7 +2753,7 @@
   }
   [data-slot='menu-content'] {
     min-width: 180px;
-    max-height: min(480px, var(--available-height, 480px));
+    max-height: var(--available-height);
     overflow-y: auto;
   }
   [data-slot='select-content'],
@@ -2763,33 +2762,33 @@
     max-height: min(340px, var(--available-height, 340px));
     overflow-y: auto;
   }
-  [data-slot='menu-item'],
+  [role^='menuitem'],
   [data-slot='select-item'],
   [data-slot='combobox-item'] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     padding: 6px 12px;
     border-radius: 13px;
     cursor: default;
     outline: none;
   }
-  [data-slot='menu-item'][aria-current] {
-    font-weight: 500;
+  [data-slot='menu-separator'] {
+    height: 1px;
+    margin: 6px 12px;
+    background: var(--line);
   }
   :is(
-    [data-slot='menu-item'],
+    [role^='menuitem'],
     [data-slot='select-item'],
     [data-slot='combobox-item'],
     [data-slot='command-item']
   )[data-highlighted] {
     background: var(--raised);
   }
-  [data-slot='combobox-item'] {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    & > [data-slot='combobox-item-indicator'] {
-      display: grid;
-      margin-left: auto;
-    }
+  [data-slot$='item-indicator'] {
+    display: grid;
+    margin-left: auto;
   }
   [data-slot='combobox-empty']:not(:empty),
   [data-slot='combobox-status']:not(:empty) {
@@ -3486,7 +3485,7 @@
       min-height: 44px;
     }
     :is(
-      [data-slot='menu-item'],
+      [role^='menuitem'],
       [data-slot='select-item'],
       [data-slot='combobox-item']
     ) {

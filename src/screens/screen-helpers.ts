@@ -4,10 +4,8 @@ import type { Artifact } from '@oore/client/models'
 import { createSignal } from 'solid-js'
 import { downloadAddress, installAddress } from '../data/build-actions'
 import { saveFrom } from '../data/files'
-import type { KeptPlace } from '../data/kept-places'
-import { isPinned, PIN, pin, UNPIN, unpin } from '../data/pins'
 import { refusal } from '../data/refusal'
-import { useOverlays, type MenuItem } from '../kit'
+import { useOverlays } from '../kit'
 
 export {
   offered,
@@ -64,13 +62,6 @@ export function useActionRunner() {
     return run(work, messages)
   }
   return { run, confirmAndRun }
-}
-
-/** The menu item that keeps a page in the sidebar, or lets go of it. */
-export function pinItem(place: KeptPlace): MenuItem {
-  return isPinned(place.href)
-    ? { title: UNPIN, onAct: () => unpin(place.href) }
-    : { title: PIN, onAct: () => pin(place) }
 }
 
 /** Opens artifact install or download URLs with per-artifact pending state. */

@@ -21,6 +21,8 @@ const NOTHING = {
   mine: 'No builds of yours',
 }
 
+const PINNED = { all: undefined, failed: 'Failed builds', mine: 'My builds' }
+
 const SHOWS = ['all', 'failed', 'mine'] as const
 
 export default function Builds() {
@@ -42,7 +44,11 @@ export default function Builds() {
       title="Builds"
       meta={narrowed.line()}
       action={run()}
-      menu={narrowed.menu()}
+      keeps={
+        show() === 'all'
+          ? narrowed.keeps()
+          : narrowed.keeps(show(), PINNED[show()])
+      }
     >
       <BuildList
         filter={query()}

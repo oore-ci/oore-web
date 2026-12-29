@@ -30,7 +30,7 @@ import { links } from '../data/links'
 import { look, setLook, setTheme, theme } from '../data/look'
 import { THEME_CHOICES } from '../data/look-choices'
 import { useNarrow } from '../data/narrow'
-import { isPinned, PIN, pin, recents, UNPIN, unpin } from '../data/pins'
+import { flipPin, isPinned, PIN, recents, UNPIN } from '../data/pins'
 import { session } from '../data/session'
 import { useFind } from '../data/use-find'
 import { Key } from '../kit/button'
@@ -39,7 +39,8 @@ import { Face } from '../kit/face'
 import { State } from '../kit/state'
 import { onScreen } from '../kit/on-screen'
 import { ADD_APP, namesOf, partsFor, verbsFor } from './find-places'
-import { placesFor, settingsFor, wallFor } from './places'
+import { pinnable } from './pinnable'
+import { MINE, placesFor, settingsFor, wallFor } from './places'
 
 /** Rows of one kind before the next kind gets its turn. */
 const MOST = 6
@@ -83,25 +84,17 @@ function useCommands(typed: () => string, onKeys: () => void) {
   })
   const settle = createMemo((): Array<Found> => {
     const page = onScreen()
-    const href = location.pathname
-    const has = page
-      ?.acts()
-      .some((act) => act.title === PIN || act.title === UNPIN)
-    // A page that can be pinned from its own menu has it at the top already.
-    const pinning: Array<Found> =
-      !page || has
-        ? []
-        : [
-            {
-              id: 'pin',
-              title: isPinned(href) ? UNPIN : PIN,
-              also: 'favourite',
-              run: () =>
-                isPinned(href)
-                  ? unpin(href)
-                  : pin({ title: page.name, href, of: page.app }),
-            },
-          ]
+    const place = pinnable(page, location.pathname)
+    const pinning: Array<Found> = place
+      ? [
+          {
+            id: 'pin',
+            title: isPinned(place.href) ? UNPIN : PIN,
+            also: 'favourite star bookmark sidebar',
+            run: () => flipPin(place),
+          },
+        ]
+      : []
     const compact = look().density === 'compact'
     const clock = look().times === 'clock'
     return [
@@ -144,7 +137,7 @@ function useCommands(typed: () => string, onKeys: () => void) {
     })
     return [
       ...placesFor(role).map(named),
-      named({ title: 'Account', href: '/account' }),
+      ...MINE.map(named),
       ...wallFor(role).map(named),
       ...settingsFor(role).map((place) => ({
         ...named(place),
@@ -160,7 +153,8 @@ function useCommands(typed: () => string, onKeys: () => void) {
       .slice(0, MOST_RECENT)
       .map((place) => ({
         id: `recent:${place.href}`,
-        ...place,
+        title: place.title,
+        href: place.href,
         // An app is not said to be its own.
         of: place.of === place.title ? undefined : place.of,
       })),

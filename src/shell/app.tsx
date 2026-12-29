@@ -143,7 +143,14 @@ const Router = createRouter({
       component: page(() => import('../screens/release')),
     },
     { path: '/wall', component: page(() => import('../screens/wall')) },
-    { path: '/account', component: page(() => import('../screens/account')) },
+    {
+      path: '/account/notifications',
+      component: page(() => import('../screens/my-notifications')),
+    },
+    {
+      path: '/account/preferences',
+      component: page(() => import('../screens/preferences')),
+    },
     { path: '/device', component: page(() => import('../screens/device')) },
     { path: '/connect', component: page(() => import('../screens/connect')) },
     { path: '/login', component: page(() => import('../screens/sign-in')) },

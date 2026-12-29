@@ -1,11 +1,13 @@
 // Saving the signed-in person's own choices.
 import type { NotificationPreferences } from '@oore/client/models'
 import {
+  addProjectFavorite,
+  removeProjectFavorite,
   sendWeeklyDigest,
   updateNotificationPreferences,
 } from '@oore/client/operations'
 import { client } from './client'
-import { mutateAction, mutateActionSettled } from './refresh'
+import { mutateAction, mutateActionAsked, mutateActionSettled } from './refresh'
 
 export function useAccountActions() {
   const save = mutateActionSettled(
@@ -17,5 +19,14 @@ export function useAccountActions() {
   const sendDigest = mutateAction<void, unknown>(() =>
     sendWeeklyDigest({ client: client() }),
   )
-  return { save, sendDigest }
+  /** Following an app: its releases reach this person. */
+  const follow = mutateActionAsked(
+    ({ id, on }: { id: string; on: boolean }) => {
+      const asked = { client: client(), path: { project_id: id } }
+      return on ? addProjectFavorite(asked) : removeProjectFavorite(asked)
+    },
+    'getProject',
+    'listProjects',
+  )
+  return { save, sendDigest, follow }
 }

@@ -15,11 +15,20 @@ people to learn the product again has to be worth more than that.
   app's tabs have the same names in the same order. A thing is set up where it
   is used: a store on Releases, Firebase on Health, a tester group on Testers.
   Settings keeps what no single step of the work owns.
-- The sidebar is 256 wide: which Oore this is, the places, the settings in a
-  group that folds, and who is signed in. It can be shut to a rail of icons,
+- The sidebar is 256 wide: which Oore this is, the places, what a person
+  pinned, their apps, the settings, and who is signed in. Every group but the
+  places folds under its name. A row wears the logo of its app, and what can be
+  done with it stands beside its name under a pointer, and always for a finger:
+  pin or unpin, and a menu. A pinned app leaves the list of apps, and Apps
+  leaves the places while its list is there. What the sidebar lists is chosen
+  in the sidebar.
+- Any page about one thing, and a narrowed list of builds, has a pin beside its
+  name in the bar. It is never only in a menu.
+- What belongs to a person is in the menu under their name: My notifications,
+  and Preferences, which are how this browser looks. The two are not mixed. It can be shut to a rail of icons,
   where a name is a tooltip and a count a dot. Under 1024 it starts so. Each
   of the two widths keeps its own choice.
-- The bar over the panel holds the way here, the bell and Search.
+- The bar over the panel holds the way here, its pin, the bell and Search.
 - A page is a title with what can be done, a line of facts under it, then
   tabs or sections. It stops at 1280 wide.
 - What a page shows before its first answer has the shape of what comes, in
@@ -91,7 +100,7 @@ people to learn the product again has to be worth more than that.
     on arrival never move.
 12. A preference changes how much you see, never what is true. A person can
     set theme, accent, row height, time format, what the sidebar lists,
-    single-key shortcuts and pins. Nobody can hide "Needs attention",
+    single-key shortcuts and pins, on Preferences or where they show. Nobody can hide "Needs attention",
     recolour a state or reorder a screen. Preferences live in the browser
     (`src/data/look.ts`, `src/data/pins.ts`). An app's logo is not one: it is
     kept on the server and is the same for everyone.

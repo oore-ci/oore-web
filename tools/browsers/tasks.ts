@@ -256,7 +256,7 @@ export const TASKS: Array<Task> = [
   },
   {
     name: 'Turn a rule on',
-    path: '/account',
+    path: '/account/notifications',
     act: async (page) => {
       const toggle = page.getByRole('switch').first()
       const was = await toggle.getAttribute('aria-checked')
@@ -278,27 +278,45 @@ export const TASKS: Array<Task> = [
     },
   },
   {
-    name: 'List the apps in the sidebar instead of one place',
-    path: '/account',
+    name: 'Pin an app and a page, and let go of them in the sidebar',
+    path: '/apps/proj-demo-001/pipelines/pipe-demo-001',
     act: async (page) => {
+      const pin = page.getByRole('button', { name: 'Pin to sidebar' })
+      await pin.click()
       const side = page.locator('.side')
-      await page.getByRole('checkbox', { name: 'Apps' }).click()
       // Phones have no sidebar, so the lists are not there to look at.
       if (!(await side.isVisible())) return
+      const pinned = side.getByRole('navigation', { name: 'Pinned' })
+      await pinned.getByRole('link').first().waitFor()
+      const apps = side.getByRole('navigation', { name: 'Apps' })
+      const row = apps.locator('.keeps').nth(2)
+      await row.hover()
+      await row.getByRole('button', { name: /^Pin / }).click()
+      await pinned.getByRole('link').nth(1).waitFor()
+      const own = pinned.locator('.keeps', { has: page.getByRole('link') })
+      for (const left of [1, 0]) {
+        await own.nth(left).hover()
+        await own
+          .nth(left)
+          .getByRole('button', { name: /^Unpin / })
+          .click()
+      }
+      await pinned.waitFor({ state: 'detached' })
+    },
+  },
+  {
+    name: 'Choose what the sidebar lists, in the sidebar',
+    path: '/',
+    act: async (page) => {
+      const side = page.locator('.side')
+      if (!(await side.isVisible())) return
+      const places = side.getByRole('navigation', { name: 'Main' })
       await side.getByRole('link', { name: 'All apps' }).waitFor()
-      if (
-        (await side.locator('nav[aria-label=Main] [href="/apps"]').count()) > 0
-      )
+      if ((await places.locator('[href="/apps"]').count()) > 0)
         throw new Error('Apps is in the sidebar twice')
-      const rows = side.locator('nav[aria-label=Apps] .keeps')
-      await rows.nth(2).hover()
-      await rows.nth(2).getByRole('button', { name: /^Pin / }).click()
-      await rows
-        .first()
-        .getByRole('button', { name: /^Unpin / })
-        .waitFor()
-      await side.getByRole('link', { name: 'All apps' }).click()
-      await page.waitForURL('**/apps')
+      await side.getByRole('button', { name: 'Customize sidebar' }).click()
+      await page.getByRole('menuitemcheckbox', { name: 'Apps' }).click()
+      await places.locator('[href="/apps"]').waitFor()
     },
   },
   {
@@ -529,7 +547,9 @@ export const TASKS: Array<Task> = [
       // A phone has its places at the foot, and the rest of them in a menu.
       if (await more.isVisible()) {
         await more.click()
-        await page.getByRole('menuitem', { name: 'Notifications' }).click()
+        await page
+          .getByRole('menuitem', { name: 'Notifications', exact: true })
+          .click()
       } else {
         const main = page.getByRole('navigation', { name: 'Settings' })
         await main.getByRole('link', { name: 'Notifications' }).click()

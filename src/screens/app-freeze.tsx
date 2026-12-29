@@ -7,7 +7,7 @@ import { useFreeze, useFreezeActions } from '../data/promotion-actions'
 import { freezeLine, mayLift } from '../data/promotions'
 import { session } from '../data/session'
 import { nowSeconds } from '../data/time'
-import { Field, Sheet, useOverlays, type MenuItem } from '../kit'
+import { Field, Sheet, useOverlays, type Act } from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 export function useAppFreeze(projectId: () => string, manages: () => boolean) {
@@ -55,14 +55,15 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
           }
         : undefined
     },
-    menu: (): Array<MenuItem> => {
+    /** Beside the versions it holds. */
+    act: (): Act | undefined => {
       const freeze = held()
       if (!freeze) {
-        return manages() ? [{ title: 'Freeze releases', onAct: start }] : []
+        return manages() ? { verb: 'Freeze releases', onAct: start } : undefined
       }
       return mayLift(freeze, { manages: manages(), everyApp: everyApp() })
-        ? [{ title: 'Lift freeze', onAct: () => void lift(freeze.id) }]
-        : []
+        ? { verb: 'Lift freeze', onAct: () => void lift(freeze.id) }
+        : undefined
     },
     Sheet: () => (
       <Sheet

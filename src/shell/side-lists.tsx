@@ -1,141 +1,173 @@
 // The sidebar's own lists: what a person pinned, their apps with how each is
 // doing, and the machines that build. It follows the first paint, and asks
 // the questions Home asks, so the two never disagree.
-import type { Runner } from '@oore/client/models'
+import type { Project, Runner } from '@oore/client/models'
 import { listRunnersOptions } from '@oore/client/solid-query'
-import { Button } from '@ui-sdk/solid/button'
 import { useLocation } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
-import { known, answer } from '../data/answer'
+import { answer, known } from '../data/answer'
 import { BESIDE } from '../data/as-of'
 import { isGoing } from '../data/builds'
 import { optional, when } from '../data/cache'
 import { client } from '../data/client'
+import type { KeptPlace } from '../data/kept-places'
 import { links } from '../data/links'
 import { look } from '../data/look'
 import { can, isTester } from '../data/permissions'
-import { isPinned, pin, pins, unpin } from '../data/pins'
+import { movePin, pins } from '../data/pins'
 import { ALL_RUNNERS, standsAt } from '../data/runners'
 import { session } from '../data/session'
 import { homeQueries, useNeeds } from '../data/use-needs'
-import { Cover } from '../kit/cover'
+import type { App } from '../kit/cover'
 import { Drawing } from '../kit/drawing'
-import { MACHINE_ICON, PIN_ICON } from './settings-icons'
+import type { MenuItem } from '../kit/menu'
+import { useAppMenu } from '../screens/app-menu'
+import { MACHINE_ICON, PLUS_ICON } from './settings-icons'
 import { PLACE_ICONS } from './place-icons'
-import { isHere, listsApps } from './places'
+import { listsApps } from './places'
+import { SideGroup } from './side-group'
+import { dragged, dropAt, SideRow } from './side-row'
 
-const MOST_APPS = 8
+/** Pinned apps and the others share the room. */
+const MOST_APPS = 7
+const FEW_APPS = 3
 const MOST_MACHINES = 5
 const APP = /^\/apps\/([^/?]+)$/
 
-function Apps() {
+const appOf = (app: Project): App => ({ id: app.id, name: app.name })
+
+function Apps(props: {
+  apps: ReadonlyArray<Project>
+  total?: number
+  tone: (id: string) => string | undefined
+}) {
   const location = useLocation()
-  const home = homeQueries(false, BESIDE)
-  const needs = useNeeds(home)
-  /** The apps a person pinned first, then the ones built last. */
-  const apps = createMemo(() => {
-    const kept = pins().map((place) => APP.exec(place.href)?.[1])
-    const rank = (id: string) =>
-      kept.includes(id) ? kept.indexOf(id) : kept.length
-    return (home.projects.data?.projects ?? [])
-      .filter((app) => app.last_build_at || kept.includes(app.id))
-      .toSorted(
-        (a, b) =>
-          rank(a.id) - rank(b.id) ||
-          (b.last_build_at ?? 0) - (a.last_build_at ?? 0),
+  const menu = useAppMenu()
+  /** The ones built last, by name, so a build moves none of them. */
+  const apps = createMemo(() =>
+    props.apps
+      .filter(
+        (app) => !pins().some((place) => place.href === links.app(app.id)),
       )
-      .slice(0, Math.max(MOST_APPS, kept.length))
-  })
-  const tone = (id: string) => {
-    const own = needs().filter((need) => need.app?.id === id)
-    if (own.some((need) => need.is === 'bad')) return 'bad'
-    if (own.length > 0) return 'need'
-    const builds = answer(home.builds)?.builds ?? []
-    return builds.some((build) => build.project_id === id && isGoing(build))
-      ? 'run'
-      : undefined
-  }
-  /** The list of all of them, or an app that has no row of its own. */
-  const elsewhere = () =>
-    isHere(location.pathname, links.apps()) &&
-    !apps().some((app) => isHere(location.pathname, links.app(app.id)))
+      .toSorted((a, b) => (b.last_build_at ?? 0) - (a.last_build_at ?? 0))
+      .slice(
+        0,
+        Math.max(
+          FEW_APPS,
+          MOST_APPS - pins().filter((place) => APP.test(place.href)).length,
+        ),
+      )
+      .toSorted((a, b) => a.name.localeCompare(b.name)),
+  )
+  const adds = () => can(session().role, 'projects:write')
+  /** The list of all of them. */
+  const all = () => location.pathname === links.apps()
   return (
-    <nav aria-label="Apps">
-      <a class="nav-title" href={links.apps()}>
-        Apps
-      </a>
+    <SideGroup
+      title="Apps"
+      acts={
+        <Show when={adds()}>
+          <a
+            class="btn q icon"
+            href={`${links.apps()}?add=1`}
+            aria-label="Add app"
+            title="Add app"
+          >
+            <Drawing d={PLUS_ICON} />
+          </a>
+        </Show>
+      }
+    >
       <For each={apps()} keyed={(app) => app.id}>
-        {(app) => {
-          const href = () => links.app(app().id)
-          const kept = () => isPinned(href())
-          return (
-            <div class="keeps">
-              <a
-                class={['nav', { on: isHere(location.pathname, href()) }]}
-                href={href()}
-                title={app().name}
-              >
-                <Cover app={{ id: app().id, name: app().name }} size="s" />
-                <span class="nm">
-                  {app().name}
-                  <Show when={kept()}>
-                    <Drawing d={PIN_ICON} />
-                  </Show>
-                </span>
-                <Show when={tone(app().id)}>
-                  {(is) => <span class={['spot', is()]} />}
-                </Show>
-              </a>
-              <Button
-                class="btn q icon"
-                aria-label={`${kept() ? 'Unpin' : 'Pin'} ${app().name}`}
-                aria-pressed={kept() ? 'true' : 'false'}
-                title={kept() ? 'Unpin' : 'Pin to the top'}
-                onClick={() =>
-                  kept()
-                    ? unpin(href())
-                    : pin({ title: app().name, href: href() })
-                }
-              >
-                <Drawing d={PIN_ICON} />
-              </Button>
-            </div>
-          )
-        }}
+        {(app) => (
+          <SideRow
+            place={{
+              title: app().name,
+              href: links.app(app().id),
+              app: app().id,
+            }}
+            app={appOf(app())}
+            tone={props.tone(app().id)}
+            menu={menu(appOf(app()))}
+          />
+        )}
       </For>
       <a
-        class={['nav', { on: elsewhere() }]}
+        class={['nav', { on: all() }]}
         href={links.apps()}
-        aria-current={elsewhere() ? 'page' : undefined}
+        aria-current={all() ? 'page' : undefined}
         title="All apps"
       >
         <Drawing d={PLACE_ICONS.get(links.apps()) ?? ''} />
         <span class="nm">All apps</span>
+        <Show when={props.total}>
+          {(total) => <span class="m">{total()}</span>}
+        </Show>
       </a>
-    </nav>
+    </SideGroup>
   )
 }
 
-/** A pinned app leads the list of apps, where there is one. */
-function Pinned() {
-  const places = () =>
-    pins().filter(
-      (place) => !listsApps(session().role) || !APP.test(place.href),
+/** What a person pinned, in the order they gave it. */
+function Pinned(props: {
+  apps: ReadonlyArray<Project>
+  tone: (id: string) => string | undefined
+}) {
+  const appMenu = useAppMenu()
+  const appFor = (place: KeptPlace): Project | undefined => {
+    const id = place.app ?? APP.exec(place.href)?.[1]
+    return props.apps.find((app) =>
+      id ? app.id === id : place.of !== undefined && app.name === place.of,
     )
+  }
+  const moves = (place: KeptPlace): Array<MenuItem> => {
+    const all = pins()
+    const at = all.findIndex((each) => each.href === place.href)
+    const to = (title: string, other: KeptPlace | undefined) =>
+      other ? [{ title, onAct: () => movePin(place.href, other.href) }] : []
+    return [...to('Move up', all[at - 1]), ...to('Move down', all[at + 1])]
+  }
   return (
-    <Show when={places().length > 0}>
-      <nav class="pinned" aria-label="Pinned">
-        <span class="nav-title">Pinned</span>
-        <For each={places()} keyed={(place) => place.href}>
-          {(place) => (
-            <a class="nav" href={place().href} title={place().of}>
-              <Drawing d={PIN_ICON} />
-              <span class="nm">{place().title}</span>
-            </a>
-          )}
-        </For>
-      </nav>
+    <Show when={pins().length > 0 || dragged()}>
+      <div
+        class={{ onto: dragged() !== undefined }}
+        onDragOver={(event) => {
+          if (dragged()) event.preventDefault()
+        }}
+        onDrop={(event) => {
+          event.preventDefault()
+          dropAt()
+        }}
+      >
+        <SideGroup title="Pinned">
+          <For
+            each={pins()}
+            keyed={(place) => place.href}
+            fallback={<span class="nav-title">Drop here to pin</span>}
+          >
+            {(place) => {
+              const app = createMemo(() => appFor(place()))
+              const isApp = () => APP.test(place().href)
+              return (
+                <SideRow
+                  place={
+                    isApp()
+                      ? { ...place(), title: app()?.name ?? place().title }
+                      : place()
+                  }
+                  app={app() && appOf(app()!)}
+                  tone={isApp() ? props.tone(app()?.id ?? '') : undefined}
+                  menu={[
+                    ...moves(place()),
+                    ...(isApp() && app() ? appMenu(appOf(app()!)) : []),
+                  ]}
+                />
+              )
+            }}
+          </For>
+        </SideGroup>
+      </div>
     </Show>
   )
 }
@@ -166,10 +198,7 @@ function Machines() {
     sees() ? (known(listed)?.runners ?? []) : []
   return (
     <Show when={runners().length > 0}>
-      <nav class="machines" aria-label="Runners">
-        <a class="nav-title" href={links.runners()}>
-          Runners
-        </a>
+      <SideGroup title="Runners">
         <For
           each={runners().slice(0, MOST_MACHINES)}
           keyed={(runner) => runner.id}
@@ -186,21 +215,33 @@ function Machines() {
             </a>
           )}
         </For>
-      </nav>
+      </SideGroup>
     </Show>
   )
 }
 
 export default function SideLists() {
+  const home = homeQueries(false, BESIDE)
+  const needs = useNeeds(home)
+  const apps = () => answer(home.projects)?.projects ?? []
+  const tone = (id: string) => {
+    const own = needs().filter((need) => need.app?.id === id)
+    if (own.some((need) => need.is === 'bad')) return 'bad'
+    if (own.length > 0) return 'need'
+    const builds = answer(home.builds)?.builds ?? []
+    return builds.some((build) => build.project_id === id && isGoing(build))
+      ? 'run'
+      : undefined
+  }
   return (
-    <Show when={!isTester(session().role)} fallback={<Pinned />}>
-      <Pinned />
+    <>
+      <Pinned apps={apps()} tone={tone} />
       <Show when={listsApps(session().role)}>
-        <Apps />
+        <Apps apps={apps()} total={answer(home.projects)?.total} tone={tone} />
       </Show>
-      <Show when={look().machines}>
+      <Show when={look().machines && !isTester(session().role)}>
         <Machines />
       </Show>
-    </Show>
+    </>
   )
 }

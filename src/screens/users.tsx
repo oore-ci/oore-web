@@ -206,7 +206,10 @@ export default function Users() {
         icon: 'plus',
         onAct: () => open('person'),
       }}
-      menu={[{ title: 'Add service account', onAct: () => open('service') }]}
+      other={{
+        verb: 'Add service account',
+        onAct: () => open('service'),
+      }}
     >
       <Table
         label="Users"

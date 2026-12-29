@@ -48,12 +48,7 @@ import { ReadyToInstall } from './ready-to-install'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
 import { RunBuild } from './run-build'
-import {
-  offered,
-  pinItem,
-  useActionRunner,
-  useTabParam,
-} from './screen-helpers'
+import { offered, useActionRunner, useTabParam } from './screen-helpers'
 import { joinMeta } from '../data/words'
 
 const AppSettings = lazy(() =>
@@ -290,16 +285,16 @@ function AppPage(props: { data: AppData }) {
     )
   }
   const menu = (): Array<MenuItem> => [
-    pinItem({ title: project().name, href: links.app(project().id) }),
     {
-      title: project().is_favorite ? 'Stop following' : 'Follow',
+      title: project().is_favorite
+        ? 'Stop following releases'
+        : 'Follow releases',
       onAct: () => void follow(),
     },
     ...(owns(detail()) ? [{ title: 'Change logo', onAct: logo.open }] : []),
     ...(builds() && project().repository_provider === 'local_git'
       ? [{ title: 'Look for Oore files', onAct: () => void look() }]
       : []),
-    ...freeze.menu(),
   ]
   const adds = (): Act | undefined =>
     builds()
@@ -378,6 +373,7 @@ function AppPage(props: { data: AppData }) {
         <AppReleases
           projectId={project().id}
           edits={owns(detail())}
+          freeze={freeze.act()}
           stores={
             owns(detail())
               ? () => <Stores project={project()} actions={actions} />

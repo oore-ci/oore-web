@@ -115,10 +115,6 @@ function ChannelPage(props: { data: ChannelData }) {
     )
   const menu = (): Array<MenuItem> => [
     {
-      title: 'Edit',
-      onAct: () => sheet.open(editChannel(channel()), channel()),
-    },
-    {
       title: channel().enabled ? 'Turn off' : 'Turn on',
       onAct: () => void turn(),
     },
@@ -133,6 +129,10 @@ function ChannelPage(props: { data: ChannelData }) {
       state={channel().enabled ? undefined : { is: 'skip', text: 'Turned off' }}
       facts={facts()}
       action={{ verb: 'Send test', onAct: () => void test() }}
+      other={{
+        verb: 'Edit',
+        onAct: () => sheet.open(editChannel(channel()), channel()),
+      }}
       menu={menu()}
     >
       <Show when={channel().events.length > 1}>

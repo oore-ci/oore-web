@@ -41,12 +41,7 @@ import {
 import { BuildRow } from './build-row'
 import { RunBuild } from './run-build'
 import { RunsSection } from './runs-section'
-import {
-  offered,
-  pinItem,
-  useActionRunner,
-  useTabParam,
-} from './screen-helpers'
+import { offered, useActionRunner, useTabParam } from './screen-helpers'
 
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
@@ -165,12 +160,6 @@ function PipelinePage(props: {
       { done: `Deleted ${name}`, failed: 'Could not delete the pipeline' },
     )
   }
-  const pinning = () =>
-    pinItem({
-      title: pipeline().name,
-      of: props.project.name,
-      href: links.pipeline(props.project.id, pipeline().id),
-    })
   const facts = (): Array<Fact> => {
     const builds = props.recentBuilds
     const good = builds.find((build) => build.status === 'succeeded')
@@ -216,7 +205,6 @@ function PipelinePage(props: {
   const menu = (): Array<MenuItem> =>
     edits()
       ? [
-          pinning(),
           ...(ownBuild(pipeline())
             ? [{ title: 'Copy as a file', onAct: () => void copyFile() }]
             : []),
@@ -225,7 +213,7 @@ function PipelinePage(props: {
             : { title: 'Turn on', onAct: () => void turn(true) },
           { title: 'Delete pipeline', onAct: () => void remove() },
         ]
-      : [pinning()]
+      : []
 
   const tabs = (): [Tab, Tab, ...Array<Tab>] => [
     {

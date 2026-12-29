@@ -10,7 +10,7 @@ import { byApp, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
 import { Badge, Lines, Strip, Table } from '../kit'
 import { joinMeta } from '../data/words'
-import { pinItem } from './screen-helpers'
+import { useAppMenu } from './app-menu'
 
 /** The runs one app's strip shows. */
 const RUNS = 20
@@ -51,6 +51,7 @@ export function AppRows(props: {
   total?: number
 }) {
   const runs = createMemo(() => byApp(props.builds))
+  const menu = useAppMenu()
   return (
     <Table
       label="Apps"
@@ -59,9 +60,7 @@ export function AppRows(props: {
       href={(app) => links.app(app.project.id)}
       app={(app) => ({ id: app.project.id, name: app.project.name })}
       total={props.total}
-      menu={({ project }) => [
-        pinItem({ title: project.name, href: links.app(project.id) }),
-      ]}
+      menu={({ project }) => menu({ id: project.id, name: project.name })}
       find={{
         label: 'Search apps',
         text: (app) => `${app.project.name} ${aboutApp(app.project)}`,
