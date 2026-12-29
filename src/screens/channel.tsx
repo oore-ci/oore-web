@@ -115,7 +115,7 @@ function ChannelPage(props: { data: ChannelData }) {
     )
   const menu = (): Array<MenuItem> => [
     {
-      title: channel().enabled ? 'Turn off' : 'Turn on',
+      title: channel().enabled ? 'Disable' : 'Enable',
       onAct: () => void turn(),
     },
     { title: 'Delete channel', onAct: () => void remove() },

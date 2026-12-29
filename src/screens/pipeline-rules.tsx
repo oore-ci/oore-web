@@ -212,7 +212,7 @@ export function Sizes(props: PartProps & { pipeline: Pipeline }) {
       />
       <Field
         kind="toggle"
-        label="Fail build if size exceeds"
+        label="Fail build if exceeded"
         value={props.edit.fails}
         onChange={props.sheet.field('fails')}
       />
