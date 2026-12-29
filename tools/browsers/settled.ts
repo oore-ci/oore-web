@@ -26,8 +26,16 @@ export async function watch(page: Page) {
   }, FRAME)
 }
 
+/**
+ * A page that still draws grey blocks also still asks for its own code: a busy
+ * machine reads one file for longer than any pause between two requests.
+ */
+const drawn = (page: Page) =>
+  page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'))
+
 /** Long enough for what was asked for to be on screen. */
 export async function settled(page: Page) {
+  await drawn(page)
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(REST_MS)
 }
@@ -42,6 +50,7 @@ export async function settled(page: Page) {
  * page's.
  */
 export async function done(page: Page) {
+  await drawn(page)
   await page.waitForFunction(
     ({ name, ahead }) => {
       if (!document.querySelector('.skip')) return true
