@@ -72,7 +72,7 @@ export const VIEWS: Array<View> = [
     note: 'The red line is on screen, among 9,000 others',
     path: '/builds/build-demo-history-4-03',
     act: async (page) => {
-      await click('Open the log')(page)
+      await click('Open log')(page)
       await page.locator('.ln.at').waitFor()
     },
     shows: '.ln.at',
@@ -340,7 +340,7 @@ export const VIEWS: Array<View> = [
     act: async (page) => {
       await page
         .getByRole('button', {
-          name: /^(PLAY_SERVICE_ACCOUNT|oore-publisher@oore-demo) actions$/,
+          name: /^(Actions for oore-publisher@oore-demo|oore-publisher@oore-demo actions)$/,
         })
         .first()
         .click()

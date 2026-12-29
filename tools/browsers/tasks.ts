@@ -179,7 +179,7 @@ export const TASKS: Array<Task> = [
     path: '/settings/store-accounts',
     act: async (page) => {
       const pick = async (key: string, item: string, verb: string) => {
-        await button(page, `${key} actions`).click()
+        await button(page, `Actions for ${key}`).click()
         await page.getByRole('menuitem', { name: item }).click()
         await page
           .getByRole('alertdialog')
@@ -601,7 +601,7 @@ export const TASKS: Array<Task> = [
     name: 'Find the line where a build failed, and what else is in the log',
     path: '/builds/build-demo-history-4-03',
     act: async (page) => {
-      await button(page, 'Open the log').click()
+      await button(page, 'Open log').click()
       await page.waitForURL('**line=9086')
       await lineInSight(page, 9086)
       const find = page.getByRole('searchbox', { name: 'Find in log' })
@@ -613,7 +613,7 @@ export const TASKS: Array<Task> = [
       await button(page, 'Next').click()
       await page.getByText('Error 1 of 3', { exact: true }).waitFor()
       // Pressed again, it goes back to the line it names.
-      await button(page, 'Open the log').click()
+      await button(page, 'Open log').click()
       await lineInSight(page, 9086)
       await reload(page)
       await lineInSight(page, 9086)
@@ -694,7 +694,7 @@ export const TASKS: Array<Task> = [
       // At once, from inside the page: the button is there before the log.
       await page.waitForFunction(() => {
         const open = [...document.querySelectorAll('button')].find(
-          (each) => each.textContent === 'Open the log',
+          (each) => each.textContent === 'Open log',
         )
         open?.click()
         return open !== undefined
