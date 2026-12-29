@@ -26,7 +26,10 @@ const NAMES = new Map([
     'account look appearance theme dark light accent colour color density compact times sidebar customize keyboard shortcuts settings browser',
   ],
   ['/settings/general', 'address url external access https sso oidc sign-in'],
-  ['/settings/agents', 'mcp claude cursor llm explain failure assistant bot'],
+  [
+    '/settings/agents',
+    'mcp claude cursor llm explain failure assistant bot openai chatgpt codex gpt',
+  ],
   ['/settings/updates', 'upgrade version changelog'],
   ['/settings/runners', 'machines mac linux agents workers'],
   ['/settings/sources', 'github gitlab repository repositories integrations'],
