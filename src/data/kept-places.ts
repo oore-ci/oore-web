@@ -7,6 +7,8 @@ const placeSchema = v.object({
   href: v.pipe(v.string(), v.regex(/^\/(?!\/)/)),
   /** The app it belongs to, when its own name does not say. */
   of: v.optional(v.string()),
+  /** That app's id, for its logo. Older pins do not have it. */
+  app: v.optional(v.string()),
 })
 
 export type KeptPlace = v.InferOutput<typeof placeSchema>
@@ -27,6 +29,19 @@ const placesSchema = v.pipe(
 export function placesFrom(text: string | null): Array<KeptPlace> {
   const found = v.safeParse(placesSchema, text)
   return found.success ? found.output : []
+}
+
+/** The list with the place at `href` moved to where the one at `to` is. */
+export function movedTo(
+  now: ReadonlyArray<KeptPlace>,
+  href: string,
+  to: string,
+): Array<KeptPlace> {
+  const from = now.findIndex((each) => each.href === href)
+  const at = now.findIndex((each) => each.href === to)
+  if (from < 0 || at < 0) return [...now]
+  const rest = now.filter((each) => each.href !== href)
+  return [...rest.slice(0, at), now[from], ...rest.slice(at)]
 }
 
 /** The newest first, each address once. */

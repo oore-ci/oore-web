@@ -17,7 +17,14 @@ const NAMES = new Map([
   ],
   ['/approvals', 'approve review requests'],
   ['/wall', 'office screen tv dashboard'],
-  ['/account', 'profile me password preferences sessions passkey'],
+  [
+    '/account/notifications',
+    'account me email digest weekly push browser follow alerts',
+  ],
+  [
+    '/account/preferences',
+    'account look appearance theme dark light accent colour color density compact times sidebar customize keyboard shortcuts settings browser',
+  ],
   ['/settings/general', 'address url external access https sso oidc sign-in'],
   [
     '/settings/agents',

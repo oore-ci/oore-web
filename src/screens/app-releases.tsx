@@ -128,6 +128,7 @@ function Versions(props: {
   now: ReadonlyArray<Standing>
   earlier: ReadonlyArray<Standing>
   acts: Acts
+  freeze?: Act
 }) {
   const [show, setShow] = useTabParam(SHOWS, 'all', 'store')
   const both = () =>
@@ -224,6 +225,7 @@ function Versions(props: {
   return (
     <Section
       title="Versions"
+      action={props.freeze}
       views={
         <Show when={both()}>
           <Views
@@ -291,6 +293,8 @@ function Nothing(props: { unconnected: boolean }) {
 export function AppReleases(props: {
   projectId: string
   edits: boolean
+  /** Holds every release of the app, or lets them go again. */
+  freeze?: Act
   /** The accounts releases go through, for who may change them. */
   stores?: () => JSX.Element
 }) {
@@ -343,7 +347,12 @@ export function AppReleases(props: {
           </Show>
         }
       >
-        <Versions now={now()} earlier={sorted().earlier} acts={acts} />
+        <Versions
+          now={now()}
+          earlier={sorted().earlier}
+          acts={acts}
+          freeze={props.freeze}
+        />
       </Show>
       {props.stores?.()}
       <AppPath

@@ -1,15 +1,29 @@
-// The signed-in person at the foot of the sidebar: their account, how Oore
-// looks here, and signing out.
+// The signed-in person at the foot of the sidebar: what reaches them, how Oore
+// looks here, help, and signing out.
 import type { User } from '@oore/client/models'
 import { useNavigate } from '@solidjs/router'
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/solid/menu'
+import {
+  Menu,
+  MenuContent,
+  MenuGroupLabel,
+  MenuItem,
+  MenuItemIndicator,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from '@ui-sdk/solid/menu'
 import { For } from 'solid-js'
+import { openKeys } from '../data/find-open'
+import { session } from '../data/session'
 import { setTheme, theme, themeFrom } from '../data/look'
 import { THEME_CHOICES } from '../data/look-choices'
-import { userName, userRole } from '../data/users'
 import { signOut } from '../data/sign-in-actions'
+import { userName, userRole } from '../data/users'
 import { Face } from '../kit/face'
 import { Icon } from '../kit/icon'
+import { MINE, wallFor } from './places'
+import { Tick } from './tick'
 
 const DOCS = 'https://docs.oore.build'
 
@@ -17,10 +31,10 @@ export default function Person(props: { user: User; named: boolean }) {
   const navigate = useNavigate()
   const name = () => userName(props.user)
   const act = (id: string) => {
-    if (id === 'account') navigate('/account')
-    else if (id === 'docs') window.open(DOCS, '_blank', 'noopener')
+    if (id === 'docs') window.open(DOCS, '_blank', 'noopener')
+    else if (id === 'keys') openKeys()
     else if (id === 'leave') void signOut()
-    else setTheme(themeFrom(id))
+    else if (id.startsWith('/')) navigate(id)
   }
   return (
     <Menu onAction={(id) => act(String(id))}>
@@ -33,16 +47,33 @@ export default function Person(props: { user: User; named: boolean }) {
         <Icon name="sort" />
       </MenuTrigger>
       <MenuContent align="start" sideOffset={4}>
-        <MenuItem value="account">Account</MenuItem>
-        <For
-          each={THEME_CHOICES.filter((choice) => choice.id !== theme())}
-          keyed={(choice) => choice.id}
+        <For each={MINE} keyed={(place) => place.href}>
+          {(place) => <MenuItem value={place().href}>{place().title}</MenuItem>}
+        </For>
+        <MenuSeparator />
+        <MenuRadioGroup
+          value={theme()}
+          onValueChange={(id) => setTheme(themeFrom(id))}
         >
-          {(choice) => (
-            <MenuItem value={choice().id}>{choice().title} theme</MenuItem>
-          )}
+          <MenuGroupLabel>Theme</MenuGroupLabel>
+          <For each={THEME_CHOICES} keyed={(choice) => choice.id}>
+            {(choice) => (
+              <MenuRadioItem value={choice().id}>
+                {choice().title}
+                <MenuItemIndicator>
+                  <Tick />
+                </MenuItemIndicator>
+              </MenuRadioItem>
+            )}
+          </For>
+        </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem value="keys">Keyboard shortcuts</MenuItem>
+        <For each={wallFor(session().role)} keyed={(place) => place.href}>
+          {(place) => <MenuItem value={place().href}>{place().title}</MenuItem>}
         </For>
         <MenuItem value="docs">Documentation</MenuItem>
+        <MenuSeparator />
         <MenuItem value="leave">Sign out</MenuItem>
       </MenuContent>
     </Menu>

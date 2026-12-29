@@ -48,6 +48,8 @@ const ApprovalsCount = lazy(() => import('./approvals-count'))
 const SideLists = lazy(() => import('./side-lists'))
 const PlacesMenu = lazy(() => import('./places-menu'))
 const Crumbs = lazy(() => import('./crumbs'))
+const PinHere = lazy(() => import('./pin-here'))
+const SideChoices = lazy(() => import('./side-choices'))
 const Oores = lazy(() => import('./oores'))
 const Person = lazy(() => import('./person'))
 const SideToggle = lazy(() => import('./side-toggle'))
@@ -231,6 +233,7 @@ function TopBar(props: { narrow: boolean; shut: boolean; onTurn: () => void }) {
       </Show>
       <Loading>
         <Crumbs />
+        <PinHere />
       </Loading>
       <div class="end">
         <Errored fallback={() => undefined}>
@@ -268,7 +271,14 @@ function Side(props: { user?: User; shut: boolean }) {
       </div>
       <div class="side-body">
         <nav aria-label="Main">
-          <span class="nav-title">Workspace</span>
+          <div class="keeps">
+            <span class="nav-title">Workspace</span>
+            <Loading>
+              <Show when={!isTester(role())}>
+                <SideChoices />
+              </Show>
+            </Loading>
+          </div>
           <For each={places()} keyed={(place) => place.href}>
             {(place) => <PlaceLink place={place()} named={props.shut} />}
           </For>

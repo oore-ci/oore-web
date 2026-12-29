@@ -14,13 +14,14 @@ import {
   Show,
   untrack,
 } from 'solid-js'
-import { asked, openFind, type Asked } from '../data/find-open'
+import { asked, keysAsked, openFind, type Asked } from '../data/find-open'
 import { followLook, look } from '../data/look'
-import { remember } from '../data/pins'
+import { flipPin, remember } from '../data/pins'
 import { session } from '../data/session'
 import { Icon } from '../kit/icon'
 import { onScreen } from '../kit/on-screen'
 import { listenForKeys } from './keys'
+import { pinnable } from './pinnable'
 
 const loadPalette = () => import('./palette')
 const Palette = lazy(loadPalette)
@@ -49,6 +50,13 @@ export function Search() {
     setHelped(true)
     setHelp(true)
   }
+  createEffect(keysAsked, (ask) => {
+    if (ask) showKeys()
+  })
+  const pinHere = () => {
+    const place = untrack(() => pinnable(onScreen(), location.pathname))
+    if (place) flipPin(place)
+  }
   useShortcut('mod+k', find, { description: 'Find or do' })
   const hint = useShortcutHint('mod+k')
   onSettled(() => {
@@ -58,6 +66,7 @@ export function Search() {
         on: () => look().keys,
         role: () => session().role,
         go: navigate,
+        pin: pinHere,
         find,
         help: showKeys,
       }),
@@ -78,12 +87,11 @@ export function Search() {
       ? page.title
       : `${page.name} ${page.title}`
   })
-  const app = createMemo(() => onScreen()?.app)
   createEffect(
-    () => [opened(), app()] as const,
-    ([title, of]) => {
+    () => [opened(), onScreen()?.app, onScreen()?.appId] as const,
+    ([title, of, app]) => {
       if (title === undefined) return
-      untrack(() => remember({ title, href: location.pathname, of }))
+      untrack(() => remember({ title, href: location.pathname, of, app }))
     },
   )
   return (

@@ -1,6 +1,6 @@
 // The choices the look settings offer. Apart from `look.ts`, which every
 // page load runs, because only the settings and the command bar show them.
-import { look, type Look, type Theme } from './look'
+import type { Look, Theme } from './look'
 
 export const THEME_CHOICES = [
   { id: 'system', title: 'System' },
@@ -31,9 +31,6 @@ export const TIME_CHOICES = [
 
 /** What the sidebar lists under its places, each of which can be left out. */
 export const SIDE_CHOICES = [
-  { id: 'apps', title: 'Apps' },
+  { id: 'listed', title: 'Apps' },
   { id: 'machines', title: 'Runners' },
-] satisfies Array<{ id: 'apps' | 'machines'; title: string }>
-
-export const sideLists = (): Array<string> =>
-  SIDE_CHOICES.filter((list) => look()[list.id]).map((list) => list.id)
+] satisfies Array<{ id: 'listed' | 'machines'; title: string }>

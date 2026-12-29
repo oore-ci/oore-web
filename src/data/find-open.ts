@@ -17,6 +17,15 @@ export const openFind = (words = ''): void => {
   setAsked({ words })
 }
 
+const [keysAsked, setKeysAsked] = createSignal<object>()
+
+export { keysAsked }
+
+/** The list of every key, for a menu that offers it. */
+export const openKeys = (): void => {
+  setKeysAsked({})
+}
+
 /** The sheet of the one pipeline there is, or the bar on what can be built. */
 export const openRun = (): void => {
   setAsked({ words: 'Run ', runs: true })

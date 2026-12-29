@@ -104,7 +104,7 @@ test('pages that moved keep their old addresses', () => {
   expect(movedPath('/settings/retention')).toBe('/settings/artifacts')
   expect(movedPath('/settings/preferences')).toBe('/settings/general')
   expect(movedPath('/settings')).toBe('/settings/general')
-  expect(movedPath('/account/notifications')).toBe('/account')
+  expect(movedPath('/account')).toBe('/account/notifications')
   expect(movedPath('/builds/b1')).toBeUndefined()
   expect(movedPath('/projectsx')).toBeUndefined()
 })

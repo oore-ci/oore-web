@@ -9,7 +9,6 @@ const MOVED = [
   ['/settings/store-credentials', '/settings/store-accounts'],
   ['/settings/retention', '/settings/artifacts'],
   ['/settings/preferences', '/settings/general'],
-  ['/account/notifications', '/account'],
   ['/settings/testers', '/testers'],
   ['/insights', '/health'],
   // For a while builds, releases and approvals opened beside an inbox.
@@ -21,6 +20,8 @@ export function movedPath(pathname: string): string | undefined {
   if (pathname === '/settings' || pathname === '/settings/') {
     return '/settings/general'
   }
+  // One page held a person's notifications and how their browser looks.
+  if (pathname === '/account') return '/account/notifications'
   // A pipeline was edited on a page of its own; its page does that now.
   const edited = /^\/(?:projects|apps)(\/[^/]+\/pipelines\/[^/]+)\/edit$/.exec(
     pathname,

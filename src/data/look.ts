@@ -18,14 +18,14 @@ const lookSchema = v.object({
   keys: v.fallback(v.boolean(), true),
   /** The colour of the way forward. */
   accent: v.fallback(v.picklist(ACCENTS), 'orange'),
-  /** What the sidebar also lists, for people who want it there. */
-  apps: v.fallback(v.boolean(), false),
+  /** What the sidebar lists. It was `apps` while the list was off at first. */
+  listed: v.fallback(v.boolean(), true),
   machines: v.fallback(v.boolean(), false),
+  /** The groups of the sidebar a person closed, by their name. */
+  closed: v.fallback(v.array(v.string()), []),
   /** The sidebar is shut to icons, in a wide window and in a small one. */
   shut: v.fallback(v.boolean(), false),
   slim: v.fallback(v.boolean(), true),
-  /** Its settings are folded under their name. */
-  folded: v.fallback(v.boolean(), false),
   /** This browser says when a build you started ends. */
   tells: v.fallback(v.boolean(), false),
 })
