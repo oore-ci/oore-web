@@ -142,6 +142,8 @@ export function Table<Item>(props: {
   face?: (item: Item) => string | undefined
   href?: (item: Item) => string | undefined
   menu?: (item: Item) => Array<MenuItem>
+  /** Buttons that act on the row where it stands. A phone has them below. */
+  acts?: (item: Item) => JSX.Element
   /** Every column stays until a phone, closer together. */
   whole?: boolean
   /** The row by name, for its menu, where it has no app and no face. */
@@ -224,7 +226,14 @@ export function Table<Item>(props: {
         ?.focus({ preventScroll: true }),
     )
   }
-  const lasts = createMemo(() => ranks(columns()))
+  // Buttons take the room of a column more.
+  const lasts = createMemo(() =>
+    ranks(columns()).map((last) => (props.acts && last > 0 ? last + 1 : last)),
+  )
+  const ends = (most: number) => {
+    if (props.acts) return most ? 'auto' : ''
+    return props.menu ? '28px' : ''
+  }
   const tracks = (most: number) => {
     if (props.whole && most > 0 && most < 99) {
       return `minmax(150px, 1fr) repeat(${columns().length - 1}, auto)`
@@ -249,7 +258,7 @@ export function Table<Item>(props: {
               : 'max-content'
         return `minmax(${least}, ${column.grow ?? 1}fr)`
       })
-    return [props.state ? '16px' : '', ...wide, props.menu ? '28px' : '']
+    return [props.state ? '16px' : '', ...wide, ends(most)]
       .filter(Boolean)
       .join(' ')
   }
@@ -347,8 +356,8 @@ export function Table<Item>(props: {
                   </span>
                 )}
               </For>
-              <Show when={props.menu}>
-                <span role="columnheader">
+              <Show when={props.menu ?? props.acts}>
+                <span class={{ hs: Boolean(props.acts) }} role="columnheader">
                   <span class="sr">Actions</span>
                 </span>
               </Show>
@@ -392,6 +401,13 @@ export function Table<Item>(props: {
                         </span>
                       )}
                     </For>
+                    <Show when={props.acts}>
+                      {(acts) => (
+                        <span class="act acts" role="cell">
+                          {acts()(item())}
+                        </span>
+                      )}
+                    </Show>
                     <Show when={props.menu}>
                       {(menu) => (
                         <span class="act" role="cell">

@@ -89,7 +89,7 @@ function Under(props: { glance: ReturnType<typeof useGlance> }) {
             each={going().slice(0, RELEASES)}
             keyed={(release) => release.id}
           >
-            {(release) => <ReleaseRow release={release()} by="app" />}
+            {(release) => <ReleaseRow release={release()} />}
           </For>
           <Rest count={going().length - RELEASES} />
         </Section>

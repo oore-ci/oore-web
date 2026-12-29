@@ -1,8 +1,8 @@
-// The path an app's releases take, a row for each step in order. What stands
-// on each is in the rows above it, so only an empty step says anything here.
+// The path an app's releases take, a row for each step in order, with the
+// version that stands on it.
 // People who own the app change it from here.
 import type { ProjectEnvironment } from '@oore/client/models'
-import { createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import {
   APPLE_TRACKS,
   APP_STORE,
@@ -13,10 +13,11 @@ import {
   PLAY_TRACKS,
   stepEdit,
   stepError,
-  stepLine,
+  stepFacts,
   STORES,
   type StepEdit,
 } from '../data/path'
+import { destination } from '../data/releases'
 import { usePathActions, useStepChannels } from '../data/path-actions'
 import { seesEveryApp } from '../data/permissions'
 import { useTracks } from '../data/promotion-actions'
@@ -25,11 +26,13 @@ import {
   Button,
   Empty,
   Field,
-  Menu,
+  Lines,
   Row,
   Section,
   Sheet,
+  Table,
   useOverlays,
+  type Column,
   type MenuItem,
 } from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
@@ -39,8 +42,8 @@ export function AppPath(props: {
   edits: boolean
   /** A first step can be added: the app is in a store. */
   starts: boolean
-  /** The steps a release stands on. */
-  taken: ReadonlySet<string>
+  /** The version that stands on a step, by the step's id. */
+  taken: ReadonlyMap<string, string>
 }) {
   const overlays = useOverlays()
   const runner = useActionRunner()
@@ -87,16 +90,52 @@ export function AppPath(props: {
         failed: `Could not delete ${step.name}`,
       },
     )
-  const menu = (step: ProjectEnvironment, at: number): Array<MenuItem> => [
-    { title: 'Edit', onAct: () => open(stepEdit(step)) },
-    ...(at > 0
-      ? [{ title: 'Move up', onAct: () => void move(step, at - 1) }]
-      : []),
-    ...(at < steps().length - 1
-      ? [{ title: 'Move down', onAct: () => void move(step, at + 1) }]
-      : []),
-    { title: 'Delete step', onAct: () => void remove(step) },
-  ]
+  const facts = createMemo(
+    () => new Map(steps().map((step) => [step.id, stepFacts(step)])),
+  )
+  type Told = Exclude<keyof ReturnType<typeof stepFacts>, 'store' | 'track'>
+  /** A column for what some step has. */
+  const column = (title: string, key: Told): Column<ProjectEnvironment> => ({
+    title,
+    spare: true,
+    has: (step) => facts().get(step.id)?.[key] !== undefined,
+    cell: (step) => facts().get(step.id)?.[key] ?? '–',
+  })
+  const columns = createMemo(
+    (): [Column<ProjectEnvironment>, ...Array<Column<ProjectEnvironment>>] => [
+      {
+        title: 'Step',
+        cell: (step) => (
+          <Lines phone={{ under: [destination(step)] }}>{step.name}</Lines>
+        ),
+      },
+      { title: 'Store', cell: (step) => facts().get(step.id)?.store },
+      { title: 'Track', cell: (step) => facts().get(step.id)?.track ?? '–' },
+      {
+        title: 'Version',
+        keep: true,
+        cell: (step) => props.taken.get(step.id) ?? '–',
+      },
+      { ...column('Rollout', 'rollout'), cut: true },
+      column('Every', 'every'),
+      column('Crash limit', 'crashes'),
+      column('Early release', 'early'),
+      column('Approval', 'approval'),
+    ],
+  )
+  const menu = (step: ProjectEnvironment): Array<MenuItem> => {
+    const at = steps().findIndex((each) => each.id === step.id)
+    return [
+      { title: 'Edit', onAct: () => open(stepEdit(step)) },
+      ...(at > 0
+        ? [{ title: 'Move up', onAct: () => void move(step, at - 1) }]
+        : []),
+      ...(at < steps().length - 1
+        ? [{ title: 'Move down', onAct: () => void move(step, at + 1) }]
+        : []),
+      { title: 'Delete step', onAct: () => void remove(step) },
+    ]
+  }
   const channels = useStepChannels(
     () => sheet.isOpen() && seesEveryApp(session().role),
   )
@@ -125,26 +164,19 @@ export function AppPath(props: {
             : undefined
         }
       >
-        <For
-          each={steps()}
-          keyed={(step) => step.id}
+        <Show
+          when={steps().length > 0}
           fallback={<Empty title="Releases go straight to the store" />}
         >
-          {(step, index) => (
-            <Row
-              title={step().name}
-              meta={stepLine(step())}
-              end={props.taken.has(step().id) ? undefined : { text: 'Empty' }}
-            >
-              <Show when={props.edits}>
-                <Menu
-                  label={`Actions for ${step().name}`}
-                  items={menu(step(), index())}
-                />
-              </Show>
-            </Row>
-          )}
-        </For>
+          <Table
+            label="Release steps"
+            columns={columns()}
+            items={steps()}
+            id={(step) => step.id}
+            called={(step) => step.name}
+            menu={props.edits ? menu : undefined}
+          />
+        </Show>
         <Sheet
           open={sheet.isOpen()}
           title={edit()?.id ? `Edit ${edit()?.name}` : 'Add a step'}

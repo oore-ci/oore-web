@@ -55,12 +55,9 @@ export function approvalState(
   }
 }
 
-/** The token that asks and the app it asks about. */
-export function asker(
-  request: Pick<ApprovalRequest, 'project_name' | 'token_name'>,
-): string {
-  return [request.token_name, request.project_name].filter(Boolean).join(' · ')
-}
+/** "Raise 2.4.0 to 50%", where the app has a column of its own. */
+export const withoutApp = (says: string, app?: string | null): string =>
+  app ? says.replace(`${app} `, '') : says
 
 /** Who settled it and when, or how long it still waits. */
 export function settled(

@@ -1988,6 +1988,13 @@
     .hs {
       display: none;
     }
+    .tbl .acts {
+      grid-column: 1 / -1;
+      padding-top: 8px;
+      &:empty {
+        display: none;
+      }
+    }
     /* Words wrap once instead of being cut: there is nowhere to hover. */
     .tbl .lines2 > span:not(:has(.badge)) {
       display: -webkit-box;
@@ -2072,9 +2079,13 @@
     justify-content: flex-end;
     min-height: 32px;
   }
-  .tbl .act .btn {
+  .tbl .act:not(.acts) .btn {
     flex: none;
     width: 28px;
+  }
+  .tbl .acts {
+    gap: 8px;
+    align-items: center;
   }
   .lines2 {
     display: grid;
