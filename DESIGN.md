@@ -128,9 +128,14 @@ people to learn the product again has to be worth more than that.
   thing that does not exist is the title itself: "App not found".
 - What did not load is said in words, with `Try again`: an unknown is never
   drawn as none, and never as fine (`data/answer.ts`).
-- Home, the bell and the wall show one list (`data/needs.ts`), most harm
+- Home, the bell and the wall read one list (`data/needs.ts`), most harm
   first: a stopped release, a store limit, what expires this week, builds,
   what waits for a person, the rest. One trouble in four apps is one row.
+  Home and the bell list all of it, never "8 more".
+- The bell is news, Home is the state. Opening the bell takes its dot away,
+  and each notice can be cleared, one or all. A cleared one comes back only
+  when something new happened: another failed build, or the same trouble after
+  it was over (`data/notices.ts`). Clearing never takes trouble off Home.
 - Rows do not move under a hand. A list that changes while a pointer moves
   waits for it to rest (`data/hand.ts`), and a row keeps its place after its
   own button was pressed. A button that goes leaves the focus to the row that

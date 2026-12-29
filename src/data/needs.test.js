@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
-  leading,
   unread,
   agentNeeds,
   approvalNeeds,
@@ -291,15 +290,6 @@ test('only a note can be put away, never something broken', () => {
   )
 })
 
-test('a list that is cut short still says what runs out', () => {
-  const need = (key, expires) => ({ key, expires })
-  const every = [need('a'), need('b'), need('c'), need('d', true)]
-  assert.deepEqual(
-    leading(every, 2).map((each) => each.key),
-    ['a', 'b', 'd'],
-  )
-})
-
 const failing = (at, over) => ({
   pipeline_id: `l${at}`,
   pipeline_name: 'CI',
@@ -461,7 +451,6 @@ test('one certificate that ends for many apps is one row', () => {
   assert.deepEqual(rest, [])
   assert.equal(row.title, 'Certificate expires in 6 days, 4 apps')
   assert.equal(row.harm, HARM.ending)
-  assert.equal(row.expires, true)
 })
 
 test('what does the most harm stands first, then the newest', () => {
