@@ -52,6 +52,9 @@ test('what sits between backticks is code', () => {
     { text: ' then ', code: false },
     { text: 'b', code: true },
   ])
+  assert.deepEqual(codeParts('A lone ` stays.'), [
+    { text: 'A lone ` stays.', code: false },
+  ])
   assert.deepEqual(codeParts('Plain.'), [{ text: 'Plain.', code: false }])
 })
 

@@ -47,6 +47,8 @@
   --log-bad: light-dark(oklch(0.96 0.02 20), oklch(0.26 0.05 22));
   --on-log-bad: light-dark(oklch(0.5 0.2 27), oklch(0.78 0.13 22));
 
+  /* The name of a program or a key, in code. */
+  --code-name: light-dark(#6a45cc, #a78bf0);
   --code-paper: #ffffff;
   --code-ink: #000000;
 
@@ -200,7 +202,10 @@
   :is(.nm, .step .t, .t > span:last-child, .sel > span),
   :is(.row:not(.wrap), .tbl) :is(.t, .m),
   .crumbs :is(a, span),
-  .lines2 > span {
+  .lines2 > span,
+  .place > .mono,
+  .tbl .cell,
+  [data-slot='command-item'] > span:not(.cover) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -739,7 +744,7 @@
   .box > .row:not(.set) + .row,
   .box > .row + .row:not(.set),
   .group > .row + .row,
-  .box > :is(.values, .runs, .track, .log, .group, .meter) + .row,
+  .box > :is(.values, .runs, .track, .log, .group, .meter, .codebox) + .row,
   .box > .row + :is(.values, .runs, .track, .group) {
     border-top: 1px solid var(--line);
   }
@@ -964,9 +969,6 @@
       }
     }
     & > .mono {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       direction: rtl;
     }
   }
@@ -1067,11 +1069,11 @@
     padding: 0;
     stroke: none;
   }
-  :is(.row, .part-head, .keeps, .todo) .btn {
+  :is(.row, .part-head, .keeps, .todo, .codebox) .btn {
     height: 28px;
     padding: 0 11px;
   }
-  :is(.row, .part-head, .keeps, .todo)
+  :is(.row, .part-head, .keeps, .todo, .codebox)
     .btn:is(.icon, [data-slot='menu-trigger'].q) {
     width: 28px;
     padding: 0;
@@ -1315,16 +1317,6 @@
   .callout > :not(.st, b) {
     grid-column: 2;
     white-space: pre-line;
-  }
-  .callout > pre:not(.st, b) {
-    margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--log);
-    font: 400 12px/18px var(--mono);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
   .callout .acts {
     justify-content: flex-start;
@@ -2056,11 +2048,6 @@
   .tbl .th [data-pressed] .icon {
     color: var(--ink);
   }
-  .tbl .cell {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   /* A heading and a state are never cut: their column is as wide as they
      are. */
   .tbl :is(.th .cell, .cell:has(.badge, .measured)) {
@@ -2591,31 +2578,44 @@
     max-height: 200px;
     overflow-y: auto;
   }
-  .copy {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+  /* ---- Code: what is run or pasted elsewhere, with a clipboard. */
+  .codebox {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     min-width: 0;
+    padding: 3px 3px 3px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--log);
     color: var(--ink);
   }
-  .command {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px var(--pad);
-  }
-  .command pre {
+  .codebox > .mono {
     flex: 1;
     margin: 0;
-    font: 400 13px/20px var(--mono);
+    padding: 4px 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  :is(.copy, .command) .btn {
-    min-width: 76px;
+  /* Drawn and never copied. */
+  .sh::before {
+    content: '$ ';
+    color: var(--mute);
   }
-  .copy .mono {
-    max-width: min(56ch, 52vw);
+  .copy {
+    display: inline-flex;
+    max-width: 100%;
+  }
+  /* The card is its box: one edge, never two. */
+  .box > .codebox {
+    padding: 8px 8px 8px var(--pad);
+    border: 0;
+    border-radius: 0;
+  }
+  .code {
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--raised);
     overflow-wrap: anywhere;
   }
   .qr {
@@ -2886,9 +2886,6 @@
   .drawer .row.set.cks.long > .r {
     max-height: none;
   }
-  .drawer .copy .mono {
-    max-width: 30ch;
-  }
   .drawer > .err {
     padding: 8px 20px 0;
   }
@@ -2934,11 +2931,6 @@
     border-radius: 14px;
     cursor: default;
     font-weight: 500;
-  }
-  [data-slot='command-item'] > span:not(.cover) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   [data-slot='command-item'] > .m {
     flex: none;
@@ -3460,9 +3452,6 @@
       & .stat:last-child:nth-child(odd) {
         grid-column: 1 / -1;
       }
-    }
-    .copy .mono {
-      max-width: 60vw;
     }
     [data-slot='tabs-list'] {
       margin-inline: -16px;

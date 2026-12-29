@@ -6,11 +6,15 @@ import type { JSX } from '@solidjs/web'
 export function Toggle(props: {
   pressed: boolean
   onChange: (pressed: boolean) => void
+  /** It shows only a drawing; this is what it says. */
+  label?: string
   children: JSX.Element
 }) {
   return (
     <Root
-      class="btn q"
+      class={['btn', 'q', { icon: props.label !== undefined }]}
+      aria-label={props.label}
+      title={props.label}
       pressed={props.pressed}
       onPressedChange={(next) => props.onChange(next)}
     >

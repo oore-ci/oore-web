@@ -238,6 +238,26 @@ export const VIEWS: Array<View> = [
     path: '/settings/runners/new',
   },
   {
+    name: 'Add a runner, copied',
+    note: 'The clipboard turns into a tick where it was pressed',
+    path: '/settings/runners/new',
+    act: async (page) => {
+      await page.getByRole('button', { name: /^Copy/ }).first().click()
+    },
+  },
+  {
+    name: 'Make a Google key',
+    note: 'The command is a box to copy, and only the way out is a button',
+    path: '/settings/store-accounts',
+    act: async (page) => {
+      await click('Add account')(page)
+      await page.getByRole('combobox', { name: 'Store', exact: true }).click()
+      await page.getByRole('option', { name: 'Google', exact: true }).click()
+      await page.getByText('Make the file in Google Cloud Shell').waitFor()
+    },
+    shows: '[role=dialog] pre',
+  },
+  {
     name: 'Add a runner on a phone',
     note: 'The commands wrap',
     path: '/settings/runners/new',

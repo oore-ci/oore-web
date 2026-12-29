@@ -10,7 +10,7 @@ import {
 } from '../data/app-retention'
 import { TARGETS } from '../data/storage'
 import { useAppRetention } from '../data/use-app-retention'
-import { Button, Field, Row, Section, Sheet, useOverlays } from '../kit'
+import { Button, Field, Icon, Row, Section, Sheet, useOverlays } from '../kit'
 import { useSheetDraft } from './screen-helpers'
 
 const AS_ALL = 'Same'
@@ -32,7 +32,13 @@ export function AppStorage(props: { projectId: string }) {
       {(now) => (
         <Section title="Storage">
           <Row title="Old builds" meta={keepLine(now())}>
-            <Button onClick={() => sheet.open(keepEdit(now()))}>Change</Button>
+            <Button
+              quiet
+              label="Change what is kept"
+              onClick={() => sheet.open(keepEdit(now()))}
+            >
+              <Icon name="edit" />
+            </Button>
           </Row>
           <Sheet
             open={sheet.isOpen()}

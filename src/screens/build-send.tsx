@@ -11,7 +11,6 @@ import type {
 import { createSignal, For, Show } from 'solid-js'
 import { useAppActions } from '../data/app-actions'
 import { appOf } from '../data/builds'
-import { copyText } from '../data/files'
 import { installs } from '../data/installs'
 import { links } from '../data/links'
 import { useTracks } from '../data/promotion-actions'
@@ -312,8 +311,9 @@ export function useSendTo(given: {
             is="none"
             title="Build it with this command, then run again"
             code={BUNDLE}
+            codeLabel="Command"
+            lang="sh"
             acts={[
-              { verb: 'Copy', onAct: () => void copyText(BUNDLE) },
               {
                 verb: 'Open pipeline',
                 href: links.pipeline(app().id, build().pipeline_id),

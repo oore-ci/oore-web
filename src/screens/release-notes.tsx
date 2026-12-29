@@ -71,6 +71,8 @@ export function ReleaseNotes(props: {
           props.edits
             ? {
                 verb: notes() ? 'Edit' : 'Write notes',
+                icon: 'edit',
+                bare: notes() !== undefined,
                 onAct: () => sheet.open(notesEdit(notes())),
               }
             : undefined

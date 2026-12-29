@@ -76,8 +76,11 @@ test('every kit rule fires on a screen that breaks it', () => {
     found('max-sections', '4 sections'),
     JSON.stringify(screenDiagnostics),
   )
-  // The link, the kit import and the short strings are all allowed.
-  assert.equal(screenDiagnostics.length, 7, JSON.stringify(screenDiagnostics))
+  assert.ok(found('icon-verbs', '"Copy"'), JSON.stringify(screenDiagnostics))
+  assert.ok(found('icon-verbs', '"Edit"'), JSON.stringify(screenDiagnostics))
+  // The link, the kit import, the labelled button, what a row's title does and
+  // the short strings are all allowed.
+  assert.equal(screenDiagnostics.length, 9, JSON.stringify(screenDiagnostics))
 })
 
 test('sdk-controls fires on native controls and widget roles anywhere in the app', () => {

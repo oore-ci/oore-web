@@ -47,6 +47,7 @@ import {
   Button,
   Figures,
   Graph,
+  Icon,
   Lines,
   Meter,
   Mono,
@@ -86,6 +87,9 @@ export function useStoreCheck(projectId: () => string | undefined) {
   })
   return (): Act => ({
     verb: 'Check now',
+    icon: 'again',
+    bare: true,
+    plain: true,
     pending: check.isPending || reading(),
     onAct: () =>
       void runner.run(() => check.mutate(projectId()), {
@@ -112,8 +116,8 @@ function Refused(props: {
           badge={{ is: 'bad', text: 'Not readable' }}
         >
           <FixButton problem={why()} onChange={props.onChange} />
-          <Button quiet onClick={() => details.open(why())}>
-            Details
+          <Button quiet label="Details" onClick={() => details.open(why())}>
+            <Icon name="info" />
           </Button>
           <details.Sheet />
         </Row>

@@ -37,11 +37,12 @@ import {
   Bad,
   Button,
   Field,
+  Icon,
   Menu,
+  type MenuItem,
   Row,
   Sheet,
   useOverlays,
-  type MenuItem,
 } from '../kit'
 import { AccountFields, WhoField } from './account-fields'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
@@ -75,8 +76,12 @@ function Refused(props: {
       meta={<Bad>{props.refusal.problem.message}</Bad>}
     >
       <FixButton problem={props.refusal.problem} onChange={props.onChange} />
-      <Button quiet onClick={() => details.open(props.refusal.problem)}>
-        Details
+      <Button
+        quiet
+        label="Details"
+        onClick={() => details.open(props.refusal.problem)}
+      >
+        <Icon name="info" />
       </Button>
       <details.Sheet />
     </Row>

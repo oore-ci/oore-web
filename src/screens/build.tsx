@@ -76,28 +76,29 @@ import { answer, coming } from '../data/answer'
 import { useNoRunner } from '../data/use-no-runner'
 import { forColleague, whyFailed } from '../data/why-failed'
 import {
+  type Act,
   Callout,
+  Coded,
   Columns,
   Empty,
   Field,
   Log,
+  type LogMark,
+  type MenuItem,
   Page,
   Pending,
   Sheet,
   Steps,
+  type Tab,
   Tabs,
   useOverlays,
   Values,
-  type Act,
-  type LogMark,
-  type MenuItem,
-  type Tab,
 } from '../kit'
 import { Analysis } from './build-analysis'
 import { TesterNotes, useNoteSheet } from './build-notes'
 import { Apps, facts, Files, Tests } from './build-parts'
 import { useSendTo } from './build-send'
-import { FailedTests, Said, Why } from './build-why'
+import { FailedTests, Why } from './build-why'
 import { DetailRoute } from './detail-route'
 import { BuildUse } from './version-use'
 import { Findings } from './readiness'
@@ -872,7 +873,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           ending={ended() ? `${title()} ${endedAs()}` : undefined}
           acts={boxActs()}
         >
-          <Said
+          <Coded
             text={[boxSays(), cause()?.verdict].filter(Boolean).join('\n')}
           />
         </Callout>

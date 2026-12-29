@@ -131,6 +131,8 @@ function ChannelPage(props: { data: ChannelData }) {
       action={{ verb: 'Send test', onAct: () => void test() }}
       other={{
         verb: 'Edit',
+        icon: 'edit',
+        bare: true,
         onAct: () => sheet.open(editChannel(channel()), channel()),
       }}
       menu={menu()}
