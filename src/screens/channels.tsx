@@ -43,9 +43,18 @@ export default function Channels() {
     {
       title: 'Channel',
       cell: (channel) => (
-        <Lines sub={appName(channel.project_id)}>{channel.name}</Lines>
+        <Lines phone={{ under: [appName(channel.project_id)] }}>
+          {channel.name}
+        </Lines>
       ),
       sort: (a, b) => a.name.localeCompare(b.name),
+    },
+    {
+      title: 'App',
+      cut: true,
+      has: (channel) => Boolean(channel.project_id),
+      cell: (channel) =>
+        channel.project_id ? (appName(channel.project_id) ?? '1 app') : 'All',
     },
     {
       title: 'Type',
@@ -64,6 +73,7 @@ export default function Channels() {
     {
       title: 'Events',
       grow: 2,
+      cut: true,
       cell: (channel) =>
         channel.events.map(eventTitle).join(', ') || 'Every event',
     },

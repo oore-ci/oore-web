@@ -3,7 +3,6 @@
 import { createMemo, createSignal, For, lazy, onSettled, Show } from 'solid-js'
 import { openRun } from '../data/find-open'
 import { links } from '../data/links'
-import { leading } from '../data/needs'
 import { can, isTester } from '../data/permissions'
 import { session } from '../data/session'
 import { Page, Section, type Act } from '../kit'
@@ -13,10 +12,7 @@ import { FirstSteps } from './first-steps'
 import { useGlance } from './glance'
 import { NeedRows } from './need-rows'
 import { ReadyApps } from './ready-apps'
-import { useFolded } from './reactive-hooks'
 
-/** Short enough that the builds are on the screen too. */
-const NEEDS = 6
 /** So few apps that each one's newest build has room here. */
 const FEW = 3
 const MOVING = 6
@@ -43,9 +39,6 @@ function TeamHome() {
     can(session().role, 'builds:write')
       ? { verb: 'Run build', icon: 'play', onAct: openRun }
       : undefined
-  const { shown: needs, rest: more } = useFolded(glance.needs, (all) =>
-    leading(all, NEEDS),
-  )
   // Counted as the page opens: adding an app does not turn the page around.
   const few = createMemo((was?: boolean) => was ?? glance.apps() <= FEW)
   return (
@@ -55,13 +48,9 @@ function TeamHome() {
         meta={glance.line()}
         action={starting() ? undefined : run()}
       >
-        <Show when={needs().length > 0}>
-          <Section
-            title="Needs attention"
-            count={glance.count() || undefined}
-            rest={more()}
-          >
-            <NeedRows needs={needs()} />
+        <Show when={glance.needs().length > 0}>
+          <Section title="Needs attention" count={glance.count() || undefined}>
+            <NeedRows needs={glance.needs()} />
           </Section>
         </Show>
         <Show when={starting()}>

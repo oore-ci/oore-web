@@ -6,6 +6,7 @@ import {
   MEASURES,
   phoneLines,
   rowsShown,
+  storeProblem,
   storeRows,
   storesLine,
 } from './store-table'
@@ -111,11 +112,10 @@ describe('every app in the stores', () => {
     expect(only(iphone('a'))).toEqual([HANGS])
   })
 
-  test('a cell tells a refusal, too few users and never read apart', () => {
-    const shown = [CRASHES, ANRS, LAUNCH]
+  test('a cell tells too few users and never read apart', () => {
     const cells = (...apps) => {
       const [row] = storeRows(apps)
-      return shown.map((measure) => cellOf(row, measure, shown))
+      return [CRASHES, ANRS, LAUNCH].map((measure) => cellOf(row, measure))
     }
     expect(cells(play('a'))).toEqual([
       { is: 'words', text: 'Too few users' },
@@ -124,20 +124,23 @@ describe('every app in the stores', () => {
     ])
     const [unread] = cells(play('a', undefined, 0, { refreshed_at: null }))
     expect(unread).toEqual({ is: 'words', text: 'Not read yet' })
-    expect(cells(play('a', undefined, 0, REFUSED))).toEqual([
-      { is: 'refused', why: 'Google Play refused', across: true },
-      { is: 'words', text: '' },
-      { is: 'words', text: '–' },
-    ])
-    // Numbers from before the refusal stay, with how old they are.
-    const [crashes, freezes] = cells(
-      play('a', 0.02, 0.001, { ...REFUSED, refreshed_at: 1000 }),
+    expect(cells(play('a', undefined, 0, REFUSED))[0]).toEqual({
+      is: 'words',
+      text: '–',
+    })
+  })
+
+  test('a refusal is said once a row, with how old its numbers are', () => {
+    const problem = (...apps) => storeProblem(storeRows(apps)[0])
+    expect(problem(play('a', 0.02, 0.001))).toBeUndefined()
+    expect(problem(play('a', undefined, 0, REFUSED))).toBe(
+      'Google Play refused',
     )
-    expect(crashes).toMatchObject({ is: 'number', refused: true })
-    expect(crashes.sub).toStartWith('Numbers from ')
-    expect(crashes.drawn).toBeUndefined()
-    expect(freezes).toMatchObject({ is: 'number', refused: false })
-    expect(cells(iphone('a', 700))[2]).toMatchObject({ sub: '2.4.0' })
+    const old = play('a', 0.02, 0.001, { ...REFUSED, refreshed_at: 1000 })
+    expect(problem(old)).toStartWith('Not read since ')
+    // Old days are not drawn.
+    const cell = cellOf(storeRows([old])[0], CRASHES)
+    expect(cell).toMatchObject({ is: 'number', drawn: undefined })
   })
 
   test('sorts by a measure with the highest first', () => {

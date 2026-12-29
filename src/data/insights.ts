@@ -65,7 +65,7 @@ const judged = (totals: BuildOutcomeTotals) =>
   totals.succeeded + failures(totals)
 
 /** A build that ran out of time did not succeed either. */
-const failures = (totals: BuildOutcomeTotals) =>
+export const failures = (totals: BuildOutcomeTotals) =>
   totals.failed + totals.timed_out
 
 /** The period in four numbers. A number nothing was measured for is left out. */
@@ -169,14 +169,6 @@ export const worstLine = (failing: ReadonlyArray<FailingPipelineInsights>) =>
 
 export function typical(project: ProjectBuildInsights): string {
   return seconds(project.duration.p50_seconds) ?? ''
-}
-
-/** "74 · 9 failed". */
-export function buildsLine(totals: BuildOutcomeTotals): string {
-  const failed = failures(totals)
-  return failed
-    ? `${totals.finished} · ${failed} failed`
-    : String(totals.finished)
 }
 
 /** "4 of 12 failed · 3 in a row". */

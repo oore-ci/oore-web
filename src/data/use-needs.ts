@@ -171,8 +171,21 @@ const SHORT_PATIENCE_MS = 700
 export function useNeedList(
   sharedHome?: ReturnType<typeof homeQueries>,
 ): () => Array<Need> {
-  const { needs, projects, signing, vitals, seesSigning, atOnce, unknown } =
-    askNeeds(sharedHome)
+  return askNeedList(sharedHome).list
+}
+
+/** The same, and whether it is whole, for the bell. */
+export function askNeedList(sharedHome?: ReturnType<typeof homeQueries>) {
+  const {
+    needs,
+    projects,
+    signing,
+    vitals,
+    seesSigning,
+    atOnce,
+    unknown,
+    whole,
+  } = askNeeds(sharedHome)
   // What never answered is asked again on its own: a wall has nobody to press.
   createEffect(
     () => unknown().length > 0,
@@ -195,7 +208,7 @@ export function useNeedList(
   const slow = () => seesSigning() && signing.isPending
   /** The list was drawn before signing answered. */
   const late = createMemo((was?: boolean) => was || (slow() && patience()))
-  return createMemo(() => {
+  const list = createMemo(() => {
     // Read for the wait alone: a first answer is worth a moment.
     answer(vitals)
     const hour = Math.floor(nowSeconds() / HOUR) * HOUR
@@ -206,6 +219,7 @@ export function useNeedList(
     )
     return [...unknownNeed(unknown()), ...folded(found, hour)]
   })
+  return { list, whole }
 }
 
 function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
@@ -337,5 +351,32 @@ function askNeeds(sharedHome?: ReturnType<typeof homeQueries>) {
     })
     return unread(found, dismissed())
   })
-  return { needs, projects, signing, vitals, seesSigning, atOnce, unknown }
+  /** Everything answered just now, so what is not in the list is over. */
+  const whole = createMemo(
+    () =>
+      unknown().length === 0 &&
+      [
+        builds,
+        insights,
+        projects,
+        runners,
+        incidents,
+        inbox,
+        releases,
+        agents,
+        feedback,
+        vitals,
+        signing,
+      ].every((asked) => !asked.isFetching && !asked.isError),
+  )
+  return {
+    needs,
+    projects,
+    signing,
+    vitals,
+    seesSigning,
+    atOnce,
+    unknown,
+    whole,
+  }
 }

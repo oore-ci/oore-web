@@ -441,7 +441,7 @@ runner-demo-draining-004|mac-mini-draining|draining|20|${U.owner}|25|12,6,16,188
         id,
         name,
         status: RUNNER_STATUSES.get(st) ?? 'busy',
-        capabilities: { os: 'macOS', arch: 'arm64' },
+        capabilities: { os: 'macos', arch: 'arm64' },
         labels: ['arm64', 'macos', 'macos-14', 'xcode-15'],
         custom_labels: [],
         metrics: {
@@ -459,6 +459,24 @@ runner-demo-draining-004|mac-mini-draining|draining|20|${U.owner}|25|12,6,16,188
         updated_at: ago(s),
       }
       if (pressure === 'warning') r.disk_pressure = 'warning'
+      if (st === 'draining') {
+        r.toolchain = [
+          {
+            id: 'android_sdk',
+            label: 'Android SDK',
+            platforms: ['android'],
+            status: 'ok',
+          },
+          {
+            id: 'xcode',
+            label: 'Xcode',
+            platforms: ['ios', 'macos'],
+            status: 'missing',
+            detail: 'iOS and macOS apps need Xcode.',
+            fix: 'Install Xcode from the App Store, then open it once.',
+          },
+        ]
+      }
       return r
     },
   )

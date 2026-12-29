@@ -16,6 +16,7 @@ import {
   fleet,
   loads,
   machine,
+  missingTools,
   RUNNER_LOOK,
   runnerTrouble,
   runnerWord,
@@ -36,55 +37,63 @@ import {
   type Column,
 } from '../kit'
 
-/** What this machine can build, and what it lacks. */
-function Builds(props: { runner: Runner }) {
-  return (
-    <Lines sub={runnerTrouble(props.runner)}>{canBuild(props.runner)}</Lines>
-  )
-}
+/** How busy one part of a machine is. */
+const load = (label: 'CPU' | 'Memory'): Column<Runner> => ({
+  title: label,
+  spare: true,
+  cell: (runner) =>
+    loads(runner).find((each) => each.label === label)?.text ?? '–',
+})
+const diskOf = (runner: Runner) =>
+  loads(runner).find((each) => each.label === 'Disk')
 
 const COLUMNS: [Column<Runner>, ...Array<Column<Runner>>] = [
   {
     title: 'Name',
-    grow: 2,
-    cell: (runner) => <Lines sub={machine(runner)}>{runner.name}</Lines>,
+    grow: 1.5,
+    cell: (runner) => (
+      <Lines phone={{ under: [runnerTrouble(runner) ?? machine(runner)] }}>
+        {runner.name}
+      </Lines>
+    ),
     sort: (a, b) => a.name.localeCompare(b.name),
   },
   {
     title: 'Status',
     keep: true,
     cell: (runner) => (
-      <Lines sub={runner.last_heartbeat_at && since(runner.last_heartbeat_at)}>
-        <Badge is={RUNNER_LOOK[runner.status]} text={runnerWord(runner)} />
-      </Lines>
+      <Badge is={RUNNER_LOOK[runner.status]} text={runnerWord(runner)} />
     ),
   },
   {
-    title: 'Load',
-    grow: 2,
-    cell: (runner) => {
-      const disk = () => loads(runner).find((load) => load.label === 'Disk')
-      const text = () => disk()?.end
-      return (
-        <Lines
-          sub={
-            <Show when={disk()?.bad} fallback={text()}>
-              <Bad>{text()}</Bad>
-            </Show>
-          }
-        >
-          {loads(runner)
-            .filter((load) => load.label !== 'Disk')
-            .map((load) => `${load.label} ${load.text}`)
-            .join(' · ') || 'No recent data'}
-        </Lines>
-      )
-    },
+    title: 'Problem',
+    has: (runner) => missingTools(runner) !== undefined,
+    cell: (runner) => missingTools(runner) ?? '–',
   },
-  { title: 'Can build', grow: 2, cell: (runner) => <Builds runner={runner} /> },
+  {
+    title: 'Last seen',
+    cell: (runner) =>
+      runner.last_heartbeat_at ? since(runner.last_heartbeat_at) : 'Never',
+  },
+  {
+    title: 'Platforms',
+    cell: (runner) => (runner.status === 'offline' ? '–' : canBuild(runner)),
+  },
+  load('CPU'),
+  load('Memory'),
+  {
+    title: 'Disk',
+    cell: (runner) => (
+      <Show when={diskOf(runner)?.bad} fallback={diskOf(runner)?.end ?? '–'}>
+        <Bad>{diskOf(runner)?.end}</Bad>
+      </Show>
+    ),
+  },
   {
     title: 'Labels',
-    grow: 2,
+    grow: 1.5,
+    cut: true,
+    spare: true,
     cell: (runner) => <Mono>{allLabels(runner)}</Mono>,
   },
 ]

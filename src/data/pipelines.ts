@@ -88,3 +88,16 @@ export function trouble(pipeline: Pipeline): string | undefined {
         : `${file} has no workflow`
   }
 }
+
+const TROUBLE = {
+  file_missing: 'File missing',
+  file_invalid: 'File not valid',
+  workflow_missing: 'No such workflow',
+} as const
+
+/** The same in two or three words; its page says which file. */
+export function troubleWord(pipeline: Pipeline): string | undefined {
+  const state = pipeline.health?.state
+  if (!state || state === 'ok' || ownBuild(pipeline)) return undefined
+  return TROUBLE[state]
+}

@@ -53,6 +53,16 @@ export const VIEWS: Array<View> = [
     waits: 'Needs attention',
   },
   {
+    name: 'Notifications',
+    note: 'All of them, each with a way to clear it, and no dot once open',
+    path: '/',
+    waits: 'Needs attention',
+    act: async (page) => {
+      await page.locator('.bell').click()
+      await page.locator('.needs .todo').first().waitFor()
+    },
+  },
+  {
     name: 'Build that failed',
     note: 'Why it failed first, then the tabs, with the details beside them',
     path: '/builds/build-demo-007',
@@ -464,8 +474,13 @@ export const VIEWS: Array<View> = [
     shows: 'text=Crashes and ANRs',
   },
   {
+    name: 'API tokens',
+    note: 'Who each acts as, what it may do and how long it lasts',
+    path: '/settings/api-tokens',
+  },
+  {
     name: 'Runners',
-    note: 'Load, free disk and what each machine can build',
+    note: 'CPU, memory and disk apart, and what each machine lacks',
     path: '/settings/runners',
   },
   {
