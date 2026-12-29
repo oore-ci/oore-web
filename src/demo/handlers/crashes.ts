@@ -92,7 +92,13 @@ export const crashHandlers = [
         String(ctx.params.event_id),
         mayBuild(ctx.request, id),
       )
-      return event ? json(event) : NO_CRASH()
+      return event
+        ? json(event)
+        : demoError(
+            'Google no longer keeps this report of the crash',
+            'crash_not_found',
+            404,
+          )
     }),
   ),
 

@@ -390,9 +390,10 @@ export function demoCrashEvent(
   whole: boolean,
 ): CrashEvent | undefined {
   const found = find(projectId, store, crashId)
-  const event =
-    found && eventsOf(store, found.issue, null).find(({ id }) => id === eventId)
-  if (!event) return undefined
+  const listed = found ? eventsOf(store, found.issue, null) : []
+  const event = listed.find(({ id }) => id === eventId)
+  // The oldest one is about to leave Crashlytics: listed, but gone.
+  if (!found || !event || event === listed[11]) return undefined
   const { logs, crumbs, trace } = found.told
   const at = event.at ?? 0
   return {
