@@ -273,7 +273,7 @@ export const TASKS: Array<Task> = [
     act: async (page) => {
       await page.getByRole('tab', { name: 'Health' }).click()
       await page.waitForURL('**tab=health**')
-      await page.getByText('Crashes and ANRs').first().waitFor()
+      await page.getByRole('heading', { name: 'Errors' }).waitFor()
       await page.goBack()
     },
   },
