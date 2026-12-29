@@ -82,6 +82,8 @@ function UpdatesPage(props: {
   const backendOffered = () => releaseIsOffered(backendRelease(), props.backend)
   const behind = () => frontendBehindBackend(props.web, props.backend)
   const blocking = () => standing(preflight()?.checks)
+  // A container is replaced by a command, which matters once a release is out.
+  const inDocker = () => blocking().some((check) => check.id === 'container')
   const plan = createMemo(() => {
     const failing = blocking().find((check) => check.status === 'fail')
     return planCoordinatedUpdate({
@@ -90,9 +92,9 @@ function UpdatesPage(props: {
       frontendOffered: webOffered(),
       backendOffered: backendOffered(),
       backendManaged: preflight()?.ready ?? status()?.managed_service === true,
-      backendUnavailableReason: failing
-        ? `The check "${failing.label}" failed`
-        : undefined,
+      backendUnavailableReason: inDocker()
+        ? `${backendRelease()?.latest_version} is out`
+        : failing && `The check "${failing.label}" failed`,
     })
   })
 
@@ -257,12 +259,20 @@ function UpdatesPage(props: {
           )}
         </Show>
       </Section>
-      <Show when={blocking().length > 0}>
-        <Section title="Before the backend can update">
+      <Show when={blocking().length > 0 && (!inDocker() || backendOffered())}>
+        <Section
+          title={inDocker() ? 'To update' : 'Before the backend can update'}
+        >
           <For each={blocking()} keyed={(check) => check.id}>
             {(check) => (
               <Row
-                state={check().status === 'fail' ? 'bad' : 'need'}
+                state={
+                  inDocker()
+                    ? undefined
+                    : check().status === 'fail'
+                      ? 'bad'
+                      : 'need'
+                }
                 title={check().label}
                 meta={checkLine(check())}
               >

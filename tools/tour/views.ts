@@ -223,6 +223,11 @@ export const VIEWS: Array<View> = [
     shows: '[role=dialog]',
   },
   {
+    name: 'Updates, Oore in Docker',
+    note: 'A release is out, and the command that brings it',
+    path: '/settings/updates?demoScenario=docker',
+  },
+  {
     name: 'Set up, who signs in',
     note: 'For one person, choosing it finishes setup',
     path: '/setup?demoScenario=setup',
