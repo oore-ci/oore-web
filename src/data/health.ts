@@ -10,6 +10,7 @@ import type {
   StoreVitalKind,
 } from '@oore/client/models'
 import type { Mark } from '../kit'
+import { links } from './links'
 import { isReading, problemOf } from './store-status'
 import { ago, dateName, LANGUAGE } from './time'
 
@@ -259,6 +260,8 @@ export interface Issue {
   /** The versions it was seen in lately: "2.4.0 to 2.5.0". */
   versions: string | undefined
   url: string | undefined
+  /** Its own page, where Oore can ask for more of it. */
+  href?: string
   /** Where `url` opens. */
   at: 'Firebase' | 'Play Console'
   phone: string
@@ -320,6 +323,7 @@ function issue(app: StoreAppVitals, found: StoreErrorIssue, now: number) {
 
 /** The same from Crashlytics, for every store it counts. */
 export function crashlyticsIssues(
+  projectId: string,
   stores: ReadonlyArray<StoreVersionUse>,
   now: number,
 ): Array<Issue> {
@@ -346,6 +350,7 @@ export function crashlyticsIssues(
             .filter(Boolean)
             .join(' to ') || undefined,
         url: found.url ?? undefined,
+        href: links.crash(projectId, store.store, found.id),
         at: 'Firebase',
         phone: phoneName(store),
       }

@@ -151,6 +151,10 @@ people to learn the product again has to be worth more than that.
 - A failed thing leads with why, in a `Callout`: its own words from the log,
   whether it is new, and the line to open. What an AI makes of it comes under
   that and never in its place (`src/data/why-failed.ts`).
+- A crash has a page of its own under its app: what an AI made of it once
+  somebody asked, then what one device reported, then its days. The call that is
+  blamed is red and calls that are not the app's are dim. What it recorded about
+  a person is there only for who may run builds, and never goes to an AI.
 - A moving thing leads with how long is left. Its bar is never full before it
   is over, and its end stays on the page of who watched it, said once.
 - A `Log` keeps its step and lines in the address, and follows what is written

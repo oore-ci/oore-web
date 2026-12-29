@@ -4,6 +4,7 @@ import type {
   AppStorePublishConfig,
   Build,
   BuildExplanation,
+  CrashExplanation,
   DeviceLoginRequestSummary,
   DeviceRegistration,
   ExternalAccessNetworkSettings,
@@ -58,6 +59,7 @@ import {
   demoWorkflowSettings,
 } from './data/signing-identities'
 import { demoReleaseHistory, demoReleases } from './data/releases'
+import { demoCrashExplanations } from './data/crashes'
 import { demoFirebase } from './data/version-use'
 import {
   demoProjects,
@@ -1141,6 +1143,10 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     notificationPreferences: new Map<string, NotificationPreferences>(),
     appStoreConfigs,
     playConnections,
+    /** By app, store and crash. */
+    crashExplanations: new Map<string, CrashExplanation>(
+      empty ? [] : demoCrashExplanations(),
+    ),
     firebase: new Map<string, ProjectFirebaseConnection>(
       empty ? [] : demoFirebase(),
     ),

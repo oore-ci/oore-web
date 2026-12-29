@@ -47,6 +47,16 @@ export const links = {
   /** Where the app's releases go, with the accounts they go through. */
   appStores: (projectId: string): string => `/apps/${projectId}?tab=releases`,
   appHealth: (projectId: string): string => `/apps/${projectId}?tab=health`,
+  /** A crash is known by its store too: each has a Firebase app of its own. */
+  crash: (
+    projectId: string,
+    store: string,
+    crashId: string,
+    version?: string,
+  ): string =>
+    `/apps/${projectId}/crashes/${store}/${encodeURIComponent(crashId)}${
+      version ? `?version=${encodeURIComponent(version)}` : ''
+    }`,
   appReleases: (projectId: string): string => `/apps/${projectId}?tab=releases`,
   release: (releaseId: string): string => `/releases/${releaseId}`,
   approvals: (): string => '/approvals',

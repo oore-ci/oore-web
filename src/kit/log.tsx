@@ -285,9 +285,16 @@ export function Log(props: {
   onSettled(() => {
     // What stands above the log lands after it, and pushes it down.
     const page = frame?.closest('.page')
+    let next = 0
     const sizes = new ResizeObserver((entries) => {
-      for (const { target, contentRect } of entries) {
-        if (target === frame) setWidth(Math.round(contentRect.width))
+      const own = entries.find(({ target }) => target === frame)
+      if (own) {
+        // The width sets how tall a short log is. Setting it here would resize
+        // the page in the middle of being told its size, which is an error.
+        cancelAnimationFrame(next)
+        next = requestAnimationFrame(() =>
+          setWidth(Math.round(own.contentRect.width)),
+        )
       }
       keepUp()
     })
@@ -313,6 +320,7 @@ export function Log(props: {
       document.removeEventListener('keydown', seek)
       for (const act of ACTS) document.removeEventListener(act, letGo)
       sizes.disconnect()
+      cancelAnimationFrame(next)
       watcher?.disconnect()
       watcher = undefined
     }

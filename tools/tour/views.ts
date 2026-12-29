@@ -522,6 +522,25 @@ export const VIEWS: Array<View> = [
     shows: 'text=Crashes and ANRs',
   },
   {
+    name: 'One crash',
+    note: 'Why it crashes, what a device reported, and where it happens',
+    path: `${FLUTTER_SHOP}/crashes/google_play/e30ac2191b9b0480379f7836d89c6bc9`,
+    shows: 'text=Why it crashes',
+  },
+  {
+    name: 'One crash, before anybody asked an AI',
+    note: 'The stack trace first, and one button to have it explained',
+    path: `${FLUTTER_SHOP}/crashes/google_play/0474a52329abbdc426715180af1f7089`,
+    shows: 'text=Explain with AI',
+  },
+  {
+    name: 'One crash on a phone',
+    note: 'The same, one under the other',
+    path: `${FLUTTER_SHOP}/crashes/google_play/e30ac2191b9b0480379f7836d89c6bc9`,
+    size: 'phone',
+    shows: 'text=Why it crashes',
+  },
+  {
     name: 'API tokens',
     note: 'Who each acts as, what it may do and how long it lasts',
     path: '/settings/api-tokens',

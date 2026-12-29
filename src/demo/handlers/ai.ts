@@ -53,7 +53,12 @@ export const aiHandlers = [
       'environment_channels',
     ]
     if (demoState.preferences.mcp_enabled) features.push('mcp')
-    if (demoState.aiSettings.enabled) features.push('ai_explain')
+    if (demoState.aiSettings.enabled) {
+      features.push('ai_explain')
+      if (demoState.aiSettings.explain_crashes) {
+        features.push('ai_explain_crashes')
+      }
+    }
     return json({
       auth_mode: 'local',
       setup_state: demoState.setupStatus.state,
@@ -92,6 +97,7 @@ export const aiHandlers = [
         ...cur,
         enabled: body.enabled ?? cur.enabled,
         auto_explain: body.auto_explain ?? cur.auto_explain,
+        explain_crashes: body.explain_crashes ?? cur.explain_crashes,
         provider,
         model: body.model ?? cur.model,
         base_url:

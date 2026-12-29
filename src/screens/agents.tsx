@@ -15,10 +15,12 @@ import {
   aiUse,
   CHATGPT_TOKENS,
   CODEX_GUIDE,
+  CRASH_SENT,
   generalEdit,
   keyKept,
   keyWord,
   PROVIDERS,
+  sendsCrashes,
   unsaved,
   withProvider,
   type GeneralEdit,
@@ -61,17 +63,26 @@ function AgentsPage(props: {
       setAsked(true)
       return undefined
     }
-    return runner.run(
-      async () => {
-        await actions.save.mutate({
-          preferences: props.preferences,
-          before: before(),
-          now: now(),
-        })
-        discard()
-      },
-      { done: 'Saved', failed: 'Could not save' },
-    )
+    const save = async () => {
+      await actions.save.mutate({
+        preferences: props.preferences,
+        before: before(),
+        now: now(),
+      })
+      discard()
+    }
+    const says = { done: 'Saved', failed: 'Could not save' }
+    return sendsCrashes(before(), now())
+      ? runner.confirmAndRun(
+          {
+            title: 'Let AI read crashes?',
+            consequence: CRASH_SENT,
+            verb: 'Save',
+          },
+          save,
+          says,
+        )
+      : runner.run(save, says)
   }
 
   const forgetAiKey = () =>
@@ -189,9 +200,15 @@ function AgentsPage(props: {
             />
             <Field
               kind="toggle"
-              label="Explain automatically"
+              label="Explain failed builds automatically"
               value={now().auto}
               onChange={set('auto')}
+            />
+            <Field
+              kind="toggle"
+              label="Explain crashes from Firebase"
+              value={now().crashes}
+              onChange={set('crashes')}
             />
             <Show when={chatgpt()}>
               <Row title="Get a token in ChatGPT" href={CHATGPT_TOKENS} />

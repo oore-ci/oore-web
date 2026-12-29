@@ -5,6 +5,7 @@ import { BUILD_IDS, ago } from '../seed'
 export const demoAiSettings: AiSettings = {
   enabled: true,
   auto_explain: true,
+  explain_crashes: true,
   provider: 'anthropic',
   model: 'claude-opus-5-6',
   has_api_key: true,

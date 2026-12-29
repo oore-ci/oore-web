@@ -53,6 +53,8 @@ export interface GeneralEdit {
   key: string
   baseUrl: string
   auto: boolean
+  /** Crashes hold more than a build's log, so they are asked for apart. */
+  crashes: boolean
 }
 
 export function generalEdit(
@@ -67,6 +69,7 @@ export function generalEdit(
     key: '',
     baseUrl: ai?.base_url ?? '',
     auto: ai?.auto_explain ?? false,
+    crashes: ai?.explain_crashes ?? false,
   }
 }
 
@@ -92,7 +95,15 @@ export const keyKept = (
 export const keyWord = (provider: AiProvider | undefined): string =>
   provider === 'chatgpt' ? 'access token' : 'API key'
 
-const AI = ['ai', 'provider', 'model', 'key', 'baseUrl', 'auto'] as const
+const AI = [
+  'ai',
+  'provider',
+  'model',
+  'key',
+  'baseUrl',
+  'auto',
+  'crashes',
+] as const
 
 /** How many answers changed, by where they are saved. */
 export function unsaved(before: GeneralEdit, now: GeneralEdit) {
@@ -137,8 +148,19 @@ export function aiBody(now: GeneralEdit): UpdateAiSettingsRequest {
     base_url:
       now.provider === 'openai_compatible' ? now.baseUrl.trim() : undefined,
     auto_explain: now.auto,
+    explain_crashes: now.crashes,
   }
 }
+
+/** Turns crashes on, or sends them somewhere else than before. */
+export const sendsCrashes = (before: GeneralEdit, now: GeneralEdit): boolean =>
+  now.ai &&
+  now.crashes &&
+  !(before.ai && before.crashes && before.provider === now.provider)
+
+/** What an AI is sent about a crash, said before the first one is. */
+export const CRASH_SENT =
+  'When someone asks about a crash, the app name, stack trace, counts, versions, device models and systems go to your AI provider. User IDs, custom keys, logs and your code do not. Emails, long numbers and tokens are removed from error messages, but a name in plain words may remain.'
 
 /** Forgets the key. Where nothing answers without one, AI is turned off. */
 export const withoutAiKey = (
