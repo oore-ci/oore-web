@@ -2,7 +2,7 @@
 // install, every file it left, where it was sent and how its tests went.
 import type { Artifact, Build, BuildTestSummary } from '@oore/client/models'
 import { For, Show } from 'solid-js'
-import { startedBy } from '../data/build-cells'
+import { platformsText, startedBy } from '../data/build-cells'
 import { appOf } from '../data/builds'
 import { byPhones, fileLabel } from '../data/file-labels'
 import { fileSize } from '../data/files'
@@ -54,6 +54,7 @@ export function facts(
         <a href={links.pipeline(build.project_id, build.pipeline_id)}>{lane}</a>
       ),
     },
+    { label: 'Platforms', value: platformsText(build) },
     { label: 'Author', value: build.commit_author },
     { label: 'Started by', value: started },
     {
@@ -129,12 +130,19 @@ export function Files(props: {
           title: 'File',
           grow: 2,
           cell: (file) => (
-            <Lines sub={props.changed(file.id)}>{file.name}</Lines>
+            <Lines phone={{ under: [props.changed(file.id)] }}>
+              {file.name}
+            </Lines>
           ),
         },
         {
           title: 'Size',
           cell: (file) => (file.file_size ? fileSize(file.file_size) : '–'),
+        },
+        {
+          title: 'Change',
+          has: (file) => Boolean(props.changed(file.id)),
+          cell: (file) => props.changed(file.id) ?? '–',
         },
         {
           title: 'Download',

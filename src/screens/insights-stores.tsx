@@ -22,6 +22,7 @@ import {
   rowsShown,
   SHOW_CHOICES,
   SHOWS,
+  storeProblem,
   storeRows,
   type Measure,
   type StoreRow,
@@ -31,7 +32,6 @@ import { asOne } from '../data/as-one'
 import { useVitals } from '../data/use-vitals'
 import {
   Bad,
-  Badge,
   Empty,
   Lines,
   Section,
@@ -44,61 +44,38 @@ import { Issues } from './app-health'
 import { Unread } from './empty-states'
 import { useTabParam } from './screen-helpers'
 
-function Cell(props: {
-  row: StoreRow
-  measure: Measure
-  shown: ReadonlyArray<Measure>
-}) {
-  const cell = createMemo(() => cellOf(props.row, props.measure, props.shown))
+function Cell(props: { row: StoreRow; measure: Measure }) {
+  const cell = createMemo(() => cellOf(props.row, props.measure))
   const number = () => {
     const now = cell()
     return now.is === 'number' ? now : undefined
-  }
-  const refusal = () => {
-    const now = cell()
-    return now.is === 'refused' ? now : undefined
   }
   const said = () => {
     const now = cell()
     return now.is === 'words' ? now.text : undefined
   }
   return (
-    <>
-      <Show when={number()}>
-        {(told) => (
-          <Lines
-            sub={told().sub}
-            drawing={
-              <Show when={told().drawn}>
-                {(limit) => (
-                  <Strip
-                    label={told().reading.range}
-                    marks={told().reading.marks}
-                    limit={limit()}
-                  />
-                )}
-              </Show>
-            }
-          >
-            <Show when={told().reading.over} fallback={told().reading.text}>
-              <Bad>{told().reading.text}</Bad>
+    <Show when={number()} fallback={<Lines quiet>{said()}</Lines>}>
+      {(told) => (
+        <Lines
+          drawing={
+            <Show when={told().drawn}>
+              {(limit) => (
+                <Strip
+                  label={told().reading.range}
+                  marks={told().reading.marks}
+                  limit={limit()}
+                />
+              )}
             </Show>
-            {'\u00a0 '}
-            <Show when={told().refused}>
-              <Badge is="bad" text="Not readable" />
-            </Show>
-          </Lines>
-        )}
-      </Show>
-      <Show when={refusal()}>
-        {(told) => (
-          <Lines across={told().across} sub={told().why}>
-            <Badge is="bad" text="Not readable" />
-          </Lines>
-        )}
-      </Show>
-      <Show when={said()}>{(words) => <Lines quiet>{words()}</Lines>}</Show>
-    </>
+          }
+        >
+          <Show when={told().reading.over} fallback={told().reading.text}>
+            <Bad>{told().reading.text}</Bad>
+          </Show>
+        </Lines>
+      )}
+    </Show>
   )
 }
 
@@ -164,7 +141,6 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
         sort: (a, b) => a.name.localeCompare(b.name),
         cell: (row) => (
           <Lines
-            sub={row.packages}
             phone={{
               under: [row.packages, ...phoneLines(row).map(onPhone)],
             }}
@@ -173,12 +149,27 @@ function Stores(props: { apps: ReadonlyArray<StoreAppVitals> }) {
           </Lines>
         ),
       },
+      {
+        title: 'Package',
+        cut: true,
+        has: (row) => row.packages !== undefined,
+        cell: (row) => row.packages ?? '–',
+      },
       ...measures().map((measure): Column<StoreRow> => ({
         title: measure.title,
         grow: measure.side === 'play' ? 1.3 : 0.75,
         sort: byMeasure(measure),
-        cell: (row) => <Cell row={row} measure={measure} shown={measures()} />,
+        cell: (row) => <Cell row={row} measure={measure} />,
       })),
+      {
+        title: 'Problem',
+        cut: true,
+        has: (row) => storeProblem(row) !== undefined,
+        cell: (row) => {
+          const what = storeProblem(row)
+          return what ? <Bad>{what}</Bad> : '–'
+        },
+      },
     ],
   )
   return (

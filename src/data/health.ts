@@ -193,22 +193,6 @@ export function readings(
   })
 }
 
-/** "limit 1.09%" for a number past it, "79% of limit" for one close to it. */
-export function limitLine(reading: Reading): string | undefined {
-  if (reading.used === undefined || reading.used < NEAR) return undefined
-  return reading.over
-    ? `limit ${reading.limit}`
-    : `${Math.floor(reading.used * PERCENT)}% of limit`
-}
-
-/** The one thing worth saying under a number: since when it is over, its
- * limit, else what it was. */
-export function underNumber(reading: Reading): string | undefined {
-  const limit = limitLine(reading)
-  if (limit) return reading.overSince ?? limit
-  return reading.version ?? (reading.was && `was ${reading.was}`)
-}
-
 /** Why a store that answered, or was not asked yet, has no number. */
 export function unmeasured(app: StoreAppVitals): string {
   if (app.refreshed_at) return 'Too few users'

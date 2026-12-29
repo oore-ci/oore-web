@@ -113,7 +113,12 @@ function freeDisk(runner: Pick<Runner, 'metrics'>): string | undefined {
 /** What is wrong with a runner that is up, most pressing first. */
 export function runnerTrouble(runner: Runner): string | undefined {
   if (!online(runner)) return undefined
-  if (runner.disk_pressure) return 'Disk is low'
+  return runner.disk_pressure ? 'Disk is low' : missingTools(runner)
+}
+
+/** "Xcode is missing", for a runner that is up. */
+export function missingTools(runner: Runner): string | undefined {
+  if (!online(runner)) return undefined
   const missing = toolTroubles(runner).filter(
     (check) => check.status === 'missing',
   )

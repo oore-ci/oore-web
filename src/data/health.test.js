@@ -2,12 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import {
   daysLine,
   issuesOf,
-  limitLine,
   oldNumbers,
   overLine,
   overNumbers,
   readings,
-  underNumber,
   unmeasured,
   versionBeside,
   versionLines,
@@ -83,15 +81,11 @@ describe('what the stores measure', () => {
     expect(marks[1].title).toBe('2 Dec: no data')
   })
 
-  test('at the limit is over it, and close to it is said', () => {
+  test('at the limit is over it', () => {
     const at = (value) =>
       readings({ vitals: [{ ...crash, value, threshold: 0.0109 }] })[0]
     expect(at(0.0109).over).toBe(true)
-    expect(limitLine(at(0.0109))).toBe('limit 1.09%')
     expect(at(0.01089).over).toBe(false)
-    expect(limitLine(at(0.01089))).toBe('99% of limit')
-    expect(limitLine(at(0.008))).toBeUndefined()
-    expect(limitLine(readings({ vitals: [crash] })[0])).toBeUndefined()
   })
 
   test('the App Store names the version, and what the one before had', () => {
@@ -152,28 +146,26 @@ describe('what a newer daemon adds', () => {
     measured_through: '2026-12-21',
     ...over,
   })
-  const under = (over) => underNumber(readings({ vitals: [rated(over)] })[0])
+  const read = (over) => readings({ vitals: [rated(over)] })[0]
 
-  test('one fact stands under a number, the limit before what it was', () => {
-    expect(under({})).toBe('was 0.51%')
-    expect(under({ value: 0.009 })).toBe('82% of limit')
-    expect(under({ value: 0.0122, over_since: '2026-11-30' })).toBe(
+  test('a rate knows what it was, and since when it is over', () => {
+    expect(read({}).was).toBe('0.51%')
+    expect(read({}).overSince).toBeUndefined()
+    expect(read({ value: 0.0122, over_since: '2026-11-30' }).overSince).toBe(
       'since 30 Nov',
     )
     // Oore looks back 57 days, so it may have begun long before.
-    expect(under({ value: 0.0122, over_since: '2026-10-26' })).toBe(
+    expect(read({ value: 0.0122, over_since: '2026-10-26' }).overSince).toBe(
       'for over 8 weeks',
     )
-    expect(under({ value: 0.0108, over_since: '2026-11-30' })).toBe(
-      '99% of limit',
-    )
+    expect(
+      read({ value: 0.0108, over_since: '2026-11-30' }).overSince,
+    ).toBeUndefined()
   })
 
   test('nothing is said that an older daemon left out', () => {
     const [reading] = readings({ vitals: [{ ...crash, threshold: 0.0109 }] })
     expect(reading.was).toBeUndefined()
-    expect(underNumber(reading)).toBe('limit 1.09%')
-    expect(underNumber({ ...reading, used: 0.1, over: false })).toBeUndefined()
     expect(daysLine([{ ...app, vitals: [crash] }])).toBe('28 days')
     expect(versionLines(undefined)).toEqual([])
     expect(versionBeside(undefined, 145)).toBeUndefined()

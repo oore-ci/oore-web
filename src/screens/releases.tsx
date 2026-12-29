@@ -66,34 +66,37 @@ const named = (more?: (release: Release) => string): Column<Release> => ({
   ),
   sort: byApp,
 })
-const version = (more: (release: Release) => string): Column<Release> => ({
-  title: 'Version',
-  cell: (release) => (
-    <Lines tight={more(release)}>{versionLabel(release)}</Lines>
-  ),
-})
+const VERSION: Column<Release> = { title: 'Version', cell: versionLabel }
 const STORE: Column<Release> = {
   title: 'Store',
-  cell: (release) => (
-    <Lines sub={storeLines(release).track}>{storeLines(release).store}</Lines>
-  ),
+  cell: (release) => storeLines(release).store,
   sort: (a, b) => placeOf(a).localeCompare(placeOf(b)),
+}
+const TRACK: Column<Release> = {
+  title: 'Track',
+  spare: true,
+  cut: true,
+  cell: (release) => storeLines(release).track ?? '–',
 }
 const STATE: Column<Release> = {
   title: 'State',
   keep: true,
   cell: (release) => (
-    <>
-      <Badge
-        is={releaseDial(release, nowSeconds())}
-        text={stateLabel(release, nowSeconds())}
-      />
-      <Show when={reaches(release)}> {percent(release.rollout_fraction)}</Show>
-    </>
+    <Badge
+      is={releaseDial(release, nowSeconds())}
+      text={stateLabel(release, nowSeconds())}
+    />
   ),
   sort: (a, b) =>
-    stateLabel(a, nowSeconds()).localeCompare(stateLabel(b, nowSeconds())) ||
-    a.rollout_fraction - b.rollout_fraction,
+    stateLabel(a, nowSeconds()).localeCompare(stateLabel(b, nowSeconds())),
+}
+const ROLLOUT: Column<Release> = {
+  title: 'Rollout',
+  spare: true,
+  has: reaches,
+  cell: (release) =>
+    reaches(release) ? percent(release.rollout_fraction) : '–',
+  sort: (a, b) => a.rollout_fraction - b.rollout_fraction,
 }
 /** Under "Live" only another state is worth a word. */
 const unlessLive = (release: Release) => {
@@ -178,10 +181,15 @@ function Listed(props: {
           }
           columns={[
             named(next),
-            version(next),
+            VERSION,
             STORE,
+            TRACK,
             ...(props.moving.length > 0 && picked() !== 'live'
-              ? [STATE, { title: 'Next step', grow: 1.6, cell: next }]
+              ? [
+                  STATE,
+                  ROLLOUT,
+                  { title: 'Next step', grow: 1.6, cut: true, cell: next },
+                ]
               : []),
             {
               title: 'Updated',
