@@ -10,7 +10,7 @@ import {
   sharesOf,
   stepEdit,
   stepError,
-  stepLine,
+  stepFacts,
   trackOf,
 } from './path'
 
@@ -61,17 +61,23 @@ describe('the channel of a step', () => {
 })
 
 describe('a step of the path', () => {
-  test('says its track, who lets releases through and how it opens', () => {
-    expect(stepLine(beta)).toBe(
-      'Open testing · needs approval · 50%, 100% every 12h · stops at 2% crashes',
-    )
-    expect(
-      stepLine({ ...beta, track: 'internal', approval_required: false }),
-    ).toBe('Internal testing · stops at 2% crashes')
-    // A step that is called what its track is does not say so twice.
-    expect(stepLine({ ...beta, name: 'Open testing' })).toStartWith(
-      'Needs approval',
-    )
+  test('says its store, its track, how it opens and who lets it through', () => {
+    expect(stepFacts(beta)).toEqual({
+      store: 'Google Play',
+      track: 'Open testing',
+      rollout: '50%, 100%',
+      every: '12h',
+      crashes: '2%',
+      early: undefined,
+      approval: 'Required',
+    })
+    const internal = stepFacts({
+      ...beta,
+      track: 'internal',
+      approval_required: false,
+    })
+    expect(internal.rollout).toBeUndefined()
+    expect(internal.approval).toBeUndefined()
   })
 
   test('is written down as people type it', () => {
@@ -156,7 +162,7 @@ test('releases an App Store step early only within limits someone typed', () => 
     max_launch_time_ms: 800,
   })
   expect(stepEdit(saved)).toEqual(whole)
-  expect(stepLine(saved)).toEndWith('to everyone from day 3 when healthy')
+  expect(stepFacts(saved).early).toBe('From day 3')
   // Google Play has no such thing, whatever the sheet held before.
   expect(
     policy({ ...whole, store: 'google_play', track: 'production' })
