@@ -33,7 +33,7 @@ const demoReleaseEntry = (alpha: number, daysAgo: number, notes: string) => {
 }
 
 function demoReleaseStatus() {
-  if (demoState.scenario !== 'degraded') return demoRelease
+  if (!['degraded', 'docker'].includes(demoState.scenario)) return demoRelease
   const releases = [
     demoReleaseEntry(
       27,
@@ -54,6 +54,7 @@ function demoReleaseStatus() {
   const top = releases[0]
   return {
     ...demoRelease,
+    managed_service: demoState.scenario !== 'docker',
     latest_version: top.version,
     update_available: true,
     release_name: top.release_name,
@@ -97,23 +98,39 @@ export const setupHandlers = [
             managed_service: true,
             error: 'The last update health check failed.',
           }
-        : { phase: 'idle', managed_service: true },
+        : { phase: 'idle', managed_service: demoState.scenario !== 'docker' },
     ),
   ),
   demoApi.startRuntimeUpdate(readOnly),
   demoApi.getRuntimeUpdatePreflight(() =>
-    json({
-      ready: true,
-      checked_at: nowEpoch(),
-      checks: [
-        {
-          id: 'updater_loaded',
-          label: 'Update supervisor loaded',
-          status: 'pass',
-          detail: 'system/build.oore.oore-updater',
-        },
-      ],
-    }),
+    json(
+      demoState.scenario === 'docker'
+        ? {
+            ready: false,
+            checked_at: nowEpoch(),
+            checks: [
+              {
+                id: 'container',
+                label: 'Oore runs in Docker',
+                status: 'fail',
+                detail: 'A container is replaced, not updated.',
+                fix: 'Run `docker compose pull && docker compose up -d` beside the compose file.',
+              },
+            ],
+          }
+        : {
+            ready: true,
+            checked_at: nowEpoch(),
+            checks: [
+              {
+                id: 'updater_loaded',
+                label: 'Update supervisor loaded',
+                status: 'pass',
+                detail: 'system/build.oore.oore-updater',
+              },
+            ],
+          },
+    ),
   ),
   demoApi.getSetupStatus(async () => {
     await demoDelay(100)
