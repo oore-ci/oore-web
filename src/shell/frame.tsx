@@ -28,6 +28,8 @@ export { default as RoutingProgress } from './routing-progress'
 
 /** Nothing on the page waits for these, so they do not compete with it. */
 const AHEAD_MS = 2000
+/** Marks that they have landed, for `tools/browsers/settled.ts`. */
+const AHEAD = 'oore-ahead'
 
 /** Answers land in bursts; the page's age is read once after each. */
 const REST_MS = 100
@@ -72,8 +74,10 @@ export default function Frame() {
   // A toast and a question have to open while the server is away.
   onSettled(() => {
     const ahead = setTimeout(() => {
-      void import('../kit/overlay-host')
-      void import('./keys-help')
+      void Promise.allSettled([
+        import('../kit/overlay-host'),
+        import('./keys-help'),
+      ]).then(() => performance.mark(AHEAD))
     }, AHEAD_MS)
     return () => clearTimeout(ahead)
   })

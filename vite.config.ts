@@ -97,7 +97,7 @@ const groups: Array<Rolldown.CodeSplittingGroup> = [
   // The parts of the sidebar and the bar, which come after the first paint.
   {
     name: 'shell',
-    test: /src\/shell\/(approvals-count|bell|builds-count|crumbs|oores|person|search|settings-group|side-lists|side-toggle)\.tsx$/,
+    test: /src\/shell\/(approvals-count|bell|builds-count|crumbs|oores|person|pin-here|search|settings-group|side-choices|side-lists|side-toggle)\.tsx$/,
   },
   // The rest that pages share, by which pages share it. A set under this many
   // bytes, before minifying, joins the one most like it: some page then gets
