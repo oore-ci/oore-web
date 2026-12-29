@@ -15,12 +15,14 @@ export default function BreaksEveryRule() {
       />
       <Section title="One">
         <Button>One</Button>
+        <Button>Copy</Button>
+        <Button label="Copy the link">Copy</Button>
       </Section>
-      <Section title="Two">
+      <Section title="Two" action={{ verb: 'Edit', onAct: () => {} }}>
         <a href="/">A link is fine</a>
       </Section>
       <Section title="Three">
-        <Row title="Three" />
+        <Row title="Three" press={{ verb: 'Details', onAct: () => {} }} />
       </Section>
       <Section title="Four">
         <Row title="Four" />

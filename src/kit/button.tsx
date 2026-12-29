@@ -14,6 +14,8 @@ export interface Act {
   pending?: boolean
   /** A small drawing before the verb. */
   icon?: IconName
+  /** The drawing says it alone; the verb is its label and its tooltip. */
+  bare?: boolean
   /** It stops or undoes something, so it is not drawn as the way forward. */
   plain?: boolean
   /** The single key that does the same. */
@@ -68,6 +70,7 @@ export function Button(props: {
           disabled={props.pending}
           focusableWhenDisabled
           aria-label={props.label}
+          title={props.label}
           aria-busy={props.pending ? 'true' : undefined}
           aria-expanded={
             props.expanded === undefined
@@ -86,6 +89,7 @@ export function Button(props: {
       <Root
         class={look()}
         aria-label={props.label}
+        title={props.label}
         render={(link) => <a {...link} href={props.href} />}
       >
         {props.children}
@@ -105,13 +109,14 @@ export function ActButton(props: {
     <Button
       primary={props.primary}
       quiet={props.quiet}
+      label={props.act.bare ? props.act.verb : undefined}
       key={props.act.key}
       href={props.act.href}
       pending={props.act.pending}
       onClick={() => props.act.onAct?.()}
     >
       <Show when={props.act.icon}>{(icon) => <Icon name={icon()} />}</Show>
-      {props.act.verb}
+      <Show when={!props.act.bare}>{props.act.verb}</Show>
     </Button>
   )
 }

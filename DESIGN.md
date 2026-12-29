@@ -104,6 +104,17 @@ people to learn the product again has to be worth more than that.
     thing that belongs to an app passes its `app`, and the way to it goes
     through that app: "NativePayments > Builds > #46".
 
+15. What a drawing says to everybody is an icon button, with its words as its
+    label and its tooltip: copy, edit, remove, details, refresh, close. Lint:
+    `kit/icon-verbs`. A decision ("Approve"), the way forward and what no
+    drawing says at once keep their words.
+16. Code looks like code. A command, an address, a key or a line of YAML is in
+    a `Copy` at the end of a row, a `Command` across its section or the `code`
+    of a `Callout`: a box in mono, coloured by `lang`, with a clipboard at its
+    end that turns into a tick. The `$` before a command is drawn and never
+    copied. Code in a sentence sits between backticks (`Coded`). A blue
+    option or a green string there says nothing about a state.
+
 ## Building a screen
 
 - A table's column holds one fact, on one line. A state, when it happened and

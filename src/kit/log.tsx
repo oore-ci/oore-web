@@ -22,6 +22,7 @@ import {
 import { copyText } from '../data/files'
 import { keep, kept } from '../data/look'
 import { Button } from './button'
+import { Tokens } from './code'
 import { Icon } from './icon'
 import { useOverlays } from './overlays'
 import { State, type StateName } from './state'
@@ -125,9 +126,18 @@ function HighlightText(props: { text: string; find: string }) {
   )
 }
 
-function Text(props: { text: string; find: string }) {
+function Text(props: { text: string; find: string; command: boolean }) {
   return (
-    <Show when={props.find} fallback={<span>{props.text}</span>}>
+    <Show
+      when={props.find}
+      fallback={
+        <span>
+          <Show when={props.command} fallback={props.text}>
+            <Tokens text={props.text} lang="sh" />
+          </Show>
+        </span>
+      }
+    >
       <HighlightText text={props.text} find={props.find} />
     </Show>
   )
@@ -177,7 +187,11 @@ function Block(props: {
                 )}
               </Show>
               <time>{line().at}</time>
-              <Text text={line().text} find={props.find} />
+              <Text
+                text={line().text}
+                find={props.find}
+                command={line().kind === 'cmd'}
+              />
             </div>
           )}
         </For>
@@ -564,18 +578,26 @@ export function Log(props: {
             />
           </Show>
           <Show when={timed()}>
-            <Toggle pressed={stamps()} onChange={setStamps}>
-              Time
+            <Toggle label="Show times" pressed={stamps()} onChange={setStamps}>
+              <Icon name="clock" />
             </Toggle>
           </Show>
           <Show when={!brief()}>
-            <Toggle pressed={wrap()} onChange={setWrap}>
-              Wrap
+            <Toggle label="Wrap lines" pressed={wrap()} onChange={setWrap}>
+              <Icon name="wrap" />
             </Toggle>
           </Show>
           <Show when={lines().length > 0}>
-            <Button quiet onClick={() => void copy()}>
-              {range() ? `Copy ${counted(range()?.length ?? 0)}` : 'Copy'}
+            <Button
+              quiet
+              label={
+                range()
+                  ? `Copy ${counted(range()?.length ?? 0)}`
+                  : 'Copy the log'
+              }
+              onClick={() => void copy()}
+            >
+              <Icon name="clipboard" />
             </Button>
           </Show>
         </div>
@@ -634,18 +656,24 @@ export function Log(props: {
             when={props.onLatest}
             fallback={
               <Show when={props.live}>
-                <ScrollAreaScrollToEnd class="btn tolatest">
-                  Latest
+                <ScrollAreaScrollToEnd
+                  class="btn icon tolatest"
+                  aria-label="Latest"
+                  title="Latest"
+                >
+                  <Icon name="end" />
                 </ScrollAreaScrollToEnd>
               </Show>
             }
           >
             <Fold
-              class="btn tolatest"
+              class="btn icon tolatest"
+              aria-label="Latest"
+              title="Latest"
               data-visible=""
               onClick={() => props.onLatest?.()}
             >
-              Latest
+              <Icon name="end" />
             </Fold>
           </Show>
         </ScrollArea>

@@ -1,6 +1,7 @@
 // Kit: Prose. What people wrote for other people, such as release notes.
-// Headings, lists and paragraphs are drawn; any other marks stay as typed.
+// Headings, lists, paragraphs and `code` are drawn; any other marks stay as typed.
 import { createMemo, For, Match, Switch } from 'solid-js'
+import { Coded } from './code'
 
 interface Block {
   is: 'head' | 'list' | 'text'
@@ -43,7 +44,7 @@ export function Prose(props: { text: string }) {
                   {(line, index) => (
                     <>
                       {index > 0 && <br />}
-                      {line()}
+                      <Coded text={line()} />
                     </>
                   )}
                 </For>
@@ -51,12 +52,18 @@ export function Prose(props: { text: string }) {
             }
           >
             <Match when={block().is === 'head'}>
-              <h3>{block().lines[0]}</h3>
+              <h3>
+                <Coded text={block().lines[0]} />
+              </h3>
             </Match>
             <Match when={block().is === 'list'}>
               <ul>
                 <For each={block().lines} keyed={false}>
-                  {(line) => <li>{line()}</li>}
+                  {(line) => (
+                    <li>
+                      <Coded text={line()} />
+                    </li>
+                  )}
                 </For>
               </ul>
             </Match>

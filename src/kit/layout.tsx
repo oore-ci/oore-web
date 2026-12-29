@@ -3,6 +3,8 @@
 import type { JSX } from '@solidjs/web'
 import { children, For, Show } from 'solid-js'
 import { ActButton, type Act } from './button'
+import { Command } from './code'
+import type { Lang } from './code-tokens'
 import { staying } from './focus'
 import { Badge, State, type StateName } from './state'
 
@@ -58,6 +60,9 @@ export function Callout(props: {
   title: string
   /** What the log said, in its own letters. */
   code?: string
+  /** What the code is, where it is not an error: "Command". */
+  codeLabel?: string
+  lang?: Lang
   /** How far a run is, 0 to 1. */
   share?: number
   /** Said once to who cannot see it, when it ends: "Build #46 failed". */
@@ -71,7 +76,13 @@ export function Callout(props: {
       <State is={props.is} />
       <b>{props.title}</b>
       <Show when={props.code}>
-        <pre>{props.code}</pre>
+        {(code) => (
+          <Command
+            value={code()}
+            label={props.codeLabel ?? 'Error'}
+            lang={props.lang}
+          />
+        )}
       </Show>
       {/* The line under it says the same in words. */}
       <Show when={props.share}>

@@ -138,7 +138,9 @@ export function useBuildsFilter() {
     clear: (): Act | undefined =>
       isAsked(besides())
         ? {
-            verb: 'Clear',
+            verb: 'Clear filters',
+            icon: 'close',
+            bare: true,
             onAct: () => narrow(askedWords({ ...NOTHING_ASKED, q: asked().q })),
           }
         : undefined,

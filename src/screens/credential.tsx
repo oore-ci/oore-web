@@ -24,13 +24,14 @@ import { joinMeta, sentence } from '../data/words'
 import {
   Button,
   Empty,
+  type Fact,
+  Icon,
+  type MenuItem,
   Mono,
   Page,
   Row,
   Section,
   When,
-  type Fact,
-  type MenuItem,
 } from '../kit'
 import { CredentialSheet, useIdentity } from './credential-sheet'
 import { mayChange, useCredentialTools } from './credential-tools'
@@ -156,7 +157,13 @@ function CredentialPage(props: {
       facts={facts()}
       action={
         editable()
-          ? { verb: 'Edit', onAct: () => void setEditing(true) }
+          ? {
+              verb: 'Edit',
+              icon: 'edit',
+              bare: true,
+              plain: true,
+              onAct: () => void setEditing(true),
+            }
           : undefined
       }
       menu={menu()}
@@ -173,8 +180,12 @@ function CredentialPage(props: {
               meta={joinMeta(...user().what)}
               href={links.app(user().app.id)}
             >
-              <Button quiet onClick={() => void remove([user()])}>
-                Remove
+              <Button
+                quiet
+                label={`Remove from ${user().app.name}`}
+                onClick={() => void remove([user()])}
+              >
+                <Icon name="close" />
               </Button>
             </Row>
           )}

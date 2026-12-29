@@ -61,6 +61,7 @@ export default function AddRunner() {
       <Section title="Download" aside={BUILDS[machine]}>
         <Command
           label="Download command"
+          lang="sh"
           value={installCommand(answer(health)?.channel)}
         />
       </Section>
@@ -69,6 +70,7 @@ export default function AddRunner() {
           {(made) => (
             <Command
               label="Connect command"
+              lang="sh"
               value={joinCommand(here(), made().code)}
             />
           )}
@@ -91,7 +93,7 @@ export default function AddRunner() {
         </Show>
       </Section>
       <Section title="Use it in a pipeline">
-        <Command label="Pipeline line" value={RUNS_ON[machine]} />
+        <Command label="Pipeline line" lang="yaml" value={RUNS_ON[machine]} />
       </Section>
     </>
   )

@@ -9,7 +9,7 @@ import {
   buildEditOf,
 } from '../data/pipeline-build'
 import { platformName } from '../data/pipelines'
-import { Button, Field, Row, Sheet, useOverlays } from '../kit'
+import { Button, Field, Icon, Row, Sheet, useOverlays } from '../kit'
 import { useSheetDraft } from './screen-helpers'
 
 export function PipelineBuilds(props: {
@@ -44,7 +44,9 @@ export function PipelineBuilds(props: {
     <>
       <Row title="Builds" meta={props.line}>
         <Show when={props.edits}>
-          <Button onClick={open}>Change</Button>
+          <Button quiet label="Change what is built" onClick={open}>
+            <Icon name="edit" />
+          </Button>
         </Show>
       </Row>
       <Sheet

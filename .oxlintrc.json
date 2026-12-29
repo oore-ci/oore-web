@@ -63,6 +63,7 @@
     {
       "files": ["**/src/screens/**/*.tsx"],
       "rules": {
+        "kit/icon-verbs": "error",
         "kit/kit-only": "error",
         "kit/max-sections": "error",
         "kit/no-class": "error",

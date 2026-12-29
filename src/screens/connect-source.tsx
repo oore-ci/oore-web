@@ -139,6 +139,7 @@ export function ConnectSource(props: {
                     acts={[
                       {
                         verb: 'Open GitLab',
+                        icon: 'out',
                         onAct: () =>
                           void window.open(page(), '_blank', 'noopener'),
                       },

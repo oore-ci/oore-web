@@ -146,7 +146,7 @@ function SignInPage(props: { status: SetupStatus | undefined }) {
       <Show when={way() === 'container' && props.status?.is_configured}>
         <Section title="Sign in with a link">
           <Row title="Get it where Docker runs">
-            <Copy value={CONTAINER_LINK} label="Command" />
+            <Copy value={CONTAINER_LINK} label="Command" lang="sh" />
           </Row>
         </Section>
       </Show>

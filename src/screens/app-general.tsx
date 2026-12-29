@@ -6,7 +6,7 @@ import type { useAppActions } from '../data/app-actions'
 import { appBody, appEdit } from '../data/apps'
 import { links } from '../data/links'
 import { logoSaid } from '../data/logo-rules'
-import { Button, Field, Row, Section, useUnsaved } from '../kit'
+import { Button, Field, Icon, Row, Section, useUnsaved } from '../kit'
 import type { useAppLogo } from './app-logo'
 import { useActionRunner, useUnsavedDraft } from './screen-helpers'
 
@@ -56,7 +56,9 @@ export function AppGeneral(props: {
         title="Logo"
         meta={logoSaid(props.logo.source())}
       >
-        <Button onClick={props.logo.open}>Change logo</Button>
+        <Button quiet label="Change logo" onClick={props.logo.open}>
+          <Icon name="edit" />
+        </Button>
       </Row>
       <Field
         kind="text"
