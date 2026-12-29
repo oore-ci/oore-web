@@ -113,6 +113,8 @@ people to learn the product again has to be worth more than that.
   above all, is a column that is there while a row has it (`has`). What does
   not fit is on the thing's own page. Short facts are never cut: words of any
   length are (`cut`), and pointing at them says the rest.
+- Buttons that act on a row where it stands are the table's `acts`, at its end;
+  a phone has them under the row.
 - Many things people look for are a `Table`: search over it once there are
   more than 12, columns that sort, 50 rows and then "Show more", the true total
   below. The address keeps all three, so Back finds the list as it was. As the

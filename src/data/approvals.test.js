@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import {
   answered,
   approvalState,
-  asker,
   decided,
   ran,
   sends,
   settled,
+  withoutApp,
 } from './approvals'
 
 const NOW = 1_800_000_000
@@ -35,8 +35,10 @@ describe('a call that waits for a person', () => {
   })
 
   test('who asks and what became of it', () => {
-    expect(asker(request({}))).toBe('Release automation · FlutterShop')
-    expect(asker(request({ project_name: null }))).toBe('Release automation')
+    expect(withoutApp('Raise Shop 2.4.0 to 50%', 'Shop')).toBe(
+      'Raise 2.4.0 to 50%',
+    )
+    expect(withoutApp('Start a build', null)).toBe('Start a build')
     expect(settled(request({}), NOW)).toBe('Expires in 2h')
     expect(
       decided(

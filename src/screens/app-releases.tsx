@@ -1,5 +1,6 @@
 // An app's releases: what stands in the stores, a step of the path at a
 // time, over what those versions took the place of, then the path itself.
+import type { Release } from '@oore/client/models'
 import {
   getProjectStoresOptions,
   listReleasesOptions,
@@ -10,18 +11,37 @@ import { createMemo, For, Loading, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { optional, scoped, when } from '../data/cache'
 import { client } from '../data/client'
+import { links } from '../data/links'
 import { useTracks } from '../data/promotion-actions'
 import {
-  byVersion,
+  destination,
+  percent,
+  releaseDial,
+  releaseLine,
   standings,
+  storeLines,
   versionLabel,
   type Standing,
 } from '../data/releases'
-import { ActButton, Empty, Menu, Section, Views, type Act } from '../kit'
+import { nowSeconds } from '../data/time'
+import { sentence } from '../data/words'
+import {
+  ActButton,
+  Bad,
+  Badge,
+  Empty,
+  Lines,
+  Menu,
+  Section,
+  Table,
+  Views,
+  When,
+  type Act,
+  type Column,
+} from '../kit'
 import { AppPath } from './app-path'
 import { useReleaseActs } from './release-acts'
 import { usePromotion } from './release-promote'
-import { ReleaseRow } from './release-row'
 import { NoStore } from './empty-states'
 import { useFolded, useTabParam } from './reactive-hooks'
 
@@ -29,11 +49,10 @@ const MOST = 200
 
 type Acts = ReturnType<typeof useReleaseActs>
 
-/** One version where it stands, with what can be done about it there. */
-function StandingRow(props: { at: Standing; beside: boolean; acts: Acts }) {
-  const release = () => props.at.release
-  const promotion = usePromotion(release)
-  const own = () => props.acts.row(release())
+/** What can be done about one version where it stands. */
+function StandingActs(props: { of: Release; acts: Acts }) {
+  const promotion = usePromotion(() => props.of)
+  const own = () => props.acts.row(props.of)
   // One that is out to everyone has nothing to do here but move on.
   const promotes = () => own().buttons.length === 0
   const buttons = (): Array<Act> => {
@@ -50,34 +69,52 @@ function StandingRow(props: { at: Standing; beside: boolean; acts: Acts }) {
     ]
   }
   return (
-    <ReleaseRow
-      release={release()}
-      by="version"
-      place={props.at.place}
-      beside={props.beside}
-      frozen={props.acts.frozen(release())}
-      says={promotion.stands()}
-      dated
-    >
+    <>
+      {promotion.stands()}
       <For each={buttons()} keyed={(act) => act.verb}>
         {(act) => <ActButton act={act()} />}
       </For>
       <Show when={menu().length > 0}>
         <Loading>
           <Menu
-            label={`More for ${versionLabel(release())}, ${props.at.place}`}
+            label={`More for ${versionLabel(props.of)}, ${destination(props.of)}`}
             items={menu()}
           />
         </Loading>
       </Show>
       <promotion.Sheet />
-    </ReleaseRow>
+    </>
   )
 }
 
-const beside = (above: Standing | undefined, row: Standing) =>
-  above?.release.store === row.release.store &&
-  above.release.track === row.release.track
+/** A version in the table, and what the ones around it make of it. */
+interface Listed extends Standing {
+  /** A newer version took its place on the same track. */
+  replaced: boolean
+  /** It is live while the newer one above it is on its way. */
+  beside: boolean
+}
+
+const listed =
+  (replaced: boolean) =>
+  (at: Standing, index: number, all: ReadonlyArray<Standing>): Listed => {
+    const above = all[index - 1]?.release
+    return {
+      ...at,
+      replaced,
+      beside:
+        !replaced &&
+        above?.store === at.release.store &&
+        above.track === at.release.track,
+    }
+  }
+
+const storeOf = (at: Standing) => storeLines(at.release).store
+/** "TestFlight Beta", and nothing where the store says it all. */
+const trackOf = (at: Standing) => {
+  const track = at.place.replace(' · ', ' ')
+  return track === storeOf(at) ? undefined : track
+}
 
 const SHOWS = ['all', 'google_play', 'app_store'] as const
 const SHOW_CHOICES = [
@@ -98,18 +135,92 @@ function Versions(props: {
   const all = () => !both() || show() === 'all'
   const here = (rows: ReadonlyArray<Standing>) =>
     all() ? rows : rows.filter(({ release }) => release.store === show())
-  const now = createMemo(() => here(props.now))
   const { shown, rest } = useFolded(
     () => here(props.earlier),
     () => [],
     (count) =>
       count === 1 ? '1 earlier version' : `${count} earlier versions`,
   )
-  /** A track of Google Play says whose it is where both stores are listed. */
-  const place = (at: Standing) =>
-    both() && all() && at.release.store === 'google_play'
-      ? `Google Play ${at.place}`
-      : at.place
+  const items = createMemo(() => [
+    ...here(props.now).map(listed(false)),
+    ...shown().map(listed(true)),
+  ])
+  const lines = createMemo(
+    () =>
+      new Map(
+        items().map((each) => [
+          each.release.id,
+          releaseLine(each.release, nowSeconds(), {
+            replaced: each.replaced,
+            beside: each.beside,
+            frozen: props.acts.frozen(each.release),
+          }),
+        ]),
+      ),
+  )
+  const line = (at: Listed) => lines().get(at.release.id)
+  const next = (at: Listed) => {
+    const fact = line(at)?.fact
+    return fact && sentence(fact)
+  }
+  const columns = createMemo((): [Column<Listed>, ...Array<Column<Listed>>] => [
+    {
+      title: 'Version',
+      cell: (at) => (
+        <Lines
+          phone={{
+            under: [
+              all() && both() ? storeOf(at) : undefined,
+              trackOf(at),
+              next(at),
+            ],
+          }}
+        >
+          {versionLabel(at.release)}
+        </Lines>
+      ),
+    },
+    ...(both() && all() ? [{ title: 'Store', cell: storeOf }] : []),
+    { title: 'Track', cut: true, cell: (at) => trackOf(at) ?? '–' },
+    {
+      title: 'State',
+      keep: true,
+      cell: (at) => (
+        <Badge
+          is={
+            line(at)?.said === 'Replaced'
+              ? 'skip'
+              : releaseDial(at.release, nowSeconds())
+          }
+          text={line(at)?.said}
+        />
+      ),
+    },
+    {
+      title: 'Rollout',
+      spare: true,
+      has: (at) => line(at)?.share !== undefined,
+      cell: (at) => {
+        const share = line(at)?.share
+        return share === undefined ? '–' : percent(share)
+      },
+    },
+    {
+      title: 'Details',
+      cut: true,
+      grow: 1.6,
+      cell: (at) => (
+        <Show when={line(at)?.over} fallback={next(at) ?? '–'}>
+          <Bad>{next(at)}</Bad>
+        </Show>
+      ),
+    },
+    {
+      title: 'Updated',
+      spare: true,
+      cell: (at) => <When at={at.release.updated_at} />,
+    },
+  ])
   return (
     <Section
       title="Versions"
@@ -125,27 +236,18 @@ function Versions(props: {
       }
       rest={rest()}
     >
-      <For each={now()} keyed={(row) => row.release.id}>
-        {(row, index) => (
-          <StandingRow
-            at={{ ...row(), place: place(row()) }}
-            acts={props.acts}
-            // The one above it is the newer version on the same track.
-            beside={beside(now()[index() - 1], row())}
-          />
+      <Table
+        label="Versions"
+        columns={columns()}
+        items={items()}
+        id={(at) => at.release.id}
+        href={(at) => links.release(at.release.id)}
+        acts={(at) => (
+          <Show when={!at.replaced}>
+            <StandingActs of={at.release} acts={props.acts} />
+          </Show>
         )}
-      </For>
-      <For each={shown()} keyed={(row) => row.release.id}>
-        {(row) => (
-          <ReleaseRow
-            release={row().release}
-            by="version"
-            place={place(row())}
-            replaced
-            dated
-          />
-        )}
-      </For>
+      />
     </Section>
   )
 }
@@ -205,18 +307,18 @@ export function AppReleases(props: {
   const sorted = createMemo(() =>
     standings(listed.data?.releases ?? [], tracks.environments()),
   )
-  const now = createMemo(() => [
-    ...byVersion(sorted().play),
-    ...byVersion(sorted().appStore),
-  ])
+  const now = createMemo(() => [...sorted().play, ...sorted().appStore])
   const empty = createMemo(() => listed.isSuccess && now().length === 0)
   const unconnected = useUnconnected(() => props.projectId, empty)
   const taken = createMemo(
     () =>
-      new Set(
-        [...sorted().play, ...sorted().appStore].flatMap(({ stepId }) =>
-          stepId ? [stepId] : [],
-        ),
+      // The first on a step is its newest.
+      new Map(
+        now()
+          .toReversed()
+          .flatMap(({ release, stepId }) =>
+            stepId ? [[stepId, versionLabel(release)] as const] : [],
+          ),
       ),
   )
   return (
@@ -241,14 +343,7 @@ export function AppReleases(props: {
           </Show>
         }
       >
-        <Versions
-          now={now()}
-          earlier={byVersion(sorted().earlier, [
-            ...sorted().play,
-            ...sorted().appStore,
-          ])}
-          acts={acts}
-        />
+        <Versions now={now()} earlier={sorted().earlier} acts={acts} />
       </Show>
       {props.stores?.()}
       <AppPath

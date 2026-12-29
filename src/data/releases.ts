@@ -522,36 +522,6 @@ export function standings(
   }
 }
 
-/** One row a version: where it is furthest along, and the other places. */
-export function byVersion(
-  rows: ReadonlyArray<Standing>,
-  above: ReadonlyArray<Standing> = [],
-): Array<Standing> {
-  const key = (r: Release) => `${r.store} ${versionLabel(r)}`
-  const told = new Set(above.map((each) => key(each.release)))
-  const seen = new Map<string, Array<Standing>>()
-  for (const row of rows) {
-    const at = key(row.release)
-    if (!told.has(at)) seen.set(at, [...(seen.get(at) ?? []), row])
-  }
-  return [...seen.values()].map((same) => {
-    const along = same.toSorted(
-      (a, b) =>
-        Number(isLive(b.release)) - Number(isLive(a.release)) ||
-        alongTrack(b.release) - alongTrack(a.release),
-    )
-    const furthest = along[0]
-    const others = same.filter((row) => row !== furthest)
-    // A version stopped in another place says so there too.
-    const also = others.map(({ release, place }) =>
-      isLive(release)
-        ? `${STATE[release.state].toLowerCase()} on ${place}`
-        : `also on ${place}`,
-    )
-    return { ...furthest, place: [furthest.place, ...also].join(', ') }
-  })
-}
-
 /** The steps still ahead, in a line: "50%, 100% every 24h". */
 export function schedule(r: Release): string | undefined {
   if (r.auto_rollout === false) return undefined

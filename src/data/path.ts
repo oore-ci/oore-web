@@ -6,8 +6,7 @@ import type {
   ReleasePolicy,
   ReleaseStore,
 } from '@oore/client/models'
-import { percent, trackTitle } from './releases'
-import { joinMeta } from './words'
+import { percent, storeLines } from './releases'
 
 const PERCENT = 100
 const USUAL_HOURS = 24
@@ -237,24 +236,18 @@ export function keyOf(name: string, taken: ReadonlyArray<string>): string {
   return key
 }
 
-/** "Google Play, open testing · needs approval · 50%, 100% every 12h". */
-export function stepLine(step: ProjectEnvironment): string {
-  const steps = step.rollout_policy.steps ?? [1]
+/** What a step does, a fact at a time. What is not set is not there. */
+export function stepFacts(step: ProjectEnvironment) {
+  const { steps = [1], interval_hours: hours } = step.rollout_policy
   const crashes = step.rollout_policy.crash_rate_threshold
   const edit = stepEdit(step)
-  const track = trackTitle(step)
-  const line = joinMeta(
-    // A step that is named after its track does not name it twice.
-    track
-      .split(' · ')
-      .filter((part) => part !== step.name)
-      .join(' · '),
-    step.approval_required && 'needs approval',
-    isStaged(edit) &&
-      steps.length > 1 &&
-      `${steps.map(percent).join(', ')} every ${step.rollout_policy.interval_hours ?? USUAL_HOURS}h`,
-    crashes && `stops at ${percent(crashes)} crashes`,
-    edit.early && `to everyone from day ${edit.earlyDay} when healthy`,
-  )
-  return `${line.slice(0, 1).toUpperCase()}${line.slice(1)}`
+  const staged = isStaged(edit) && steps.length > 1
+  return {
+    ...storeLines(step),
+    rollout: staged ? steps.map(percent).join(', ') : undefined,
+    every: staged ? `${hours ?? USUAL_HOURS}h` : undefined,
+    crashes: crashes ? percent(crashes) : undefined,
+    early: edit.early ? `From day ${edit.earlyDay}` : undefined,
+    approval: step.approval_required ? 'Required' : undefined,
+  }
 }
