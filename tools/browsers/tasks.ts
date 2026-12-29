@@ -17,11 +17,28 @@ const scrolled = (page: Page) =>
   page.evaluate(() => document.querySelector('.stage')?.scrollTop)
 
 /** Waits until the page stands at `top`, give or take a pixel. */
-const standsAt = (page: Page, top: number) =>
-  page.waitForFunction((want) => {
+const standsAt = async (page: Page, top: number) => {
+  const there = page.waitForFunction((want) => {
     const stage = document.querySelector('.stage')
     return stage !== null && Math.abs(stage.scrollTop - want) <= 1
   }, top)
+  await there.catch(async () => {
+    const said = await page.evaluate(() => {
+      const stage = document.querySelector('.stage')
+      return JSON.stringify({
+        at: location.pathname + location.search,
+        top: stage?.scrollTop,
+        most: stage && stage.scrollHeight - stage.clientHeight,
+        busy: stage?.querySelectorAll('[aria-busy="true"]').length,
+        state: history.state,
+        kept: sessionStorage.getItem('oore_scroll'),
+        trace: (window as never as { tr?: Array<string> }).tr?.slice(-60),
+        text: stage?.textContent?.slice(0, 200),
+      })
+    })
+    throw new Error(`Wanted ${top}: ${said}`)
+  })
+}
 
 /** Scrolls the page to `top`, as soon as it is that tall, and lets go. */
 const scrollTo = async (page: Page, top: number) => {
@@ -365,6 +382,23 @@ export const TASKS: Array<Task> = [
     name: 'Open a page at its top, and go back to where the last one was',
     path: '/builds',
     act: async (page) => {
+      const spy = () => {
+        const tr: Array<string> = []
+        Object.assign(window, { tr })
+        let last = ''
+        const look = () => {
+          const s = document.querySelector('.stage')
+          const now = `${location.pathname} ${s?.scrollTop}/${s && s.scrollHeight - s.clientHeight} b${s?.querySelectorAll('[aria-busy="true"]').length} f${document.activeElement?.tagName}`
+          if (now !== last) tr.push(`${Math.round(performance.now())}: ${now}`)
+          last = now
+          requestAnimationFrame(look)
+        }
+        look()
+        for (const e of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
+          addEventListener(e, () => tr.push(e), true)
+      }
+      await page.addInitScript(spy)
+      await page.evaluate(spy)
       await scrollTo(page, 240)
       // A click would first scroll its link into view.
       await page
