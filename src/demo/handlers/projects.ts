@@ -10,6 +10,7 @@ import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
 import { requireDemoInstancePermission } from '../authorization'
 import { demoRepositoryConfigFiles } from '../repository-config-files'
 import { demoLogo, removeDemoLogo, uploadDemoLogo } from '../data/logos'
+import { PROJECT_IDS } from '../seed'
 import { demoState, wf, type DemoProject } from '../state'
 import { demoAppStorePublishEnabled } from './pipelines'
 import { demoPlayPublishEnabled } from './secrets'
@@ -30,11 +31,23 @@ import {
 } from './helpers'
 import { parseDemoJsonObject } from '../request'
 import type {
+  AppStarter,
   Build,
   BuildPlatform,
   ProjectRole,
   User,
 } from '@oore/client/models'
+
+/** What the server proposes for a React Native app. */
+const REACT_NATIVE_STARTER: AppStarter = {
+  platform: 'android',
+  prepare: [
+    { name: 'Install packages', run: 'npm ci' },
+    { name: 'Tests', run: 'npm test' },
+  ],
+  build: 'cd android && ./gradlew app:assembleRelease',
+  artifacts: ['android/app/build/outputs/apk/**/*.apk'],
+}
 
 const signingEnabledSchema = z.object({ enabled: z.boolean() })
 const LIVE_STATES = new Set(['rolling', 'complete'])
@@ -208,11 +221,15 @@ export const projectHandlers = [
     await demoDelay(400)
     const project = demoState.projects.find((p) => p.id === params.project_id)
     if (!project) return demoNotFound('Project')
+    // Field Notes is the React Native app among Flutter ones.
+    const flutter = project.id !== PROJECT_IDS.fieldNotes
     return json({
       reference: project.default_branch ?? 'main',
-      flutter: true,
+      flutter,
+      framework: flutter ? 'flutter' : 'react_native',
       app_name: project.name,
       platforms: ['android', 'ios'],
+      starters: flutter ? [] : [REACT_NATIVE_STARTER],
       config_files: demoRepositoryConfigFiles(project.id)
         .files.filter((f) => f.valid)
         .map((f) => f.path),

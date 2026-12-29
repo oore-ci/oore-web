@@ -1,5 +1,5 @@
-// Add pipeline: build from one of the repository's pipeline files, or for a
-// Flutter app from a starter, whose first build starts at once.
+// Add pipeline: build from one of the repository's pipeline files, or for an
+// app Oore knows from a starter, whose first build starts at once.
 import type { Project } from '@oore/client/models'
 import { createPipeline } from '@oore/client/operations'
 import {
