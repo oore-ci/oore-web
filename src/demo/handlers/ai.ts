@@ -108,13 +108,16 @@ export const aiHandlers = [
             : null,
         updated_at: nowEpoch(),
       }
-      if (next.enabled && next.provider === 'anthropic' && !next.has_api_key) {
+      const local = next.provider === 'openai_compatible'
+      if (next.enabled && !local && !next.has_api_key) {
         return demoError(
-          'Add an Anthropic API key first',
+          next.provider === 'chatgpt'
+            ? 'Add an access token from your ChatGPT workspace first'
+            : 'Add an Anthropic API key first',
           'ai_api_key_required',
         )
       }
-      if (next.enabled && next.provider !== 'anthropic' && !next.base_url) {
+      if (next.enabled && local && !next.base_url) {
         return demoError('Enter the API address first', 'ai_base_url_required')
       }
       demoState.aiSettings = next
@@ -126,7 +129,7 @@ export const aiHandlers = [
     instanceOnly('instance_settings:write', 900, () => {
       const { api_key_last4, model, has_api_key, provider } =
         demoState.aiSettings
-      if (provider === 'anthropic' && !has_api_key) {
+      if (provider !== 'openai_compatible' && !has_api_key) {
         return json({ ok: false, code: 'ai_auth_failed' })
       }
       // A key that ends in "0000" is one the provider does not know.
