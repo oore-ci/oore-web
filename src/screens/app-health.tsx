@@ -26,6 +26,8 @@ import {
   type VersionRow,
 } from '../data/app-health'
 import { optional, scoped } from '../data/cache'
+import { kindName } from '../data/error-kinds'
+import { useErrorKinds } from '../data/use-error-kinds'
 import { latestVersions, type Latest } from '../data/release-channels'
 import { client } from '../data/client'
 import {
@@ -54,6 +56,7 @@ import { useCheckStores, useVitals } from '../data/use-vitals'
 import {
   Button,
   Figures,
+  Filters,
   Graph,
   Icon,
   Lines,
@@ -312,7 +315,7 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
   return (
     <Sheet
       open={props.issue !== undefined}
-      title={shown()?.anr ? 'ANR' : 'Crash'}
+      title={kindName(shown()?.kind ?? 'crash')}
       verb={shown()?.url ? `Open in ${shown()?.at}` : 'Close'}
       reads={!shown()?.url}
       leave="Close"
@@ -355,12 +358,14 @@ function IssueSheet(props: { issue: Issue | undefined; onClose: () => void }) {
   )
 }
 
-/** Crashes and ANRs, the ones most people meet first. */
+/** What goes wrong in the apps, the ones most people meet first. */
 export function Issues(props: {
+  /** "Crashes and ANRs" where nothing else is told apart. */
+  title?: string
   issues: Array<Issue>
   apps?: boolean
   aside?: string
-  /** The choice of who reports them, where there is one. */
+  /** The choices of who reports them and of what kind they are. */
   views?: JSX.Element
 }) {
   const [opened, setOpened] = createSignal<Issue>()
@@ -371,7 +376,7 @@ export function Issues(props: {
   return (
     <Show when={props.issues.length > 0}>
       <Section
-        title="Crashes and ANRs"
+        title={props.title ?? 'Crashes and ANRs'}
         count={props.issues.length}
         aside={props.aside}
         views={props.views}
@@ -388,7 +393,11 @@ export function Issues(props: {
                     }
                   : undefined
               }
-              title={issue().anr ? `ANR: ${issue().cause}` : issue().cause}
+              title={
+                issue().kind === 'crash'
+                  ? issue().cause
+                  : `${kindName(issue().kind)}: ${issue().cause}`
+              }
               meta={
                 <Place
                   of={
@@ -436,19 +445,35 @@ function Crashes(props: {
   const both = () => firebase().length > 0 && stores().length > 0
   const counts = () =>
     both() ? source() === 'firebase' : firebase().length > 0
+  const kinds = useErrorKinds(
+    () => props.projectId,
+    () => (counts() ? firebase() : stores()),
+  )
+  const caught = () => kinds.choices().some(({ id }) => id === 'non_fatal')
   return (
     <Issues
-      issues={counts() ? firebase() : stores()}
+      title={caught() ? 'Errors' : undefined}
+      issues={kinds.shown()}
       aside={counts() ? (both() ? '7 days' : 'Crashlytics, 7 days') : undefined}
       views={
-        <Show when={both()}>
-          <Views
-            label="Reported by"
-            value={source()}
-            onChange={setSource}
-            options={SOURCE_CHOICES}
-          />
-        </Show>
+        <>
+          <Show when={kinds.choices().length > 1}>
+            <Filters
+              label="Kinds of errors"
+              values={kinds.values()}
+              onFlip={kinds.flip}
+              options={kinds.choices()}
+            />
+          </Show>
+          <Show when={both()}>
+            <Views
+              label="Reported by"
+              value={source()}
+              onChange={setSource}
+              options={SOURCE_CHOICES}
+            />
+          </Show>
+        </>
       }
     />
   )

@@ -14,6 +14,7 @@ export const PAGES = [
   `${APP}?tab=health`,
   `${APP}?tab=settings`,
   `${APP}/crashes/google_play/e30ac2191b9b0480379f7836d89c6bc9`,
+  `${APP}/crashes/google_play/902df002bcf5d89476d4a76d8835f315`,
   ANDROID,
   `${ANDROID}?tab=settings`,
   `${IOS}?tab=settings`,

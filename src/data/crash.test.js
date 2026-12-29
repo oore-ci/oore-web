@@ -26,6 +26,9 @@ describe('a crash from Crashlytics', () => {
     expect(crashState({ ...report, issue: { ...crash, kind: 'anr' } })).toEqual(
       { is: 'bad', text: 'ANR' },
     )
+    expect(
+      crashState({ ...report, issue: { ...crash, kind: 'non_fatal' } }),
+    ).toEqual({ is: 'none', text: 'Non-fatal' })
   })
 
   test('a count nobody knows is not a zero', () => {

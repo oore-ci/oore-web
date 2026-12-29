@@ -10,6 +10,7 @@ import type {
   StoreVitalKind,
 } from '@oore/client/models'
 import type { Mark } from '../kit'
+import { errorKind, type ErrorKind } from './error-kinds'
 import { links } from './links'
 import { isReading, problemOf } from './store-status'
 import { ago, dateName, LANGUAGE } from './time'
@@ -248,7 +249,7 @@ export function vitalsOf(
 
 export interface Issue {
   key: string
-  anr: boolean
+  kind: ErrorKind
   /** The cause as the store wrote it. */
   whole: string
   /** "IllegalStateException": the last word of the cause's own name. */
@@ -304,7 +305,7 @@ function versionRange({
 function issue(app: StoreAppVitals, found: StoreErrorIssue, now: number) {
   return {
     key: `${app.store} ${app.app_identifier} ${found.kind} ${found.cause} ${found.location}`,
-    anr: found.kind === 'anr',
+    kind: errorKind(found.kind),
     whole: found.cause,
     cause: shortCause(found.cause),
     location: found.location,
@@ -329,7 +330,10 @@ export function crashlyticsIssues(
 ): Array<Issue> {
   return stores
     .flatMap((store) =>
-      (store.crashes?.issues ?? []).map((found) => ({ store, found })),
+      [
+        ...(store.crashes?.issues ?? []),
+        ...(store.crashes?.non_fatals ?? []),
+      ].map((found) => ({ store, found })),
     )
     .toSorted(
       (one, other) => (other.found.devices ?? 0) - (one.found.devices ?? 0),
@@ -338,7 +342,7 @@ export function crashlyticsIssues(
       const whole = found.subtitle || found.title
       return {
         key: `${store.store} ${found.id}`,
-        anr: found.kind === 'anr',
+        kind: errorKind(found.kind),
         whole,
         cause: shortCause(whole),
         location: found.subtitle ? found.title : '',

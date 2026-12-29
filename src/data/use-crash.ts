@@ -84,17 +84,25 @@ export function useCrashEvent(
   })
 }
 
-/** The open crashes of one version, or `null` from an older daemon. */
+/**
+ * The open crashes and ANRs of one version, or the errors it caught. `null`
+ * from an older daemon.
+ */
 export function useVersionCrashes(
   of: () => { projectId: string; store: ReleaseStore },
   version: () => string,
+  nonFatal = false,
 ) {
   return useQuery(() => ({
     ...optional(
       listCrashesOptions({
         client: client(),
         path: { project_id: of().projectId },
-        query: { store: of().store, version: version() },
+        query: {
+          store: of().store,
+          version: version(),
+          non_fatal: nonFatal || undefined,
+        },
       }),
     ),
     staleTime: STALE_MS,

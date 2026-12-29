@@ -80,7 +80,8 @@ people to learn the product again has to be worth more than that.
    one page of short sections under their own headings, however many. A page
    has one row of tabs, never a second under it. `Views` picks the rows of the
    list or the lines of the graph it stands beside, or the value of a setting,
-   and never what page is open.
+   and never what page is open. `Filters` is for more than one at a time, each
+   with how many there are; none pressed shows all.
 8. Nothing renders empty: a section with no rows is not drawn, and a link in
    `shell/places.ts` arrives with its screen.
 9. A budget, in `budget.json`: the runtime dependencies allowed, the script a

@@ -46,4 +46,4 @@ export {
 export { Icon } from './icon'
 export { useUnsaved } from './unsaved'
 export { When } from './when'
-export { Views } from './views'
+export { Filters, Views } from './views'

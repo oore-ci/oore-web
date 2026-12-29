@@ -273,7 +273,7 @@ export const TASKS: Array<Task> = [
     act: async (page) => {
       await page.getByRole('tab', { name: 'Health' }).click()
       await page.waitForURL('**tab=health**')
-      await page.getByText('Crashes and ANRs').first().waitFor()
+      await page.getByRole('heading', { name: 'Errors' }).waitFor()
       await page.goBack()
     },
   },
@@ -344,6 +344,22 @@ export const TASKS: Array<Task> = [
         .getByRole('button', { name: 'Google Play', exact: true })
         .click()
       await page.waitForURL('**source=stores**')
+    },
+  },
+  {
+    name: 'Pick the errors an app caught, and find them picked on its release',
+    path: '/apps/proj-demo-001?tab=health',
+    act: async (page) => {
+      const kind = (name: RegExp, pressed: boolean) =>
+        page.getByRole('button', { name, pressed })
+      await kind(/^Non-fatals \d+$/, false).click()
+      await kind(/^Crashes \d+$/, true).click()
+      await kind(/^ANRs \d+$/, true).click()
+      await kind(/^Crashes \d+$/, false).waitFor()
+      await page.getByText('Non-fatal: PaymentDeclined').first().waitFor()
+      await page.goto(new URL('/releases/rel-demo-001', page.url()).href)
+      await kind(/^Non-fatals \d+$/, true).waitFor()
+      await kind(/^Crashes \d+$/, false).waitFor()
     },
   },
   {

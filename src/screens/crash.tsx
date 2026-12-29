@@ -1,4 +1,4 @@
-// One crash or ANR: how often it happens and to whom, what a device reported,
+// One crash, ANR or caught error: how often it happens and to whom, what a device reported,
 // and what an AI makes of it once somebody asks.
 import type {
   CrashReach,
@@ -50,6 +50,12 @@ const WORDS = {
   failed: 'Could not explain this crash',
   quoted: 'In the stack trace',
 }
+/** The app caught it and went on. */
+const CAUGHT_WORDS = {
+  ...WORDS,
+  title: 'Why it fails',
+  failed: 'Could not explain this error',
+}
 const EVERY = 'all'
 const FIRST = 5
 
@@ -95,7 +101,7 @@ function CrashPage(props: {
   const mayExplain = () => props.builds && told.offered()
   const explain = () =>
     void runner.run(() => told.explain.mutate(), {
-      failed: 'Could not explain the crash',
+      failed: 'Could not explain this',
     })
   const action = (): Act | undefined =>
     mayExplain() &&
@@ -216,7 +222,7 @@ function CrashPage(props: {
     >
       <Show when={asking() || explanation()}>
         <Why
-          words={WORDS}
+          words={issue().kind === 'non_fatal' ? CAUGHT_WORDS : WORDS}
           explanation={explanation()}
           mayAsk={mayExplain()}
           asking={asking()}

@@ -160,6 +160,11 @@ anr|Input dispatching timed out|CheckoutActivity.onResume|17|19|2.3.1|2.4.1|2
 crash|StateError: No element|coupon_field.dart line 88|9|14|2.4.0|2.4.0|3
 crash|OutOfMemoryError|BitmapFactory.nativeDecodeStream|6|6|2.1.0|2.3.1|9
 crash|PlatformException(sign_in_failed)|google_sign_in.dart line 41|4|5|2.1.0|2.4.0|20`),
+        non_fatals: top(`
+non_fatal|DioException [connection timeout]|catalog_api.dart line 64|412|1893|2.1.0|2.4.1|1
+non_fatal|FormatException: Unexpected character|price_parser.dart line 22|138|264|2.3.1|2.4.1|2
+non_fatal|PaymentDeclined: insufficient_funds|checkout_bloc.dart line 119|57|61|2.2.0|2.4.1|1
+non_fatal|ImageCodecException: Failed to detect image format|product_image.dart line 37|23|88|2.4.0|2.4.0|5`),
       },
     },
   ],
@@ -175,6 +180,9 @@ crash|PlatformException(sign_in_failed)|google_sign_in.dart line 41|4|5|2.1.0|2.
         issues: top(`
 crash|EXC_BAD_ACCESS KERN_INVALID_ADDRESS|ProductGallery.swift line 212|11|12|2.2.0|2.4.0|4
 crash|EXC_BAD_ACCESS|PaymentSheet.present|2|2|2.4.0|2.5.0|6`),
+        non_fatals: top(`
+non_fatal|DioException [connection timeout]|catalog_api.dart line 64|196|702|2.2.0|2.5.0|1
+non_fatal|SKErrorDomain Code=2|StoreKitBridge.purchase|14|17|2.3.0|2.5.0|7`),
       },
     },
   ],

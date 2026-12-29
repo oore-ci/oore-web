@@ -13,6 +13,7 @@ import type {
 } from '@oore/client/models'
 import type { LogLine, StateName } from '../kit'
 import type { Drawing } from './app-health'
+import { errorKind, kindName, type ErrorKind } from './error-kinds'
 import { fileSize } from './files'
 import { pointName } from './health'
 import { devicesText } from './version-use'
@@ -54,7 +55,8 @@ export function crashState({
   if (state === 'closed') return { is: 'ok', text: 'Closed' }
   if (state === 'muted') return { is: 'none', text: 'Muted' }
   if (signals.includes('regressed')) return { is: 'need', text: 'Came back' }
-  return { is: 'bad', text: issue.kind === 'anr' ? 'ANR' : 'Crash' }
+  const kind = errorKind(issue.kind)
+  return { is: kind === 'non_fatal' ? 'none' : 'bad', text: kindName(kind) }
 }
 
 /** "14 on 9 devices": how often, and to how many. */
@@ -69,6 +71,7 @@ export function reachText({
 
 export interface VersionCrash {
   id: string
+  kind: ErrorKind
   cause: string
   place: string | undefined
   badge: Badge
@@ -76,7 +79,7 @@ export interface VersionCrash {
 }
 
 /**
- * The crashes of a version, the ones it brought first. An older daemon only
+ * The errors of a version, the ones it brought first. An older daemon only
  * knows those.
  */
 export function crashesOf(
@@ -87,7 +90,7 @@ export function crashesOf(
   const badgeOf = (each: { id: string; kind: string }) => {
     const own = fresh.get(each.id)
     if (own?.regressed) return { is: 'need' as const, text: 'Came back' }
-    const what = each.kind === 'anr' ? 'ANR' : 'Crash'
+    const what = kindName(errorKind(each.kind))
     return own
       ? { is: 'bad' as const, text: `New ${what === 'ANR' ? what : 'crash'}` }
       : { is: 'none' as const, text: what }
@@ -100,6 +103,7 @@ export function crashesOf(
     )
     .map((each) => ({
       id: each.id,
+      kind: errorKind(each.kind),
       cause: crashCause(each),
       place: crashPlace(each),
       badge: badgeOf(each),
