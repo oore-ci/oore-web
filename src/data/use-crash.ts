@@ -1,6 +1,6 @@
 // Asking for one crash of an app, one report of it and its explanation.
-import type { ReleaseStore } from '@oore/client/models'
-import { explainCrash } from '@oore/client/operations'
+import type { CrashEvent, ReleaseStore } from '@oore/client/models'
+import { explainCrash, getCrashEvent } from '@oore/client/operations'
 import {
   getCrashEventOptions,
   getCrashExplanationOptions,
@@ -12,6 +12,7 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/solid-query'
 import { cache, optional, scoped, when } from './cache'
 import { client } from './client'
 import { explanationPoll } from './explanation'
+import { refusal, refusalCode } from './refusal'
 
 /** Every answer is read from Crashlytics, whose numbers move slowly. */
 const STALE_MS = 5 * 60_000
@@ -46,24 +47,41 @@ export function useCrash(
   }))
 }
 
+/** One report, or why Crashlytics did not give it. */
+export type Reported = { event: CrashEvent } | { why: string }
+
+const NO_REPORT = new Set(['crash_not_found', 'crashlytics_unavailable'])
+
 /** What one device reported. It never changes once it is there. */
 export function useCrashEvent(
   of: () => CrashRef,
   eventId: () => string | undefined,
 ) {
-  return useQuery(() => ({
-    ...when(
-      optional(
-        getCrashEventOptions({
-          client: client(),
-          path: { ...pathOf(of()), event_id: eventId() ?? '' },
-          query: { store: of().store },
+  return useQuery(() => {
+    const sent = {
+      client: client(),
+      path: { ...pathOf(of()), event_id: eventId() ?? '' },
+      query: { store: of().store },
+    }
+    return {
+      ...when(
+        optional({
+          queryKey: getCrashEventOptions(sent).queryKey,
+          queryFn: async ({ signal }): Promise<Reported> => {
+            try {
+              return { event: await getCrashEvent({ ...sent, signal }) }
+            } catch (cause) {
+              if (!NO_REPORT.has(refusalCode(cause) ?? '')) throw cause
+              return { why: refusal(cause, '') }
+            }
+          },
         }),
+        eventId() !== undefined,
       ),
-      eventId() !== undefined,
-    ),
-    staleTime: Infinity,
-  }))
+      staleTime: ({ state }) =>
+        state.data && 'event' in state.data ? Infinity : 0,
+    }
+  })
 }
 
 /** The open crashes of one version, or `null` from an older daemon. */

@@ -74,7 +74,14 @@ export function CrashReportPart(props: {
     () => props.eventId,
   )
   const [part, setPart] = useTabParam(PARTS, 'stack', 'part')
-  const event = () => known(asked)
+  const event = () => {
+    const now = known(asked)
+    return now && 'event' in now ? now.event : undefined
+  }
+  const why = () => {
+    const now = known(asked)
+    return now && 'why' in now ? now.why : undefined
+  }
   const session = () => event()?.session
   const lines = createMemo(() => {
     const now = session()
@@ -121,11 +128,11 @@ export function CrashReportPart(props: {
         when={event()}
         fallback={
           <Show
-            when={!asked.isPending && unanswered(asked)}
+            when={!asked.isPending && (why() || unanswered(asked))}
             fallback={<Coming lines={8} />}
           >
             <Empty
-              title="This report did not load"
+              title={why() ?? 'This report did not load'}
               action={{ verb: 'Try again', onAct: () => void asked.refetch() }}
             />
           </Show>
