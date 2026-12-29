@@ -1,13 +1,15 @@
 // Who has a version and how it does for them, on a release and on a build.
 import type { Release, StoreVersionUse, VersionUse } from '@oore/client/models'
 import { createMemo, For, Show } from 'solid-js'
-import { answer } from '../data/answer'
+import { answer, known } from '../data/answer'
 import { versionsDrawing } from '../data/app-health'
 import { phoneName } from '../data/health'
-import { webAddress } from '../data/leaving'
 import { links } from '../data/links'
+import { crashesOf } from '../data/crash'
+import { useVersionCrashes } from '../data/use-crash'
 import { useVersionUse } from '../data/use-version-use'
 import {
+  buildKey,
   devicesText,
   latestShare,
   rateText,
@@ -17,6 +19,10 @@ import {
   versionStats,
 } from '../data/version-use'
 import { Graph, Row, Section, Stats } from '../kit'
+import { useFolded } from './reactive-hooks'
+
+/** As many as are read at a glance. */
+const FIRST = 5
 
 /** The answer, once it is there: no page waits for it. */
 function useKnown(projectId: () => string) {
@@ -37,30 +43,40 @@ function Spread(props: { store: StoreVersionUse; own: VersionUse }) {
   )
 }
 
-function NewIssues(props: { of: VersionUse }) {
-  const issues = () => props.of.new_issues ?? []
+/** What crashes in this version, with what is new in it said so. */
+function VersionCrashList(props: { release: Release; of: VersionUse }) {
+  const listed = useVersionCrashes(
+    () => ({
+      projectId: props.release.project_id,
+      store: props.release.store,
+    }),
+    () => buildKey(props.of),
+  )
+  const crashes = createMemo(() =>
+    crashesOf(props.of, known(listed)?.crashes ?? undefined),
+  )
+  const { shown, rest } = useFolded(crashes, (all) => all.slice(0, FIRST))
   return (
-    <Show when={issues().length > 0}>
+    <Show when={crashes().length > 0}>
       <Section
-        title={`New in ${props.of.version_name}`}
-        count={issues().length}
-        aside="7 days"
+        title={`Crashes in ${props.of.version_name}`}
+        count={crashes().length}
+        aside="Crashlytics, 7 days"
+        rest={rest()}
       >
-        <For each={issues()} keyed={(issue) => issue.id}>
-          {(issue) => (
+        <For each={shown()} keyed={(crash) => crash.id}>
+          {(crash) => (
             <Row
-              title={issue().subtitle || issue().title}
-              meta={issue().subtitle ? issue().title : undefined}
-              href={webAddress(issue().url)}
-              badge={
-                issue().regressed
-                  ? { is: 'need', text: 'Came back' }
-                  : {
-                      is: 'bad',
-                      text: issue().kind === 'anr' ? 'ANR' : 'Crash',
-                    }
-              }
-              end={{ text: devicesText(issue().devices ?? 0) }}
+              title={crash().cause}
+              meta={crash().place}
+              href={links.crash(
+                props.release.project_id,
+                props.release.store,
+                crash().id,
+                buildKey(props.of),
+              )}
+              badge={crash().badge}
+              end={{ text: crash().reach }}
             />
           )}
         </For>
@@ -92,7 +108,9 @@ export function ReleaseUse(props: { release: Release }) {
       >
         {(usage) => <Stats of={testerStats(usage())} />}
       </Show>
-      <Show when={found()}>{(use) => <NewIssues of={use().own} />}</Show>
+      <Show when={found()}>
+        {(use) => <VersionCrashList release={props.release} of={use().own} />}
+      </Show>
     </>
   )
 }

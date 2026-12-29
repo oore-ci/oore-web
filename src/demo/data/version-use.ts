@@ -25,11 +25,22 @@ const shares = (spec: string): Array<number | null> => {
   return [...Array.from({ length: DAYS - known.length }, () => null), ...known]
 }
 
+/** Crashlytics names a crash by 32 letters that say nothing. */
+export function demoCrashId(title: string, subtitle: string): string {
+  let hash = 0x811c9dc5
+  return Array.from({ length: 4 }, (_, part) => {
+    for (const letter of `${part}${title}${subtitle}`) {
+      hash = Math.imul(hash ^ (letter.codePointAt(0) ?? 0), 0x01000193) >>> 0
+    }
+    return hash.toString(16).padStart(8, '0')
+  }).join('')
+}
+
 /** "crash|StateError: No element|coupon_field.dart|9". */
 const issue = (spec: string): VersionIssue => {
   const [kind, subtitle, title, devices, back] = spec.split('|')
   return {
-    id: `${title} ${subtitle}`,
+    id: demoCrashId(title, subtitle),
     kind,
     title,
     subtitle,
@@ -117,7 +128,7 @@ const top = (rows: string): Array<CrashlyticsIssue> =>
       const [kind, subtitle, title, devices, events, first, last, hours] =
         row.split('|')
       return {
-        id: `${title} ${subtitle}`,
+        id: demoCrashId(title, subtitle),
         kind,
         title,
         subtitle,
@@ -168,6 +179,8 @@ crash|EXC_BAD_ACCESS|PaymentSheet.present|2|2|2.4.0|2.5.0|6`),
     },
   ],
 ])
+
+export const demoShopStore = (store: ReleaseStore) => SHOP.get(store)
 
 export const demoFirebase = (): Array<[string, ProjectFirebaseConnection]> => [
   [

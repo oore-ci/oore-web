@@ -15,23 +15,59 @@ import {
 import { testLine, type LogSpot, type StepLog } from '../data/steps'
 import { failedTests, unlisted, type FailedTest } from '../data/tests'
 import { nowSeconds } from '../data/time'
-import { Button, Coded, Coming, Icon, Log, Mono, Row, Section } from '../kit'
+import {
+  Button,
+  Coded,
+  Coming,
+  Command,
+  Icon,
+  Log,
+  Mono,
+  Row,
+  Section,
+} from '../kit'
+
+/** What the two kinds of explanation, of a build and of a crash, share. */
+type Told = Pick<
+  BuildExplanation,
+  | 'cause'
+  | 'confidence'
+  | 'error'
+  | 'finished_at'
+  | 'fix_steps'
+  | 'model'
+  | 'relevant_lines'
+  | 'status'
+  | 'summary'
+> & { example?: string | null }
+
+const OF_A_BUILD = {
+  title: 'Why it failed',
+  read: 'the log',
+  failed: 'Could not explain this failure',
+  quoted: 'In the log',
+}
 
 export function Why(props: {
+  /** What it is about, where that is not a build. */
+  words?: typeof OF_A_BUILD
   /** Nothing yet while the first one is asked for. */
-  explanation: BuildExplanation | undefined
-  /** Whether this person may have a model explain the build. */
+  explanation: Told | undefined
+  /** Whether this person may have a model explain it. */
   mayAsk: boolean
   asking: boolean
   onAsk: () => void
   /** Where the log holds a line the explanation quotes. */
-  lineHref: (quote: string) => string | undefined
+  lineHref?: (quote: string) => string | undefined
 }) {
+  const words = () => props.words ?? OF_A_BUILD
   /** What was written, and is not being written again. */
   const written = () => (props.asking ? undefined : props.explanation)
   const reader = () => {
     const model = props.explanation?.model
-    return model ? `${modelName(model)} is reading the log` : 'Reading the log'
+    return model
+      ? `${modelName(model)} is reading ${words().read}`
+      : `Reading ${words().read}`
   }
   const refused = () => {
     const told = written()
@@ -50,7 +86,7 @@ export function Why(props: {
   return (
     <>
       <Show when={props.asking || props.explanation?.status === 'pending'}>
-        <Section title="Why it failed">
+        <Section title={words().title}>
           <Row state="run" title={reader()} />
           {/* The answer lands in the room these keep for it. */}
           <Coming lines={5} />
@@ -59,11 +95,8 @@ export function Why(props: {
       </Show>
       <Show when={refused()}>
         {(told) => (
-          <Section title="Why it failed">
-            <Row
-              title="Could not explain this failure"
-              meta={told().error?.message}
-            >
+          <Section title={words().title}>
+            <Row title={words().failed} meta={told().error?.message}>
               <Button onClick={props.onAsk}>Try again</Button>
             </Row>
           </Section>
@@ -72,7 +105,7 @@ export function Why(props: {
       <Show when={ready()}>
         {(told) => (
           <Section
-            title="Why it failed"
+            title={words().title}
             aside={writtenBy(told())}
             action={
               props.mayAsk && mayAskAgain(told(), nowSeconds())
@@ -100,17 +133,25 @@ export function Why(props: {
                 <Row wrap title="To fix it" meta={<Coded text={all()} />} />
               )}
             </Show>
+            <Show when={told().example}>
+              {(example) => (
+                <>
+                  <Row title="Example, not from your code" />
+                  <Command value={example()} label="Example" />
+                </>
+              )}
+            </Show>
             <Show when={told().relevant_lines?.length}>
               <Row
                 wrap
-                title="In the log"
+                title={words().quoted}
                 meta={
                   <For each={told().relevant_lines} keyed={false}>
                     {(quote, index) => (
                       <>
                         {index > 0 ? '\n' : ''}
                         <Show
-                          when={props.lineHref(quote())}
+                          when={props.lineHref?.(quote())}
                           fallback={<Mono>{quote().trim()}</Mono>}
                         >
                           {(href) => (

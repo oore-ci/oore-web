@@ -55,6 +55,7 @@ describe('general settings', () => {
       api_key: 'sk-1',
       base_url: undefined,
       auto_explain: false,
+      explain_crashes: false,
     })
     expect(aiUse(ai)).toBe('12 of 200 today')
     expect(aiUse({ ...ai, calls_today: 0 })).toBe(undefined)

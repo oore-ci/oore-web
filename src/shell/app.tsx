@@ -37,6 +37,10 @@ const Router = createRouter({
       path: '/apps/:projectId/pipelines/:pipelineId',
       component: page(() => import('../screens/pipeline')),
     },
+    {
+      path: '/apps/:projectId/crashes/:store/:crashId',
+      component: page(() => import('../screens/crash')),
+    },
     { path: '/builds', component: page(() => import('../screens/builds')) },
     {
       path: '/builds/:buildId',

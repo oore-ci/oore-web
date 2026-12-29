@@ -400,6 +400,7 @@ export function Issues(props: {
                   at={issue().location}
                 />
               }
+              href={issue().href}
               press={{
                 verb: 'Details',
                 onAct: () => setOpened(issue()),
@@ -423,12 +424,13 @@ const SOURCE_CHOICES = [
 
 /** Crashlytics sees both platforms and says more, so it is asked first. */
 function Crashes(props: {
+  projectId: string
   apps: ReadonlyArray<StoreAppVitals>
   counted: ReadonlyArray<StoreVersionUse>
 }) {
   const [source, setSource] = useTabParam(SOURCES, 'firebase', 'source')
   const firebase = createMemo(() =>
-    crashlyticsIssues(props.counted, nowSeconds()),
+    crashlyticsIssues(props.projectId, props.counted, nowSeconds()),
   )
   const stores = createMemo(() => issuesOf(props.apps, nowSeconds()))
   const both = () => firebase().length > 0 && stores().length > 0
@@ -576,7 +578,7 @@ export function AppHealth(props: {
         />
         <Versions rows={versionRows(shown(), counted(), latest())} />
       </Show>
-      <Crashes apps={shown()} counted={counted()} />
+      <Crashes projectId={props.projectId} apps={shown()} counted={counted()} />
     </Show>
   )
 }
