@@ -21,17 +21,25 @@ export const buildKey = (
   version: Pick<VersionUse, 'version_name' | 'build'>,
 ): string => `${version.version_name} (${version.build})`
 
+/**
+ * Whether Crashlytics counts this build for the release. On Google Play the
+ * code is the build, and the release's name is what someone typed.
+ */
+export const isBuildOf = (
+  version: Pick<VersionUse, 'version_name' | 'build'>,
+  release: Pick<Release, 'store' | 'version_code' | 'version_name'>,
+): boolean =>
+  version.build === String(release.version_code) &&
+  (release.store === 'google_play' ||
+    version.version_name === release.version_name)
+
 /** The version a release brought, among the ones of its store. */
 export function ofRelease(
   app: Pick<ProjectVersionUseResponse, 'stores'> | undefined,
   release: Release,
 ) {
   const store = storeOf(app, release.store)
-  const own = store?.versions.find(
-    (each) =>
-      each.build === String(release.version_code) &&
-      each.version_name === release.version_name,
-  )
+  const own = store?.versions.find((each) => isBuildOf(each, release))
   return store && own ? { store, own } : undefined
 }
 

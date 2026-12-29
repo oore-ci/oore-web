@@ -4,6 +4,7 @@ import type {
   StoreAppVersion,
   StoreAppVitals,
   StoreErrorIssue,
+  StoreVersionUse,
   StoreVersionVitals,
   StoreVital,
   StoreVitalKind,
@@ -258,7 +259,11 @@ export interface Issue {
   /** The versions it was seen in lately: "2.4.0 to 2.5.0". */
   versions: string | undefined
   url: string | undefined
-  app: StoreAppVitals
+  /** Where `url` opens. */
+  at: 'Firebase' | 'Play Console'
+  phone: string
+  /** Crashlytics is asked for one app, so its issues do not say which. */
+  app?: StoreAppVitals
 }
 
 const counted = (n: number, one: string, many: string) =>
@@ -307,8 +312,44 @@ function issue(app: StoreAppVitals, found: StoreErrorIssue, now: number) {
       : undefined,
     versions: versionRange(found),
     url: found.url ?? undefined,
+    at: 'Play Console',
+    phone: phoneName(app),
     app,
   } satisfies Issue
+}
+
+/** The same from Crashlytics, for every store it counts. */
+export function crashlyticsIssues(
+  stores: ReadonlyArray<StoreVersionUse>,
+  now: number,
+): Array<Issue> {
+  return stores
+    .flatMap((store) =>
+      (store.crashes?.issues ?? []).map((found) => ({ store, found })),
+    )
+    .toSorted(
+      (one, other) => (other.found.devices ?? 0) - (one.found.devices ?? 0),
+    )
+    .map(({ store, found }) => {
+      const whole = found.subtitle || found.title
+      return {
+        key: `${store.store} ${found.id}`,
+        anr: found.kind === 'anr',
+        whole,
+        cause: shortCause(whole),
+        location: found.subtitle ? found.title : '',
+        people: counted(found.devices ?? 0, 'device', 'devices'),
+        reports: counted(found.events ?? 0, 'time', 'times'),
+        last: found.last_seen_at ? ago(now - found.last_seen_at) : undefined,
+        versions:
+          [...new Set([found.first_version, found.last_version])]
+            .filter(Boolean)
+            .join(' to ') || undefined,
+        url: found.url ?? undefined,
+        at: 'Firebase',
+        phone: phoneName(store),
+      }
+    })
 }
 
 /** Every crash and ANR of these apps, the ones most people meet first. */

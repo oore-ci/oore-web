@@ -19,6 +19,8 @@ export interface GraphKey {
 export interface GraphLine {
   /** The name in the legend that hides and shows it. */
   of: string
+  /** Which one of that name it is: "2.4.0". The legend says it too. */
+  version?: string
   /** What tells it from the others of that name: "iPhone". */
   on?: string
   dashed?: boolean
@@ -36,7 +38,7 @@ const NAMED = 4
 const TURN = 0.6
 
 const titled = (line: GraphLine) =>
-  line.on ? `${line.of} ${line.on}` : line.of
+  [line.of, line.version, line.on].filter(Boolean).join(' ')
 
 const shade = (tone: Tone) => ({
   '--tone': tone ? `var(--line-${tone})` : 'var(--edge)',
@@ -57,6 +59,8 @@ export function Graph(props: {
   say: (value: number) => string
   /** The most there can be. Without it, the scale ends above what was most. */
   most?: number
+  /** Where the scale starts, for what never comes near zero. */
+  least?: number
   /** Where a store starts to count it against the app. */
   limit?: number
 }) {
@@ -67,6 +71,15 @@ export function Graph(props: {
     const here = new Set(props.lines.map((line) => line.of))
     return props.keys.filter((key) => here.has(key.name))
   })
+  /** The versions a name stands for, one where both platforms agree. */
+  const versionsOf = (name: string) =>
+    [
+      ...new Set(
+        props.lines.flatMap((line) =>
+          line.of === name && line.version ? [line.version] : [],
+        ),
+      ),
+    ].join(', ')
   /** One line alone is what the number over the graph already says. */
   const keys = () => (legend().length > 1 ? legend() : [])
   const lines = createMemo(() => {
@@ -89,9 +102,12 @@ export function Graph(props: {
     props.keys.find((key) => key.name === line.of)?.tone
   const look = (line: GraphLine) => shade(tone(line))
 
+  const least = () => props.least ?? 0
   /** The values at the rules, from the top down. */
   const rules = createMemo(() => {
-    if (props.most !== undefined) return [props.most, props.most / 2, 0]
+    if (props.most !== undefined) {
+      return [props.most, (props.most + least()) / 2, least()]
+    }
     // Every line counts, so that hiding one does not move the others.
     const known = props.lines.flatMap((line) =>
       line.points.flatMap((value) => value ?? []),
@@ -109,7 +125,8 @@ export function Graph(props: {
   const top = () => rules()[0]
   const last = () => props.days.length - 1
   const x = (day: number) => (last() > 0 ? (day / last()) * WIDE : WIDE)
-  const y = (value: number) => HIGH - (value / top()) * HIGH
+  const y = (value: number) =>
+    HIGH - ((value - least()) / (top() - least())) * HIGH
   const path = (line: GraphLine) => {
     let pen = 'M'
     return line.points
@@ -178,7 +195,7 @@ export function Graph(props: {
                 pressed={isOn(key().name)}
                 onPressedChange={() => press(key().name)}
               >
-                {key().name}
+                {[key().name, versionsOf(key().name)].filter(Boolean).join(' ')}
               </Toggle>
             )}
           </For>

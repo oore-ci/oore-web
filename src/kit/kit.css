@@ -1693,7 +1693,7 @@
     --names: 0px;
     padding: 24px 16px 16px;
     &.named {
-      --names: 140px;
+      --names: 152px;
     }
     font-size: 12px;
     line-height: 16px;
