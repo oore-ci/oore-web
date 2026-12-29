@@ -26,12 +26,7 @@ import {
   useOverlays,
   type Column,
 } from '../kit'
-import {
-  sampleLines,
-  sampleMarks,
-  sampleSteps,
-  sampleValues,
-} from './kit-sample'
+import { sampleLines, sampleMarks, sampleSteps } from './kit-sample'
 
 const buildColumns: [Column<Build>, ...Array<Column<Build>>] = [
   {
@@ -227,17 +222,6 @@ function Timeline() {
       <Section title="Drawn">
         <Row title="Strip" meta="One mark a build, one link">
           <Strip label="Last 4 builds, 1 failed" marks={sampleMarks} />
-        </Row>
-        <Row
-          title="Strip, measured"
-          meta="Grey, against its limit"
-          number="1.2%"
-        >
-          <Strip
-            label="Crashes from 0.8% to 1.2%"
-            marks={sampleValues}
-            limit={0.5}
-          />
         </Row>
         <Row title="Meter" meta="A share of everyone">
           <Meter label="Rolled out" share={0.2} text="20%" />

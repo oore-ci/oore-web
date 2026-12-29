@@ -37,15 +37,18 @@
   --glow: light-dark(oklch(0.555 0.163 48.998), oklch(0.68 0.16 50));
   --on-pri: oklch(0.987 0.022 95.277);
 
+  /* What a line in a graph is of. Told apart by everyone, on both grounds. */
+  --line-1: light-dark(#bb4d00, #e76624);
+  --line-2: #338ced;
+  --line-3: light-dark(#00a07f, #00a888);
+  --line-4: light-dark(#5b34c4, #7a4fe0);
+
   --log: light-dark(#fafafa, #0f0f0f);
   --log-bad: light-dark(oklch(0.96 0.02 20), oklch(0.26 0.05 22));
   --on-log-bad: light-dark(oklch(0.5 0.2 27), oklch(0.78 0.13 22));
 
-  /* Code: a program or a key, an option, a string or an address. */
-  --k-name: light-dark(#6f42c1, #d2a8ff);
-  --k-flag: light-dark(#0550ae, #79c0ff);
-  --k-text: light-dark(#116329, #7ee787);
-
+  /* The name of a program or a key, in code. */
+  --code-name: light-dark(#6a45cc, #a78bf0);
   --code-paper: #ffffff;
   --code-ink: #000000;
 
@@ -199,7 +202,10 @@
   :is(.nm, .step .t, .t > span:last-child, .sel > span),
   :is(.row:not(.wrap), .tbl) :is(.t, .m),
   .crumbs :is(a, span),
-  .lines2 > span {
+  .lines2 > span,
+  .place > .mono,
+  .tbl .cell,
+  [data-slot='command-item'] > span:not(.cover) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -423,12 +429,29 @@
     margin-left: auto;
     flex: none;
   }
+  /* An app in the sidebar, and what pins it, for a pointer or a key. */
+  .keeps {
+    position: relative;
+    &:hover .spot {
+      visibility: hidden;
+    }
+    & .nm .icon {
+      display: inline;
+      width: 12px;
+      margin-left: 6px;
+    }
+    & > .btn {
+      position: absolute;
+      inset: 1px 1px auto auto;
+    }
+    &:not(:hover) > .btn:not(:focus-visible) {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
   .nav .n {
     font-size: 12px;
     font-weight: 500;
-  }
-  .nav.more {
-    color: var(--mute);
   }
   .spot {
     width: 8px;
@@ -453,7 +476,7 @@
       padding-inline: 4px;
     }
     :is(.nav-title, .nav-sub):not(button),
-    :is(.pinned, .machines),
+    :is(.pinned, .machines, .keeps > .btn),
     .who-btn > .icon {
       display: none;
     }
@@ -715,7 +738,7 @@
   .box > .row:not(.set) + .row,
   .box > .row + .row:not(.set),
   .group > .row + .row,
-  .box > :is(.values, .runs, .track, .log, .group, .meter, .command) + .row,
+  .box > :is(.values, .runs, .track, .log, .group, .meter, .codebox) + .row,
   .box > .row + :is(.values, .runs, .track, .group) {
     border-top: 1px solid var(--line);
   }
@@ -942,9 +965,6 @@
       }
     }
     & > .mono {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       direction: rtl;
     }
   }
@@ -1050,12 +1070,11 @@
     padding: 0;
     stroke: none;
   }
-  .row .btn,
-  .part-head .btn {
+  :is(.row, .part-head, .codebox) .btn {
     height: 28px;
     padding: 0 11px;
   }
-  :is(.row, .part-head) .btn:is(.icon, [data-slot='menu-trigger'].q) {
+  :is(.row, .part-head, .codebox) .btn:is(.icon, [data-slot='menu-trigger'].q) {
     width: 28px;
     padding: 0;
   }
@@ -1594,9 +1613,6 @@
   }
   .chart .keys {
     gap: 14px;
-    & span {
-      color: var(--mute);
-    }
     margin-bottom: 18px;
     & span::before {
       content: '';
@@ -1637,47 +1653,114 @@
     text-align: center;
   }
 
-  /* ---- Shares: what part of a whole each thing has, a line for each. */
-  .shares {
-    --names: 128px;
-    padding: 24px 16px 14px;
+  /* ---- Figures: numbers that pick what the graph under them draws. */
+  .figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    background: var(--line);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .figure {
+    position: relative;
+    display: grid;
+    flex: 1 1 148px;
+    gap: 2px;
+    align-content: start;
+    padding: 14px 16px;
+    border: 0;
+    background: var(--canvas);
+    text-align: left;
+    & > b {
+      font-size: 20px;
+      line-height: 28px;
+    }
+    & > small {
+      font-size: 12px;
+    }
+    &[data-pressed] > span:first-child {
+      color: var(--ink);
+    }
+    &[data-pressed]::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: 2px;
+      background: var(--ink);
+    }
+  }
+
+  /* ---- Graph: values over days, a line for each thing. */
+  .graph {
+    --names: 0px;
+    padding: 24px 16px 16px;
+    &.named {
+      --names: 140px;
+    }
+    font-size: 12px;
+    line-height: 16px;
+    & > .legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin: -12px 0 24px -8px;
+      & > .btn {
+        height: 28px;
+        font-size: 12px;
+      }
+      & > .btn:not([data-pressed]) {
+        color: var(--mute);
+        text-decoration: line-through;
+      }
+      & > .on {
+        --tone: var(--mute);
+        margin-left: 12px;
+      }
+    }
+    & > .legend > .btn::after {
+      order: -1;
+    }
+    & > .legend > .btn::after,
+    & .told > span + span::before,
+    & .on::before {
+      content: '';
+      width: 16px;
+      border-top: 2px var(--dash, solid) var(--tone);
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: 3px;
+    }
+    & .dashed {
+      --dash: dashed;
+    }
     & .plot {
       position: relative;
-      height: 168px;
+      height: 200px;
     }
     & .rule {
       position: absolute;
-      inset-inline: 0 calc(var(--names) + 4px);
+      inset-inline: 56px var(--names);
+      text-indent: -56px;
       height: 0;
       line-height: 0;
       border-top: 1px solid var(--line);
-      color: var(--mute);
-      font-size: 12px;
     }
     & .area {
       position: absolute;
-      inset: 0 calc(var(--names) + 12px) 0 44px;
-      border-radius: 4px;
+      inset: 0 calc(var(--names) + 6px) 0 56px;
+      touch-action: pan-y;
     }
     & svg {
-      width: 100%;
-      height: 100%;
       overflow: visible;
-      fill: none;
-      stroke-width: 2px;
-      stroke-linejoin: round;
-      stroke-linecap: round;
     }
     & path {
       vector-effect: non-scaling-stroke;
-      stroke: var(--off);
+      fill: none;
+      stroke: var(--tone);
     }
-    & path.own {
-      stroke: var(--glow);
-    }
-    & path.at {
-      stroke: var(--edge);
-      stroke-width: 1px;
+    & path:is(.at, .limit) {
+      --tone: var(--edge);
     }
     & i {
       position: absolute;
@@ -1685,36 +1768,38 @@
       height: 8px;
       margin: -4px;
       border-radius: 50%;
-      background: var(--off);
-      box-shadow: 0 0 0 2px var(--card);
+      background: var(--tone);
     }
-    & i.own {
-      background: var(--glow);
+    & .told {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      display: grid;
+      margin-inline: 12px;
+      gap: 4px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--pop);
+      box-shadow: var(--lift);
+      white-space: nowrap;
+      pointer-events: none;
     }
     & .names {
       position: absolute;
       inset: 0 0 0 auto;
-      width: var(--names);
-      color: var(--mute);
-      font-size: 12px;
-      line-height: 16px;
+      width: calc(var(--names) - 8px);
+      color: var(--sub);
       white-space: nowrap;
+      & > span {
+        position: absolute;
+        left: 0;
+        margin-top: -8px;
+      }
     }
-    & .names > span {
-      position: absolute;
-      left: 0;
-      margin-top: -8px;
-    }
-    & .names > .own {
-      color: var(--ink);
-      font-weight: 600;
-    }
-    & .said {
-      margin: 14px calc(var(--names) + 12px) 0 44px;
-      color: var(--mute);
-      font-size: 12px;
-      line-height: 16px;
-      text-align: center;
+    & > .ends {
+      display: flex;
+      justify-content: space-between;
+      margin: 12px calc(var(--names) + 6px) 0 56px;
     }
   }
 
@@ -1947,11 +2032,6 @@
   }
   .tbl .th [data-pressed] .icon {
     color: var(--ink);
-  }
-  .tbl .cell {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   /* A heading and a state are never cut: their column is as wide as they are,
      and the line under a state gives way. */
@@ -2507,60 +2587,39 @@
     align-items: flex-start;
     gap: 8px;
     min-width: 0;
-    padding: 3px 3px 3px 12px;
+    padding: 3px 3px 3px 10px;
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--log);
     color: var(--ink);
   }
-  .codebox > :is(pre, code) {
+  .codebox > .mono {
     flex: 1;
     margin: 0;
     padding: 4px 0;
-    font: 400 13px/20px var(--mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   /* Drawn and never copied. */
-  .codebox > .sh::before {
+  .sh::before {
     content: '$ ';
-    color: var(--mute);
-  }
-  .codebox .btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
     color: var(--mute);
   }
   .copy {
     display: inline-flex;
-    max-width: min(60ch, 52vw);
+    max-width: 100%;
   }
   /* The card is its box: one edge, never two. */
-  .command > .codebox {
+  .box > .codebox {
     padding: 8px 8px 8px var(--pad);
     border: 0;
     border-radius: 0;
   }
   .code {
-    padding: 1px 5px;
-    border-radius: 5px;
+    padding: 0 4px;
+    border-radius: 4px;
     background: var(--raised);
-    color: var(--ink);
-    font: 400 0.92em var(--mono);
     overflow-wrap: anywhere;
-  }
-  .k-name {
-    color: var(--k-name);
-  }
-  .k-flag {
-    color: var(--k-flag);
-  }
-  .k-text {
-    color: var(--k-text);
-  }
-  .k-mark {
-    color: var(--mute);
   }
   .qr {
     width: 128px;
@@ -2826,9 +2885,6 @@
   .drawer .row.set.cks.long > .r {
     max-height: none;
   }
-  .drawer .copy {
-    max-width: 34ch;
-  }
   .drawer > .err {
     padding: 8px 20px 0;
   }
@@ -2874,11 +2930,6 @@
     border-radius: 14px;
     cursor: default;
     font-weight: 500;
-  }
-  [data-slot='command-item'] > span:not(.cover) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   [data-slot='command-item'] > .m {
     flex: none;
@@ -3318,30 +3369,6 @@
     .row:has(.covers) > .r {
       order: 1;
     }
-    /* A measured number ends the title's line, over its drawing. */
-    .row:has(.measured) {
-      position: relative;
-      & > .r {
-        padding: 0;
-      }
-      & .num {
-        position: absolute;
-        inset: var(--row) var(--pad) auto auto;
-        font-size: 14px;
-      }
-    }
-    .row .measured:has(.limit) {
-      & path:not(.limit) {
-        stroke-width: 6px;
-      }
-      & svg {
-        width: 100%;
-        margin-bottom: 0;
-      }
-    }
-    .row .drawing:has(.limit) {
-      width: 100%;
-    }
     .place {
       flex-wrap: wrap;
       & > :not(.mono) {
@@ -3408,10 +3435,10 @@
     .values > div {
       grid-template-columns: 100px minmax(0, 1fr);
     }
-    .shares {
-      --names: 92px;
-      & .said {
-        margin-inline: 0;
+    .graph.named {
+      --names: 0px;
+      & .names {
+        display: none;
       }
     }
     .part-head .more {
@@ -3427,9 +3454,6 @@
       & .stat:last-child:nth-child(odd) {
         grid-column: 1 / -1;
       }
-    }
-    .copy {
-      max-width: 100%;
     }
     [data-slot='tabs-list'] {
       margin-inline: -16px;

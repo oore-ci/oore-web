@@ -3,7 +3,7 @@
 import type { JSX } from '@solidjs/web'
 import { children, For, Show } from 'solid-js'
 import { ActButton, type Act } from './button'
-import { CodeBox } from './code'
+import { Command } from './code'
 import type { Lang } from './code-tokens'
 import { staying } from './focus'
 import { Badge, State, type StateName } from './state'
@@ -77,7 +77,7 @@ export function Callout(props: {
       <b>{props.title}</b>
       <Show when={props.code}>
         {(code) => (
-          <CodeBox
+          <Command
             value={code()}
             label={props.codeLabel ?? 'Error'}
             lang={props.lang}

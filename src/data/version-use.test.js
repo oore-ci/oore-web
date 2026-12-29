@@ -1,12 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  dayNames,
   latestShare,
   rateText,
   readLine,
   testerStats,
   turned,
-  shareLines,
   ofRelease,
   versionStats,
 } from './version-use'
@@ -44,28 +42,6 @@ describe('who has a version', () => {
     expect(latestShare({ shares: [0.1, null] })?.day).toBe('Yesterday')
     expect(latestShare({ shares: [0.1, null, null] })).toBe(undefined)
     expect(latestShare({ shares: [null, 0] })?.share).toBe(0)
-  })
-
-  test('is drawn beside the versions most devices have', () => {
-    const days = ['2026-12-23', '2026-12-24']
-    const lines = shareLines({
-      days,
-      versions: [
-        version('2.5.0', '150', [null, 0.004]),
-        version('2.4.0', '142', [null, 0.05]),
-        version('2.4.0', '141', [0.2, 0.25]),
-        version('2.3.0', '130', [0.7, 0.6]),
-        version('2.2.0', '120', [0.08, 0.05]),
-        version('2.1.0', '110', [0.02, null]),
-      ],
-    })
-    expect(lines).toEqual([
-      { name: '2.4.0 (142)', points: [null, 0.05], own: true },
-      { name: '2.3.0', points: [0.7, 0.6], own: false },
-      { name: '2.4.0 (141)', points: [0.2, 0.25], own: false },
-      { name: 'Others', points: [0.1, 0.05] },
-    ])
-    expect(dayNames({ days })).toEqual(['23 Dec', '24 Dec'])
   })
 })
 

@@ -8,6 +8,14 @@ import { tokensOf, type Lang } from './code-tokens'
 import { Icon } from './icon'
 import { useOverlays } from './overlays'
 
+/** They mean nothing about a state, though two of them are borrowed. */
+const INKS = {
+  name: 'var(--code-name)',
+  flag: 'var(--run)',
+  text: 'var(--ok)',
+  mark: 'var(--mute)',
+}
+
 /** The text in the colours of its language. */
 export function Tokens(props: { text: string; lang?: Lang }) {
   const tokens = createMemo(() => tokensOf(props.text, props.lang))
@@ -15,7 +23,7 @@ export function Tokens(props: { text: string; lang?: Lang }) {
     <For each={tokens()} keyed={false}>
       {(token) => (
         <Show when={token().is} fallback={token().text}>
-          {(is) => <span class={`k-${is()}`}>{token().text}</span>}
+          {(is) => <span style={{ color: INKS[is()] }}>{token().text}</span>}
         </Show>
       )}
     </For>
@@ -28,7 +36,7 @@ export function Coded(props: { text: string }) {
     <For each={codeParts(props.text)} keyed={false}>
       {(part) => (
         <Show when={part().code} fallback={part().text}>
-          <code class="code">{part().text}</code>
+          <code class="mono code">{part().text}</code>
         </Show>
       )}
     </For>
@@ -79,11 +87,13 @@ interface Copied {
   lang?: Lang
 }
 
-/** A box of code across its part, with a clipboard at its end. */
-export function CodeBox(props: Copied) {
+/**
+ * A line to run or paste, across its section. There the card is its box.
+ */
+export function Command(props: Copied) {
   return (
     <div class="codebox" role="group" aria-label={props.label}>
-      <pre class={{ sh: props.lang === 'sh' }}>
+      <pre class={['mono', { sh: props.lang === 'sh' }]}>
         <Tokens text={props.value} lang={props.lang} />
       </pre>
       <CopyButton value={props.value} label={props.label} />
@@ -95,19 +105,10 @@ export function CodeBox(props: Copied) {
 export function Copy(props: Copied) {
   return (
     <span class="codebox copy">
-      <code class={{ sh: props.lang === 'sh' }}>
+      <code class={['mono', { sh: props.lang === 'sh' }]}>
         <Tokens text={props.value} lang={props.lang} />
       </code>
       <CopyButton value={props.value} label={props.label} />
     </span>
-  )
-}
-
-/** A line to run or paste, across its section. */
-export function Command(props: Copied) {
-  return (
-    <div class="command">
-      <CodeBox value={props.value} label={props.label} lang={props.lang} />
-    </div>
   )
 }

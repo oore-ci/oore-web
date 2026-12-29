@@ -1,27 +1,35 @@
-// An app on people's phones: what each store measured against its limit,
-// day by day, and the crashes and ANRs behind the numbers.
-import type { StoreAppVitals } from '@oore/client/models'
+// An app on people's phones: the numbers of both stores over one graph, the
+// versions people have in one table, and the crashes and ANRs behind them.
+import type {
+  ReleaseStore,
+  StoreAppVitals,
+  StoreVersionUse,
+} from '@oore/client/models'
+import type { JSX } from '@solidjs/web'
 import { createMemo, createSignal, For, Show } from 'solid-js'
-import { useNavigate } from '@solidjs/router'
+import { useNavigate, useSearchParams } from '@solidjs/router'
 import { getProjectStoresOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { answer, known } from '../data/answer'
+import {
+  healthFigures,
+  versionRows,
+  versionsDrawing,
+  versionsIn,
+  vitalDrawing,
+  type VersionRow,
+} from '../data/app-health'
 import { optional } from '../data/cache'
 import { client } from '../data/client'
 import {
-  daysLine,
   issuesOf,
-  limitLine,
   oldNumbers,
   phoneName,
   readings,
   storeName,
   unmeasured,
-  versionLines,
   vitalsOf,
   type Issue,
-  type Reading,
-  type VersionLine,
 } from '../data/health'
 import { webAddress } from '../data/leaving'
 import { links } from '../data/links'
@@ -33,10 +41,12 @@ import {
   statusOf,
 } from '../data/store-status'
 import { nowSeconds } from '../data/time'
+import { readLine as countedLine } from '../data/version-use'
 import { useCheckStores, useVitals } from '../data/use-vitals'
 import {
-  type Act,
   Button,
+  Figures,
+  Graph,
   Icon,
   Lines,
   Meter,
@@ -45,15 +55,17 @@ import {
   Row,
   Section,
   Sheet,
-  Strip,
   Table,
+  Views,
+  type Act,
+  type Column,
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
 import { FixButton, useDetails } from './store-trouble'
-import { AppVersions, useCounted } from './version-use'
+import { useCounted } from './version-use'
 import { joinMeta } from '../data/words'
 import { NoStore, Unread } from './empty-states'
-import { useFolded } from './reactive-hooks'
+import { useFolded, useTabParam } from './reactive-hooks'
 
 const FIRST = 10
 
@@ -114,158 +126,151 @@ function Refused(props: {
   )
 }
 
-/**
- * "Was 0.52% · limit 1.09%", "Was 0.35% · 79% of limit 0.47%", "Over the 1.09%
- * limit since 1 Dec · was 1.02%", "2.4.0, was 700 ms in 2.3.0".
- */
-function beside(reading: Reading): string | undefined {
-  if (reading.limit) {
-    const said = joinMeta(
-      reading.overSince &&
-        `over the ${reading.limit} limit ${reading.overSince}`,
-      reading.was && `was ${reading.was}`,
-      !reading.overSince &&
-        (reading.over || !limitLine(reading)
-          ? `limit ${reading.limit}`
-          : `${limitLine(reading)} ${reading.limit}`),
-    )
-    return `${said.charAt(0).toUpperCase()}${said.slice(1)}`
-  }
-  const { version, before } = reading
-  return before ? `${version}, was ${before.text} in ${before.at}` : version
-}
+type Phones = 'all' | ReleaseStore
 
-function Rate(props: { line: VersionLine; rate: string | undefined }) {
-  return (
-    <Lines quiet={!props.line.typical || !props.rate}>
-      {props.rate ?? 'Too few users'}
-    </Lines>
-  )
-}
+const PHONES = ['all', 'google_play', 'app_store'] as const
+const PHONE_CHOICES = [
+  { id: 'all', title: 'All' },
+  { id: 'google_play', title: phoneName({ store: 'google_play' }) },
+  { id: 'app_store', title: phoneName({ store: 'app_store' }) },
+]
 
-/** "Crashes 0.61% · ANRs 0.38%", for a phone. */
-const ratesLine = ({ crashes, anrs }: VersionLine): string =>
-  joinMeta(crashes && `Crashes ${crashes}`, anrs && `ANRs ${anrs}`)
-
-/** Who has which version, and how that version does. Newest first. */
-function Versions(props: { lines: ReadonlyArray<VersionLine> }) {
-  return (
-    <Table
-      label="Versions"
-      items={props.lines}
-      id={(line) => String(line.code)}
-      columns={[
-        {
-          title: 'Version',
-          cell: (line) => (
-            <Lines phone={{ under: [ratesLine(line)] }}>{line.title}</Lines>
-          ),
-        },
-        {
-          title: 'People',
-          fit: true,
-          keep: true,
-          cell: (line) => line.people ?? 'Unknown',
-        },
-        {
-          title: 'Crashes',
-          fit: true,
-          cell: (line) => <Rate line={line} rate={line.crashes} />,
-        },
-        {
-          title: 'ANRs',
-          fit: true,
-          cell: (line) => <Rate line={line} rate={line.anrs} />,
-        },
-      ]}
-    />
-  )
-}
-
-function Store(props: {
-  app: StoreAppVitals
-  /** The app has two packages in this store. */
-  several: boolean
+/** The numbers of every store, and the one that is picked over time. */
+function Trends(props: {
+  apps: ReadonlyArray<StoreAppVitals>
+  counted: ReadonlyArray<StoreVersionUse>
+  /** The versions of every store, whose colours hold for each of them. */
+  every: ReadonlyArray<StoreVersionUse>
+  phones: Phones
+  /** The choice of platform, where there is one. */
+  views: JSX.Element
   onChange: (() => void) | undefined
 }) {
-  const measured = createMemo(() => readings(props.app))
-  const title = (of = '') => {
-    const said = `${phoneName(props.app)}${of}`
-    return props.several ? `${said}, ${props.app.app_identifier}` : said
-  }
-  const span = () =>
-    joinMeta(
-      measured().length > 0 &&
-        (props.app.store === 'app_store'
-          ? 'By version'
-          : daysLine([props.app])),
-      !problemOf(props.app) && readLine(statusOf(props.app)),
-    )
-  const versions = createMemo(() => versionLines(props.app.versions))
-  const counted = useCounted(
-    () => props.app.project_id,
-    () => props.app.store,
+  const [search, setSearch] = useSearchParams()
+  const figures = createMemo(() => healthFigures(props.apps, props.counted))
+  /** The one asked for, else what is over its limit, else the first. */
+  const picked = createMemo(
+    () =>
+      figures().find((figure) => figure.id === search.show) ??
+      figures().find((figure) => figure.over) ??
+      figures()[0],
   )
-  const [every, setEvery] = createSignal(false)
-  const listed = () =>
-    every() ? versions() : versions().filter((line) => line.leads)
-  const rest = (): Act | undefined => {
-    const more = versions().length - listed().length
-    return more > 0
-      ? {
-          verb: more === 1 ? '1 older version' : `${more} older versions`,
-          onAct: () => {
-            setEvery(true)
-          },
-        }
-      : undefined
+  const drawing = createMemo(() => {
+    const id = picked()?.id
+    if (id === undefined) return undefined
+    return id === 'versions'
+      ? versionsIn(
+          versionsDrawing(props.every),
+          props.every,
+          props.phones === 'all' ? undefined : props.phones,
+        )
+      : vitalDrawing(props.apps, id)
+  })
+  /** When the numbers that are drawn were read. */
+  const aside = () => {
+    const id = picked()?.id
+    if (id === 'versions') {
+      return props.counted[0] && countedLine(props.counted[0])
+    }
+    const from = props.apps.find((app) =>
+      app.vitals.some((vital) => vital.kind === id),
+    )
+    return from && !problemOf(from) ? readLine(statusOf(from)) : undefined
   }
+  const refused = () => props.apps.filter((app) => problemOf(app))
+  const silent = () =>
+    props.apps.filter((app) => !problemOf(app) && readings(app).length === 0)
   return (
-    <>
-      <Section title={title()} aside={span()}>
-        <Show when={!props.onChange}>
-          <Refused app={props.app} onChange={undefined} />
-        </Show>
-        <For
-          each={measured()}
-          keyed={(reading) => reading.kind}
-          fallback={
-            <Show when={!problemOf(props.app)}>
-              <Row
-                title={unmeasured(props.app)}
-                meta={<Mono>{props.app.app_identifier}</Mono>}
-              />
-            </Show>
-          }
-        >
-          {(reading) => (
-            <Row
-              title={reading().title}
-              meta={beside(reading())}
-              drawing={
-                <Strip
-                  label={reading().range}
-                  marks={reading().marks}
-                  limit={reading().limitAt}
-                />
-              }
-              number={reading().text}
-              over={reading().over}
-            />
-          )}
-        </For>
-      </Section>
-      <Show when={counted()}>
-        {(store) => (
-          <AppVersions store={store()} rated={props.app.versions ?? []} />
+    <Section title="Trends" aside={aside()} views={props.views}>
+      <For
+        each={refused()}
+        keyed={(app) => `${app.store} ${app.app_identifier}`}
+      >
+        {(app) => <Refused app={app()} onChange={props.onChange} />}
+      </For>
+      <Show when={figures().length > 0}>
+        <Figures
+          label="What is drawn"
+          of={figures()}
+          value={picked()?.id ?? ''}
+          onChange={(show) => setSearch({ show }, { replace: true })}
+        />
+      </Show>
+      <Show when={drawing()}>{(drawn) => <Graph {...drawn()} />}</Show>
+      <For
+        each={silent()}
+        keyed={(app) => `${app.store} ${app.app_identifier}`}
+      >
+        {(app) => (
+          <Row
+            title={`${phoneName(app())}: ${unmeasured(app()).toLowerCase()}`}
+            meta={<Mono>{app().app_identifier}</Mono>}
+          />
         )}
-      </Show>
-      <Show when={versions().length > 0 && !counted()}>
-        <Section title={title(' versions')} aside="7 days" rest={rest()}>
-          <Versions lines={listed()} />
-        </Section>
-      </Show>
-    </>
+      </For>
+    </Section>
+  )
+}
+
+/** Who has which version on which phones, and how it does. Newest first. */
+function Versions(props: { rows: ReadonlyArray<VersionRow> }) {
+  const { shown, rest } = useFolded(
+    () => props.rows,
+    (rows) => rows.filter((row) => !row.rare),
+    (left) => (left === 1 ? '1 older version' : `${left} older versions`),
+  )
+  const has = (of: (row: VersionRow) => string | undefined) =>
+    props.rows.some((row) => of(row) !== undefined)
+  const both = () => new Set(props.rows.map((row) => row.phone)).size > 1
+  const number = (
+    title: string,
+    of: (row: VersionRow) => string | undefined,
+    more?: { keep?: boolean; none?: string },
+  ): Array<Column<VersionRow>> =>
+    has(of)
+      ? [
+          {
+            title,
+            fit: true,
+            keep: more?.keep,
+            cell: (row) => (
+              <Lines quiet={of(row) === undefined}>
+                {of(row) ?? more?.none ?? '–'}
+              </Lines>
+            ),
+          },
+        ]
+      : []
+  return (
+    <Show when={props.rows.length > 0}>
+      <Section title="Versions" aside="7 days" rest={rest()}>
+        <Table
+          label="Versions"
+          items={shown()}
+          id={(row) => row.id}
+          columns={[
+            {
+              title: 'Version',
+              cell: (row) => (
+                <Lines phone={{ under: [both() && row.phone] }}>
+                  {row.title}
+                </Lines>
+              ),
+            },
+            ...(both()
+              ? [{ title: 'Platform', cell: (row: VersionRow) => row.phone }]
+              : []),
+            ...number('Share', (row) => row.share, { keep: true }),
+            ...number('Devices', (row) => row.devices),
+            ...number('Crash-free', (row) => row.crashFree, {
+              keep: true,
+              none: 'Too few users',
+            }),
+            ...number('ANRs', (row) => row.anrs),
+          ]}
+        />
+      </Section>
+    </Show>
   )
 }
 
@@ -422,12 +427,20 @@ export function AppHealth(props: {
 }) {
   const navigate = useNavigate()
   const vitals = useVitals()
+  const [phones, setPhones] = useTabParam(PHONES, 'all', 'platform')
   const apps = createMemo(() =>
     vitalsOf(answer(vitals)?.apps ?? [], props.projectId),
   )
+  const every = useCounted(() => props.projectId)
   const failed = createMemo(() => vitals.data === null)
-  const several = (store: StoreAppVitals['store']) =>
-    vitalsOf(apps(), props.projectId, store).length > 1
+  /** An app in one store has nothing to choose between. */
+  const both = () =>
+    new Set([...apps(), ...every()].map(({ store }) => store)).size > 1
+  const picked = () => (both() ? phones() : 'all')
+  const here = <Of extends { store: ReleaseStore }>(all: ReadonlyArray<Of>) =>
+    picked() === 'all' ? all : all.filter(({ store }) => store === picked())
+  const shown = createMemo(() => here(apps()))
+  const counted = createMemo(() => here(every()))
   const change = () => navigate(links.appStores(props.projectId))
   return (
     <Show
@@ -439,24 +452,34 @@ export function AppHealth(props: {
         />
       }
     >
-      <For
-        each={apps()}
-        keyed={(app) => `${app.store} ${app.app_identifier}`}
+      <Show
+        when={apps().length + every().length > 0}
         fallback={
           <Show when={!props.connects}>
             <Unmeasured projectId={props.projectId} connects={false} />
           </Show>
         }
       >
-        {(app) => (
-          <Store
-            app={app()}
-            several={several(app().store)}
-            onChange={props.connects ? change : undefined}
-          />
-        )}
-      </For>
-      <Issues issues={issuesOf(apps(), nowSeconds())} />
+        <Trends
+          apps={shown()}
+          counted={counted()}
+          every={every()}
+          phones={picked()}
+          onChange={props.connects ? change : undefined}
+          views={
+            <Show when={both()}>
+              <Views
+                label="Platform"
+                value={phones()}
+                onChange={setPhones}
+                options={PHONE_CHOICES}
+              />
+            </Show>
+          }
+        />
+        <Versions rows={versionRows(shown(), counted())} />
+      </Show>
+      <Issues issues={issuesOf(shown(), nowSeconds())} />
     </Show>
   )
 }

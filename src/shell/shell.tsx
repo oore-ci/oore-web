@@ -26,7 +26,14 @@ import { Failing } from '../kit/failing'
 import { onScreen, tabTitle } from '../kit/on-screen'
 import { Pending } from '../kit/pending'
 import { Drawing } from '../kit/drawing'
-import { isHere, placesFor, settingsFor, WALL, type Place } from './places'
+import {
+  isHere,
+  listsApps,
+  placesFor,
+  settingsFor,
+  WALL,
+  type Place,
+} from './places'
 import { PLACE_ICONS } from './place-icons'
 import { Instance, Mark, Wordmark } from './wordmark'
 
@@ -241,9 +248,17 @@ function TopBar(props: { narrow: boolean; shut: boolean; onTurn: () => void }) {
   )
 }
 
+const APPS = '/apps'
+
 function Side(props: { user?: User; shut: boolean }) {
   const role = createMemo(() => session().role)
-  const places = createMemo(() => placesFor(role()))
+  /** The apps have a list of their own, or a place among the others. */
+  const places = createMemo(() =>
+    placesFor(role()).filter(
+      (place) => place.href !== APPS || !listsApps(role()),
+    ),
+  )
+  const apps = () => placesFor(role()).find((place) => place.href === APPS)
   return (
     <aside class="side" aria-label="Sidebar">
       <div class="side-head">
@@ -258,7 +273,14 @@ function Side(props: { user?: User; shut: boolean }) {
             {(place) => <PlaceLink place={place()} named={props.shut} />}
           </For>
         </nav>
-        <Errored fallback={() => undefined}>
+        <Errored
+          fallback={() => (
+            // Without its list there is still a way to the apps.
+            <Show when={listsApps(role()) && apps()}>
+              {(place) => <PlaceLink place={place()} named={props.shut} />}
+            </Show>
+          )}
+        >
           <Loading>
             <SideLists />
           </Loading>
