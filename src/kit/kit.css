@@ -1939,7 +1939,23 @@
     overflow: clip;
   }
   /* Columns go by the room the table has, not the window. */
-  @container list (width < 960px) {
+  @container list (width < 1200px) {
+    .tbl {
+      grid-template-columns: var(--cols-9);
+    }
+    .x9 {
+      display: none;
+    }
+  }
+  @container list (width < 1040px) {
+    .tbl {
+      grid-template-columns: var(--cols-7);
+    }
+    .x7 {
+      display: none;
+    }
+  }
+  @container list (width < 880px) {
     .tbl {
       grid-template-columns: var(--cols-5);
     }
@@ -1947,15 +1963,7 @@
       display: none;
     }
   }
-  .tight {
-    display: none;
-  }
-  @container list (640px <= width < 800px) {
-    .lines2 > .tight {
-      display: block;
-    }
-  }
-  @container list (width < 800px) {
+  @container list (width < 720px) {
     .tbl {
       grid-template-columns: var(--cols-4);
     }
@@ -1963,10 +1971,10 @@
       display: none;
     }
   }
-  @container list (640px <= width < 960px) {
+  @container list (640px <= width < 1040px) {
     .tbl.whole {
       column-gap: 16px;
-      & :is(.x4, .x5) {
+      & :is(.x4, .x5, .x7) {
         display: block;
       }
       & .th .icon {
@@ -1983,7 +1991,7 @@
       display: none;
     }
     /* Words wrap once instead of being cut: there is nowhere to hover. */
-    .tbl .lines2 > span:not(.hs, .tight, :has(.badge)) {
+    .tbl .lines2 > span:not(:has(.badge)) {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
@@ -2047,14 +2055,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* A heading and a state are never cut: their column is as wide as they are,
-     and the line under a state gives way. */
+  /* A heading and a state are never cut: their column is as wide as they
+     are. */
   .tbl :is(.th .cell, .cell:has(.badge, .measured)) {
     overflow: visible;
-  }
-  .lines2:has(.badge) > .m:not(.ns) {
-    width: 0;
-    min-width: 100%;
   }
   .tbl .t {
     display: flex;
@@ -2087,29 +2091,11 @@
   }
   /* Its number takes as much room in every row, so the drawings line up. */
   .lines2.drawn {
-    grid-template-columns: 92px minmax(0, 140px);
+    grid-template-columns: 56px minmax(0, 140px);
     align-items: center;
-    & > :only-of-type {
-      grid-row: span 2;
-    }
-    & > .marks {
-      grid-area: 1 / 2 / span 2;
-    }
     /* With less room its days stand closer; none is cut off. */
     & svg {
       width: 100%;
-    }
-  }
-  .tbl .cell:has(> .across) {
-    grid-column: span 2;
-    & + .cell {
-      display: none;
-    }
-  }
-  /* The iPhone's second column is not there to be spoken for. */
-  @container list (width < 800px) {
-    .tbl:not(.whole) .cell:has(> .across):has(+ .x4) {
-      grid-column: auto;
     }
   }
   @container list (width < 848px) {

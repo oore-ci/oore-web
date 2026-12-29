@@ -106,6 +106,13 @@ people to learn the product again has to be worth more than that.
 
 ## Building a screen
 
+- A table's column holds one fact, on one line. A state, when it happened and
+  how often it passes are three columns; nothing is joined with a dot and
+  nothing stands under it in small print. `Lines` has no second line but for a
+  phone, where the other columns are gone. What only some rows have, a problem
+  above all, is a column that is there while a row has it (`has`). What does
+  not fit is on the thing's own page. Short facts are never cut: words of any
+  length are (`cut`), and pointing at them says the rest.
 - Many things people look for are a `Table`: search over it once there are
   more than 12, columns that sort, 50 rows and then "Show more", the true total
   below. The address keeps all three, so Back finds the list as it was. As the

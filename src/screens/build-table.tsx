@@ -1,14 +1,12 @@
 // Builds as a table: which one, how it went, what it was built from, how long
-// it ran and who started it.
+// it ran and who started it. A fact a column; the build's page has the rest.
 import type { Build } from '@oore/client/models'
-import { createMemo, Show } from 'solid-js'
+import { createMemo } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import {
   branchOf,
-  platformsText,
-  shortSha,
   laneOf,
-  startedLine,
+  starter,
   statusNote,
   statusWord,
   versionText,
@@ -44,55 +42,55 @@ export function BuildTable(props: {
   children?: JSX.Element
 }) {
   const people = usePeople()
-  const from = (build: Build) => {
-    const by = build.commit_author
-    return (
-      <Lines
-        sub={
-          build.commit_title && (
-            <>
-              {branchOf(build)}
-              <Show when={shortSha(build)}>
-                {(sha) => (
-                  <>
-                    {' · '}
-                    <Mono>{sha()}</Mono>
-                  </>
-                )}
-              </Show>
-              <Show when={by}>{(who) => <> · {people.named(who())}</>}</Show>
-            </>
-          )
-        }
-      >
-        {build.commit_title ?? branchOf(build) ?? '–'}
-      </Lines>
-    )
-  }
   const columns = createMemo((): [Column<Build>, ...Array<Column<Build>>] => {
-    const where: Array<Column<Build>> =
-      props.app === false
-        ? props.pipeline === false
-          ? []
-          : [{ title: 'Pipeline', cell: laneOf }]
+    const one = props.app === false
+    const where: Array<Column<Build>> = [
+      ...(one
+        ? [
+            {
+              title: 'Version',
+              spare: true,
+              has: (build: Build) => Boolean(build.version_name),
+              cell: (build: Build) => versionText(build) ?? '–',
+            },
+          ]
         : [
             {
               title: 'App',
+              cut: true,
               grow: 1.25,
-              cell: (build) => (
-                <Lines sub={laneOf(build)}>
-                  {build.context?.project_name ?? 'App'}
-                </Lines>
-              ),
+              cell: (build: Build) => build.context?.project_name ?? 'App',
+            },
+          ]),
+      ...(props.pipeline === false
+        ? []
+        : [
+            {
+              title: 'Pipeline',
+              cut: true,
+              grow: 1.25,
+              spare: !one,
+              cell: (build: Build) => build.context?.pipeline_name ?? '–',
+            },
+          ]),
+      ...(one
+        ? [
+            {
+              title: 'Workflow',
+              spare: true,
+              cut: true,
+              has: (build: Build) => Boolean(build.workflow),
+              cell: (build: Build) => build.workflow ?? '–',
             },
           ]
+        : []),
+    ]
     return [
       {
         title: 'Build',
         fit: true,
         cell: (build) => (
           <Lines
-            sub={versionText(build)}
             phone={{
               beside:
                 props.app === false
@@ -117,24 +115,30 @@ export function BuildTable(props: {
         keep: true,
         cell: (build) => <Status build={build} />,
       },
-      { title: 'Source', grow: 2, cell: from },
+      {
+        title: 'Commit',
+        cut: true,
+        grow: 2,
+        cell: (build) => build.commit_title ?? '–',
+      },
+      {
+        title: 'Branch',
+        spare: true,
+        cut: true,
+        cell: (build) => branchOf(build) ?? '–',
+      },
       {
         title: 'Took',
         spare: true,
-        grow: 0.75,
-        cell: (build) => (
-          <Lines sub={platformsText(build)}>{ranText(build) ?? '–'}</Lines>
-        ),
+        cell: (build) => ranText(build) ?? '–',
       },
       {
-        title: 'Created',
-        grow: 1.25,
-        cell: (build) => (
-          <Lines sub={startedLine(build, people.named)}>
-            {since(build.created_at)}
-          </Lines>
-        ),
+        title: 'Started by',
+        spare: true,
+        cut: true,
+        cell: (build) => starter(build, people.named),
       },
+      { title: 'Created', cell: (build) => since(build.created_at) },
     ]
   })
   return (

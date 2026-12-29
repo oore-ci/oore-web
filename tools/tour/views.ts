@@ -444,8 +444,13 @@ export const VIEWS: Array<View> = [
     shows: 'text=Crashes and ANRs',
   },
   {
+    name: 'API tokens',
+    note: 'Who each acts as, what it may do and how long it lasts',
+    path: '/settings/api-tokens',
+  },
+  {
     name: 'Runners',
-    note: 'Load, free disk and what each machine can build',
+    note: 'CPU, memory and disk apart, and what each machine lacks',
     path: '/settings/runners',
   },
   {

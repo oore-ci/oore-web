@@ -52,6 +52,10 @@ interface Adding {
   apps: Array<string>
 }
 
+/** Nobody reads mail sent to a service account, so it says what it is. */
+const addressOf = (user: User) =>
+  isService(user) ? 'Service account' : userEmail(user)
+
 export default function Users() {
   const overlays = useOverlays()
   const actions = useUserActions()
@@ -80,11 +84,15 @@ export default function Users() {
       title: 'User',
       grow: 2,
       cell: (user) => (
-        <Lines sub={isService(user) ? 'Service account' : userEmail(user)}>
-          {userName(user)}
-        </Lines>
+        <Lines phone={{ under: [addressOf(user)] }}>{userName(user)}</Lines>
       ),
       sort: (a, b) => userName(a).localeCompare(userName(b)),
+    },
+    {
+      title: 'Email',
+      grow: 2,
+      cut: true,
+      cell: (user) => <Lines quiet={isService(user)}>{addressOf(user)}</Lines>,
     },
     {
       title: 'Role',

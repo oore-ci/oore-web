@@ -61,7 +61,7 @@ describe('API tokens in words', () => {
   test('its cells in the list', () => {
     const asking = token({ approval_abilities: ['build'] })
     expect(abilitiesLine(asking)).toBe('Build, read')
-    expect(asksLine(asking)).toBe('Asks first: Build')
+    expect(asksLine(asking)).toBe('Build')
     expect(asksLine(token({}))).toBeUndefined()
     expect(tokenWord(token({ is_revoked: true }))).toBe('Revoked')
     expect(tokenWord(token({ is_expired: true }))).toBe('Expired')
@@ -73,16 +73,13 @@ describe('API tokens in words', () => {
       { id: 'a', name: 'Shop' },
       { id: 'b', name: 'Pay' },
     ]
-    expect(tokenReach(token({}), apps).line).toBe('All apps')
-    expect(tokenReach(token({ project_ids: ['a'] }), apps).line).toBe('Shop')
-    expect(tokenReach(token({ project_ids: ['a'] }), []).line).toBe('1 app')
-    expect(tokenReach(token({ project_ids: ['a', 'b'] }), apps)).toEqual({
-      line: '2 apps',
-      names: 'Pay, Shop',
-    })
-    expect(tokenReach(token({ project_ids: ['a', 'b'] }), []).line).toBe(
-      '2 apps',
+    expect(tokenReach(token({}), apps)).toBe('All apps')
+    expect(tokenReach(token({ project_ids: ['a'] }), apps)).toBe('Shop')
+    expect(tokenReach(token({ project_ids: ['a'] }), [])).toBe('1 app')
+    expect(tokenReach(token({ project_ids: ['a', 'b'] }), apps)).toBe(
+      'Pay, Shop',
     )
+    expect(tokenReach(token({ project_ids: ['a', 'b'] }), [])).toBe('2 apps')
   })
 
   test('tokens that work come first', () => {

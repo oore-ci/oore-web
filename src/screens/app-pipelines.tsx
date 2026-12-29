@@ -5,7 +5,7 @@ import { statusWord } from '../data/build-cells'
 import { listState } from '../data/builds'
 import { links } from '../data/links'
 import { typicalRun } from '../data/pace'
-import { sendsEvents, triggers, trouble } from '../data/pipelines'
+import { sendsEvents, triggers, trouble, troubleWord } from '../data/pipelines'
 import { byPipeline, runMarks, runsLine } from '../data/strips'
 import { nowSeconds, since } from '../data/time'
 import {
@@ -31,6 +31,8 @@ export function Pipelines(props: {
 }) {
   const runs = createMemo(() => byPipeline(props.builds))
   const runsOf = (pipeline: Pipeline) => runs().get(pipeline.id) ?? []
+  const startsOn = (pipeline: Pipeline) =>
+    triggers(pipeline, sendsEvents(props.app))
   const usually = (pipeline: Pipeline) => {
     const all = runsOf(pipeline)
     const newest = all.find((build) => build.status === 'succeeded')
@@ -42,12 +44,17 @@ export function Pipelines(props: {
       title: 'Pipeline',
       grow: 2,
       cell: (pipeline) => (
-        <Lines sub={triggers(pipeline, sendsEvents(props.app))}>
+        <Lines
+          phone={{
+            under: [trouble(pipeline) ?? startsOn(pipeline)],
+          }}
+        >
           {pipeline.name}
         </Lines>
       ),
       sort: (a, b) => a.name.localeCompare(b.name),
     },
+    { title: 'Starts on', grow: 2, cut: true, spare: true, cell: startsOn },
     {
       title: 'Status',
       cell: (pipeline) => (
@@ -60,13 +67,14 @@ export function Pipelines(props: {
             />
           }
         >
-          {(what) => (
-            <Lines sub={what()}>
-              <Badge is="bad" text="Needs a fix" />
-            </Lines>
-          )}
+          <Badge is="bad" text="Needs a fix" />
         </Show>
       ),
+    },
+    {
+      title: 'Problem',
+      has: (pipeline) => troubleWord(pipeline) !== undefined,
+      cell: (pipeline) => troubleWord(pipeline) ?? '–',
     },
     {
       title: 'Last build',
@@ -74,7 +82,7 @@ export function Pipelines(props: {
       cell: (pipeline) => {
         const newest = runsOf(pipeline)[0]
         return newest ? (
-          <Lines sub={`#${newest.build_number} · ${since(newest.created_at)}`}>
+          <Lines phone={{ under: [since(newest.created_at)] }}>
             <Badge is={listState(newest)} text={statusWord(newest)} />
           </Lines>
         ) : (
@@ -82,10 +90,16 @@ export function Pipelines(props: {
         )
       },
     },
-    { title: 'Usually takes', cell: usually },
+    {
+      title: 'Built',
+      cell: (pipeline) => {
+        const newest = runsOf(pipeline)[0]
+        return newest ? since(newest.created_at) : 'Never'
+      },
+    },
+    { title: 'Usually takes', spare: true, cell: usually },
     {
       title: 'Last runs',
-      grow: 2,
       cell: (pipeline) => (
         <Strip
           label={runsLine(runsOf(pipeline))}

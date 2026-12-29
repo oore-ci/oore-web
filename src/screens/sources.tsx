@@ -34,24 +34,37 @@ import { ConnectSource } from './connect-source'
 const COLUMNS: [Column<Integration>, ...Array<Column<Integration>>] = [
   {
     title: 'Source',
-    cell: sourceName,
+    cell: (source) => (
+      <Lines phone={{ under: [sourceTrouble(source)] }}>
+        {sourceName(source)}
+      </Lines>
+    ),
     sort: (a, b) => sourceName(a).localeCompare(sourceName(b)),
   },
   {
     title: 'Status',
     keep: true,
     cell: (source) => (
-      <Lines sub={sourceTrouble(source)}>
-        <Badge is={sourceState(source)} text={sourceWord(source)} />
-      </Lines>
+      <Badge is={sourceState(source)} text={sourceWord(source)} />
     ),
+  },
+  {
+    title: 'Problem',
+    cut: true,
+    grow: 1.5,
+    has: (source) => sourceTrouble(source) !== undefined,
+    cell: (source) => sourceTrouble(source) ?? '–',
   },
   {
     title: 'Provider',
     cell: (source) => <Chip>{sourceKindTitle(source)}</Chip>,
   },
   { title: 'Signs in with', cell: signInTitle },
-  { title: 'Host', cell: (source) => <Mono>{sourceHost(source)}</Mono> },
+  {
+    title: 'Host',
+    cut: true,
+    cell: (source) => <Mono>{sourceHost(source)}</Mono>,
+  },
   {
     title: 'Updated',
     cell: (source) => <When at={source.updated_at} />,

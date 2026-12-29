@@ -48,6 +48,10 @@ import { useActionRunner, useAskedToAdd, useSheetDraft } from './screen-helpers'
 /** Reading is what every token can do, so it never asks first. */
 const ASKING = ABILITIES.filter(({ id }) => canAskFirst(id))
 
+/** How long a token that works still does, for one that ends. */
+const lifeOf = (token: ApiTokenSummary) =>
+  works(token) ? tokenLife(token, nowSeconds()) : undefined
+
 export default function ApiTokens() {
   const runner = useActionRunner()
   const actions = useTokenActions()
@@ -110,7 +114,6 @@ export default function ApiTokens() {
         grow: 2,
         cell: (token) => (
           <Lines
-            sub={<Mono>{token.prefix}</Mono>}
             phone={{
               under: [
                 people.named(token.created_by_email),
@@ -125,26 +128,22 @@ export default function ApiTokens() {
       },
       {
         title: 'Acts as',
-        grow: 2,
-        cell: (token) => (
-          <Lines sub={userRole(token)}>
-            {people.named(token.created_by_email)}
-          </Lines>
-        ),
+        cut: true,
+        cell: (token) => people.named(token.created_by_email),
       },
+      { title: 'Role', spare: true, cell: userRole },
+      { title: 'Can do', grow: 2, cut: true, cell: abilitiesLine },
       {
-        title: 'Can do',
-        grow: 3,
-        cell: (token) => (
-          <Lines sub={asksLine(token)}>{abilitiesLine(token)}</Lines>
-        ),
+        title: 'Asks first',
+        spare: true,
+        cut: true,
+        has: (token) => asksLine(token) !== undefined,
+        cell: (token) => asksLine(token) ?? '–',
       },
       {
         title: 'Apps',
-        cell: (token) => {
-          const reach = () => tokenReach(token, everyApp())
-          return <Lines sub={reach().names}>{reach().line}</Lines>
-        },
+        cut: true,
+        cell: (token) => tokenReach(token, everyApp()),
       },
       {
         title: 'Last used',
@@ -153,20 +152,27 @@ export default function ApiTokens() {
         sort: (a, b) => (a.last_used_at ?? 0) - (b.last_used_at ?? 0),
       },
       {
+        title: 'Time left',
+        spare: true,
+        has: (token) => lifeOf(token) !== undefined,
+        cell: (token) => lifeOf(token)?.left ?? '–',
+      },
+      {
+        title: 'Starts with',
+        spare: true,
+        cell: (token) => <Mono>{token.prefix}</Mono>,
+      },
+      {
         title: 'Status',
         keep: true,
-        cell: (token) => {
-          const life = () =>
-            works(token) ? tokenLife(token, nowSeconds()) : undefined
-          return (
-            <Lines sub={life() && `${life()?.left} left`}>
-              <Badge
-                is={token.is_revoked ? 'bad' : life()?.soon ? 'need' : 'none'}
-                text={tokenWord(token)}
-              />
-            </Lines>
-          )
-        },
+        cell: (token) => (
+          <Badge
+            is={
+              token.is_revoked ? 'bad' : lifeOf(token)?.soon ? 'need' : 'none'
+            }
+            text={tokenWord(token)}
+          />
+        ),
       },
     ]
 

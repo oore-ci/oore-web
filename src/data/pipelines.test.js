@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
-import { ownBuild, triggers, trouble } from './pipelines'
+import { ownBuild, triggers, trouble, troubleWord } from './pipelines'
 
 const pipeline = (over) => ({
   config_path: '.oore.yaml',
@@ -51,6 +51,15 @@ test('a broken file is named with what is wrong', () => {
       }),
     ),
     '.oore.yaml has no workflow release',
+  )
+})
+
+test('a list says what is wrong in a few words', () => {
+  const health = { state: 'file_invalid', branch: 'main' }
+  assert.equal(troubleWord(pipeline({})), undefined)
+  assert.equal(
+    troubleWord(pipeline({ workflow: 'release', health })),
+    'File not valid',
   )
 })
 
