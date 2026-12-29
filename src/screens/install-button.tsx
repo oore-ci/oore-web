@@ -31,7 +31,7 @@ export function InstallButton(props: { file: Artifact }) {
       <Button pending={openingId() === props.file.id} onClick={press}>
         <Show
           when={mine()}
-          fallback={device === 'other' ? 'Show code' : 'Other phone'}
+          fallback={device === 'other' ? 'QR code' : 'Other phone'}
         >
           <Icon name="install" />
           Install

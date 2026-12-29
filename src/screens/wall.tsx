@@ -45,7 +45,7 @@ export default function Wall() {
     <Page title={title()} name="Wall" meta={glance.line()}>
       <Columns side={<Under glance={glance} />}>
         <Show when={glance.needs().length > 0}>
-          <Section title="Needs someone" count={glance.count() || undefined}>
+          <Section title="Needs attention" count={glance.count() || undefined}>
             <NeedRows wall needs={glance.needs().slice(0, NEEDS)} />
             <Rest count={glance.needs().length - NEEDS} />
           </Section>
@@ -84,12 +84,12 @@ function Under(props: { glance: ReturnType<typeof useGlance> }) {
         </Section>
       </Show>
       <Show when={going().length > 0}>
-        <Section title="On the way" count={going().length}>
+        <Section title="In progress" count={going().length}>
           <For
             each={going().slice(0, RELEASES)}
             keyed={(release) => release.id}
           >
-            {(release) => <ReleaseRow release={release()} by="app" />}
+            {(release) => <ReleaseRow release={release()} />}
           </For>
           <Rest count={going().length - RELEASES} />
         </Section>

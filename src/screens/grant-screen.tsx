@@ -52,7 +52,7 @@ export function GrantReview(props: {
         onAct: () =>
           props.onApprove(grantBody(edit(), props.available, nowSeconds())),
       }}
-      menu={[{ title: 'Deny', onAct: () => props.onDeny() }]}
+      other={{ verb: 'Deny', onAct: () => props.onDeny() }}
     >
       <Section title="Request">{props.rows}</Section>
       <Section title="Its token">

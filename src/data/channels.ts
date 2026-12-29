@@ -61,14 +61,14 @@ export function eventTitle(id: string): string {
 
 /** Whether a channel gets everything or only what was picked. */
 export const SENDS = [
-  { id: 'all', title: 'Every event' },
+  { id: 'all', title: 'All events' },
   { id: 'some', title: 'Chosen events' },
 ]
 
 /** "Every event", "Build failed", "4 events". */
 export function eventsLine(channel: Pick<NotificationChannel, 'events'>) {
   const count = channel.events.length
-  if (count === 0) return 'Every event'
+  if (count === 0) return 'All events'
   return count === 1 ? eventTitle(channel.events[0]) : `${count} events`
 }
 

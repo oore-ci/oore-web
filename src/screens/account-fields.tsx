@@ -3,7 +3,6 @@ import { createSignal, Show } from 'solid-js'
 import { WHO } from '../data/credentials'
 import { seesEveryApp } from '../data/permissions'
 import { session } from '../data/session'
-import { copyText } from '../data/files'
 import {
   APPLE_KEYS,
   APPLE_RIGHTS,
@@ -32,7 +31,7 @@ export function WhoField(props: {
     <Show when={seesEveryApp(session().role)}>
       <Field
         kind="select"
-        label="Who can use it"
+        label="Available to"
         value={props.value ?? 'app'}
         options={WHO}
         onChange={(value) => props.onChange(value)}
@@ -42,7 +41,6 @@ export function WhoField(props: {
 }
 
 const away = (url: string) => () => void window.open(url, '_blank', 'noopener')
-const copies = (text: string) => () => void copyText(text)
 
 /** The way to a new key: Apple's page, or a command that makes Google's. */
 function Source(props: { apple: boolean }) {
@@ -52,19 +50,26 @@ function Source(props: { apple: boolean }) {
       fallback={
         <Callout
           is="none"
-          title="Make the file in Google Cloud Shell"
+          title="Create the key in Google Cloud Shell"
           code={GOOGLE_KEY}
+          codeLabel="Command"
+          lang="sh"
           acts={[
-            { verb: 'Copy command', onAct: copies(GOOGLE_KEY) },
-            { verb: 'Open Cloud Shell', onAct: away(CLOUD_SHELL) },
+            { verb: 'Open Cloud Shell', icon: 'out', onAct: away(CLOUD_SHELL) },
           ]}
         />
       }
     >
       <Callout
         is="none"
-        title="Make a team key"
-        acts={[{ verb: 'Open App Store Connect', onAct: away(APPLE_KEYS) }]}
+        title="Create a team key"
+        acts={[
+          {
+            verb: 'Open App Store Connect',
+            icon: 'out',
+            onAct: away(APPLE_KEYS),
+          },
+        ]}
       >
         {APPLE_RIGHTS}
       </Callout>
@@ -121,9 +126,13 @@ export function AccountFields(props: {
             is="none"
             title="Invite this account in Play Console"
             code={account()}
+            codeLabel="Email"
             acts={[
-              { verb: 'Copy email', onAct: copies(account()) },
-              { verb: 'Open Play Console', onAct: away(PLAY_USERS) },
+              {
+                verb: 'Open Play Console',
+                icon: 'out',
+                onAct: away(PLAY_USERS),
+              },
             ]}
           >
             {PLAY_RIGHTS}

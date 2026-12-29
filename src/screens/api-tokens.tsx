@@ -239,7 +239,7 @@ export default function ApiTokens() {
         <Show when={services().length > 0}>
           <Field
             kind="select"
-            label="Acts as"
+            label="Owner"
             value={edit()?.actsAs ?? ''}
             options={[
               { id: '', title: 'Me' },
@@ -272,7 +272,7 @@ export default function ApiTokens() {
         />
         <Field
           kind="checks"
-          label="Can"
+          label="Permissions"
           value={edit()?.abilities ?? []}
           options={ABILITIES}
           onChange={sheet.field('abilities')}
@@ -280,7 +280,7 @@ export default function ApiTokens() {
         <Show when={asking().length > 0}>
           <Field
             kind="checks"
-            label="Asks first"
+            label="Require approval for"
             value={edit()?.asks ?? []}
             options={asking()}
             onChange={sheet.field('asks')}
@@ -289,7 +289,7 @@ export default function ApiTokens() {
         <Show when={everyApp().length > 1}>
           <Field
             kind="checks"
-            label="Only these apps"
+            label="Apps"
             value={edit()?.apps ?? []}
             options={everyApp().map((app) => ({
               id: app.id,

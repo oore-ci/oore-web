@@ -31,6 +31,8 @@ export interface KeyActs {
   role: () => UserRole | undefined
   go: (href: string) => void
   find: () => void
+  /** Pins the open page, or unpins it. */
+  pin: () => void
   help: () => void
 }
 
@@ -115,6 +117,9 @@ export function listenForKeys(acts: KeyActs): () => void {
         break
       case '/':
         acts.find()
+        break
+      case 'p':
+        acts.pin()
         break
       case '?':
         acts.help()

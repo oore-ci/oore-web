@@ -79,9 +79,7 @@ test('one part is sent, the rest stays', () => {
       rules: [{ kind: 'aab', max_bytes: 60 * MB, max_increase_percent: null }],
     },
   })
-  expect(sizesLine(sent.size_budget)).toBe(
-    'Android bundle up to 60 MB, fails the build',
-  )
+  expect(sizesLine(sent.size_budget)).toBe('AAB up to 60 MB, fails the build')
   const starts = ruleChanges(
     pipeline,
     { ...ruleEdit(pipeline, 'starts', 0), tags: 'v*, beta-*' },
@@ -132,7 +130,7 @@ test('rules in words, and nothing where there are none', () => {
     'Tags wait for a maintainer',
   )
   expect(limitsLine({ cancel_previous: true, max_concurrent: 2 })).toBe(
-    '2 builds at a time, a newer build cancels the older one of its branch',
+    '2 builds at once, a newer build cancels the older one of its branch',
   )
   expect(limitsLine({ cancel_previous: false })).toBeUndefined()
   expect(sizesLine({ mode: 'warn', rules: [] })).toBeUndefined()

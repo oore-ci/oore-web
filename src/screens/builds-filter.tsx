@@ -32,9 +32,10 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { nowSeconds } from '../data/time'
+import { joinMeta } from '../data/words'
 import { useAppList } from '../data/use-every-app'
-import { Field, Sheet, type Act, type MenuItem } from '../kit'
-import { pinItem, useSheetDraft } from './screen-helpers'
+import { Field, Sheet, type Act } from '../kit'
+import { useSheetDraft } from './screen-helpers'
 
 const MOST_PEOPLE = 100
 
@@ -105,14 +106,14 @@ export function useBuildsFilter() {
   const besides = () => ({ ...asked(), q: '' })
   const line = () =>
     askedLine(besides(), apps(), pipelines(), nowSeconds(), names.named)
-  /** The list as it is now, for the top bar. */
-  const place = () => {
-    const words = new URLSearchParams()
+  /** The list as it is now, for a pin. */
+  const place = (show?: string, called?: string) => {
+    const words = new URLSearchParams(show ? { show } : {})
     for (const [word, value] of Object.entries(askedWords(asked()))) {
       if (value) words.set(word, value)
     }
     return {
-      title: line() ?? (asked().q || 'Builds'),
+      title: joinMeta(called, line() ?? asked().q),
       href: `${links.builds()}?${words}`,
     }
   }
@@ -133,12 +134,15 @@ export function useBuildsFilter() {
         })
       },
     }),
-    menu: (): Array<MenuItem> => (isAsked(asked()) ? [pinItem(place())] : []),
+    keeps: (show?: string, called?: string) =>
+      show || isAsked(asked()) ? place(show, called) : undefined,
     /** Every build again, while the sheet narrows them. */
     clear: (): Act | undefined =>
       isAsked(besides())
         ? {
-            verb: 'Clear',
+            verb: 'Clear filters',
+            icon: 'close',
+            bare: true,
             onAct: () => narrow(askedWords({ ...NOTHING_ASKED, q: asked().q })),
           }
         : undefined,

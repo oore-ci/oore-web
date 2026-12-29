@@ -100,7 +100,7 @@ export default function Sources() {
 
   return (
     <Page
-      title="Sources"
+      title="Git sources"
       action={{
         verb: 'Connect source',
         icon: 'plus',

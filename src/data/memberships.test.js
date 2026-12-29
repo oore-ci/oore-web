@@ -19,7 +19,7 @@ test('a newer daemon counts the apps, an older one is asked for members', () => 
   expect(reach(user(), inShop)).toBe('1 app')
   // Owners and admins are in every app, whatever is counted.
   expect(uncounted(user({ role: 'admin' }))).toBe(false)
-  expect(reach(user({ role: 'admin', project_count: 3 }), [])).toBe('Every app')
+  expect(reach(user({ role: 'admin', project_count: 3 }), [])).toBe('All apps')
 })
 
 test("a person's apps come in one answer", async () => {

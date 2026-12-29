@@ -15,11 +15,20 @@ people to learn the product again has to be worth more than that.
   app's tabs have the same names in the same order. A thing is set up where it
   is used: a store on Releases, Firebase on Health, a tester group on Testers.
   Settings keeps what no single step of the work owns.
-- The sidebar is 256 wide: which Oore this is, the places, the settings in a
-  group that folds, and who is signed in. It can be shut to a rail of icons,
+- The sidebar is 256 wide: which Oore this is, the places, what a person
+  pinned, their apps, the settings, and who is signed in. Every group but the
+  places folds under its name. A row wears the logo of its app, and what can be
+  done with it stands beside its name under a pointer, and always for a finger:
+  pin or unpin, and a menu. A pinned app leaves the list of apps, and Apps
+  leaves the places while its list is there. What the sidebar lists is chosen
+  in the sidebar.
+- Any page about one thing, and a narrowed list of builds, has a pin beside its
+  name in the bar. It is never only in a menu.
+- What belongs to a person is in the menu under their name: My notifications,
+  and Preferences, which are how this browser looks. The two are not mixed. It can be shut to a rail of icons,
   where a name is a tooltip and a count a dot. Under 1024 it starts so. Each
   of the two widths keeps its own choice.
-- The bar over the panel holds the way here, the bell and Search.
+- The bar over the panel holds the way here, its pin, the bell and Search.
 - A page is a title with what can be done, a line of facts under it, then
   tabs or sections. It stops at 1280 wide.
 - What a page shows before its first answer has the shape of what comes, in
@@ -33,8 +42,8 @@ people to learn the product again has to be worth more than that.
 - The panel is what scrolls. A new page starts at its top; Back, Forward and a
   reload return to where it was left (`shell/scroll.tsx`). A tab or a filter
   does not move it.
-- A build and a pipeline have a second column of details. It moves under the
-  first on a narrow panel.
+- A build has a second column of details. It moves under the first on a
+  narrow panel. A page with a wide table has none.
 - Under 800 the sidebar is a bar of five places at the foot. "More" has the
   rest, in the sidebar's groups.
 
@@ -91,7 +100,7 @@ people to learn the product again has to be worth more than that.
     on arrival never move.
 12. A preference changes how much you see, never what is true. A person can
     set theme, accent, row height, time format, what the sidebar lists,
-    single-key shortcuts and pins. Nobody can hide "Needs attention",
+    single-key shortcuts and pins, on Preferences or where they show. Nobody can hide "Needs attention",
     recolour a state or reorder a screen. Preferences live in the browser
     (`src/data/look.ts`, `src/data/pins.ts`). An app's logo is not one: it is
     kept on the server and is the same for everyone.
@@ -104,6 +113,17 @@ people to learn the product again has to be worth more than that.
     thing that belongs to an app passes its `app`, and the way to it goes
     through that app: "NativePayments > Builds > #46".
 
+15. What a drawing says to everybody is an icon button, with its words as its
+    label and its tooltip: copy, edit, remove, details, refresh, close. Lint:
+    `kit/icon-verbs`. A decision ("Approve"), the way forward and what no
+    drawing says at once keep their words.
+16. Code looks like code. A command, an address, a key or a line of YAML is in
+    a `Copy` at the end of a row, a `Command` across its section or the `code`
+    of a `Callout`: a box in mono, coloured by `lang`, with a clipboard at its
+    end that turns into a tick. The `$` before a command is drawn and never
+    copied. Code in a sentence sits between backticks (`Coded`). A blue
+    option or a green string there says nothing about a state.
+
 ## Building a screen
 
 - A table's column holds one fact, on one line. A state, when it happened and
@@ -113,6 +133,8 @@ people to learn the product again has to be worth more than that.
   above all, is a column that is there while a row has it (`has`). What does
   not fit is on the thing's own page. Short facts are never cut: words of any
   length are (`cut`), and pointing at them says the rest.
+- Buttons that act on a row where it stands are the table's `acts`, at its end;
+  a phone has them under the row.
 - Many things people look for are a `Table`: search over it once there are
   more than 12, columns that sort, 50 rows and then "Show more", the true total
   below. The address keeps all three, so Back finds the list as it was. As the
@@ -185,6 +207,14 @@ people to learn the product again has to be worth more than that.
   by itself, a page that is `unsaved`, or `useUnsaved` in a tab; leaving the
   tab asks as well.
 - What an action did is one line at the foot of the window. It names the thing.
+- Labels are the words developers know from GitHub, GitLab, Vercel and the
+  stores: Triggers, Concurrency, Timeout, Retention, Artifacts, Distribution,
+  Adoption, Dry run, Activity, Enable and Disable. A setting is named, not
+  described: "Retention", never "How long files stay".
+- What a page is for is a button on it. The `…` menu holds what is rare or
+  cannot be undone, and never one safe thing alone.
+- A setting is on the page of what it changes: builds are paused on Runners.
+- Shared things and an app's own are one table with a filter, not two tabs.
 - One word for one thing: a build has `Succeeded`, a test `passed`, a store is
   asked by `Check now`, a form is kept by `Save`, what builds is a `Runner`,
   the lowest role is `Tester`.

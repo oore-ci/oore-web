@@ -6,11 +6,11 @@ const FIRST = {
   times: 'relative',
   keys: true,
   accent: 'orange',
-  apps: false,
+  listed: true,
   machines: false,
   shut: false,
   slim: true,
-  folded: false,
+  closed: [],
   tells: false,
 }
 

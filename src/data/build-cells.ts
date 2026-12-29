@@ -48,6 +48,15 @@ export function versionText(build: Build): string | undefined {
 
 const SHA = 7
 
+/** The commit on its host, where that is known. */
+export function commitHref(build: Build): string | undefined {
+  const host = build.context?.repository_host_url
+  const name = build.context?.repository_full_name
+  return host && name && build.commit_sha
+    ? `${host}/${name}/commit/${build.commit_sha}`
+    : undefined
+}
+
 export const shortSha = (build: Build): string | undefined =>
   build.commit_sha?.slice(0, SHA)
 

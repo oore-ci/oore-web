@@ -267,7 +267,9 @@ function UpdatesPage(props: {
                 meta={checkLine(check())}
               >
                 <Show when={fixCommand(check())}>
-                  {(command) => <Copy value={command()} label="Command" />}
+                  {(command) => (
+                    <Copy value={command()} label="Command" lang="sh" />
+                  )}
                 </Show>
               </Row>
             )}
@@ -279,7 +281,11 @@ function UpdatesPage(props: {
           title="What changes"
           action={
             told()?.changelog_url
-              ? { verb: 'All changes', href: told()?.changelog_url }
+              ? {
+                  verb: 'All changes',
+                  icon: 'out',
+                  href: told()?.changelog_url,
+                }
               : undefined
           }
         >

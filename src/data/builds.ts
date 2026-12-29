@@ -95,7 +95,7 @@ export function workload(
 }
 
 export const BLOCK_REASON = {
-  instance_paused: 'Direct runner paused',
+  instance_paused: 'Builds are paused',
   repository_unavailable: 'Source unavailable',
 } satisfies Record<RunnerPolicyBlockReason, string>
 

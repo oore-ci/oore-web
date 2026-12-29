@@ -103,7 +103,7 @@ export function ConnectSource(props: {
     >
       <Field
         kind="select"
-        label="Kind"
+        label="Provider"
         value={sheet.draft()?.kind ?? 'github'}
         options={kindsFor(folder())}
         error={sheet.wrong('kind')}
@@ -122,7 +122,7 @@ export function ConnectSource(props: {
         />
         <Field
           kind="select"
-          label="Sign in with"
+          label="Authentication"
           value={sheet.draft()?.signIn ?? 'personal_token'}
           options={SIGN_INS}
           onChange={sheet.field('signIn')}
@@ -135,10 +135,11 @@ export function ConnectSource(props: {
                 {(page) => (
                   <Callout
                     is="none"
-                    title="Make a token in GitLab"
+                    title="Create a token in GitLab"
                     acts={[
                       {
                         verb: 'Open GitLab',
+                        icon: 'out',
                         onAct: () =>
                           void window.open(page(), '_blank', 'noopener'),
                       },

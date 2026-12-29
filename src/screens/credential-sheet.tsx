@@ -80,7 +80,7 @@ export function CredentialSheet(props: {
     const own = key().project_id
     const listed = apps().map((app) => ({ id: app.id, title: app.name }))
     return [
-      { id: EVERYONE, title: 'Every app' },
+      { id: EVERYONE, title: 'All apps' },
       ...(own && !listed.some((app) => app.id === own)
         ? [{ id: own, title: key().project_name ?? own }]
         : []),
@@ -219,7 +219,7 @@ export function CredentialSheet(props: {
       <Show when={canMove(key()) && seesEveryApp(session().role)}>
         <Field
           kind="select"
-          label="Who can use it"
+          label="Available to"
           value={edit()?.who ?? EVERYONE}
           options={whoOptions()}
           onChange={sheet.field('who')}

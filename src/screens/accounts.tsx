@@ -1,14 +1,6 @@
 // The accounts Oore signs in to the stores with, Google service accounts and
-// App Store keys, of the organization or of one app, and adding one.
-import { createMemo, For, Show } from 'solid-js'
+// App Store keys: adding one every app may use.
 import { useCredentialActions, type Known } from '../data/credential-actions'
-import {
-  EVERYONE,
-  isAccount,
-  isShared,
-  ownFirst,
-  type SecretScope,
-} from '../data/credentials'
 import {
   freeSecret,
   keyError,
@@ -16,25 +8,14 @@ import {
   STORES,
   type KeyEdit,
 } from '../data/store-keys'
-import { Empty, Field, Section, Sheet, useOverlays } from '../kit'
-import { AccountFields, WhoField } from './account-fields'
-import { CredentialRow } from './credential-row'
-import { Unread } from './empty-states'
+import { Field, Sheet, useOverlays } from '../kit'
+import { AccountFields } from './account-fields'
 import { useAskedToAdd, useSheetDraft } from './screen-helpers'
 
-export function Accounts(props: {
-  /** The app a new one is for, or nothing on the organization's page. */
-  projectId?: string
-  known: Known
-}) {
+/** Adding a store account, for a button and `?add=key`. */
+export function useAccountSheet(known: Known) {
   const overlays = useOverlays()
   const { save: adding } = useCredentialActions()
-  const accounts = createMemo(() =>
-    ownFirst(props.known.all()).filter(
-      (each) =>
-        isAccount(each) && (props.projectId !== undefined || isShared(each)),
-    ),
-  )
   const sheet = useSheetDraft<KeyEdit>(adding)
   const edit = sheet.draft
   const apple = () => edit()?.store !== 'google_play'
@@ -45,43 +26,20 @@ export function Accounts(props: {
     sheet.patch({
       store,
       files: [],
-      name: store === 'google_play' ? freeSecret(props.known.all()) : '',
+      name: store === 'google_play' ? freeSecret(known.all()) : '',
     })
   const save = async () => {
     const now = edit()
     if (!now) return
     if (sheet.stopped(keyError(now, now.files.length))) return
-    const { projectId } = props
-    const scope: SecretScope =
-      projectId === undefined || now.who === EVERYONE
-        ? 'instance'
-        : { projectId }
     await sheet.submit(
-      () => adding.mutate({ edit: now, scope }),
+      () => adding.mutate({ edit: now, scope: 'instance' }),
       () => overlays.notify(`${now.name.trim()} saved`),
     )
   }
-
-  return (
-    <Section
-      title="Store accounts"
-      action={{ verb: 'Add account', icon: 'plus', onAct: open }}
-    >
-      <Show when={props.known.came() && accounts().length === 0}>
-        <Empty title="No store accounts yet" />
-      </Show>
-      <Show when={props.known.askAgain()}>
-        {(again) => <Unread title="Accounts did not load" onRetry={again()} />}
-      </Show>
-      <For each={accounts()} keyed={(account) => account.id}>
-        {(account) => (
-          <CredentialRow
-            credential={account()}
-            known={props.known}
-            projectId={props.projectId}
-          />
-        )}
-      </For>
+  return {
+    open,
+    Sheet: () => (
       <Sheet
         open={sheet.isOpen()}
         title="Add store account"
@@ -111,10 +69,7 @@ export function Accounts(props: {
           wrong={sheet.wrong}
           onType={sheet.patch}
         />
-        <Show when={props.projectId !== undefined}>
-          <WhoField value={edit()?.who} onChange={sheet.field('who')} />
-        </Show>
       </Sheet>
-    </Section>
-  )
+    ),
+  }
 }

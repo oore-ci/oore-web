@@ -34,7 +34,7 @@ import { Findings } from './readiness'
 import { useActionRunner, useUnsavedDraft } from './screen-helpers'
 
 const opens = (href: string | undefined): Act | undefined =>
-  href ? { verb: 'Open file', href } : undefined
+  href ? { verb: 'Open file', icon: 'out', href } : undefined
 
 /** What the repository's file says, a row for each of its workflows. */
 function FromFile(props: {
@@ -43,7 +43,7 @@ function FromFile(props: {
 }) {
   return (
     <Show when={props.workflows.length > 0}>
-      <Section title="From the file" action={opens(props.href)}>
+      <Section title="Workflows" action={opens(props.href)}>
         <For each={props.workflows} keyed={(workflow) => workflow.name}>
           {(workflow) => {
             const line = createMemo(() => workflowLine(workflow()))
@@ -143,7 +143,7 @@ function Editing(props: {
         />
         <Field
           kind="code"
-          label="File"
+          label="Config file"
           value={general.now().file}
           onChange={general.set('file')}
           onEnter={() => void save()}
@@ -157,7 +157,7 @@ function Editing(props: {
           onEnter={() => void save()}
         />
       </Section>
-      <Section title="Starts on">
+      <Section title="Triggers">
         <Starts
           edit={rules()}
           events={sendsEvents(props.project)}
@@ -169,7 +169,7 @@ function Editing(props: {
         <Limits edit={rules()} sheet={sheet} />
         <Field
           kind="number"
-          label="Stop after"
+          label="Timeout"
           unit="minutes"
           value={general.now().timeoutMinutes}
           onChange={general.set('timeoutMinutes')}
@@ -192,13 +192,13 @@ function Beside(props: { pipeline: Pipeline }) {
     <>
       <Show when={ownBuild(props.pipeline)}>
         {(line) => (
-          <Section title="Until there is a file">
+          <Section title="Build settings">
             <PipelineBuilds pipeline={props.pipeline} line={line()} edits />
           </Section>
         )}
       </Show>
       <PipelineSecrets pipeline={props.pipeline} />
-      <Findings title="What the stores say" items={ready()} />
+      <Findings title="Store checks" items={ready()} />
     </>
   )
 }

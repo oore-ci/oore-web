@@ -1,7 +1,6 @@
 // One pipeline: its file, what starts it, and its builds.
 import type {
   Build,
-  Pipeline,
   PipelineDetailResponse,
   Project,
   PipelineWorkflowSummary,
@@ -15,7 +14,7 @@ import {
 } from '@oore/client/solid-query'
 import { useNavigate, useParams, useSearchParams } from '@solidjs/router'
 import { useQuery } from '@tanstack/solid-query'
-import { createSignal, For, lazy, onFlush, Show } from 'solid-js'
+import { createSignal, lazy, onFlush, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { isGoing } from '../data/builds'
 import { optional, scoped } from '../data/cache'
@@ -27,26 +26,17 @@ import { usePipelineActions } from '../data/pipeline-actions'
 import { ownBuild, trouble } from '../data/pipelines'
 import { typicalRun } from '../data/pace'
 import { span } from '../data/time'
+import { joinMeta } from '../data/words'
 import {
-  Empty,
   Page,
-  Section,
   Tabs,
   useOverlays,
   type Act,
-  type Fact,
   type MenuItem,
   type Tab,
 } from '../kit'
-import { BuildRow } from './build-row'
 import { RunBuild } from './run-build'
-import { RunsSection } from './runs-section'
-import {
-  offered,
-  pinItem,
-  useActionRunner,
-  useTabParam,
-} from './screen-helpers'
+import { offered, useActionRunner, useTabParam } from './screen-helpers'
 
 const BuildList = lazy(() =>
   import('./build-list').then((module) => ({ default: module.BuildList })),
@@ -57,47 +47,9 @@ const PipelineSettings = lazy(() =>
   })),
 )
 
-const RECENT = 8
 const KNOWN = 30
-/** Runs drawn beside the pipeline. */
-const RUNS = 20
 
-function Overview(props: {
-  pipeline: Pipeline
-  project: Project
-  recentBuilds: Array<Build>
-  /** What is said where no build is. */
-  nothing: string
-  /** Starts the first build. Absent for people who cannot. */
-  run: Act | undefined
-}) {
-  const allBuilds = () => ({
-    title: 'All builds',
-    href: `${links.pipeline(props.project.id, props.pipeline.id)}?tab=builds`,
-  })
-
-  return (
-    <>
-      <Show
-        when={props.recentBuilds.length > 0}
-        fallback={<Empty title={props.nothing} action={props.run} />}
-      >
-        <Section title="Recent builds" all={allBuilds()}>
-          <For
-            each={props.recentBuilds.slice(0, RECENT)}
-            keyed={(build) => build.id}
-          >
-            {(build) => (
-              <BuildRow build={build()} app={false} pipeline={false} />
-            )}
-          </For>
-        </Section>
-      </Show>
-    </>
-  )
-}
-
-const TABS = ['overview', 'builds', 'settings'] as const
+const TABS = ['builds', 'settings'] as const
 
 function PipelinePage(props: {
   detail: PipelineDetailResponse
@@ -119,7 +71,7 @@ function PipelinePage(props: {
     onFlush(() => setRunning(false))
     if (search.run) setSearch({ run: undefined }, { replace: true })
   }
-  const [tab, setTab] = useTabParam(TABS, 'overview', 'tab', [
+  const [tab, setTab] = useTabParam(TABS, 'builds', 'tab', [
     ['setup', 'settings'],
     ['secrets', 'settings'],
   ])
@@ -137,7 +89,9 @@ function PipelinePage(props: {
   const state = () => {
     const what = wrong()
     if (what) return { is: 'bad' as const, text: what }
-    return pipeline().enabled ? undefined : { is: 'none' as const, text: 'Off' }
+    return pipeline().enabled
+      ? undefined
+      : { is: 'none' as const, text: 'Disabled' }
   }
   const action = (): Act | undefined =>
     edits() && pipeline().enabled
@@ -146,7 +100,7 @@ function PipelinePage(props: {
 
   const turn = (on: boolean) =>
     runner.run(() => actions.update.mutate({ enabled: on }), {
-      done: `${pipeline().name} is ${on ? 'on' : 'off'}`,
+      done: `${pipeline().name} ${on ? 'enabled' : 'disabled'}`,
       failed: 'Could not change the pipeline',
     })
   const remove = () => {
@@ -165,13 +119,8 @@ function PipelinePage(props: {
       { done: `Deleted ${name}`, failed: 'Could not delete the pipeline' },
     )
   }
-  const pinning = () =>
-    pinItem({
-      title: pipeline().name,
-      of: props.project.name,
-      href: links.pipeline(props.project.id, pipeline().id),
-    })
-  const facts = (): Array<Fact> => {
+  /** "Median 13m · 92% success", from its latest builds. */
+  const meta = () => {
     const builds = props.recentBuilds
     const good = builds.find((build) => build.status === 'succeeded')
     const typical = good && typicalRun(good, builds)
@@ -179,15 +128,10 @@ function PipelinePage(props: {
       (build) => !isGoing(build) && build.status !== 'canceled',
     )
     const passed = ended.filter((build) => build.status === 'succeeded')
-    return [
-      { label: 'Usually', value: typical && span(typical) },
-      {
-        label: 'Succeeded',
-        value: ended.length > 0 && `${passed.length} of ${ended.length}`,
-      },
-      { label: 'Builds', value: props.detail.build_count },
-    ].flatMap((fact) =>
-      fact.value ? [{ label: fact.label, value: fact.value }] : [],
+    return joinMeta(
+      typical && `Median ${span(typical)}`,
+      ended.length > 0 &&
+        `${Math.round((passed.length / ended.length) * 100)}% success`,
     )
   }
   /** The settings as a file to commit, so the repository says how it builds. */
@@ -216,33 +160,17 @@ function PipelinePage(props: {
   const menu = (): Array<MenuItem> =>
     edits()
       ? [
-          pinning(),
           ...(ownBuild(pipeline())
-            ? [{ title: 'Copy as a file', onAct: () => void copyFile() }]
+            ? [{ title: 'Export as YAML', onAct: () => void copyFile() }]
             : []),
           pipeline().enabled
-            ? { title: 'Turn off', onAct: () => void turn(false) }
-            : { title: 'Turn on', onAct: () => void turn(true) },
+            ? { title: 'Disable', onAct: () => void turn(false) }
+            : { title: 'Enable', onAct: () => void turn(true) },
           { title: 'Delete pipeline', onAct: () => void remove() },
         ]
-      : [pinning()]
+      : []
 
   const tabs = (): [Tab, Tab, ...Array<Tab>] => [
-    {
-      id: 'overview',
-      title: 'Overview',
-      body: () => (
-        <Overview
-          pipeline={pipeline()}
-          project={props.project}
-          recentBuilds={props.recentBuilds}
-          nothing={
-            props.detail.build_count ? 'Builds did not load' : 'No builds yet'
-          }
-          run={props.detail.build_count ? undefined : action()}
-        />
-      ),
-    },
     {
       id: 'builds',
       title: 'Builds',
@@ -279,9 +207,7 @@ function PipelinePage(props: {
         { title: props.project.name, href: links.app(props.project.id) },
       ]}
       state={state()}
-      about="Pipeline"
-      facts={facts()}
-      side={<RunsSection runs={props.recentBuilds} most={RUNS} />}
+      meta={meta()}
       action={action()}
       menu={menu()}
     >

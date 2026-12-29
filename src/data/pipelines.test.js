@@ -25,7 +25,7 @@ test('triggers read as a sentence', () => {
     ),
     'Pushes, pull requests and tags, 1 schedule',
   )
-  assert.equal(triggers(pipeline({}), false), 'Run by hand')
+  assert.equal(triggers(pipeline({}), false), 'Manual')
 })
 
 test('a broken file is named with what is wrong', () => {

@@ -63,7 +63,7 @@ export function Pipelines(props: {
           fallback={
             <Badge
               is={pipeline.enabled ? 'ok' : 'wait'}
-              text={pipeline.enabled ? 'Enabled' : 'Off'}
+              text={pipeline.enabled ? 'Enabled' : 'Disabled'}
             />
           }
         >

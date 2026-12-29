@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { accountLine, buildEvents } from './account'
+import { buildEvents } from './account'
 import { userName } from './users'
 
 test('a person goes by their name, or their email without one', () => {
@@ -14,9 +14,7 @@ test('a person goes by their name, or their email without one', () => {
     role: 'developer',
   }
   expect(userName(named)).toBe('Alex Chen')
-  expect(accountLine(named)).toBe('alex@example.com · Owner')
   expect(userName(unnamed)).toBe('sam@example.com')
-  expect(accountLine(unnamed)).toBe('Developer')
 })
 
 test('only a known choice of builds is taken', () => {

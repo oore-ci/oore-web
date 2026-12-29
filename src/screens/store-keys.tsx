@@ -1,19 +1,21 @@
 // The secrets every app shares, and what each app signs with.
 import { useCredentials } from '../data/credential-actions'
 import { isAccount } from '../data/credentials'
-import { links } from '../data/links'
-import { KeysPage } from './keys-in-apps'
-import { Secrets } from './secrets'
+import { CredentialTable } from './credential-table'
+import { useSecretSheet } from './secrets'
 
 export default function StoreKeys() {
   const known = useCredentials(() => undefined)
+  const adding = useSecretSheet(() => 'instance')
   return (
-    <KeysPage
+    <CredentialTable
       title="Signing and secrets"
+      find="Search signing and secrets"
+      nothing="No secrets yet"
       known={known}
       of={(key) => !isAccount(key)}
-      open={links.appCredentials}
-      shared={() => <Secrets scope="instance" known={known} />}
+      action={{ verb: 'Add secret', icon: 'plus', onAct: adding.open }}
+      Adding={adding.Sheet}
     />
   )
 }

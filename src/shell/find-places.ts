@@ -10,21 +10,31 @@ const NAMES = new Map([
   ['/apps', 'projects'],
   ['/builds', 'jobs runs ci pipelines workflows'],
   ['/testers', 'groups qa beta distribution share feedback notes testflight'],
-  ['/releases', 'rollout stores deploy ship publish halt'],
+  ['/releases', 'rollout stores deploy ship publish halt freeze'],
   [
     '/health',
     'insights analytics metrics statistics slow flaky duration stability vitals',
   ],
   ['/approvals', 'approve review requests'],
   ['/wall', 'office screen tv dashboard'],
-  ['/account', 'profile me password preferences sessions passkey'],
+  [
+    '/account/notifications',
+    'account me email digest weekly push browser follow alerts',
+  ],
+  [
+    '/account/preferences',
+    'account look appearance theme dark light accent colour color density compact times sidebar customize keyboard shortcuts settings browser',
+  ],
   ['/settings/general', 'address url external access https sso oidc sign-in'],
   [
     '/settings/agents',
     'mcp claude cursor llm explain failure assistant bot openai chatgpt codex gpt',
   ],
   ['/settings/updates', 'upgrade version changelog'],
-  ['/settings/runners', 'machines mac linux agents workers'],
+  [
+    '/settings/runners',
+    'machines mac linux agents workers pause resume builds',
+  ],
   ['/settings/sources', 'github gitlab repository repositories integrations'],
   ['/settings/artifacts', 'retention cleanup artifacts disk space'],
   [

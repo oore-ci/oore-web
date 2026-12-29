@@ -29,10 +29,7 @@ function Spread(props: { store: StoreVersionUse; own: VersionUse }) {
   return (
     <Show when={drawing()}>
       {(drawn) => (
-        <Section
-          title="Which version devices have"
-          aside={readLine(props.store)}
-        >
+        <Section title="Adoption by version" aside={readLine(props.store)}>
           <Graph {...drawn()} />
         </Section>
       )}
@@ -131,7 +128,7 @@ export function BuildUse(props: {
   })
   return (
     <Show when={rows().length > 0}>
-      <Section title="In use">
+      <Section title="Adoption">
         <For each={rows()} keyed={(row) => row.release.id}>
           {(row) => (
             <Row

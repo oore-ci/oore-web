@@ -15,7 +15,7 @@ import {
   type RuleEdit,
 } from '../data/pipeline-rules'
 import { sendsEvents, triggers } from '../data/pipelines'
-import { minutesAhead } from '../data/time'
+import { minutesAhead, nowSeconds, zoneName } from '../data/time'
 import { Field, Row, Section } from '../kit'
 
 /** The rules in words, for people who cannot change them. */
@@ -27,13 +27,13 @@ export function PipelineRules(props: { pipeline: Pipeline; project: Project }) {
     const events = sendsEvents(props.project)
       ? triggers({ ...props.pipeline, trigger_config: config }, true)
       : undefined
-    return [events, plan].filter(Boolean).join(' · ') || 'Run by hand'
+    return [events, plan].filter(Boolean).join(' · ') || 'Manual'
   }
   const rows = () =>
     [
-      { title: 'Starts on', line: starts() },
+      { title: 'Triggers', line: starts() },
       { title: 'Approval', line: approvalLine(props.pipeline.approval) },
-      { title: 'Together', line: limitsLine(props.pipeline.concurrency) },
+      { title: 'Concurrency', line: limitsLine(props.pipeline.concurrency) },
       { title: 'App size', line: sizesLine(props.pipeline.size_budget) },
     ].filter((row) => row.line)
   return (
@@ -84,14 +84,14 @@ export function Starts(props: PartProps & { events: boolean }) {
         />
         <Field
           kind="code"
-          label="Only when these files change"
+          label="Paths"
           placeholder="lib/**, pubspec.yaml"
           value={props.edit.paths}
           onChange={props.sheet.field('paths')}
         />
         <Field
           kind="code"
-          label="Not when only these change"
+          label="Ignored paths"
           placeholder="docs/**, *.md"
           value={props.edit.ignored}
           onChange={props.sheet.field('ignored')}
@@ -99,7 +99,7 @@ export function Starts(props: PartProps & { events: boolean }) {
       </Show>
       <Field
         kind="select"
-        label="On a schedule"
+        label="Schedule"
         value={props.edit.every}
         options={TIMES}
         onChange={props.sheet.field('every')}
@@ -107,14 +107,14 @@ export function Starts(props: PartProps & { events: boolean }) {
       <Show when={timed()}>
         <Field
           kind="select"
-          label="At, in your time"
+          label={`Time (${zoneName(nowSeconds())})`}
           value={props.edit.hour}
           options={HOURS}
           onChange={props.sheet.field('hour')}
         />
         <Field
           kind="code"
-          label="Branch to build"
+          label="Branch"
           placeholder="The app’s default branch"
           value={props.edit.branch}
           onChange={props.sheet.field('branch')}
@@ -123,7 +123,7 @@ export function Starts(props: PartProps & { events: boolean }) {
       <Show when={props.edit.every === 'cron'}>
         <Field
           kind="long"
-          label="Cron lines in UTC, then a branch"
+          label="Cron (UTC) and branch"
           placeholder="0 3 * * 1 main"
           value={props.edit.lines}
           error={props.sheet.wrong('lines')}
@@ -139,21 +139,21 @@ export function Approval(props: PartProps) {
     <>
       <Field
         kind="toggle"
-        label="A maintainer approves builds first"
+        label="Require approval"
         value={props.edit.asks}
         onChange={props.sheet.field('asks')}
       />
       <Show when={props.edit.asks}>
         <Field
           kind="checks"
-          label="Only for these, or for every build"
+          label="Require approval for"
           value={props.edit.asksFor}
           options={EVERY_START}
           onChange={props.sheet.field('asksFor')}
         />
         <Field
           kind="number"
-          label="Cancel when nobody answers in"
+          label="Approval timeout"
           unit="hours"
           value={props.edit.waits}
           onChange={props.sheet.field('waits')}
@@ -168,13 +168,13 @@ export function Limits(props: PartProps) {
     <>
       <Field
         kind="toggle"
-        label="Cancel older builds of the same branch"
+        label="Auto-cancel redundant builds"
         value={props.edit.replaces}
         onChange={props.sheet.field('replaces')}
       />
       <Field
         kind="number"
-        label="Builds at once"
+        label="Concurrency"
         none="No limit"
         value={props.edit.atOnce}
         onChange={props.sheet.field('atOnce')}
@@ -190,7 +190,7 @@ export function Sizes(props: PartProps & { pipeline: Pipeline }) {
         {(kind) => (
           <Field
             kind="number"
-            label={`${kind().title} up to`}
+            label={`Max ${kind().title} size`}
             unit="MB"
             none="No limit"
             value={props.edit.sizes.get(kind().id) ?? 0}
@@ -204,7 +204,7 @@ export function Sizes(props: PartProps & { pipeline: Pipeline }) {
       </For>
       <Field
         kind="number"
-        label="Bigger than the last build by"
+        label="Max size increase"
         unit="%"
         none="No limit"
         value={props.edit.growth}
@@ -212,7 +212,7 @@ export function Sizes(props: PartProps & { pipeline: Pipeline }) {
       />
       <Field
         kind="toggle"
-        label="Fail the build when over"
+        label="Fail build if size exceeds"
         value={props.edit.fails}
         onChange={props.sheet.field('fails')}
       />

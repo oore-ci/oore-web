@@ -345,29 +345,29 @@ export function changeWarning(
     : undefined
 }
 
-/** What apps keep for themselves, under each app, where `words` are found. */
-export function byApp(
-  known: ReadonlyArray<Credential>,
-  words: string,
-): Array<{ app: { id: string; name: string }; keys: Array<Credential> }> {
-  const needle = words.trim().toLowerCase()
-  const apps = new Map<
-    string,
-    { app: { id: string; name: string }; keys: Array<Credential> }
-  >()
-  for (const each of known) {
-    const id = each.project_id
-    if (!id) continue
-    const name = each.project_name ?? id
-    const text = [each.name, name, each.detail, KINDS[each.kind]]
-    if (!text.join(' ').toLowerCase().includes(needle)) continue
-    const one = apps.get(id) ?? { app: { id, name }, keys: [] }
-    one.keys.push(each)
-    apps.set(id, one)
-  }
-  return [...apps.values()].toSorted((a, b) =>
-    a.app.name.localeCompare(b.app.name),
+/** What it is, in a column: a Google account by the store it is for. */
+export const kindName = (credential: Credential): string =>
+  isGoogle(credential) ? rowTitle(credential) : KINDS[credential.kind]
+
+/** "All apps", "Shop", or "Release of Shop" for what one pipeline keeps. */
+export function availableTo(credential: Credential): string {
+  if (isShared(credential)) return 'All apps'
+  const app = credential.project_name ?? 'App'
+  return credential.pipeline_name
+    ? `${credential.pipeline_name} of ${app}`
+    : app
+}
+
+/** The apps that use it or name it in a workflow file, each once. */
+export function usersOf(
+  credential: Pick<Credential, 'named_in' | 'used_by'>,
+): Array<{ id: string; name: string }> {
+  const apps = new Map(
+    [...(credential.used_by ?? []), ...(credential.named_in ?? [])].map(
+      (use) => [use.project_id, { id: use.project_id, name: use.project_name }],
+    ),
   )
+  return [...apps.values()]
 }
 
 export const EVERYONE = 'everyone'
@@ -443,5 +443,5 @@ export const likely = (choices: ReadonlyArray<Choice>): string =>
 
 export const WHO = [
   { id: 'app', title: 'This app' },
-  { id: EVERYONE, title: 'Every app' },
+  { id: EVERYONE, title: 'All apps' },
 ]

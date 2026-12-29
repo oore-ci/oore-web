@@ -1,52 +1,74 @@
-// The signed-in person's own page: what reaches them, and signing out.
+// What reaches the signed-in person, and how: by email and in this browser.
 import type {
   NotificationPreferences,
   NotificationPreferencesResponse,
-  User,
 } from '@oore/client/models'
-import {
-  getMeOptions,
-  getNotificationPreferencesOptions,
-} from '@oore/client/solid-query'
+import { getNotificationPreferencesOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { action, createOptimistic, createSignal, Show } from 'solid-js'
-import { accountLine, BUILD_EVENTS, buildEvents } from '../data/account'
+import { action, createOptimistic, Show } from 'solid-js'
+import { BUILD_EVENTS, buildEvents } from '../data/account'
 import { useAccountActions } from '../data/account-actions'
 import { answer } from '../data/answer'
-import { optional, scoped } from '../data/cache'
+import { optional } from '../data/cache'
 import { client } from '../data/client'
+import { look, setLook } from '../data/look'
 import { isTester } from '../data/permissions'
 import { refusal } from '../data/refusal'
 import { session } from '../data/session'
-import { switchInstance } from '../data/session-edit'
-import { signOut } from '../data/sign-in-actions'
-import { Field, Page, Section, useOverlays } from '../kit'
-import { AccountLook } from './account-look'
-import { useOtherOores } from './other-oores'
+import { Field, Page, Row, Section, useOverlays, Views } from '../kit'
+import { Followed } from './followed'
+import { usePushToggle } from './push-toggle'
 import { useActionRunner } from './screen-helpers'
-import { userName } from '../data/users'
 
-export default function Account() {
-  const me = useQuery(() => scoped(getMeOptions({ client: client() })))
+export default function MyNotifications() {
   const reaches = useQuery(() =>
     optional(getNotificationPreferencesOptions({ client: client() })),
   )
+  return <Reaches reaches={answer(reaches)} />
+}
+
+/** What this browser says by itself, also where Oore has no email. */
+function ThisBrowser() {
+  const overlays = useOverlays()
+  const push = usePushToggle()
+  const tell = async (on: boolean) => {
+    if (on) {
+      const allowed =
+        'Notification' in window &&
+        (await Notification.requestPermission()) === 'granted'
+      if (!allowed) {
+        overlays.notify('This browser blocks notifications')
+        return
+      }
+    }
+    setLook({ tells: on })
+  }
   return (
-    <Show when={me.data?.user}>
-      {(user) => <AccountPage user={user()} reaches={answer(reaches)} />}
-    </Show>
+    <Section title="This browser">
+      <Field
+        kind="toggle"
+        label="Notify when my builds finish"
+        value={look().tells}
+        onChange={(on) => void tell(on)}
+      />
+      <Show when={push.offered()}>
+        <Field
+          kind="toggle"
+          label="Notify about new builds"
+          value={push.on()}
+          onChange={(on) => void push.turn(on)}
+        />
+      </Show>
+    </Section>
   )
 }
 
-function AccountPage(props: {
-  user: User
+function Reaches(props: {
   reaches: NotificationPreferencesResponse | undefined
 }) {
   const overlays = useOverlays()
   const actions = useAccountActions()
   const runner = useActionRunner()
-  const [leaving, setLeaving] = createSignal(false)
-  const oores = useOtherOores(switchInstance)
   const [preferences, setOptimistic] = createOptimistic(
     () => props.reaches?.preferences,
   )
@@ -57,10 +79,6 @@ function AccountPage(props: {
       failed: 'Could not send the summary',
     })
 
-  const leave = () => {
-    setLeaving(true)
-    void signOut()
-  }
   let pending: Promise<void> = Promise.resolve()
   const send = async (
     previous: Promise<void>,
@@ -91,33 +109,24 @@ function AccountPage(props: {
   }
 
   return (
-    <Page
-      title={userName(props.user)}
-      meta={accountLine(props.user)}
-      menu={[oores.item]}
-      action={{
-        verb: 'Sign out',
-        plain: true,
-        pending: leaving(),
-        onAct: leave,
-      }}
-    >
+    <Page title="My notifications">
       <Show when={props.reaches}>
         {(reaches) => (
           <Show when={preferences()}>
             {(chosen) => (
               <>
                 <Section title="Notify me about">
-                  <Field
-                    kind="select"
-                    label="Builds I start"
-                    value={chosen().my_builds}
-                    options={BUILD_EVENTS}
-                    onChange={(id) => {
-                      const my_builds = buildEvents(id)
-                      if (my_builds) choose({ my_builds })
-                    }}
-                  />
+                  <Row title="Builds I start">
+                    <Views
+                      label="Builds I start"
+                      value={chosen().my_builds}
+                      options={BUILD_EVENTS}
+                      onChange={(id) => {
+                        const my_builds = buildEvents(id)
+                        if (my_builds) choose({ my_builds })
+                      }}
+                    />
+                  </Row>
                   <Show when={!isTester(session().role)}>
                     <Field
                       kind="toggle"
@@ -134,6 +143,7 @@ function AccountPage(props: {
                       choose({ followed_releases })
                     }
                   />
+                  <Followed />
                 </Section>
                 <Show when={reaches().email_available}>
                   <Section
@@ -164,9 +174,7 @@ function AccountPage(props: {
           </Show>
         )}
       </Show>
-      <AccountLook />
-      <oores.Rows />
-      <oores.Sheet />
+      <ThisBrowser />
     </Page>
   )
 }

@@ -151,20 +151,20 @@ export function ShareLink(props: {
     void runner.run(
       () =>
         made.create.mutate({ fileId: one.id, lasts: lasts(), once: once() }),
-      { failed: 'Could not make the link' },
+      { failed: 'Could not create the link' },
     )
   }
   const revoke = (id: string) =>
     runner.run(() => made.revoke.mutate(id), {
-      done: 'The link is off',
-      failed: 'Could not turn the link off',
+      done: 'Link revoked',
+      failed: 'Could not revoke the link',
     })
   const open = () => openLinks(made.links(), nowSeconds())
   return (
     <Sheet
       open={props.open}
       title={`Install link for #${props.build.build_number}`}
-      verb={address() ? 'Done' : 'Make link'}
+      verb={address() ? 'Done' : 'Create link'}
       pending={made.create.isPending}
       onClose={close}
       onDone={done}
@@ -187,14 +187,14 @@ export function ShareLink(props: {
             </Show>
             <Field
               kind="select"
-              label="Works for"
+              label="Expires in"
               value={lasts()}
               options={LASTS}
               onChange={setLasts}
             />
             <Field
               kind="toggle"
-              label="Works once"
+              label="Single use"
               value={once()}
               onChange={setOnce}
             />
@@ -209,7 +209,7 @@ export function ShareLink(props: {
         )}
       </Show>
       <Show when={open().length > 0}>
-        <Section title="Links that still work" count={open().length}>
+        <Section title="Active links" count={open().length}>
           <For each={open()} keyed={(link) => link.id}>
             {(link) => (
               <Line title={link().title} meta={link().meta}>
@@ -217,7 +217,7 @@ export function ShareLink(props: {
                   pending={made.revoke.isPending}
                   onClick={() => void revoke(link().id)}
                 >
-                  Turn off
+                  Revoke
                 </Button>
               </Line>
             )}

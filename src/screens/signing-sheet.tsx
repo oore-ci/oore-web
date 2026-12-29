@@ -103,7 +103,7 @@ export function SigningSheet(props: {
     >
       <Field
         kind="select"
-        label="Kind"
+        label="Type"
         value={kind()}
         options={SIGNING_KINDS}
         onChange={(next) => void setKind(next)}

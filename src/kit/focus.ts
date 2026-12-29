@@ -2,8 +2,8 @@
 
 import type { Act } from './button'
 
-/** A row of a section's card or its foot, or the buttons of a Callout. */
-const PLACES = '.box > *, .callout > *'
+/** A row of a table, of a section's card or its foot, or a Callout's buttons. */
+const PLACES = '.tbl [role=row], .box > *, .callout > *'
 const EVERY_MS = 100
 const LOOKS = 15
 

@@ -11,7 +11,6 @@ import type {
 import { createSignal, For, Show } from 'solid-js'
 import { useAppActions } from '../data/app-actions'
 import { appOf } from '../data/builds'
-import { copyText } from '../data/files'
 import { installs } from '../data/installs'
 import { links } from '../data/links'
 import { useTracks } from '../data/promotion-actions'
@@ -161,7 +160,7 @@ export function useSendTo(given: {
         ? [{ title: 'Send to testers', onAct: testers.open }]
         : []),
       ...(linkable()
-        ? [{ title: 'Make install link', onAct: () => void setLinking(true) }]
+        ? [{ title: 'Create install link', onAct: () => void setLinking(true) }]
         : []),
       ...rows().flatMap((row) => {
         const onAct = row.step === 'send' ? does(row) : undefined
@@ -172,11 +171,11 @@ export function useSendTo(given: {
     ],
     Section: () => (
       <Show when={any()}>
-        <Section title={given.may() ? 'Send to' : 'Sent to'}>
+        <Section title={'Distribution'}>
           <testers.Row />
           <Show when={linkable()}>
-            <Row title="Install link" meta="Opens on a phone, no account">
-              <Button onClick={() => void setLinking(true)}>Make link</Button>
+            <Row title="Install link">
+              <Button onClick={() => void setLinking(true)}>Create link</Button>
             </Row>
           </Show>
           <For each={rows()} keyed={(row) => row.key}>
@@ -258,7 +257,7 @@ export function useSendTo(given: {
                   <>
                     <Field
                       kind="select"
-                      label="Goes to"
+                      label="Destination"
                       value={draft().track}
                       options={APPLE_PLACES}
                       onChange={sheet.field('track')}
@@ -284,7 +283,7 @@ export function useSendTo(given: {
                 <Show when={isGradual(draft())}>
                   <Field
                     kind="number"
-                    label="People who get it first"
+                    label="Rollout"
                     unit="%"
                     value={draft().percent}
                     onChange={sheet.field('percent')}
@@ -292,7 +291,7 @@ export function useSendTo(given: {
                 </Show>
                 <Field
                   kind="toggle"
-                  label="Keep it as a draft"
+                  label="Save as draft"
                   value={draft().held}
                   onChange={sheet.field('held')}
                 />
@@ -310,10 +309,11 @@ export function useSendTo(given: {
         >
           <Callout
             is="none"
-            title="Build it with this command, then run again"
+            title="Build an app bundle"
             code={BUNDLE}
+            codeLabel="Command"
+            lang="sh"
             acts={[
-              { verb: 'Copy', onAct: () => void copyText(BUNDLE) },
               {
                 verb: 'Open pipeline',
                 href: links.pipeline(app().id, build().pipeline_id),
@@ -333,6 +333,6 @@ export function useSendTo(given: {
 
 const VERBS = {
   send: 'Send',
-  bundle: 'See how',
+  bundle: 'Fix',
   signing: 'Add signing',
 } satisfies Record<SendStep, string>

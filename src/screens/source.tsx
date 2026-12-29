@@ -208,12 +208,11 @@ function SourcePage(props: { data: SourceData }) {
     }
     return source().provider === 'local_git'
       ? undefined
-      : { verb: 'Sync repositories', onAct: () => void sync() }
+      : { verb: 'Sync repositories', icon: 'again', onAct: () => void sync() }
   }
   const menu = (): Array<MenuItem> => {
     const items: Array<MenuItem> = []
     if (token()) {
-      items.push({ title: 'Check token', onAct: () => void check() })
       if (source().status !== 'error') {
         items.push({ title: 'Replace token', onAct: openToken })
       }
@@ -228,12 +227,14 @@ function SourcePage(props: { data: SourceData }) {
     items.push({ title: 'Disconnect', onAct: () => void disconnect() })
     return items
   }
+  const checking = (): Act | undefined =>
+    token() ? { verb: 'Check token', onAct: () => void check() } : undefined
   const trouble = () => sourceTrouble(source())
 
   return (
     <Page
       title={sourceName(source())}
-      crumbs={[{ title: 'Sources', href: links.sources() }]}
+      crumbs={[{ title: 'Git sources', href: links.sources() }]}
       meta={sourceLine(source())}
       state={
         trouble()
@@ -242,6 +243,7 @@ function SourcePage(props: { data: SourceData }) {
       }
       facts={facts()}
       action={lead()}
+      other={checking()}
       menu={menu()}
     >
       <Show when={hook()}>

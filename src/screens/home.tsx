@@ -88,7 +88,7 @@ function Builds(props: { glance: Glance }) {
         </Section>
       </Show>
       <Show when={props.glance.finished().length > 0}>
-        <Section title="Finished recently" all={all}>
+        <Section title="Recent builds" all={all}>
           <For
             each={props.glance.finished().slice(0, FINISHED)}
             keyed={(build) => build.id}

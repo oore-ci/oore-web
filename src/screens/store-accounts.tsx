@@ -1,19 +1,21 @@
 // The accounts Oore signs in to the stores with.
 import { useCredentials } from '../data/credential-actions'
 import { isAccount } from '../data/credentials'
-import { links } from '../data/links'
-import { Accounts } from './accounts'
-import { KeysPage } from './keys-in-apps'
+import { useAccountSheet } from './accounts'
+import { CredentialTable } from './credential-table'
 
 export default function StoreAccounts() {
   const known = useCredentials(() => undefined)
+  const adding = useAccountSheet(known)
   return (
-    <KeysPage
+    <CredentialTable
       title="Store accounts"
+      find="Search store accounts"
+      nothing="No store accounts yet"
       known={known}
       of={isAccount}
-      open={links.appStores}
-      shared={() => <Accounts known={known} />}
+      action={{ verb: 'Add account', icon: 'plus', onAct: adding.open }}
+      Adding={adding.Sheet}
     />
   )
 }

@@ -2,8 +2,13 @@
 // install, every file it left, where it was sent and how its tests went.
 import type { Artifact, Build, BuildTestSummary } from '@oore/client/models'
 import { For, Show } from 'solid-js'
-import { platformsText, startedBy } from '../data/build-cells'
-import { appOf } from '../data/builds'
+import {
+  branchOf,
+  commitHref,
+  platformsText,
+  shortSha,
+  startedBy,
+} from '../data/build-cells'
 import { byPhones, fileLabel } from '../data/file-labels'
 import { fileSize } from '../data/files'
 import { installs } from '../data/installs'
@@ -15,10 +20,13 @@ import {
   Icon,
   Lines,
   Meter,
+  Mono,
   Row,
   Section,
   Table,
+  took,
   type Fact,
+  type Step,
 } from '../kit'
 import { InstallButton } from './install-button'
 import { useArtifactOpen } from './screen-helpers'
@@ -35,7 +43,7 @@ export function facts(
   const by = build.trigger_actor && named(build.trigger_actor)
   const started = [startedBy(build), by].filter(Boolean).join(' · ')
   const at = nowSeconds()
-  const app = links.app(build.project_id)
+  const commit = commitHref(build)
   const lane = joinMeta(build.context?.pipeline_name, build.workflow)
   return [
     { label: 'Queued', value: moment(build.queued_at, at) },
@@ -47,16 +55,26 @@ export function facts(
       label: 'Finished',
       value: build.finished_at && moment(build.finished_at, at),
     },
-    { label: 'App', value: <a href={app}>{appOf(build).name}</a> },
     {
       label: 'Pipeline',
       value: lane && (
         <a href={links.pipeline(build.project_id, build.pipeline_id)}>{lane}</a>
       ),
     },
+    { label: 'Branch', value: branchOf(build) },
+    {
+      label: 'Commit',
+      value: commit ? (
+        <a href={commit} target="_blank" rel="noreferrer">
+          <Mono>{shortSha(build)}</Mono>
+        </a>
+      ) : (
+        shortSha(build) && <Mono>{shortSha(build)}</Mono>
+      ),
+    },
     { label: 'Platforms', value: platformsText(build) },
     { label: 'Author', value: build.commit_author },
-    { label: 'Started by', value: started },
+    { label: 'Triggered by', value: started },
     {
       label: 'Approved by',
       value:
@@ -73,15 +91,42 @@ export function facts(
       ),
     },
     {
-      label: 'Repeats',
+      label: 'Re-run of',
       value:
         source &&
         [...new Set((build.retry_steps ?? []).map(retryLabel))].join(', '),
     },
     { label: 'Runner', value: build.context?.runner_name },
-    { label: 'Files kept', value: stay },
+    { label: 'Artifact retention', value: stay },
   ].flatMap((fact) =>
     fact.value ? [{ label: fact.label, value: fact.value }] : [],
+  )
+}
+
+/** Every step, with how it went and how long it took. Each opens its log. */
+export function StepList(props: {
+  steps: ReadonlyArray<Step>
+  href: (step: string) => string
+}) {
+  return (
+    <Show when={props.steps.length > 0}>
+      <Section title="Steps">
+        <For each={props.steps} keyed={(step) => step.id}>
+          {(step) => {
+            const ran = () => !['wait', 'skip'].includes(step().state)
+            return (
+              <Row
+                lined
+                state={step().state}
+                title={step().title}
+                href={ran() ? props.href(step().id) : undefined}
+                when={ran() ? took(step().duration) : undefined}
+              />
+            )
+          }}
+        </For>
+      </Section>
+    </Show>
   )
 }
 
@@ -94,7 +139,7 @@ export function Apps(props: {
     byPhones(props.files.filter((file) => installs(file, nowSeconds())))
   return (
     <Show when={ready().length > 0}>
-      <Section title="Ready to install">
+      <Section title="Install">
         <For each={ready()} keyed={(file) => file.id}>
           {(file) => (
             <Row

@@ -39,7 +39,7 @@ import { AddPipeline } from './add-pipeline'
 import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
 import { AppReleases } from './app-releases'
-import { useAppFreeze } from './app-freeze'
+import { useReleaseFreeze } from './release-freeze'
 import { AppHealth } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
@@ -48,12 +48,7 @@ import { ReadyToInstall } from './ready-to-install'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
 import { RunBuild } from './run-build'
-import {
-  offered,
-  pinItem,
-  useActionRunner,
-  useTabParam,
-} from './screen-helpers'
+import { offered, useActionRunner, useTabParam } from './screen-helpers'
 import { joinMeta } from '../data/words'
 
 const AppSettings = lazy(() =>
@@ -262,7 +257,7 @@ function AppPage(props: { data: AppData }) {
     onFlush(() => setAddingPipeline(false))
     if (search.add) setSearch({ add: undefined }, { replace: true })
   }
-  const freeze = useAppFreeze(
+  const freeze = useReleaseFreeze(
     () => project().id,
     () => owns(detail()),
   )
@@ -290,16 +285,16 @@ function AppPage(props: { data: AppData }) {
     )
   }
   const menu = (): Array<MenuItem> => [
-    pinItem({ title: project().name, href: links.app(project().id) }),
     {
-      title: project().is_favorite ? 'Stop following' : 'Follow',
+      title: project().is_favorite
+        ? 'Stop following releases'
+        : 'Follow releases',
       onAct: () => void follow(),
     },
     ...(owns(detail()) ? [{ title: 'Change logo', onAct: logo.open }] : []),
     ...(builds() && project().repository_provider === 'local_git'
       ? [{ title: 'Look for Oore files', onAct: () => void look() }]
       : []),
-    ...freeze.menu(),
   ]
   const adds = (): Act | undefined =>
     builds()
@@ -345,7 +340,7 @@ function AppPage(props: { data: AppData }) {
             />
           </Show>
           <Show when={detail().pipeline_count > 0}>
-            <Section title="Every build" bare>
+            <Section title="All builds" bare>
               <BuildList
                 filter={{ project_id: project().id }}
                 nothing="No builds yet"
@@ -378,6 +373,7 @@ function AppPage(props: { data: AppData }) {
         <AppReleases
           projectId={project().id}
           edits={owns(detail())}
+          freeze={freeze.act()}
           stores={
             owns(detail())
               ? () => <Stores project={project()} actions={actions} />

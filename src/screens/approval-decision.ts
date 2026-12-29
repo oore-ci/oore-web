@@ -27,7 +27,7 @@ export function useDecision() {
     try {
       const answer = await decide.mutate({ id: request.id, approve })
       if (!approve) {
-        overlays.notify('Denied. The call will not run.')
+        overlays.notify('Rejected')
       } else if (answer.status === 'approved') {
         overlays.notify(`Approved: ${says}`)
       } else {

@@ -22,7 +22,6 @@ import {
 
 const preferences = {
   mcp_enabled: true,
-  direct_macos_runner_paused: false,
   key_storage_mode: 'keychain',
 }
 const ai = {
@@ -44,11 +43,10 @@ describe('general settings', () => {
   })
 
   test('what is sent for preferences and AI', () => {
-    const now = { ...generalEdit(preferences, ai), paused: true, key: 'sk-1' }
+    const now = { ...generalEdit(preferences, ai), key: 'sk-1' }
     expect(preferencesBody(preferences, now)).toEqual({
       key_storage_mode: 'keychain',
       mcp_enabled: true,
-      direct_macos_runner_paused: true,
     })
     expect(aiBody(now)).toEqual({
       enabled: true,

@@ -150,7 +150,7 @@ function Newest(props: {
           when={mine()}
           fallback={
             <Button onClick={() => props.onShow()}>
-              {device === 'other' ? 'Show code' : 'Other phone'}
+              {device === 'other' ? 'QR code' : 'Other phone'}
             </Button>
           }
         >

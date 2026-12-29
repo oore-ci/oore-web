@@ -295,9 +295,75 @@ const maxSectionsRule = defineRule({
   },
 })
 
+/** A press everybody knows by its drawing, or that starts with "Copy". */
+const DRAWN = /^(?:Copy\b.*|Edit|Change|Remove|Details|Refresh|Dismiss|Close)$/
+
+const iconVerbsRule = defineRule({
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'What a drawing says to everybody is not a button of words.',
+    },
+    messages: {
+      words:
+        '"{{verb}}" is an icon button: <Button quiet label="{{verb}}"><Icon … /></Button>, or an Act with `icon` and `bare`. What people copy goes in Copy, Command or the `code` of a Callout, which bring their own clipboard.',
+    },
+  },
+  createOnce(context) {
+    const isNamed = (node: ESTree.Node, name: string) =>
+      node.type === 'Property' &&
+      node.key.type === 'Identifier' &&
+      node.key.name === name
+    return {
+      JSXElement(node) {
+        const { name, attributes } = node.openingElement
+        if (name.type !== 'JSXIdentifier' || name.name !== 'Button') return
+        const labelled = attributes.some(
+          (each) =>
+            each.type === 'JSXAttribute' &&
+            each.name.type === 'JSXIdentifier' &&
+            each.name.name === 'label',
+        )
+        if (labelled) return
+        for (const child of node.children) {
+          if (child.type !== 'JSXText') continue
+          const verb = child.value.trim()
+          if (!DRAWN.test(verb)) continue
+          context.report({ node: child, messageId: 'words', data: { verb } })
+        }
+      },
+      ObjectExpression(node) {
+        // An Act is pressed; the verb of a question that is asked is not one.
+        const pressed = node.properties.some(
+          (each) => isNamed(each, 'onAct') || isNamed(each, 'href'),
+        )
+        if (!pressed) return
+        if (node.properties.some((each) => isNamed(each, 'bare'))) return
+        // What the title of a row does is never drawn as a button.
+        const holder = node.parent.parent
+        if (
+          holder?.type === 'JSXAttribute' &&
+          holder.name.type === 'JSXIdentifier' &&
+          holder.name.name === 'press'
+        ) {
+          return
+        }
+        for (const each of node.properties) {
+          if (each.type !== 'Property' || !isNamed(each, 'verb')) continue
+          if (each.value.type !== 'Literal') continue
+          const verb = String(each.value.value)
+          if (!DRAWN.test(verb)) continue
+          context.report({ node: each, messageId: 'words', data: { verb } })
+        }
+      },
+    }
+  },
+})
+
 const kitPlugin = eslintCompatPlugin({
   meta: { name: 'kit' },
   rules: {
+    'icon-verbs': iconVerbsRule,
     'kit-only': kitOnlyRule,
     'max-sections': maxSectionsRule,
     'no-class': noClassRule,

@@ -8,6 +8,7 @@ import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import {
   Bad,
+  Command,
   Copy,
   Empty,
   Field,
@@ -95,6 +96,14 @@ function Rows() {
         <Row title="Copy" meta="A value people paste elsewhere">
           <Copy label="Token" value="oore_rt_4f1e…c2ab" />
         </Row>
+        <Row title="Copy, a command">
+          <Copy label="Command" lang="sh" value="oore setup token" />
+        </Row>
+        <Command
+          label="Command"
+          lang="sh"
+          value="curl -fsSL https://oore.build/install | OORE_CHANNEL=alpha bash"
+        />
       </Section>
     </>
   )

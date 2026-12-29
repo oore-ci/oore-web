@@ -119,7 +119,7 @@ export const VIEWS: Array<View> = [
     name: 'Releases',
     note: 'Every rollout and review across apps, what is stopped first',
     path: '/releases',
-    shows: 'text=On the way',
+    shows: 'text=In progress',
   },
   {
     name: 'Releases, live only',
@@ -174,7 +174,7 @@ export const VIEWS: Array<View> = [
     name: 'Release, who has it',
     note: 'Devices, share and crash-free rate of this build, and its new crashes',
     path: '/releases/rel-demo-001',
-    waits: 'Which version devices have',
+    waits: 'Adoption by version',
   },
   {
     name: 'Release on TestFlight',
@@ -187,13 +187,13 @@ export const VIEWS: Array<View> = [
     note: 'The same, stacked',
     path: '/releases/rel-demo-001',
     size: 'phone',
-    waits: 'Which version devices have',
+    waits: 'Adoption by version',
   },
   {
     name: 'Build in use',
     note: 'On how many phones the build is, beside it',
     path: '/builds/build-demo-004',
-    waits: 'In use',
+    waits: 'Adoption',
   },
   {
     name: 'Build, where it can go',
@@ -236,6 +236,26 @@ export const VIEWS: Array<View> = [
     name: 'Add a runner',
     note: 'A machine, then one short command under the other',
     path: '/settings/runners/new',
+  },
+  {
+    name: 'Add a runner, copied',
+    note: 'The clipboard turns into a tick where it was pressed',
+    path: '/settings/runners/new',
+    act: async (page) => {
+      await page.getByRole('button', { name: /^Copy/ }).first().click()
+    },
+  },
+  {
+    name: 'Make a Google key',
+    note: 'The command is a box to copy, and only the way out is a button',
+    path: '/settings/store-accounts',
+    act: async (page) => {
+      await click('Add account')(page)
+      await page.getByRole('combobox', { name: 'Store', exact: true }).click()
+      await page.getByRole('option', { name: 'Google', exact: true }).click()
+      await page.getByText('Create the key in Google Cloud Shell').waitFor()
+    },
+    shows: '[role=dialog] pre',
   },
   {
     name: 'Add a runner on a phone',
@@ -330,9 +350,52 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Signing and secrets',
-    note: 'What every app shares',
+    note: 'Every key and secret in one table, shared or of one app',
     path: '/settings/secrets',
     waits: 'SENTRY_AUTH_TOKEN',
+  },
+  {
+    name: 'Store accounts',
+    note: 'Each account, what may use it and what does',
+    path: '/settings/store-accounts',
+    waits: 'Example team key',
+  },
+  {
+    name: 'General',
+    note: 'Edit and Test are in the row, not behind a menu',
+    path: '/settings/general',
+    waits: 'Sign-in',
+  },
+  {
+    name: 'Runners',
+    note: 'Builds are paused and resumed here',
+    path: '/settings/runners',
+    waits: 'mac-mini-m2',
+  },
+  {
+    name: 'Freeze all releases',
+    note: 'From the list of every release, for owners and admins',
+    path: '/releases',
+    act: click('Freeze all'),
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Storage',
+    note: 'Sizes are in GB',
+    path: '/settings/artifacts',
+    waits: 'Cleanup',
+  },
+  {
+    name: 'Pipeline',
+    note: 'Its builds are the page, with room for every column',
+    path: IOS,
+    waits: 'Settings',
+  },
+  {
+    name: 'Tests of a build',
+    note: 'The tab also opens from its own address',
+    path: '/builds/build-demo-007?tab=tests',
+    shows: 'text=Failed tests',
   },
   {
     name: 'Signing and secrets on a phone',
@@ -342,7 +405,7 @@ export const VIEWS: Array<View> = [
     shows: 'text=SENTRY_AUTH_TOKEN',
   },
   {
-    name: 'Signing and secrets, in apps',
+    name: 'Signing and secrets, App-specific',
     note: "Every app's own keys in one place, to find and change",
     path: '/settings/secrets?tab=apps',
     shows: 'text=coin-upload',
@@ -351,7 +414,7 @@ export const VIEWS: Array<View> = [
     name: 'One key',
     note: 'Every app and workflow file that uses it, and who changed it last',
     path: '/settings/store-accounts/secret-PLAY_SERVICE_ACCOUNT',
-    shows: 'text=Named in workflow files',
+    shows: 'text=Used by',
   },
   {
     name: 'Edit a certificate',
@@ -402,7 +465,7 @@ export const VIEWS: Array<View> = [
     name: 'App, settings',
     note: 'The app, who has access and how long files stay',
     path: `${FLUTTER_SHOP}?tab=settings&part=app`,
-    shows: 'text=Old builds',
+    shows: 'text=Retention',
   },
   {
     name: 'Give people an app',
@@ -552,15 +615,20 @@ export const VIEWS: Array<View> = [
   },
   {
     name: 'Keyboard shortcuts',
-    note: 'Press ? anywhere; every key can be turned off in Account',
+    note: 'Press ? anywhere; every key can be turned off in Preferences',
     path: '/',
     act: press('?'),
     shows: '[role=dialog]',
   },
   {
-    name: 'Account',
+    name: 'My notifications',
+    note: 'What reaches a person, by email and in this browser',
+    path: '/account/notifications',
+  },
+  {
+    name: 'Preferences',
     note: 'Theme, accent, row height, times, sidebar and shortcuts',
-    path: '/account',
+    path: '/account/preferences',
   },
   {
     name: 'Office wall',

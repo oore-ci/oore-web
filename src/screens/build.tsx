@@ -22,7 +22,6 @@ import { useBuildActions } from '../data/build-actions'
 import { useAppRole } from '../data/promotion-actions'
 import {
   branchOf,
-  shortSha,
   statusNote,
   statusWord,
   versionText,
@@ -76,33 +75,33 @@ import { answer, coming } from '../data/answer'
 import { useNoRunner } from '../data/use-no-runner'
 import { forColleague, whyFailed } from '../data/why-failed'
 import {
+  type Act,
   Callout,
+  Coded,
   Columns,
   Empty,
   Field,
   Log,
+  type LogMark,
+  type MenuItem,
   Page,
   Pending,
   Sheet,
   Steps,
+  type Tab,
   Tabs,
   useOverlays,
   Values,
-  type Act,
-  type LogMark,
-  type MenuItem,
-  type Tab,
 } from '../kit'
 import { Analysis } from './build-analysis'
 import { TesterNotes, useNoteSheet } from './build-notes'
-import { Apps, facts, Files, Tests } from './build-parts'
+import { Apps, facts, Files, StepList, Tests } from './build-parts'
 import { useSendTo } from './build-send'
-import { FailedTests, Said, Why } from './build-why'
+import { FailedTests, Why } from './build-why'
 import { DetailRoute } from './detail-route'
 import { BuildUse } from './version-use'
 import { Findings } from './readiness'
 import { ReleaseNotes } from './release-notes'
-import { RunsSection } from './runs-section'
 import {
   offered,
   useActionRunner,
@@ -116,8 +115,6 @@ const TesterBuild = lazy(() =>
 )
 
 const GOING_POLL_MS = 5000
-/** Runs of the pipeline drawn beside the build. */
-const AROUND = 20
 const RELEASES = 200
 
 const TABS = ['summary', 'logs', 'tests', 'analyzer', 'artifacts'] as const
@@ -179,7 +176,10 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const failures = () => answer(tests, !going())?.failures ?? []
   const log = useBuildLog(
     build,
-    () => tab() === 'logs' || (tab() === 'tests' && failures().length > 0),
+    // Asked about tests that are still on their way, it must not wait for them.
+    () =>
+      tab() === 'logs' ||
+      (tab() === 'tests' && !tests.isPending && failures().length > 0),
     (lines) =>
       leadIsEnough(readLog(lines, build().step_results ?? []).steps, {
         hint: answer(hint, true)?.hint,
@@ -358,9 +358,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     )
   }
   const menu = (): Array<MenuItem> => {
-    const commit = build().commit_sha
-    const host = build().context?.repository_host_url
-    const repository = build().context?.repository_full_name
     return [
       ...(waitsForApproval() && writes()
         ? [{ title: 'Cancel build', onAct: () => void cancel() }]
@@ -384,22 +381,8 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
       ...(writes() && !going() && props.detail.retention
         ? [
             props.detail.retention.kept
-              ? { title: 'Stop keeping files', onAct: () => void keep(false) }
-              : { title: 'Keep files', onAct: () => void keep(true) },
-          ]
-        : []),
-      ...(commit && host && repository
-        ? [
-            {
-              title: 'Open commit',
-              onAct: () => {
-                window.open(
-                  `${host}/${repository}/commit/${commit}`,
-                  '_blank',
-                  'noopener',
-                )
-              },
-            },
+              ? { title: 'Allow cleanup', onAct: () => void keep(false) }
+              : { title: 'Keep artifacts', onAct: () => void keep(true) },
           ]
         : []),
       {
@@ -410,15 +393,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           ),
       },
       ...(stopped()
-        ? [{ title: 'Copy for a colleague', onAct: () => void tell() }]
-        : []),
-      ...(hasLog()
-        ? [
-            {
-              title: 'Download log',
-              onAct: () => void download(),
-            },
-          ]
+        ? [{ title: 'Copy failure summary', onAct: () => void tell() }]
         : []),
     ]
   }
@@ -518,7 +493,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const notes = useNoteSheet(build)
   const keep = (on: boolean) =>
     runner.run(() => actions.keep.mutate(on), {
-      done: on ? 'These files stay' : 'These files may be cleaned up',
+      done: on ? 'Artifacts are kept' : 'Artifacts follow retention again',
       failed: 'Could not change that',
     })
 
@@ -608,11 +583,15 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     >
       {/* What the page has at once comes first: what lands later must not
           push Install away from under a finger. */}
+      <Show when={build().status !== 'succeeded'}>
+        <StepList steps={drawn()} href={logHref} />
+      </Show>
       <Apps files={artifacts()} changed={changed} />
       <sending.Section />
-      <Findings title="Release rehearsal" items={rehearsed()} />
-      <TesterNotes buildId={buildId()} action={notes.act()} />
-      <RunsSection runs={[build(), ...neighbours.earlier()]} most={AROUND} />
+      <Findings title="Dry run" items={rehearsed()} />
+      <Show when={build().status === 'succeeded'}>
+        <StepList steps={drawn()} href={logHref} />
+      </Show>
       <Show when={build().version_name}>
         {(version) => (
           <ReleaseNotes
@@ -622,6 +601,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           />
         )}
       </Show>
+      <TesterNotes buildId={buildId()} action={notes.act()} />
     </Columns>
   )
 
@@ -646,6 +626,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
                     onMark={markLines(step().id)}
                     onHold={(on) => setHeld(on ? step().id : undefined)}
                     onLatest={onLatest()}
+                    onSave={() => void download()}
                   />
                 )}
               </Show>
@@ -663,6 +644,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
             at={markIn('')}
             lineHref={lineHref('')}
             onMark={markLines('')}
+            onSave={() => void download()}
           />
         )}
       </Show>
@@ -802,7 +784,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
   const boxActs = (): Array<Act> | undefined => {
     if (stopped()) {
       return [
-        { verb: 'Open the log', onAct: openLog },
+        { verb: 'Open log', onAct: openLog },
         ...(mayAsk()
           ? [{ verb: 'Explain with AI', onAct: () => void explain() }]
           : []),
@@ -824,8 +806,8 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
     [
       versionText(build()),
       branchOf(build()),
-      [shortSha(build()), build().commit_title].filter(Boolean).join(' '),
-      says().took && !going() ? `Took ${says().took}` : undefined,
+      build().commit_title,
+      going() ? undefined : says().took,
     ]
       .filter(Boolean)
       .join(' · ')
@@ -846,13 +828,6 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
         going() ? left()?.short : ended() ? statusWord(build()) : undefined
       }
       beside={beside()}
-      why={[
-        appOf(build()).name,
-        build().context?.pipeline_name,
-        build().workflow,
-      ]
-        .filter(Boolean)
-        .join(' · ')}
       state={{
         is: note() ? listState(build()) : buildState(build().status),
         text: note() ?? statusWord(build()),
@@ -872,7 +847,7 @@ function BuildPage(props: { detail: BuildDetailResponse }) {
           ending={ended() ? `${title()} ${endedAs()}` : undefined}
           acts={boxActs()}
         >
-          <Said
+          <Coded
             text={[boxSays(), cause()?.verdict].filter(Boolean).join('\n')}
           />
         </Callout>

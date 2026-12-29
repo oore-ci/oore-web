@@ -112,6 +112,23 @@ export function useGeneralActions() {
     'Instance Settings',
     'Runners',
   )
+  /** While builds are paused, new ones wait in the queue of every runner. */
+  const pause = mutateAction(
+    (sent: {
+      preferences: Pick<InstancePreferences, 'key_storage_mode'>
+      paused: boolean
+    }) =>
+      updateInstancePreferences({
+        client: client(),
+        body: {
+          key_storage_mode: sent.preferences.key_storage_mode,
+          direct_macos_runner_paused: sent.paused,
+        },
+      }),
+    'Instance Settings',
+    'Runners',
+    'Builds',
+  )
   /** Asks the sign-in provider whether it is there and what it is called. */
   const testSignIn = mutateAction((issuer: string) =>
     testOidcConnection({ client: client(), body: { issuer_url: issuer } }),
@@ -123,6 +140,7 @@ export function useGeneralActions() {
   return {
     forgetAiKey,
     network,
+    pause,
     reach,
     save,
     signIn,

@@ -29,7 +29,7 @@ export function triggers(pipeline: Pipeline, sendsEvents: boolean): string {
     schedules > 0
       ? `${schedules} ${schedules === 1 ? 'schedule' : 'schedules'}`
       : ''
-  if (!sendsEvents) return scheduled || 'Run by hand'
+  if (!sendsEvents) return scheduled || 'Manual'
   const { branches, events } = pipeline.trigger_config
   const when =
     events.length === 0

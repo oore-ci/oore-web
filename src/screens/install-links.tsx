@@ -62,7 +62,7 @@ export function InstallLinks(props: {
     )
   return (
     <Section
-      title="Links to the newest build"
+      title="Latest build links"
       count={latest.links().length || undefined}
       action={
         props.edits && props.pipelines.length > 0
@@ -116,8 +116,8 @@ export function InstallLinks(props: {
       </For>
       <Sheet
         open={sheet.isOpen()}
-        title="Link to the newest build"
-        verb={made() ? 'Done' : 'Make link'}
+        title="Latest build link"
+        verb={made() ? 'Done' : 'Create link'}
         pending={latest.create.isPending}
         onClose={sheet.close}
         onDone={() => void done()}

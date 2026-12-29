@@ -99,8 +99,8 @@ export const demoApprovalRequests: Array<ApprovalRequest> = [
     'Resume a store release',
     D * 3,
     {
-      project_id: PROJECT_IDS.nativePayments,
-      project_name: 'NativePayments',
+      project_id: PROJECT_IDS.internalAdmin,
+      project_name: 'InternalAdmin',
     },
   ),
 ]

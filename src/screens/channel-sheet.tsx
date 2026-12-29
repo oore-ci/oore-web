@@ -61,7 +61,7 @@ export function ChannelSheet(props: {
       <Show when={!edit()?.id}>
         <Field
           kind="select"
-          label="Kind"
+          label="Type"
           value={kind()}
           options={KINDS}
           onChange={field('kind')}
@@ -166,14 +166,14 @@ export function ChannelSheet(props: {
         label="App"
         value={edit()?.app ?? ''}
         options={[
-          { id: '', title: 'Every app' },
+          { id: '', title: 'All apps' },
           ...apps().map((app) => ({ id: app.id, title: app.name, app: true })),
         ]}
         onChange={field('app')}
       />
       <Field
         kind="select"
-        label="Sends"
+        label="Events"
         value={edit()?.sends ?? 'all'}
         options={SENDS}
         onChange={field('sends')}

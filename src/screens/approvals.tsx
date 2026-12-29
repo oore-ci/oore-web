@@ -3,33 +3,44 @@
 import type { ApprovalRequest } from '@oore/client/models'
 import { listApprovalRequestsOptions } from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, Show } from 'solid-js'
 import { answer } from '../data/answer'
 import { askedOf } from '../data/approval-subject'
 import {
   approvalState,
-  asker,
   isWaiting,
-  settled,
   statusLabel,
+  withoutApp,
 } from '../data/approvals'
 import { scoped } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
-import { nowSeconds, since } from '../data/time'
+import { nowSeconds, span } from '../data/time'
 import { useBuildActions } from '../data/build-actions'
 import { approvalNeeds, type Need } from '../data/needs'
 import { useEveryRelease, useInbox } from '../data/use-needs'
-import { joinMeta } from '../data/words'
-import { Button, Empty, Page, Row, Section, stayNear } from '../kit'
+import {
+  Badge,
+  Button,
+  Empty,
+  Lines,
+  Page,
+  Section,
+  stayNear,
+  Table,
+  When,
+  type Column,
+} from '../kit'
 import { useDecision } from './approval-decision'
 import { useActionRunner } from './screen-helpers'
 
 const MOST = 100
 
-/** A build that waits for this person, or the way to a release that does. */
-function OwnRow(props: { need: Need }) {
+const timeLeft = (until: number) => Math.max(0, until - nowSeconds())
+
+/** The answers to a build that waits, or the way to a release that does. */
+function OwnActs(props: { need: Need }) {
   const actions = useBuildActions(() => props.need.buildId ?? '')
   const runner = useActionRunner()
   const pending = () => actions.approve.isPending || actions.reject.isPending
@@ -55,26 +66,57 @@ function OwnRow(props: { need: Need }) {
     stay()
   }
   return (
-    <Row
-      app={props.need.app}
-      title={props.need.title}
-      meta={joinMeta(props.need.meta, props.need.at && since(props.need.at))}
-      href={props.need.href}
+    <Show
+      when={props.need.buildId}
+      fallback={<Button href={props.need.href}>Review</Button>}
     >
-      <Show
-        when={props.need.buildId}
-        fallback={<Button href={props.need.href}>Review</Button>}
-      >
-        <Button pending={pending()} onClick={() => void reject()}>
-          Reject
-        </Button>
-        <Button pending={pending()} onClick={() => void approve()}>
-          Approve
-        </Button>
-      </Show>
-    </Row>
+      <Button pending={pending()} onClick={() => void reject()}>
+        Reject
+      </Button>
+      <Button pending={pending()} onClick={() => void approve()}>
+        Approve
+      </Button>
+    </Show>
   )
 }
+
+/** What waits, whoever asked: a build, a release or a call from an agent. */
+interface Waiting {
+  id: string
+  title: string
+  app: string | undefined
+  by: string | undefined
+  at: number | undefined
+  /** When an agent's call is dropped. */
+  until?: number
+  href: string | undefined
+  need?: Need
+  request?: ApprovalRequest
+}
+
+const WAITING: [Column<Waiting>, ...Array<Column<Waiting>>] = [
+  {
+    title: 'Request',
+    grow: 2,
+    cell: (row) => (
+      <Lines phone={{ under: [row.app, row.by] }}>{row.title}</Lines>
+    ),
+  },
+  { title: 'App', cut: true, cell: (row) => row.app ?? '–' },
+  {
+    title: 'Asked by',
+    cut: true,
+    has: (row) => row.by !== undefined,
+    cell: (row) => row.by ?? '–',
+  },
+  { title: 'Asked', cell: (row) => (row.at ? <When at={row.at} /> : '–') },
+  {
+    title: 'Expires',
+    spare: true,
+    has: (row) => row.until !== undefined,
+    cell: (row) => (row.until ? `in ${span(timeLeft(row.until))}` : '–'),
+  },
+]
 
 export default function Approvals() {
   const listed = useQuery(() =>
@@ -88,13 +130,30 @@ export default function Approvals() {
   const inbox = useInbox()
   /** Builds and releases that wait for this person. */
   const own = createMemo(() => approvalNeeds(answer(inbox)?.items ?? []))
-  const count = () => own().length + waiting().length
   const sent = useEveryRelease()
   const says = (request: ApprovalRequest) =>
     askedOf(request, answer(sent)?.releases ?? [])
-  /** The app is named once, in what is asked where that is known. */
-  const from = (request: ApprovalRequest) =>
-    says(request) === request.summary ? asker(request) : request.token_name
+  const rows = createMemo((): Array<Waiting> => [
+    ...own().map((need) => ({
+      id: need.key,
+      title: (need.here ?? need.title).replace(/ waits for your approval$/, ''),
+      app: need.app?.name,
+      by: need.meta || undefined,
+      at: need.at,
+      href: need.href,
+      need,
+    })),
+    ...waiting().map((request) => ({
+      id: request.id,
+      title: withoutApp(says(request), request.project_name),
+      app: request.project_name ?? undefined,
+      by: request.token_name,
+      at: request.created_at,
+      until: request.expires_at,
+      href: links.approval(request.id),
+      request,
+    })),
+  ])
   const decision = useDecision()
   const people = usePeople()
   const settle = async (request: ApprovalRequest, approve: boolean) => {
@@ -102,68 +161,99 @@ export default function Approvals() {
     await decision.settle(request, approve, says(request))
     stay()
   }
+  const recent: [Column<ApprovalRequest>, ...Array<Column<ApprovalRequest>>] = [
+    {
+      title: 'Request',
+      grow: 2,
+      cell: (request) => (
+        <Lines phone={{ under: [request.project_name, request.token_name] }}>
+          {withoutApp(says(request), request.project_name)}
+        </Lines>
+      ),
+    },
+    {
+      title: 'App',
+      cut: true,
+      cell: (request) => request.project_name ?? '–',
+    },
+    { title: 'Asked by', cut: true, cell: (request) => request.token_name },
+    {
+      title: 'Status',
+      keep: true,
+      cell: (request) => (
+        <Badge is={approvalState(request)} text={statusLabel(request)} />
+      ),
+    },
+    {
+      title: 'Decided by',
+      cut: true,
+      cell: (request) =>
+        request.decided_by_email ? people.named(request.decided_by_email) : '–',
+    },
+    {
+      title: 'Decided',
+      cell: (request) => <When at={request.decided_at ?? request.expires_at} />,
+    },
+  ]
   return (
     <Page title="Approvals">
       <Show
         when={all().length + own().length > 0}
         fallback={<Empty title="Nothing waits for approval" />}
       >
-        <Section title="Waiting" count={count()}>
-          <For each={own()} keyed={(need) => need.key}>
-            {(need) => <OwnRow need={need()} />}
-          </For>
-          <For
-            each={waiting()}
-            keyed={(request) => request.id}
-            fallback={
-              <Show when={own().length === 0}>
-                <Empty title="Nothing waits for approval" />
-              </Show>
-            }
+        <Section title="Waiting" count={rows().length}>
+          <Show
+            when={rows().length > 0}
+            fallback={<Empty title="Nothing waits for approval" />}
           >
-            {(request) => {
-              const pending = () => decision.deciding() === request().id
-              return (
-                <Row
-                  title={says(request())}
-                  meta={`${from(request())} · asked ${since(request().created_at)}`}
-                  href={links.approval(request().id)}
-                >
-                  <Show when={request().can_decide}>
-                    <Button
-                      pending={pending()}
-                      onClick={() => void settle(request(), false)}
-                    >
-                      Deny
-                    </Button>
-                    <Button
-                      pending={pending()}
-                      onClick={() => void settle(request(), true)}
-                    >
-                      Approve
-                    </Button>
+            <Table
+              label="Waiting"
+              columns={WAITING}
+              items={rows()}
+              id={(row) => row.id}
+              href={(row) => row.href}
+              acts={(row) => (
+                <>
+                  <Show when={row.need}>
+                    {(need) => <OwnActs need={need()} />}
                   </Show>
-                </Row>
-              )
-            }}
-          </For>
+                  <Show
+                    when={row.request?.can_decide ? row.request : undefined}
+                  >
+                    {(request) => {
+                      const pending = () => decision.deciding() === request().id
+                      return (
+                        <>
+                          <Button
+                            pending={pending()}
+                            onClick={() => void settle(request(), false)}
+                          >
+                            Reject
+                          </Button>
+                          <Button
+                            pending={pending()}
+                            onClick={() => void settle(request(), true)}
+                          >
+                            Approve
+                          </Button>
+                        </>
+                      )
+                    }}
+                  </Show>
+                </>
+              )}
+            />
+          </Show>
         </Section>
         <Show when={past().length > 0}>
           <Section title="Recent">
-            <For each={past()} keyed={(request) => request.id}>
-              {(request) => (
-                <Row
-                  title={says(request())}
-                  meta={from(request())}
-                  href={links.approval(request().id)}
-                  badge={{
-                    is: approvalState(request()),
-                    text: statusLabel(request()),
-                  }}
-                  when={settled(request(), nowSeconds(), people.named)}
-                />
-              )}
-            </For>
+            <Table
+              label="Recent"
+              columns={recent}
+              items={past()}
+              id={(request) => request.id}
+              href={(request) => links.approval(request.id)}
+            />
           </Section>
         </Show>
       </Show>

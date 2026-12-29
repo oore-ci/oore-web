@@ -178,7 +178,7 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
         >
           <Section title="Setup token">
             <Row title="Make one in the terminal">
-              <Copy value="oore setup token" label="Command" />
+              <Copy value="oore setup token" label="Command" lang="sh" />
             </Row>
             <Field
               kind="secret"
@@ -221,7 +221,7 @@ function SetupPage(props: { status: SetupStatus | undefined }) {
         >
           <Section title="In the terminal">
             <Row title="When oore setup pauses, run">
-              <Copy value={PROXY_COMMAND} label="Command" />
+              <Copy value={PROXY_COMMAND} label="Command" lang="sh" />
             </Row>
           </Section>
         </Page>

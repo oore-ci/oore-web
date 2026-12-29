@@ -3,7 +3,7 @@
 import { Show } from 'solid-js'
 import { logoSaid } from '../data/logo-rules'
 import { drawnLogo, useLogoActions, useLogoSource } from '../data/logos'
-import { Button, Field, Row, Sheet, type App } from '../kit'
+import { type App, Button, Field, Icon, Row, Sheet } from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 export function useAppLogo(app: () => App) {
@@ -46,10 +46,12 @@ export function useAppLogo(app: () => App) {
         <Row app={app()} title={app().name} meta={logoSaid(source())}>
           <Show when={source() === 'custom'}>
             <Button
+              quiet
+              label="Remove logo"
               pending={actions.remove.isPending}
               onClick={() => void remove()}
             >
-              Remove
+              <Icon name="trash" />
             </Button>
           </Show>
         </Row>
