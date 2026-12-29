@@ -53,6 +53,16 @@ export const VIEWS: Array<View> = [
     waits: 'Needs attention',
   },
   {
+    name: 'Notifications',
+    note: 'All of them, each with a way to clear it, and no dot once open',
+    path: '/',
+    waits: 'Needs attention',
+    act: async (page) => {
+      await page.locator('.bell').click()
+      await page.locator('.needs .todo').first().waitFor()
+    },
+  },
+  {
     name: 'Build that failed',
     note: 'Why it failed first, then the tabs, with the details beside them',
     path: '/builds/build-demo-007',

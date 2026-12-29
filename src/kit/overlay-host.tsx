@@ -76,7 +76,7 @@ export default function Host(props: { onReady: (api: Overlays) => void }) {
         >
           <div class="todo">
             <State is="bad" />
-            <span class="nm">{failure()?.line}</span>
+            <span>{failure()?.line}</span>
             <Button quiet label="Close" onClick={() => setFailure(undefined)}>
               <Icon name="close" />
             </Button>

@@ -449,6 +449,7 @@
     font-weight: 500;
   }
   .spot {
+    flex: none;
     width: 8px;
     height: 8px;
     border-radius: 50%;
@@ -759,11 +760,8 @@
   .row .t {
     font-weight: 500;
   }
-  .row .cell > .m,
   .row .t > .mono {
     color: var(--mute);
-  }
-  .row .t > .mono {
     font-size: 12px;
     font-weight: 400;
   }
@@ -774,7 +772,8 @@
     text-align: left;
   }
   .row > .cell > :is(a, button).t::after,
-  .tbl a.t::after {
+  .tbl a.t::after,
+  .todo > a::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -1068,12 +1067,11 @@
     padding: 0;
     stroke: none;
   }
-  .row .btn,
-  .part-head .btn {
+  :is(.row, .part-head, .todo) .btn {
     height: 28px;
     padding: 0 11px;
   }
-  :is(.row, .part-head) .btn:is(.icon, [data-slot='menu-trigger'].q) {
+  :is(.row, .part-head, .todo) .btn:is(.icon, [data-slot='menu-trigger'].q) {
     width: 28px;
     padding: 0;
   }
@@ -2702,20 +2700,24 @@
     max-height: 70vh;
     overflow-y: auto;
   }
+  .needs .part-head {
+    padding: 4px 10px;
+  }
   .todo {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 9px 10px;
     border-radius: 10px;
   }
-  .todo:has(.btn) .nm {
-    white-space: normal;
+  .todo > .btn.icon {
+    z-index: 1;
+    margin: -4px 0;
   }
   .todo .m {
     flex: none;
     margin-left: auto;
-    color: var(--mute);
     font-size: 12px;
   }
 
@@ -2970,10 +2972,7 @@
     overflow-y: auto;
   }
   .keys .part-head {
-    display: flex;
-    justify-content: space-between;
     padding: 12px var(--pad) 6px;
-    font-weight: 600;
   }
   .keys .row {
     padding-block: 5px;
@@ -3562,9 +3561,6 @@
     }
     .todo {
       min-height: 44px;
-      & .nm {
-        white-space: normal;
-      }
     }
   }
   /* The smallest phones: a state goes under the words, on one line. */

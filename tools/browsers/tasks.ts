@@ -394,17 +394,40 @@ export const TASKS: Array<Task> = [
     },
   },
   {
-    name: 'Read what else needs attention, with the keyboard',
+    name: 'Open the bell, clear one notice and then all, with the keyboard',
     path: '/',
     act: async (page) => {
-      const more = page.getByRole('button', { name: /^\d+ more$/ })
-      await more.focus()
+      const bell = page.getByRole('button', { name: /^Notifications/ })
+      const dot = page.locator('.bell .spot')
+      const rows = page.locator('.needs .todo')
+      const clear = (name: string) =>
+        page.getByRole('button', { name, exact: true })
+      await dot.waitFor()
+      await bell.focus()
       await page.keyboard.press('Enter')
-      await more.waitFor({ state: 'detached' })
-      // The first row that came has the focus, not the top of the page.
+      await rows.first().waitFor()
+      await dot.waitFor({ state: 'detached' })
+      const before = await rows.count()
+      const first = await rows.first().locator('a').textContent()
+      await clear('Clear').first().focus()
+      await page.keyboard.press('Enter')
+      await rows.nth(before - 1).waitFor({ state: 'detached' })
+      // The next row's button has the focus, not the top of the page.
       await page.waitForFunction(
-        () => document.activeElement?.closest('.box') !== null,
+        () => document.activeElement?.closest('.todo') !== null,
       )
+      // What was seen and cleared stays so after a reload.
+      await reload(page)
+      await bell.click()
+      await rows.first().waitFor()
+      if ((await rows.first().locator('a').textContent()) === first) {
+        throw new Error('A cleared notice came back')
+      }
+      if (await dot.count()) throw new Error('The dot came back')
+      await clear('Clear all').click()
+      await page.getByText('No new notifications').waitFor()
+      // The trouble itself stays on Home.
+      await page.getByRole('heading', { name: 'Needs attention' }).waitFor()
     },
   },
   {
