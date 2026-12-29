@@ -54,7 +54,7 @@ export function Pipelines(props: {
       ),
       sort: (a, b) => a.name.localeCompare(b.name),
     },
-    { title: 'Starts on', grow: 2, cut: true, spare: true, cell: startsOn },
+    { title: 'Triggers', grow: 2, cut: true, spare: true, cell: startsOn },
     {
       title: 'Status',
       cell: (pipeline) => (
@@ -97,9 +97,9 @@ export function Pipelines(props: {
         return newest ? since(newest.created_at) : 'Never'
       },
     },
-    { title: 'Usually takes', spare: true, cell: usually },
+    { title: 'Median time', spare: true, cell: usually },
     {
-      title: 'Last runs',
+      title: 'History',
       cell: (pipeline) => (
         <Strip
           label={runsLine(runsOf(pipeline))}

@@ -128,7 +128,7 @@ export function BuildTable(props: {
         cell: (build) => branchOf(build) ?? '–',
       },
       {
-        title: 'Took',
+        title: 'Duration',
         spare: true,
         cell: (build) => ranText(build) ?? '–',
       },

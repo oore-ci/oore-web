@@ -59,7 +59,7 @@ const COLUMNS: [Column<Integration>, ...Array<Column<Integration>>] = [
     title: 'Provider',
     cell: (source) => <Chip>{sourceKindTitle(source)}</Chip>,
   },
-  { title: 'Signs in with', cell: signInTitle },
+  { title: 'Auth method', cell: signInTitle },
   {
     title: 'Host',
     cut: true,

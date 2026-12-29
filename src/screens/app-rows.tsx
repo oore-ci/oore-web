@@ -102,7 +102,7 @@ export function AppRows(props: {
           cell: rateOf,
         },
         {
-          title: 'Recent builds',
+          title: 'History',
           cell: (app) => {
             const own = () => runs().get(app.project.id) ?? NONE
             return (

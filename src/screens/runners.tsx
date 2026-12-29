@@ -76,7 +76,7 @@ const COLUMNS: [Column<Runner>, ...Array<Column<Runner>>] = [
       runner.last_heartbeat_at ? since(runner.last_heartbeat_at) : 'Never',
   },
   {
-    title: 'Can build',
+    title: 'Platforms',
     cell: (runner) => (runner.status === 'offline' ? '–' : canBuild(runner)),
   },
   load('CPU'),
