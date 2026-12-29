@@ -78,7 +78,8 @@ export function partsFor(role: UserRole | undefined): Array<Found> {
       title: 'Crashes',
       of: 'Health',
       href: '/health?tab=crashes',
-      names: 'crash crashlytics firebase anr anrs non-fatal nonfatals errors exceptions vitals hangs stability',
+      names:
+        'crash crashlytics firebase anr anrs non-fatal nonfatals errors exceptions vitals hangs stability',
     },
   ]
   return isTester(role) ? [] : parts
