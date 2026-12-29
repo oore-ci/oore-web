@@ -73,7 +73,10 @@ function CredentialPage(props: {
       ? [
           { title: 'Apps', href: links.apps() },
           { title: app.name, href: links.app(app.id) },
-          { title: kept(), href: back() },
+          {
+            title: isAccount(key()) ? 'Releases' : 'Settings',
+            href: back(),
+          },
         ]
       : [{ title: kept(), href: back() }]
   }

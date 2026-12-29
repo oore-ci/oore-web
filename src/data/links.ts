@@ -43,7 +43,7 @@ export const links = {
       ? `${host}/${repository}/blob/${branch ?? 'HEAD'}/${path}`
       : undefined,
   appCredentials: (projectId: string): string =>
-    `/apps/${projectId}?tab=settings&part=signing`,
+    `/apps/${projectId}?tab=settings`,
   /** Where the app's releases go, with the accounts they go through. */
   appStores: (projectId: string): string => `/apps/${projectId}?tab=releases`,
   appHealth: (projectId: string): string => `/apps/${projectId}?tab=health`,
