@@ -328,14 +328,22 @@ export const TASKS: Array<Task> = [
       await page.getByRole('button', { name: 'iPhone', exact: true }).click()
       await page.waitForURL('**platform=app_store**')
       await pressed(/^iPhone$/)
-      // One version away and back.
-      await page.getByRole('button', { name: '2.3.0', exact: true }).click()
-      await page.locator('.graph .names:not(:has-text("2.3.0"))').waitFor({
+      // The older versions away.
+      await page.getByRole('button', { name: 'Others', exact: true }).click()
+      await page.locator('.graph .names:not(:has-text("Others"))').waitFor({
         state: 'attached',
       })
       await page.getByRole('button', { name: 'Launch' }).click()
       await page.waitForURL('**show=launch_time**')
       await pressed(/^Launch/)
+      await page.getByRole('button', { name: /^Crash-free/ }).click()
+      await page.waitForURL('**show=crash_free**')
+      // Google Play's own crashes are behind Crashlytics'.
+      await page.getByRole('button', { name: 'All', exact: true }).click()
+      await page
+        .getByRole('button', { name: 'Google Play', exact: true })
+        .click()
+      await page.waitForURL('**source=stores**')
     },
   },
   {
