@@ -1,13 +1,18 @@
 // The machines that build: which are up, what each can take, and what
 // stops one from building.
 import type { Runner } from '@oore/client/models'
-import { listRunnersOptions } from '@oore/client/solid-query'
+import {
+  getInstancePreferencesOptions,
+  listRunnersOptions,
+} from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { createEffect, Show } from 'solid-js'
-import { scoped } from '../data/cache'
+import { known } from '../data/answer'
+import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
+import { useGeneralActions } from '../data/general-actions'
 import { links } from '../data/links'
-import { can } from '../data/permissions'
+import { can, seesEveryApp } from '../data/permissions'
 import {
   ALL_RUNNERS,
   allLabels,
@@ -36,6 +41,7 @@ import {
   type Act,
   type Column,
 } from '../kit'
+import { useActionRunner } from './screen-helpers'
 
 /** How busy one part of a machine is. */
 const load = (label: 'CPU' | 'Memory'): Column<Runner> => ({
@@ -121,7 +127,47 @@ export default function Runners() {
     adds()
       ? { verb: 'Add runner', icon: 'plus', href: links.addRunner() }
       : undefined
+  const run = useActionRunner()
+  const { pause } = useGeneralActions()
+  const settings = useQuery(() =>
+    optional(getInstancePreferencesOptions({ client: client() })),
+  )
+  const preferences = () => known(settings)?.preferences
+  const paused = () => preferences()?.direct_macos_runner_paused ?? false
+  const pausing = (): Act | undefined => {
+    const now = preferences()
+    if (!now || !seesEveryApp(session().role)) return undefined
+    if (paused()) {
+      return {
+        verb: 'Resume builds',
+        pending: pause.isPending,
+        onAct: () =>
+          void run.run(
+            () => pause.mutate({ preferences: now, paused: false }),
+            {
+              done: 'Builds resumed',
+              failed: 'Could not resume builds',
+            },
+          ),
+      }
+    }
+    return {
+      verb: 'Pause builds',
+      pending: pause.isPending,
+      onAct: () =>
+        void run.confirmAndRun(
+          {
+            title: 'Pause builds?',
+            consequence: 'New builds stay queued on every runner.',
+            verb: 'Pause',
+          },
+          () => pause.mutate({ preferences: now, paused: true }),
+          { done: 'Builds paused', failed: 'Could not pause builds' },
+        ),
+    }
+  }
   const stuck = () => {
+    if (paused()) return { is: 'need' as const, text: 'Builds are paused' }
     const what = listed.data ? unmatched(listed.data) : undefined
     return what ? { is: 'need' as const, text: what } : undefined
   }
@@ -133,6 +179,7 @@ export default function Runners() {
       }
       state={stuck()}
       action={runners().length > 0 ? add() : undefined}
+      other={runners().length > 0 || paused() ? pausing() : undefined}
     >
       <Show
         when={runners().length > 0}

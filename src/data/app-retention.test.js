@@ -15,13 +15,13 @@ const policy = {
 test('an app says what becomes of its old builds', () => {
   const same = { effective: policy, has_override: false }
   expect(keepLine(same)).toBe(
-    'Files go after 30 days, or past 100 builds or 5 GB, as in every app',
+    'Artifacts deleted after 30 days, or over 100 builds or 5 GB (organization default)',
   )
   const own = {
     effective: { ...policy, max_age_days: 1, max_builds_per_project: null },
     has_override: true,
   }
-  expect(keepLine(own)).toBe('Files go after 1 day, or past 5 GB')
+  expect(keepLine(own)).toBe('Artifacts deleted after 1 day, or over 5 GB')
   expect(
     keepLine({ effective: { ...policy, enabled: false }, has_override: true }),
   ).toBe('Nothing is deleted')
@@ -37,7 +37,8 @@ test('the form sends its own limits, none, or takes them away', () => {
     follows: 'own',
     days: 90,
     builds: 0,
-    sizeMb: 0,
+    sizeGb: 0,
+    sizeWas: undefined,
     target: 'artifacts_only',
     kept: {},
   })

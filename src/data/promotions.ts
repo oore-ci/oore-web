@@ -177,7 +177,7 @@ export function freezeLine(
   nowSeconds: number,
   named: Named = byEmail,
 ): FreezeLine {
-  const what = freeze.project_id ? 'Releases are' : 'Every app’s releases are'
+  const what = freeze.project_id ? 'Releases are' : 'All releases are'
   return {
     text: `${what} frozen: ${freeze.reason}`,
     meta: joinMeta(

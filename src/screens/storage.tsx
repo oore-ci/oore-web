@@ -74,10 +74,10 @@ function StoragePage(props: {
         onSave: () => void send(),
       }}
     >
-      <Section title="Location">
+      <Section title="Artifact storage">
         <Field
           kind="select"
-          label="Keep files in"
+          label="Provider"
           value={now().provider}
           options={PROVIDERS}
           onChange={set('provider')}
@@ -132,14 +132,14 @@ function StoragePage(props: {
       <Section title="Cleanup" aside={lastRun(props.lastCleanup, nowSeconds())}>
         <Field
           kind="toggle"
-          label="Clean up automatically"
+          label="Automatic cleanup"
           value={now().cleans}
           onChange={set('cleans')}
         />
         <Show when={now().cleans}>
           <Field
             kind="number"
-            label="Delete builds older than"
+            label="Retention"
             unit="days"
             none="No limit"
             value={now().maxAgeDays}
@@ -147,18 +147,18 @@ function StoragePage(props: {
           />
           <Field
             kind="number"
-            label="Builds kept per app"
+            label="Max builds per app"
             none="No limit"
             value={now().maxBuilds}
             onChange={set('maxBuilds')}
           />
           <Field
             kind="number"
-            label="Storage kept per app"
-            unit="MB"
+            label="Max storage per app"
+            unit="GB"
             none="No limit"
-            value={now().maxSizeMb}
-            onChange={set('maxSizeMb')}
+            value={now().maxSizeGb}
+            onChange={set('maxSizeGb')}
           />
           <Field
             kind="select"
@@ -169,21 +169,21 @@ function StoragePage(props: {
           />
           <Field
             kind="select"
-            label="Run every"
+            label="Interval"
             value={now().every}
             options={INTERVALS}
             onChange={set('every')}
           />
           <Field
             kind="checks"
-            label="Never delete"
+            label="Exclude from cleanup"
             value={now().keeps}
             options={KEPT}
             onChange={(next) => set('keeps')([...next].sort())}
           />
           <Field
             kind="toggle"
-            label="Report only, delete nothing"
+            label="Dry run"
             value={now().reportOnly}
             onChange={set('reportOnly')}
           />

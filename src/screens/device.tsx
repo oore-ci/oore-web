@@ -14,7 +14,7 @@ import { ago, nowSeconds } from '../data/time'
 import { Empty, Field, Mono, Page, Row, Section, type StateName } from '../kit'
 import { GrantReview, grantSaid } from './grant-screen'
 
-const TITLE = 'Sign in a device'
+const TITLE = 'Authorize device'
 
 export default function Device() {
   const [search] = useSearchParams()
@@ -60,7 +60,7 @@ function CodeEntry(props: { missing?: boolean }) {
       <Section>
         <Field
           kind="code"
-          label="Code from the device"
+          label="Device code"
           value={typed()}
           placeholder="XXXX-XXXX"
           error={refused()}

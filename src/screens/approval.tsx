@@ -34,7 +34,7 @@ function Subject(props: { of: ReturnType<typeof useSubject> }) {
     <>
       <Show when={props.of.release()}>
         {(release) => (
-          <Section title="Release now">
+          <Section title="Current release">
             <Row
               state={releaseDial(release(), nowSeconds())}
               share={release().rollout_fraction}
@@ -115,7 +115,7 @@ function ApprovalPage(props: { request: ApprovalRequest }) {
   const deny = (): Act | undefined =>
     decides()
       ? {
-          verb: 'Deny',
+          verb: 'Reject',
           onAct: () => void decision.settle(request(), false),
         }
       : undefined

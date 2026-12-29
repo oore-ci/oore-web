@@ -49,7 +49,7 @@ describe('a call that waits for a person', () => {
         }),
         NOW,
       ),
-    ).toBe('Denied by dana@example.com 2h ago')
+    ).toBe('Rejected by dana@example.com 2h ago')
     expect(
       settled(
         request({

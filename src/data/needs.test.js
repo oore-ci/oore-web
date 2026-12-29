@@ -74,7 +74,7 @@ test('a pause is one item for the instance; other blocks are one per app', () =>
   assert.deepEqual(
     found.map((item) => [item.key, item.title, item.meta]),
     [
-      ['instance-paused', 'Mac builds are paused', '2 builds waiting'],
+      ['instance-paused', 'Builds are paused', '2 builds waiting'],
       [
         'blocked-p2',
         'Admin builds are blocked',

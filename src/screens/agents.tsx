@@ -25,7 +25,7 @@ import {
 } from '../data/general'
 import { useGeneralActions } from '../data/general-actions'
 import { session } from '../data/session'
-import { Copy, Field, Page, Row, Section } from '../kit'
+import { Button, Copy, Field, Page, Row, Section } from '../kit'
 import { useActionRunner, useUnsavedDraft } from './screen-helpers'
 
 function AgentsPage(props: {
@@ -108,15 +108,19 @@ function AgentsPage(props: {
       <Section title="Connect an agent">
         <Field
           kind="toggle"
-          label="MCP server for agents"
+          label="MCP server"
           value={now().mcp}
           onChange={set('mcp')}
         />
         <Show when={before().mcp}>
-          <Row title="Address">
-            <Copy value={address()} label="Address" />
+          <Row title="URL">
+            <Copy value={address()} label="URL" />
           </Row>
-          <Row title="Make a token for it" href="/settings/api-tokens?add=1" />
+          <Row title="API token">
+            <Button quiet href="/settings/api-tokens?add=1">
+              Create token
+            </Button>
+          </Row>
         </Show>
       </Section>
       <Show when={props.ai}>
@@ -126,7 +130,7 @@ function AgentsPage(props: {
           action={
             props.ai?.enabled && unsaved(before(), now()).ai === 0
               ? {
-                  verb: 'Test the AI',
+                  verb: 'Test',
                   pending: actions.testAi.isPending,
                   onAct: () => void checkAi(),
                 }
@@ -135,7 +139,7 @@ function AgentsPage(props: {
           rest={
             props.ai?.has_api_key && unsaved(before(), now()).ai === 0
               ? {
-                  verb: `Remove the ${keyWord(props.ai.provider)}`,
+                  verb: `Remove ${keyWord(props.ai.provider)}`,
                   icon: 'trash',
                   plain: true,
                   pending: actions.forgetAiKey.isPending,
@@ -185,13 +189,13 @@ function AgentsPage(props: {
             />
             <Field
               kind="toggle"
-              label="Explain without being asked"
+              label="Explain automatically"
               value={now().auto}
               onChange={set('auto')}
             />
             <Show when={chatgpt()}>
               <Row title="Get a token in ChatGPT" href={CHATGPT_TOKENS} />
-              <Row title="Put Codex on the Oore server" href={CODEX_GUIDE} />
+              <Row title="Install Codex on the server" href={CODEX_GUIDE} />
             </Show>
           </Show>
         </Section>

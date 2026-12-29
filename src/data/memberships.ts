@@ -53,7 +53,7 @@ export function reach(
   user: Pick<User, 'id' | 'role' | 'project_count'>,
   memberships: ReadonlyArray<Membership> | undefined,
 ): string | undefined {
-  if (!needsApps(user.role)) return 'Every app'
+  if (!needsApps(user.role)) return 'All apps'
   const count =
     user.project_count ?? (memberships && appsOf(memberships, user.id).length)
   if (count === undefined) return undefined

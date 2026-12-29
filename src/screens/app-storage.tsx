@@ -31,10 +31,10 @@ export function AppStorage(props: { projectId: string }) {
     <Show when={answer(asked)}>
       {(now) => (
         <Section title="Storage">
-          <Row title="Old builds" meta={keepLine(now())}>
+          <Row title="Retention" meta={keepLine(now())}>
             <Button
               quiet
-              label="Change what is kept"
+              label="Edit retention"
               onClick={() => sheet.open(keepEdit(now()))}
             >
               <Icon name="edit" />
@@ -42,7 +42,7 @@ export function AppStorage(props: { projectId: string }) {
           </Row>
           <Sheet
             open={sheet.isOpen()}
-            title="Old builds"
+            title="Retention"
             verb="Save"
             pending={save.isPending}
             error={sheet.error(save)}
@@ -51,7 +51,7 @@ export function AppStorage(props: { projectId: string }) {
           >
             <Field
               kind="select"
-              label="Delete them"
+              label="Policy"
               value={sheet.draft()?.follows ?? 'same'}
               options={FOLLOWS}
               onChange={sheet.field('follows')}
@@ -59,7 +59,7 @@ export function AppStorage(props: { projectId: string }) {
             <Show when={sheet.draft()?.follows === 'own'}>
               <Field
                 kind="number"
-                label="After"
+                label="Retention"
                 unit="days"
                 none={AS_ALL}
                 value={sheet.draft()?.days ?? 0}
@@ -67,7 +67,7 @@ export function AppStorage(props: { projectId: string }) {
               />
               <Field
                 kind="number"
-                label="Keep at most"
+                label="Max builds"
                 unit="builds"
                 none={AS_ALL}
                 value={sheet.draft()?.builds ?? 0}
@@ -75,15 +75,15 @@ export function AppStorage(props: { projectId: string }) {
               />
               <Field
                 kind="number"
-                label="Files up to"
-                unit="MB"
+                label="Max storage"
+                unit="GB"
                 none={AS_ALL}
-                value={sheet.draft()?.sizeMb ?? 0}
-                onChange={sheet.field('sizeMb')}
+                value={sheet.draft()?.sizeGb ?? 0}
+                onChange={sheet.field('sizeGb')}
               />
               <Field
                 kind="select"
-                label="What goes"
+                label="Delete"
                 value={sheet.draft()?.target ?? ''}
                 options={TARGETS}
                 onChange={sheet.field('target')}

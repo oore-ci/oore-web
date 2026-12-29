@@ -228,7 +228,7 @@ export default function Approvals() {
                             pending={pending()}
                             onClick={() => void settle(request(), false)}
                           >
-                            Deny
+                            Reject
                           </Button>
                           <Button
                             pending={pending()}

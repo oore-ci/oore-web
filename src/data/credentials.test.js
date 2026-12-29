@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  kindName,
+  usersOf,
   appleChoices,
   appsUsing,
   blockedDeletion,
-  byApp,
+  availableTo,
   changeWarning,
   credentialLine,
   deletionOf,
@@ -154,21 +156,24 @@ describe('credentials', () => {
     expect(changeWarning(org, 'NEW', EVERYONE)).toBe(undefined)
   })
 
-  test('what apps keep is under each app, and found by its words', () => {
-    const inApp = (id, project_id, project_name, name) =>
-      google({ id, project_id, project_name, name, scope: 'project' })
-    const all = [
-      org,
-      inApp('1', 'p', 'Shop', 'PLAY'),
-      inApp('2', 'c', 'Coin', 'MAPS'),
-    ]
-    expect(byApp(all, '').map((each) => each.app.name)).toEqual([
-      'Coin',
-      'Shop',
-    ])
-    expect(byApp(all, 'maps').map((each) => each.app.id)).toEqual(['c'])
-    expect(byApp(all, 'shop')[0].keys.map((key) => key.id)).toEqual(['1'])
-    expect(byApp(all, 'nothing')).toEqual([])
+  test('a table says what a key is, who may use it and who does', () => {
+    expect(availableTo(org)).toBe('All apps')
+    const own = google({
+      project_id: 'p',
+      project_name: 'Shop',
+      scope: 'project',
+      used_by: [{ project_id: 'p', project_name: 'Shop', purpose: 'firebase' }],
+      named_in: [
+        { project_id: 'p', project_name: 'Shop', path: '.oore.yaml' },
+        { project_id: 'c', project_name: 'Coin', path: 'ci.yaml' },
+      ],
+    })
+    expect(availableTo(own)).toBe('Shop')
+    expect(availableTo({ ...own, pipeline_name: 'Release' })).toBe(
+      'Release of Shop',
+    )
+    expect(kindName(own)).toBe('Firebase')
+    expect(usersOf(own).map((app) => app.name)).toEqual(['Shop', 'Coin'])
   })
 
   test('an app picks from its own and the shared accounts', () => {

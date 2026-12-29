@@ -21,7 +21,7 @@ export function ReadyApps(props: {
   )
   return (
     <Show when={ready().length > 0}>
-      <Section title="Ready to install">
+      <Section title="Install">
         <For each={ready()} keyed={(each) => each.key}>
           {(each) => (
             <Row

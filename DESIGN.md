@@ -42,8 +42,8 @@ people to learn the product again has to be worth more than that.
 - The panel is what scrolls. A new page starts at its top; Back, Forward and a
   reload return to where it was left (`shell/scroll.tsx`). A tab or a filter
   does not move it.
-- A build and a pipeline have a second column of details. It moves under the
-  first on a narrow panel.
+- A build has a second column of details. It moves under the first on a
+  narrow panel. A page with a wide table has none.
 - Under 800 the sidebar is a bar of five places at the foot. "More" has the
   rest, in the sidebar's groups.
 
@@ -207,6 +207,14 @@ people to learn the product again has to be worth more than that.
   by itself, a page that is `unsaved`, or `useUnsaved` in a tab; leaving the
   tab asks as well.
 - What an action did is one line at the foot of the window. It names the thing.
+- Labels are the words developers know from GitHub, GitLab, Vercel and the
+  stores: Triggers, Concurrency, Timeout, Retention, Artifacts, Distribution,
+  Adoption, Dry run, Activity, Enable and Disable. A setting is named, not
+  described: "Retention", never "How long files stay".
+- What a page is for is a button on it. The `…` menu holds what is rare or
+  cannot be undone, and never one safe thing alone.
+- A setting is on the page of what it changes: builds are paused on Runners.
+- Shared things and an app's own are one table with a filter, not two tabs.
 - One word for one thing: a build has `Succeeded`, a test `passed`, a store is
   asked by `Check now`, a form is kept by `Save`, what builds is a `Runner`,
   the lowest role is `Tester`.

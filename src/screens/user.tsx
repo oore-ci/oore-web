@@ -64,7 +64,7 @@ function Deeds(props: { userId: string }) {
   return (
     <Show when={deeds().length > 0}>
       <Section
-        title="Lately"
+        title="Activity"
         all={{ title: 'Audit log', href: links.auditLog(props.userId) }}
       >
         <For each={deeds()} keyed={(entry) => String(entry.id)}>
@@ -161,7 +161,7 @@ function UserPage(props: { user: User }) {
     [
       { label: 'Role', value: userRole(user()) },
       { label: 'Email', value: userEmail(user()) },
-      { label: 'Standing', value: userStanding(user()) },
+      { label: 'Status', value: userStanding(user()) },
       { label: 'Joined', value: ago(nowSeconds() - user().created_at) },
     ].flatMap((fact) =>
       fact.value ? [{ label: fact.label, value: fact.value }] : [],
@@ -182,7 +182,9 @@ function UserPage(props: { user: User }) {
       >
         <Show
           when={member()}
-          fallback={<Empty title={`${userRole(user())}s are in every app`} />}
+          fallback={
+            <Empty title={`${userRole(user())}s have access to all apps`} />
+          }
         >
           <For
             each={mine()}

@@ -1,5 +1,5 @@
-// Holding an app's releases back: the line that says they are held, and
-// the two menu items that freeze and lift.
+// Holding releases back, of one app or of all: the line that says they are held,
+// and the button that freezes and lifts.
 import { Show } from 'solid-js'
 import { usePeople } from '../data/people'
 import { seesEveryApp } from '../data/permissions'
@@ -10,10 +10,14 @@ import { nowSeconds } from '../data/time'
 import { Field, Sheet, useOverlays, type Act } from '../kit'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
-export function useAppFreeze(projectId: () => string, manages: () => boolean) {
+export function useReleaseFreeze(
+  /** The app, or nothing for the freeze on all of them. */
+  projectId: () => string | undefined,
+  manages: () => boolean,
+) {
   const overlays = useOverlays()
   const run = useActionRunner()
-  const held = useFreeze(projectId)
+  const held = useFreeze(() => projectId() ?? '')
   const people = usePeople()
   const actions = useFreezeActions()
   const everyApp = () => seesEveryApp(session().role)
@@ -21,11 +25,12 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
     actions.freeze,
   )
 
-  const start = () => sheet.open({ reason: '', every: false })
+  const start = () =>
+    sheet.open({ reason: '', every: projectId() === undefined })
   const freeze = async () => {
     const draft = sheet.draft()
     if (!draft) return
-    if (!draft.reason.trim()) return sheet.refuse('reason', 'Say why')
+    if (!draft.reason.trim()) return sheet.refuse('reason', 'Enter a reason')
     await sheet.submit(
       () =>
         actions.freeze.mutate({
@@ -34,7 +39,7 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
         }),
       () =>
         overlays.notify(
-          draft.every ? 'Every app is frozen' : 'Releases are frozen',
+          draft.every ? 'All releases are frozen' : 'Releases are frozen',
         ),
     )
   }
@@ -59,7 +64,12 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
     act: (): Act | undefined => {
       const freeze = held()
       if (!freeze) {
-        return manages() ? { verb: 'Freeze releases', onAct: start } : undefined
+        return manages()
+          ? {
+              verb: projectId() ? 'Freeze releases' : 'Freeze all',
+              onAct: start,
+            }
+          : undefined
       }
       return mayLift(freeze, { manages: manages(), everyApp: everyApp() })
         ? { verb: 'Lift freeze', onAct: () => void lift(freeze.id) }
@@ -68,7 +78,7 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
     Sheet: () => (
       <Sheet
         open={sheet.isOpen()}
-        title="Freeze releases"
+        title={projectId() ? 'Freeze releases' : 'Freeze all releases'}
         verb="Freeze"
         pending={actions.freeze.isPending}
         error={sheet.error(actions.freeze, 'Could not freeze')}
@@ -77,15 +87,15 @@ export function useAppFreeze(projectId: () => string, manages: () => boolean) {
       >
         <Field
           kind="text"
-          label="Why"
+          label="Reason"
           value={sheet.draft()?.reason ?? ''}
           error={sheet.wrong('reason')}
           onChange={sheet.field('reason')}
         />
-        <Show when={everyApp()}>
+        <Show when={everyApp() && projectId() !== undefined}>
           <Field
             kind="toggle"
-            label="Every app"
+            label="All apps"
             value={sheet.draft()?.every ?? false}
             onChange={sheet.field('every')}
           />

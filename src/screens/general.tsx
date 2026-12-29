@@ -1,5 +1,4 @@
-// General: who can reach this Oore and how they sign in, and whether it
-// builds on its own Mac.
+// General: who can reach this Oore and how they sign in.
 import type {
   ExternalAccessNetworkSettings,
   ExternalAccessPreflightResponse,
@@ -21,7 +20,6 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import {
   blockers,
-  generalEdit,
   networkEdit,
   networkError,
   networkLine,
@@ -29,8 +27,6 @@ import {
   signInEdit,
   signInError,
   signInLine,
-  unsaved,
-  type GeneralEdit,
   type NetworkEdit,
   type SignInEdit,
 } from '../data/general'
@@ -38,21 +34,17 @@ import { useGeneralActions } from '../data/general-actions'
 import { endSession, session } from '../data/session'
 import {
   Bad,
+  Button,
   Field,
-  Menu,
+  Icon,
   Page,
   Row,
   Section,
   Sheet,
   useOverlays,
   type Act,
-  type MenuItem,
 } from '../kit'
-import {
-  useActionRunner,
-  useSheetDraft,
-  useUnsavedDraft,
-} from './screen-helpers'
+import { useActionRunner, useSheetDraft } from './screen-helpers'
 
 function GeneralPage(props: {
   preferences: InstancePreferences
@@ -68,23 +60,7 @@ function GeneralPage(props: {
   const remote = () => props.preferences.runtime_mode === 'remote'
   const stops = () => (remote() ? [] : blockers(props.preflight))
 
-  const before = createMemo(() => generalEdit(props.preferences, undefined))
   const address = createMemo(() => networkLine(props.network))
-  const { now, set, discard } = useUnsavedDraft<GeneralEdit>(before)
-  const changes = () => unsaved(before(), now()).preferences
-  const send = () =>
-    runner.run(
-      async () => {
-        await actions.save.mutate({
-          preferences: props.preferences,
-          before: before(),
-          now: now(),
-        })
-        discard()
-      },
-      { done: 'General settings saved', failed: 'Could not save' },
-    )
-
   const netSheet = useSheetDraft<NetworkEdit>(actions.network)
   const signInSheet = useSheetDraft<SignInEdit>(actions.signIn)
   const saveNetwork = async () => {
@@ -133,47 +109,30 @@ function GeneralPage(props: {
     owner()
       ? { verb: remote() ? 'Turn off' : 'Turn on', onAct: () => void reach() }
       : undefined
-  const edits = (
-    title: string,
-    onAct: () => void,
-    more: Array<MenuItem> = [],
-  ) =>
-    owner() ? (
-      <Menu
-        label={`${title} actions`}
-        items={[{ title: 'Edit', onAct }, ...more]}
-      />
-    ) : undefined
   const checkSignIn = (issuer: string) =>
     runner.run(() => actions.testSignIn.mutate(issuer), {
       describe: (said) => `${new URL(said.discovered_issuer).host} answers`,
       failed: 'The sign-in provider did not answer',
     })
   /** A provider can be asked; a proxy only shows itself when someone comes. */
-  const signInChecks = () => {
-    const issuer = props.oidc?.issuer_url
-    return issuer && props.preferences.remote_auth_mode === 'oidc'
-      ? [{ title: 'Check', onAct: () => void checkSignIn(issuer) }]
-      : []
-  }
+  const issuer = () =>
+    owner() && props.preferences.remote_auth_mode === 'oidc'
+      ? props.oidc?.issuer_url
+      : undefined
   return (
-    <Page
-      title="General"
-      unsaved={{
-        count: changes(),
-        pending: actions.save.isPending,
-        onDiscard: discard,
-        onSave: () => void send(),
-      }}
-    >
+    <Page title="General">
       <Section
         title="External access"
         aside={owner() ? undefined : remote() ? 'On' : 'Off'}
         action={reaching()}
       >
-        <Row title="Address" meta={address()}>
+        <Row title="Public URL" meta={address()}>
           {address() ? undefined : 'Not set'}
-          {edits('Address', openNetwork)}
+          <Show when={owner()}>
+            <Button quiet label="Edit the public URL" onClick={openNetwork}>
+              <Icon name="edit" />
+            </Button>
+          </Show>
         </Row>
         <Row
           title="Sign-in"
@@ -183,7 +142,22 @@ function GeneralPage(props: {
             props.proxy,
           )}
         >
-          {edits('Sign-in', openSignIn, signInChecks())}
+          <Show when={issuer()}>
+            {(at) => (
+              <Button
+                quiet
+                pending={actions.testSignIn.isPending}
+                onClick={() => void checkSignIn(at())}
+              >
+                Test
+              </Button>
+            )}
+          </Show>
+          <Show when={owner()}>
+            <Button quiet label="Edit sign-in" onClick={openSignIn}>
+              <Icon name="edit" />
+            </Button>
+          </Show>
         </Row>
         <For each={stops()} keyed={(check) => check.id}>
           {(check) => (
@@ -193,17 +167,9 @@ function GeneralPage(props: {
           )}
         </For>
       </Section>
-      <Section title="Builds">
-        <Field
-          kind="toggle"
-          label="Pause builds on this Mac"
-          value={now().paused}
-          onChange={set('paused')}
-        />
-      </Section>
       <Sheet
         open={netSheet.isOpen()}
-        title="Address"
+        title="Public URL"
         verb="Save"
         pending={actions.network.isPending}
         error={netSheet.error(actions.network, 'Could not save the address')}
@@ -227,7 +193,7 @@ function GeneralPage(props: {
         />
         <Field
           kind="code"
-          label="Downloads URL"
+          label="Artifact download URL"
           value={netSheet.draft()?.artifactUrl ?? ''}
           error={netSheet.wrong('artifactUrl')}
           onChange={netSheet.field('artifactUrl')}
@@ -244,7 +210,7 @@ function GeneralPage(props: {
       >
         <Field
           kind="select"
-          label="People sign in with"
+          label="Method"
           value={signInSheet.draft()?.mode ?? 'oidc'}
           options={SIGN_INS}
           onChange={signInSheet.field('mode')}
@@ -286,7 +252,7 @@ function GeneralPage(props: {
           />
           <Field
             kind="code"
-            label="Proxy addresses"
+            label="Trusted proxy IPs"
             placeholder="10.0.0.0/8"
             value={signInSheet.draft()?.proxies ?? ''}
             error={signInSheet.wrong('proxies')}

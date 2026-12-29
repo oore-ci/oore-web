@@ -14,25 +14,26 @@ import { ago } from './time'
 import type { Wrong } from './wrong'
 
 const MB = 1024 * 1024
+const GB = 1024 * MB
 
 export const PROVIDERS: Array<{ id: ArtifactStorageProvider; title: string }> =
   [
-    { id: 'local', title: 'Folder on this machine' },
-    { id: 's3', title: 'S3' },
+    { id: 'local', title: 'Local disk' },
+    { id: 's3', title: 'Amazon S3' },
     { id: 'r2', title: 'Cloudflare R2' },
     { id: 'disabled', title: 'Off' },
   ]
 
 export const TARGETS: Array<{ id: RetentionCleanupTarget; title: string }> = [
-  { id: 'artifacts_only', title: 'Files only, keep build history' },
-  { id: 'full', title: 'Builds and their files' },
+  { id: 'artifacts_only', title: 'Artifacts only' },
+  { id: 'full', title: 'Builds and artifacts' },
 ]
 
 export const INTERVALS = [
-  { id: '1800', title: '30 minutes' },
-  { id: '3600', title: '1 hour' },
-  { id: '21600', title: '6 hours' },
-  { id: '86400', title: '24 hours' },
+  { id: '1800', title: 'Every 30 minutes' },
+  { id: '3600', title: 'Hourly' },
+  { id: '21600', title: 'Every 6 hours' },
+  { id: '86400', title: 'Daily' },
 ]
 
 export const KEPT = [
@@ -55,7 +56,7 @@ export interface StorageEdit {
   cleans: boolean
   maxAgeDays: number
   maxBuilds: number
-  maxSizeMb: number
+  maxSizeGb: number
   target: RetentionCleanupTarget
   every: string
   keeps: Array<string>
@@ -74,6 +75,18 @@ export function bytesOf(
     : mb * MB || null
 }
 
+/** Bytes as GB, to two decimals. No limit is 0. */
+export const gbOf = (bytes: number | null | undefined): number =>
+  Math.round(((bytes ?? 0) / GB) * 100) / 100
+
+/** A size in GB as bytes. Untouched, it is sent back as it was stored. */
+export function fromGb(
+  gb: number,
+  before: number | null | undefined,
+): number | null {
+  return gbOf(before) === gb ? (before ?? null) : Math.round(gb * GB) || null
+}
+
 export function storageEdit(
   settings: ArtifactStorageSettings,
   policy: RetentionPolicy,
@@ -89,7 +102,7 @@ export function storageEdit(
     cleans: policy.enabled,
     maxAgeDays: policy.max_age_days ?? 0,
     maxBuilds: policy.max_builds_per_project ?? 0,
-    maxSizeMb: Math.round((policy.max_artifact_size_bytes ?? 0) / MB),
+    maxSizeGb: gbOf(policy.max_artifact_size_bytes),
     target: policy.cleanup_target,
     every: String(policy.cleanup_interval_secs),
     keeps: [...policy.keep_statuses].sort(),
@@ -115,7 +128,7 @@ const CLEANUP = [
   'cleans',
   'maxAgeDays',
   'maxBuilds',
-  'maxSizeMb',
+  'maxSizeGb',
   'target',
   'every',
   'keeps',
@@ -185,8 +198,8 @@ export function cleanupBody(edit: StorageEdit): UpdateRetentionPolicyRequest {
     enabled: edit.cleans,
     max_age_days: edit.maxAgeDays || null,
     max_builds_per_project: edit.maxBuilds || null,
-    max_artifact_size_bytes: bytesOf(
-      edit.maxSizeMb,
+    max_artifact_size_bytes: fromGb(
+      edit.maxSizeGb,
       edit.kept.max_artifact_size_bytes,
     ),
     artifact_ttl_days: edit.kept.artifact_ttl_days,

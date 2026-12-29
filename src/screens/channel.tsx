@@ -81,8 +81,8 @@ function ChannelPage(props: { data: ChannelData }) {
       .apps()
       .find((each) => each.id === channel().project_id)
     return [
-      ...(to ? [{ label: 'Posts to', value: to }] : []),
-      { label: 'Sends', value: eventsLine(channel()) },
+      ...(to ? [{ label: 'Endpoint', value: to }] : []),
+      { label: 'Events', value: eventsLine(channel()) },
       ...(app
         ? [{ label: 'App', value: <a href={links.app(app.id)}>{app.name}</a> }]
         : []),
@@ -115,7 +115,7 @@ function ChannelPage(props: { data: ChannelData }) {
     )
   const menu = (): Array<MenuItem> => [
     {
-      title: channel().enabled ? 'Turn off' : 'Turn on',
+      title: channel().enabled ? 'Disable' : 'Enable',
       onAct: () => void turn(),
     },
     { title: 'Delete channel', onAct: () => void remove() },
@@ -126,7 +126,7 @@ function ChannelPage(props: { data: ChannelData }) {
       title={channel().name}
       crumbs={[{ title: 'Notifications', href: links.channels() }]}
       meta={kindTitle(channel().channel_type)}
-      state={channel().enabled ? undefined : { is: 'skip', text: 'Turned off' }}
+      state={channel().enabled ? undefined : { is: 'skip', text: 'Disabled' }}
       facts={facts()}
       action={{ verb: 'Send test', onAct: () => void test() }}
       other={{

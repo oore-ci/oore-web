@@ -62,7 +62,7 @@ export function ReleaseNotes(props: {
   return (
     <Show when={asked.isSuccess && (notes() || props.edits)}>
       <Section
-        title="What is new"
+        title="Release notes"
         aside={(() => {
           const now = notes()
           return now ? notesFrom(now, nowSeconds()) : undefined
@@ -88,7 +88,7 @@ export function ReleaseNotes(props: {
         </Show>
         <Sheet
           open={sheet.isOpen()}
-          title={`What is new in ${props.version}`}
+          title={`Release notes for ${props.version}`}
           verb="Save"
           pending={actions.save.isPending}
           error={sheet.error(actions.save)}

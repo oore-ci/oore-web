@@ -31,7 +31,7 @@ export function WhoField(props: {
     <Show when={seesEveryApp(session().role)}>
       <Field
         kind="select"
-        label="Who can use it"
+        label="Available to"
         value={props.value ?? 'app'}
         options={WHO}
         onChange={(value) => props.onChange(value)}
@@ -50,7 +50,7 @@ function Source(props: { apple: boolean }) {
       fallback={
         <Callout
           is="none"
-          title="Make the file in Google Cloud Shell"
+          title="Create the key in Google Cloud Shell"
           code={GOOGLE_KEY}
           codeLabel="Command"
           lang="sh"
@@ -62,7 +62,7 @@ function Source(props: { apple: boolean }) {
     >
       <Callout
         is="none"
-        title="Make a team key"
+        title="Create a team key"
         acts={[
           {
             verb: 'Open App Store Connect',

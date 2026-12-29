@@ -12,7 +12,7 @@ import {
 
 describe('notification channels', () => {
   test('a row says which events', () => {
-    expect(eventsLine({ events: [] })).toBe('Every event')
+    expect(eventsLine({ events: [] })).toBe('All events')
     expect(eventsLine({ events: ['failed'] })).toBe('Build failed')
     expect(eventsLine({ events: ['failed', 'succeeded'] })).toBe('2 events')
   })

@@ -10,7 +10,7 @@ const NAMES = new Map([
   ['/apps', 'projects'],
   ['/builds', 'jobs runs ci pipelines workflows'],
   ['/testers', 'groups qa beta distribution share feedback notes testflight'],
-  ['/releases', 'rollout stores deploy ship publish halt'],
+  ['/releases', 'rollout stores deploy ship publish halt freeze'],
   [
     '/health',
     'insights analytics metrics statistics slow flaky duration stability vitals',
@@ -31,7 +31,10 @@ const NAMES = new Map([
     'mcp claude cursor llm explain failure assistant bot openai chatgpt codex gpt',
   ],
   ['/settings/updates', 'upgrade version changelog'],
-  ['/settings/runners', 'machines mac linux agents workers'],
+  [
+    '/settings/runners',
+    'machines mac linux agents workers pause resume builds',
+  ],
   ['/settings/sources', 'github gitlab repository repositories integrations'],
   ['/settings/artifacts', 'retention cleanup artifacts disk space'],
   [

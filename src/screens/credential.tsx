@@ -6,6 +6,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { useCredentials, type Known } from '../data/credential-actions'
 import {
   appsUsing,
+  availableTo,
   isAccount,
   isAppleKey,
   isGoogle,
@@ -87,16 +88,11 @@ function CredentialPage(props: {
     if (isGoogle(key())) return 'Account'
     return key().kind === 'android_keystore' ? 'Key alias' : 'Apple team'
   }
-  const who = () => {
-    const app = key().project_name
-    if (isShared(key())) return 'Every app'
-    return key().pipeline_name ? `${key().pipeline_name} of ${app}` : app
-  }
   const facts = (): Array<Fact> => {
     const { detail, expires_at, issuer_id, updated_by } = key()
     const file = identity()?.filename
     return [
-      { label: 'Who can use it', value: who() },
+      { label: 'Available to', value: availableTo(key()) },
       ...(detail
         ? [{ label: detailName(), value: <Mono>{detail}</Mono> }]
         : []),
@@ -192,7 +188,7 @@ function CredentialPage(props: {
         </For>
       </Section>
       <Show when={files().length > 0}>
-        <Section title="Named in workflow files" count={files().length}>
+        <Section title="Referenced in" count={files().length}>
           <For
             each={files()}
             keyed={(file) => `${file.project_id}/${file.path}`}

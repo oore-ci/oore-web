@@ -233,7 +233,7 @@ export function TesterBuild(props: { detail: BuildDetailResponse }) {
       </Show>
       <Show when={said()}>
         {(text) => (
-          <Section title="What is new">
+          <Section title="Release notes">
             <Row title={<Prose text={text()} />} />
           </Section>
         )}

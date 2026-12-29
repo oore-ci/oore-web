@@ -118,7 +118,7 @@ test('the verdict names the step a build is in or stopped at', () => {
     ),
     {
       is: 'bad',
-      text: 'Blocked: Direct runner paused',
+      text: 'Blocked: Builds are paused',
       meta: 'Queued 1m ago',
     },
   )

@@ -26,7 +26,7 @@ export const TIMES = [
   { id: 'day', title: 'Every day' },
   { id: 'weekday', title: 'Every weekday' },
   { id: 'week', title: 'Every Monday' },
-  { id: 'cron', title: 'As written in cron' },
+  { id: 'cron', title: 'Custom (cron)' },
 ] as const
 type Every = (typeof TIMES)[number]['id']
 
@@ -43,9 +43,9 @@ export const HOURS = Array.from({ length: 24 }, (_, hour) => ({
 
 /** Which files a store takes, and so which can be given a size. */
 const KINDS = [
-  { id: 'aab', title: 'Android bundle', platform: 'android' },
+  { id: 'aab', title: 'AAB', platform: 'android' },
   { id: 'apk', title: 'APK', platform: 'android' },
-  { id: 'ipa', title: 'iOS app', platform: 'ios' },
+  { id: 'ipa', title: 'IPA', platform: 'ios' },
 ] as const
 
 /** The events a repository can start a pipeline with. */
@@ -58,7 +58,7 @@ export const START_EVENTS = [
 export const EVERY_START = [
   ...START_EVENTS,
   { id: 'schedule', title: 'Schedules' },
-  { id: 'manual', title: 'Started by hand' },
+  { id: 'manual', title: 'Manual' },
 ]
 
 export type RulePart = 'approval' | 'limits' | 'sizes' | 'starts'
@@ -345,7 +345,7 @@ export function approvalLine(approval: ApprovalPolicy): string | undefined {
 export function limitsLine(policy: ConcurrencyPolicy): string | undefined {
   const most = policy.max_concurrent
   const lines = [
-    most ? `${most} ${most === 1 ? 'build' : 'builds'} at a time` : undefined,
+    most ? `${most} ${most === 1 ? 'build' : 'builds'} at once` : undefined,
     policy.cancel_previous
       ? 'a newer build cancels the older one of its branch'
       : undefined,

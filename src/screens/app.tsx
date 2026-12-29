@@ -39,7 +39,7 @@ import { AddPipeline } from './add-pipeline'
 import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
 import { AppReleases } from './app-releases'
-import { useAppFreeze } from './app-freeze'
+import { useReleaseFreeze } from './release-freeze'
 import { AppHealth } from './app-health'
 import { BuildRow } from './build-row'
 import { DetailRoute } from './detail-route'
@@ -257,7 +257,7 @@ function AppPage(props: { data: AppData }) {
     onFlush(() => setAddingPipeline(false))
     if (search.add) setSearch({ add: undefined }, { replace: true })
   }
-  const freeze = useAppFreeze(
+  const freeze = useReleaseFreeze(
     () => project().id,
     () => owns(detail()),
   )
@@ -340,7 +340,7 @@ function AppPage(props: { data: AppData }) {
             />
           </Show>
           <Show when={detail().pipeline_count > 0}>
-            <Section title="Every build" bare>
+            <Section title="All builds" bare>
               <BuildList
                 filter={{ project_id: project().id }}
                 nothing="No builds yet"

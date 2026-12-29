@@ -35,6 +35,7 @@ import {
 } from '../kit'
 import { useVitals } from '../data/use-vitals'
 import { useStoreCheck } from './app-health'
+import { useReleaseFreeze } from './release-freeze'
 import { useReleaseActs } from './release-acts'
 import { ReleaseStage } from './release-stage'
 import { Unread } from './empty-states'
@@ -122,7 +123,7 @@ function Tiles(props: { title: string; releases: Array<Release>; acts: Acts }) {
 const SHOWS = ['all', 'moving', 'live'] as const
 const SHOW_CHOICES = [
   { id: 'all', title: 'All' },
-  { id: 'moving', title: 'On the way' },
+  { id: 'moving', title: 'In progress' },
   { id: 'live', title: 'Live' },
 ]
 
@@ -233,21 +234,30 @@ export default function ReleasesScreen() {
     (answer(vitals)?.apps.length ?? 0) > 0
   const action = () =>
     manager() && inStores() ? { ...check(), plain: true } : undefined
+  const freeze = useReleaseFreeze(
+    () => undefined,
+    () => seesEveryApp(session().role),
+  )
   return (
-    <Page title="Releases" action={action()}>
+    <Page
+      title="Releases"
+      action={action()}
+      other={all().length + out().length > 0 ? freeze.act() : undefined}
+      state={freeze.state()}
+    >
       <Show
         when={failed() || all().length + out().length > 0}
         fallback={<Empty title="No releases yet" />}
       >
         <Show when={unanswered(moving)}>
           <Unread
-            title="Releases on the way did not load"
+            title="Releases in progress did not load"
             onRetry={() => void moving.refetch()}
           />
         </Show>
         <Tiles title="Stopped" releases={stopped()} acts={acts} />
         <Show when={!many()}>
-          <Tiles title="On the way" releases={going()} acts={acts} />
+          <Tiles title="In progress" releases={going()} acts={acts} />
         </Show>
         <Show when={unanswered(live)}>
           <Unread
@@ -263,6 +273,7 @@ export default function ReleasesScreen() {
         />
       </Show>
       <acts.Sheet />
+      <freeze.Sheet />
     </Page>
   )
 }

@@ -140,7 +140,7 @@ test('an app is held by its own freeze, else the one on every app', () => {
   )
   assert.equal(
     freezeLine({ ...every, created_at: 1000 }, 1000).text,
-    'Every app’s releases are frozen: Holidays',
+    'All releases are frozen: Holidays',
   )
   assert.equal(mayLift(own, { manages: true, everyApp: false }), true)
   assert.equal(mayLift(every, { manages: true, everyApp: false }), false)

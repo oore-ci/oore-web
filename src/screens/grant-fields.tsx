@@ -23,7 +23,7 @@ export function GrantFields(props: {
     <>
       <Field
         kind="checks"
-        label="Can"
+        label="Permissions"
         value={props.edit.abilities}
         options={choices()}
         onChange={(abilities) => props.onChange({ abilities })}
@@ -31,7 +31,7 @@ export function GrantFields(props: {
       <Show when={asking().length > 0}>
         <Field
           kind="checks"
-          label="Asks first"
+          label="Require approval for"
           value={props.edit.asks}
           options={asking()}
           onChange={(asks) => props.onChange({ asks })}
@@ -47,7 +47,7 @@ export function GrantFields(props: {
       <Show when={apps().length > 1}>
         <Field
           kind="checks"
-          label="Only these apps"
+          label="Apps"
           value={props.edit.apps}
           options={apps()}
           onChange={(chosen) => props.onChange({ apps: chosen })}

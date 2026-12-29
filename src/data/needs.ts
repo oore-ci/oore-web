@@ -111,7 +111,7 @@ const ACTIVE = new Set<Build['status']>([
   'running',
 ])
 const BLOCK_REASON = {
-  instance_paused: 'Direct runner paused',
+  instance_paused: 'Builds are paused',
   repository_unavailable: "Oore can't check out the source",
 } satisfies Record<RunnerPolicyBlockReason, string>
 
@@ -180,7 +180,7 @@ export function blockedNeeds(blocked: ReadonlyArray<Build>): Array<Need> {
       key: 'instance-paused',
       harm: HARM.failing,
       is: 'bad',
-      title: 'Mac builds are paused',
+      title: 'Builds are paused',
       meta: waiting(paused.length),
       at: paused[0].queued_at,
       verb: 'Resume',

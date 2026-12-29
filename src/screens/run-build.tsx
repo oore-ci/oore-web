@@ -216,13 +216,13 @@ export function RunBuild(props: {
         </Show>
         <Field
           kind="long"
-          label="What is new, for testers and stores"
+          label="Release notes"
           value={notes()}
           onChange={setNotes}
         />
         <Field
           kind="toggle"
-          label="Rehearse, and send nothing to the stores"
+          label="Dry run (no store upload)"
           value={rehearsal()}
           onChange={setRehearsal}
         />

@@ -25,7 +25,7 @@ describe('the storage form', () => {
     const edit = storageEdit(settings, policy)
     expect(edit.folder).toBe('/var/oore/artifacts')
     expect(edit.maxBuilds).toBe(0)
-    expect(edit.maxSizeMb).toBe(5120)
+    expect(edit.maxSizeGb).toBe(5)
     expect(unsaved(edit, edit)).toEqual({ location: 0, cleanup: 0 })
     expect(cleanupBody(edit)).toEqual({
       enabled: true,
@@ -51,8 +51,8 @@ describe('the storage form', () => {
       artifact_ttl_days: 7,
       max_artifact_size_bytes: 400_000,
     })
-    expect(cleanupBody({ ...edit, maxSizeMb: 2 })).toMatchObject({
-      max_artifact_size_bytes: 2 * 1024 * 1024,
+    expect(cleanupBody({ ...edit, maxSizeGb: 2 })).toMatchObject({
+      max_artifact_size_bytes: 2 * 1024 ** 3,
     })
   })
 

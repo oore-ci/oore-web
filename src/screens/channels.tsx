@@ -75,7 +75,7 @@ export default function Channels() {
       grow: 2,
       cut: true,
       cell: (channel) =>
-        channel.events.map(eventTitle).join(', ') || 'Every event',
+        channel.events.map(eventTitle).join(', ') || 'All events',
     },
     {
       title: 'Updated',

@@ -171,14 +171,14 @@ function RunnerPage(props: { runner: Runner }) {
         </Section>
       </Show>
       <Show when={loads(runner()).length > 0}>
-        <Section title="Now">
+        <Section title="Usage">
           <For each={loads(runner())} keyed={(load) => load.label}>
             {(load) => (
               <Row
                 title={load().label}
                 drawing={
                   <Meter
-                    label="In use"
+                    label="Used"
                     share={load().share}
                     text={load().text}
                     end={load().end}
@@ -190,7 +190,7 @@ function RunnerPage(props: { runner: Runner }) {
           </For>
         </Section>
       </Show>
-      <Section title="Setup" action={editing()}>
+      <Section title="Configuration" action={editing()}>
         <Show when={(runner().labels ?? []).length > 0}>
           <Row title="Labels">
             <Mono>{(runner().labels ?? []).join(' ')}</Mono>
@@ -199,7 +199,7 @@ function RunnerPage(props: { runner: Runner }) {
         <For each={kept()} keyed={(fact) => fact.label}>
           {(fact) => <Row title={fact().label}>{fact().value}</Row>}
         </For>
-        <Row title="Builds at once">{runner().max_concurrent_builds ?? 1}</Row>
+        <Row title="Concurrency">{runner().max_concurrent_builds ?? 1}</Row>
       </Section>
       <Sheet
         open={sheet.isOpen()}
@@ -225,7 +225,7 @@ function RunnerPage(props: { runner: Runner }) {
         />
         <Field
           kind="number"
-          label="Builds at once"
+          label="Concurrency"
           value={sheet.draft()?.atOnce ?? 1}
           onChange={sheet.field('atOnce')}
         />

@@ -1071,11 +1071,11 @@
     padding: 0;
     stroke: none;
   }
-  :is(.row, .part-head, .keeps, .todo, .codebox) .btn {
+  :is(.row, .part-head, .keeps, .codebox, .todo) .btn {
     height: 28px;
     padding: 0 11px;
   }
-  :is(.row, .part-head, .keeps, .todo, .codebox)
+  :is(.row, .part-head, .keeps, .codebox, .todo)
     .btn:is(.icon, [data-slot='menu-trigger'].q) {
     width: 28px;
     padding: 0;
@@ -1117,11 +1117,7 @@
     color: var(--ok);
   }
   .badge.bad {
-    background: color-mix(
-      in oklab,
-      var(--bad) light-dark(10%, 18%),
-      transparent
-    );
+    background: color-mix(in oklab, var(--bad) 14%, transparent);
     color: var(--on-bad);
   }
   .badge.need {

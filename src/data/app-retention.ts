@@ -5,14 +5,12 @@ import type {
   RetentionPolicy,
   UpdateProjectRetentionOverrideRequest,
 } from '@oore/client/models'
-import { bytesOf, TARGETS } from './storage'
+import { fromGb, gbOf, TARGETS } from './storage'
 import { fileSize } from './files'
 
-const MB = 1024 * 1024
-
 export const FOLLOWS = [
-  { id: 'same', title: 'Same as every app' },
-  { id: 'own', title: 'By its own limits' },
+  { id: 'same', title: 'Organization default' },
+  { id: 'own', title: 'Custom' },
   { id: 'never', title: 'Never delete' },
 ] as const
 
@@ -21,8 +19,8 @@ export interface KeepEdit {
   /** 0 takes the limit every app has. */
   days: number
   builds: number
-  sizeMb: number
-  /** The size as stored, which need not be a whole number of MB. */
+  sizeGb: number
+  /** The size as stored, which need not be two decimals of a GB. */
   sizeWas: number | null | undefined
   target: string
   /** What only the API sets. It is sent back, or saving would erase it. */
@@ -42,7 +40,7 @@ export function keepEdit(now: EffectiveProjectRetentionResponse): KeepEdit {
       : 'same',
     days: own?.max_age_days ?? 0,
     builds: own?.max_builds_per_project ?? 0,
-    sizeMb: Math.round((own?.max_artifact_size_bytes ?? 0) / MB),
+    sizeGb: gbOf(own?.max_artifact_size_bytes),
     sizeWas: own?.max_artifact_size_bytes,
     target: now.effective.cleanup_target,
     kept: {
@@ -69,16 +67,16 @@ export function keepBody(
     enabled: true,
     max_age_days: edit.days || null,
     max_builds_per_project: edit.builds || null,
-    max_artifact_size_bytes: bytesOf(edit.sizeMb, edit.sizeWas),
+    max_artifact_size_bytes: fromGb(edit.sizeGb, edit.sizeWas),
     cleanup_target: TARGETS.find((each) => each.id === edit.target)?.id,
   }
 }
 
-/** "Files go after 30 days, or past 100 builds or 5 GB". */
+/** "Artifacts deleted after 30 days, or over 100 builds or 5 GB". */
 function limits(policy: RetentionPolicy): string {
-  const what = policy.cleanup_target === 'full' ? 'Builds' : 'Files'
+  const what = policy.cleanup_target === 'full' ? 'Builds' : 'Artifacts'
   const after = policy.max_age_days
-    ? `${what} go after ${policy.max_age_days} ${policy.max_age_days === 1 ? 'day' : 'days'}`
+    ? `${what} deleted after ${policy.max_age_days} ${policy.max_age_days === 1 ? 'day' : 'days'}`
     : undefined
   const past = [
     policy.max_builds_per_project &&
@@ -88,11 +86,11 @@ function limits(policy: RetentionPolicy): string {
     .filter(Boolean)
     .join(' or ')
   if (!past) return after ?? 'Nothing is deleted'
-  return after ? `${after}, or past ${past}` : `${what} go past ${past}`
+  return after ? `${after}, or over ${past}` : `${what} deleted over ${past}`
 }
 
 export function keepLine(now: EffectiveProjectRetentionResponse): string {
   if (!now.effective.enabled) return 'Nothing is deleted'
   const line = limits(now.effective)
-  return now.has_override ? line : `${line}, as in every app`
+  return now.has_override ? line : `${line} (organization default)`
 }

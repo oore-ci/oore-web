@@ -51,7 +51,7 @@ function Newest(props: { good: ReadonlyArray<Build> }) {
   )
   return (
     <Show when={ready().length > 0 || files.failed()}>
-      <Section title="Ready to install">
+      <Section title="Install">
         <Show when={files.failed()}>
           <Empty
             title="The install files did not load"

@@ -13,7 +13,7 @@ const STATUS = {
   running: 'Running',
   approved: 'Approved',
   failed: 'Failed',
-  denied: 'Denied',
+  denied: 'Rejected',
   expired: 'Expired',
 } satisfies Record<ApprovalRequestStatus, string>
 

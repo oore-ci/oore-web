@@ -231,6 +231,8 @@ export function Log(props: {
   onHold?: (held: boolean) => void
   /** Goes to where the build writes now, when that is not here. */
   onLatest?: () => void
+  /** Saves the build's whole log as a file. */
+  onSave?: () => void
 }) {
   // Local view state resets itself when another log is shown: these are
   // signals derived from `of`, which only a change of its value resets: a
@@ -599,6 +601,13 @@ export function Log(props: {
             >
               <Icon name="clipboard" />
             </Button>
+          </Show>
+          <Show when={lines().length > 0 && props.onSave}>
+            {(save) => (
+              <Button quiet label="Download log" onClick={() => save()()}>
+                <Icon name="install" />
+              </Button>
+            )}
           </Show>
         </div>
       </div>

@@ -1,13 +1,8 @@
-// The secrets of the organization, an app or one pipeline, and adding one. An
-// app also shows the ones it shares with every other.
+// The secrets of an app or one pipeline, and adding one. An app also shows the
+// ones it shares with every other.
 import { createMemo, For, Show } from 'solid-js'
 import type { Known } from '../data/credential-actions'
-import {
-  isSecret,
-  isShared,
-  ownFirst,
-  type SecretScope,
-} from '../data/credentials'
+import { isSecret, ownFirst, type SecretScope } from '../data/credentials'
 import { useSecretAdding } from '../data/secret-actions'
 import { secretNameError } from '../data/store-keys'
 import { Empty, Field, Section, Sheet, useOverlays } from '../kit'
@@ -15,26 +10,10 @@ import { CredentialRow } from './credential-row'
 import { Unread } from './empty-states'
 import { useAskedToAdd, useSheetDraft } from './screen-helpers'
 
-export function Secrets(props: {
-  /** Where a new one goes. */
-  scope: SecretScope
-  /** The app it is seen from, or nothing on the organization's page. */
-  projectId?: string
-  known: Known
-}) {
+/** Adding a secret, for a button and `?add=secret`. */
+export function useSecretSheet(scope: () => SecretScope) {
   const overlays = useOverlays()
   const adding = useSecretAdding()
-  const secrets = createMemo(() => {
-    const { scope } = props
-    const all = ownFirst(props.known.all())
-    if (scope === 'instance') {
-      return all.filter((each) => isSecret(each) && isShared(each))
-    }
-    // A pipeline shows its own, also a Google account it was given.
-    return 'pipelineId' in scope
-      ? all.filter((each) => each.pipeline_id === scope.pipelineId)
-      : all.filter(isSecret)
-  })
   const sheet = useSheetDraft<{ name: string; value: string }>(adding)
   const open = () => sheet.open({ name: '', value: '' })
   useAskedToAdd(open, 'secret')
@@ -46,31 +25,13 @@ export function Secrets(props: {
     if (wrong) return sheet.refuse('name', wrong)
     if (draft.value === '') return sheet.refuse('value', 'Add the value')
     await sheet.submit(
-      () => adding.mutate({ scope: props.scope, name, value: draft.value }),
+      () => adding.mutate({ scope: scope(), name, value: draft.value }),
       () => overlays.notify(`${name} added`),
     )
   }
-
-  return (
-    <Section
-      title="Secrets"
-      action={{ verb: 'Add secret', icon: 'plus', onAct: open }}
-    >
-      <Show when={props.known.came() && secrets().length === 0}>
-        <Empty title="No secrets yet" />
-      </Show>
-      <Show when={props.known.askAgain()}>
-        {(again) => <Unread title="Secrets did not load" onRetry={again()} />}
-      </Show>
-      <For each={secrets()} keyed={(secret) => secret.id}>
-        {(secret) => (
-          <CredentialRow
-            credential={secret()}
-            known={props.known}
-            projectId={props.projectId}
-          />
-        )}
-      </For>
+  return {
+    open,
+    Sheet: () => (
       <Sheet
         open={sheet.isOpen()}
         title="Add secret"
@@ -95,6 +56,47 @@ export function Secrets(props: {
           onChange={sheet.field('value')}
         />
       </Sheet>
+    ),
+  }
+}
+
+export function Secrets(props: {
+  /** Where a new one goes. */
+  scope: Exclude<SecretScope, 'instance'>
+  /** The app it is seen from. */
+  projectId: string
+  known: Known
+}) {
+  const adding = useSecretSheet(() => props.scope)
+  const secrets = createMemo(() => {
+    const { scope } = props
+    const all = ownFirst(props.known.all())
+    // A pipeline shows its own, also a Google account it was given.
+    return 'pipelineId' in scope
+      ? all.filter((each) => each.pipeline_id === scope.pipelineId)
+      : all.filter(isSecret)
+  })
+  return (
+    <Section
+      title="Secrets"
+      action={{ verb: 'Add secret', icon: 'plus', onAct: adding.open }}
+    >
+      <Show when={props.known.came() && secrets().length === 0}>
+        <Empty title="No secrets yet" />
+      </Show>
+      <Show when={props.known.askAgain()}>
+        {(again) => <Unread title="Secrets did not load" onRetry={again()} />}
+      </Show>
+      <For each={secrets()} keyed={(secret) => secret.id}>
+        {(secret) => (
+          <CredentialRow
+            credential={secret()}
+            known={props.known}
+            projectId={props.projectId}
+          />
+        )}
+      </For>
+      <adding.Sheet />
     </Section>
   )
 }

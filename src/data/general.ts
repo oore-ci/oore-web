@@ -46,8 +46,6 @@ export const SIGN_INS: Array<{ id: RemoteAuthMode; title: string }> = [
 /** What the page's own fields hold; the sheets keep theirs. */
 export interface GeneralEdit {
   mcp: boolean
-  /** The Mac that runs Oore takes no builds itself. */
-  paused: boolean
   ai: boolean
   provider: AiProvider
   model: string
@@ -63,7 +61,6 @@ export function generalEdit(
 ): GeneralEdit {
   return {
     mcp: preferences.mcp_enabled,
-    paused: preferences.direct_macos_runner_paused,
     ai: ai?.enabled ?? false,
     provider: ai?.provider ?? 'anthropic',
     model: ai?.model ?? '',
@@ -95,26 +92,24 @@ export const keyKept = (
 export const keyWord = (provider: AiProvider | undefined): string =>
   provider === 'chatgpt' ? 'access token' : 'API key'
 
-const PREFERENCES = ['mcp', 'paused'] as const
 const AI = ['ai', 'provider', 'model', 'key', 'baseUrl', 'auto'] as const
 
 /** How many answers changed, by where they are saved. */
 export function unsaved(before: GeneralEdit, now: GeneralEdit) {
   const differs = (key: keyof GeneralEdit) => before[key] !== now[key]
   return {
-    preferences: PREFERENCES.filter(differs).length,
+    preferences: differs('mcp') ? 1 : 0,
     ai: AI.filter(differs).length,
   }
 }
 
 export function preferencesBody(
   preferences: Pick<InstancePreferences, 'key_storage_mode'>,
-  now: Pick<GeneralEdit, 'mcp' | 'paused'>,
+  now: Pick<GeneralEdit, 'mcp'>,
 ): UpdateInstancePreferencesRequest {
   return {
     key_storage_mode: preferences.key_storage_mode,
     mcp_enabled: now.mcp,
-    direct_macos_runner_paused: now.paused,
   }
 }
 
