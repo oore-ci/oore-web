@@ -6,6 +6,7 @@ import { versionsDrawing } from '../data/app-health'
 import { phoneName } from '../data/health'
 import { links } from '../data/links'
 import { crashesOf } from '../data/crash'
+import { useErrorKinds } from '../data/use-error-kinds'
 import { useVersionCrashes } from '../data/use-crash'
 import { useVersionUse } from '../data/use-version-use'
 import {
@@ -18,7 +19,7 @@ import {
   ofRelease,
   versionStats,
 } from '../data/version-use'
-import { Graph, Row, Section, Stats } from '../kit'
+import { Filters, Graph, Row, Section, Stats } from '../kit'
 import { useFolded } from './reactive-hooks'
 
 /** As many as are read at a glance. */
@@ -43,25 +44,44 @@ function Spread(props: { store: StoreVersionUse; own: VersionUse }) {
   )
 }
 
-/** What crashes in this version, with what is new in it said so. */
+/** What goes wrong in this version, with what is new in it said so. */
 function VersionCrashList(props: { release: Release; of: VersionUse }) {
-  const listed = useVersionCrashes(
-    () => ({
-      projectId: props.release.project_id,
-      store: props.release.store,
-    }),
-    () => buildKey(props.of),
+  const of = () => ({
+    projectId: props.release.project_id,
+    store: props.release.store,
+  })
+  const version = () => buildKey(props.of)
+  const listed = useVersionCrashes(of, version)
+  const caught = useVersionCrashes(of, version, true)
+  const all = createMemo(() => [
+    ...crashesOf(props.of, known(listed)?.crashes ?? undefined),
+    // An older daemon answers with the crashes again.
+    ...crashesOf({}, known(caught)?.crashes ?? []).filter(
+      ({ kind }) => kind === 'non_fatal',
+    ),
+  ])
+  const kinds = useErrorKinds(() => props.release.project_id, all)
+  const { shown, rest } = useFolded(kinds.shown, (errors) =>
+    errors.slice(0, FIRST),
   )
-  const crashes = createMemo(() =>
-    crashesOf(props.of, known(listed)?.crashes ?? undefined),
-  )
-  const { shown, rest } = useFolded(crashes, (all) => all.slice(0, FIRST))
+  const what = () =>
+    all().some(({ kind }) => kind === 'non_fatal') ? 'Errors' : 'Crashes'
   return (
-    <Show when={crashes().length > 0}>
+    <Show when={all().length > 0}>
       <Section
-        title={`Crashes in ${props.of.version_name}`}
-        count={crashes().length}
+        title={`${what()} in ${props.of.version_name}`}
+        count={kinds.shown().length}
         aside="Crashlytics, 7 days"
+        views={
+          <Show when={kinds.choices().length > 1}>
+            <Filters
+              label="Kinds of errors"
+              values={kinds.values()}
+              onFlip={kinds.flip}
+              options={kinds.choices()}
+            />
+          </Show>
+        }
         rest={rest()}
       >
         <For each={shown()} keyed={(crash) => crash.id}>

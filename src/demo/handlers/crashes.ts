@@ -27,6 +27,7 @@ const asked = ({ params, request }: DemoCtx) => {
   return {
     store,
     version: search.get('version'),
+    nonFatal: search.get('non_fatal') === 'true',
     crashId: String(params.crash_id),
   }
 }
@@ -69,8 +70,8 @@ function settle(
 export const crashHandlers = [
   demoApi.listCrashes(
     projectRead(250, (ctx, id) => {
-      const { store, version } = asked(ctx)
-      return json({ crashes: demoCrashes(id, store, version) })
+      const { nonFatal, store, version } = asked(ctx)
+      return json({ crashes: demoCrashes(id, store, version, nonFatal) })
     }),
   ),
 

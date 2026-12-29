@@ -214,6 +214,96 @@ blamed|GoogleSignInButton._signIn|google_sign_in.dart|41`,
     },
   ],
   [
+    'catalog_api.dart line 64',
+    {
+      signals: ['repetitive'],
+      trace: exception(
+        'DioException',
+        'DioException [connection timeout]: The request took longer than 0:00:05.000000',
+        `
+lib|DioMixin.fetch|dio_mixin.dart|507
+blamed|CatalogApi.page|catalog_api.dart|64
+own|CatalogRepository.loadMore|catalog_repository.dart|31
+own|ProductListBloc._onScrolled|product_list_bloc.dart|58`,
+      ),
+      crumbs: ['screen_view: Products', 'view_item_list'],
+      logs: ['GET /catalog?page=4', 'Timed out after 5 s, showing page 3'],
+      answer: {
+        summary: 'Loading more products gives up after 5 seconds.',
+        cause:
+          '`CatalogApi.page` sets a connection timeout of 5 seconds at `catalog_api.dart:64`. On slow networks that is too short, and `CatalogRepository.loadMore` reports each timeout without trying again. It happens in every version, so it is not new.',
+        fix_steps: [
+          'Raise `connectTimeout` in `CatalogApi` to 15 seconds.',
+          'Try a page again once before `loadMore` reports the error.',
+          'Do not report timeouts while the device is offline.',
+        ],
+        example:
+          'final dio = Dio(BaseOptions(\n  connectTimeout: const Duration(seconds: 15),\n));',
+        confidence: 'medium',
+        relevant_lines: ['    at CatalogApi.page (catalog_api.dart:64)'],
+      },
+    },
+  ],
+  [
+    'price_parser.dart line 22',
+    {
+      trace: exception(
+        'FormatException',
+        'FormatException: Unexpected character (at character 2)',
+        `
+lib|double.parse|double_patch.dart|112
+blamed|PriceParser.parse|price_parser.dart|22
+own|CartItem.fromJson|cart_item.dart|17`,
+      ),
+      crumbs: ['screen_view: Cart'],
+      logs: ['Price "1.299,00" was not read'],
+    },
+  ],
+  [
+    'checkout_bloc.dart line 119',
+    {
+      trace: exception(
+        'PaymentDeclined',
+        'PaymentDeclined: insufficient_funds',
+        `
+blamed|CheckoutBloc._onPay|checkout_bloc.dart|119
+lib|Bloc.on.<fn>|bloc.dart|226`,
+      ),
+      crumbs: ['screen_view: Checkout', 'begin_checkout'],
+      logs: ['Payment intent created', 'Payment refused by the bank'],
+    },
+  ],
+  [
+    'product_image.dart line 37',
+    {
+      signals: ['fresh'],
+      trace: exception(
+        'ImageCodecException',
+        'ImageCodecException: Failed to detect image format',
+        `
+lib|instantiateImageCodec|painting.dart|2312
+blamed|ProductImage._decode|product_image.dart|37
+own|ProductImage.build|product_image.dart|52`,
+      ),
+      crumbs: ['screen_view: Product'],
+      logs: ['Image answered with text/html'],
+    },
+  ],
+  [
+    'StoreKitBridge.purchase',
+    {
+      trace: exception(
+        'SKErrorDomain',
+        'SKErrorDomain Code=2 "Cannot connect to iTunes Store"',
+        `
+blamed|StoreKitBridge.purchase|StoreKitBridge.swift|88
+own|CheckoutViewController.pay|CheckoutViewController.swift|140`,
+      ),
+      crumbs: ['screen_view: Gift cards'],
+      logs: ['Purchase started'],
+    },
+  ],
+  [
     'ProductGallery.swift line 212',
     {
       trace: {
@@ -294,7 +384,10 @@ const versionsOf = (store: ReleaseStore, issue: CrashlyticsIssue) => {
 
 const issuesOf = (projectId: string, store: ReleaseStore) =>
   projectId === PROJECT_IDS.flutterShop
-    ? (demoShopStore(store)?.crashes.issues ?? [])
+    ? [
+        ...(demoShopStore(store)?.crashes.issues ?? []),
+        ...(demoShopStore(store)?.crashes.non_fatals ?? []),
+      ]
     : []
 
 function find(projectId: string, store: ReleaseStore, crashId: string) {
@@ -308,8 +401,10 @@ export const demoCrashes = (
   projectId: string,
   store: ReleaseStore,
   version: string | null,
+  nonFatal: boolean,
 ): Array<CrashlyticsIssue> =>
   issuesOf(projectId, store).flatMap((issue) => {
+    if ((issue.kind === 'non_fatal') !== nonFatal) return []
     if (!version) return [issue]
     const own = versionsOf(store, issue).find(({ name }) => name === version)
     return own ? [{ ...issue, events: own.events, devices: own.devices }] : []

@@ -18,7 +18,8 @@ const PARTS = [
   'Empty',
   'Faces',
   'Field',
-  'Figures', // numbers that pick what the Graph under them draws
+  'Figures',
+  'Filters', // numbers that pick what the Graph under them draws
   'Graph', // values over days, a line for each version or app
   'Group', // rows of a list under a day or a state
   'Icon',

@@ -160,7 +160,7 @@ export const sendsCrashes = (before: GeneralEdit, now: GeneralEdit): boolean =>
 
 /** What an AI is sent about a crash, said before the first one is. */
 export const CRASH_SENT =
-  'When someone asks about a crash, the app name, stack trace, counts, versions, device models and systems go to your AI provider. User IDs, custom keys, logs and your code do not. Emails, long numbers and tokens are removed from error messages, but a name in plain words may remain.'
+  'When someone asks about a crash or a non-fatal error, the app name, stack trace, counts, versions, device models and systems go to your AI provider. User IDs, custom keys, logs and your code do not. Emails, long numbers and tokens are removed from error messages, but a name in plain words may remain.'
 
 /** Forgets the key. Where nothing answers without one, AI is turned off. */
 export const withoutAiKey = (

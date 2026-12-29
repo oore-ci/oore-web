@@ -347,6 +347,22 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Pick the errors an app caught, and find them picked on its release',
+    path: '/apps/proj-demo-001?tab=health',
+    act: async (page) => {
+      const kind = (name: RegExp, pressed: boolean) =>
+        page.getByRole('button', { name, pressed })
+      await kind(/^Non-fatals \d+$/, false).click()
+      await kind(/^Crashes \d+$/, true).click()
+      await kind(/^ANRs \d+$/, true).click()
+      await kind(/^Crashes \d+$/, false).waitFor()
+      await page.getByText('Non-fatal: PaymentDeclined').first().waitFor()
+      await page.goto(new URL('/releases/rel-demo-001', page.url()).href)
+      await kind(/^Non-fatals \d+$/, true).waitFor()
+      await kind(/^Crashes \d+$/, false).waitFor()
+    },
+  },
+  {
     name: 'Go from the app over a limit to its health',
     path: '/health?tab=crashes',
     act: async (page) => {

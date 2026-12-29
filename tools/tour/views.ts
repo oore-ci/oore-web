@@ -534,6 +534,12 @@ export const VIEWS: Array<View> = [
     shows: 'text=Explain with AI',
   },
   {
+    name: 'One non-fatal error',
+    note: 'An error the app caught: the same page as a crash',
+    path: `${FLUTTER_SHOP}/crashes/google_play/902df002bcf5d89476d4a76d8835f315`,
+    shows: 'text=Stack trace',
+  },
+  {
     name: 'One crash on a phone',
     note: 'The same, one under the other',
     path: `${FLUTTER_SHOP}/crashes/google_play/e30ac2191b9b0480379f7836d89c6bc9`,

@@ -121,7 +121,7 @@ describe('what the stores measure', () => {
   test('issues come with the most people first', () => {
     const [first, second, third] = issuesOf([app], 1000)
     expect(first.people).toBe('40 people')
-    expect(second.anr).toBe(true)
+    expect(second.kind).toBe("anr")
     expect(third).toMatchObject({
       cause: 'OutOfMemoryError',
       people: '1 person',
