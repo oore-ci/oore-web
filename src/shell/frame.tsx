@@ -8,13 +8,21 @@ import {
   createSignal,
   onSettled,
   Show,
+  untrack,
 } from 'solid-js'
 import { asOfSeconds } from '../data/as-of'
 import { cache } from '../data/cache'
 import { useLogos } from '../data/logos'
 import { signInHref } from '../data/opening'
-import { asking, away, doubt, forgetReach, watchReach } from '../data/reach'
-import { session } from '../data/session'
+import {
+  askAgain,
+  asking,
+  away,
+  doubt,
+  forgetReach,
+  watchReach,
+} from '../data/reach'
+import { expiresKey, followSignIn, session, tokenKey } from '../data/session'
 import { moment, nowSeconds } from '../data/time'
 import { Notice, type Blocker } from '../kit/notice'
 import { setAsOf } from '../kit/on-screen'
@@ -64,6 +72,25 @@ function useAge(): void {
   )
 }
 
+/** A sign-in is written in several steps. */
+const WRITTEN_MS = 100
+
+/** Signing in or out in one tab is for all of them. */
+function watchTabs(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const look = ({ key }: StorageEvent) => {
+    const { id } = untrack(session).instance
+    if (key !== null && key !== tokenKey(id) && key !== expiresKey(id)) return
+    clearTimeout(timer)
+    timer = setTimeout(() => untrack(followSignIn), WRITTEN_MS)
+  }
+  addEventListener('storage', look)
+  return () => {
+    clearTimeout(timer)
+    removeEventListener('storage', look)
+  }
+}
+
 export default function Frame() {
   const overlays = useOverlays()
   useScroll()
@@ -85,7 +112,16 @@ export default function Frame() {
   const signedInTo = createMemo(
     () => `${session().instance.id} ${session().token ?? ''}`,
   )
-  createEffect(signedInTo, () => forgetReach(), { defer: true })
+  createEffect(
+    signedInTo,
+    () => {
+      forgetReach()
+      // What the last session was refused, the next one may be told.
+      if (untrack(session).token) askAgain()
+    },
+    { defer: true },
+  )
+  onSettled(() => watchTabs())
   return (
     <a
       class="skip"

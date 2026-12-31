@@ -254,6 +254,32 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Sign out and in again in another tab, and keep what was typed',
+    path: '/apps/proj-demo-001?tab=settings',
+    act: async (page) => {
+      const branch = page.getByLabel('Default branch')
+      await branch.fill('develop')
+      const other = await page.context().newPage()
+      // The same sign-in, written by hand: the demo has one person at a time.
+      await other.goto(new URL('/logo.svg', page.url()).href)
+      const kept = await other.evaluate(() => {
+        const all = Object.entries(localStorage).filter(([key]) =>
+          key.startsWith('oore_auth_'),
+        )
+        for (const [key] of all) localStorage.removeItem(key)
+        return all
+      })
+      await page.getByRole('alert').getByText('Signed out').waitFor()
+      await other.evaluate((all) => {
+        for (const [key, value] of all) localStorage.setItem(key, value)
+      }, kept)
+      await page.getByText('Signed out').waitFor({ state: 'detached' })
+      await other.close()
+      await branch.press('Enter')
+      await page.getByText('settings saved').first().waitFor()
+    },
+  },
+  {
     name: 'Choose from a menu with the keyboard',
     path: '/settings/users',
     act: async (page) => {

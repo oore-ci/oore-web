@@ -35,14 +35,19 @@ async function answers(): Promise<boolean> {
   }
 }
 
-function comeBack(): void {
-  setAway(false)
+/** Asks for everything on screen once more. */
+export function askAgain(): void {
   // What failed starts over, and what was kept is asked for again.
   void cache.resetQueries({
     predicate: ({ state }) =>
       state.status === 'error' && state.data === undefined,
   })
   void cache.invalidateQueries()
+}
+
+function comeBack(): void {
+  setAway(false)
+  askAgain()
   onBack?.()
 }
 

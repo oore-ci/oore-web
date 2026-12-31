@@ -101,6 +101,15 @@ function readToken(instanceId: string): string | undefined {
   return expiresAt * 1000 > Date.now() ? token : undefined
 }
 
+/** The sign-in kept for that Oore; nothing when storage is blocked. */
+function localToken(instanceId: string): string | undefined {
+  try {
+    return readToken(instanceId)
+  } catch {
+    return undefined
+  }
+}
+
 function readUser(instanceId: string) {
   const stored = v.safeParse(
     userSchema,
@@ -109,13 +118,16 @@ function readUser(instanceId: string) {
   return stored.success ? stored.output : undefined
 }
 
+function signInTo(instance: Instance): Session {
+  const token = readToken(instance.id)
+  if (!token) return { instance }
+  const user = readUser(instance.id)
+  return { instance, token, role: user?.role, userId: user?.user_id }
+}
+
 function read(): Session {
   try {
-    const instance = readInstance()
-    const token = readToken(instance.id)
-    if (!token) return { instance }
-    const user = readUser(instance.id)
-    return { instance, token, role: user?.role, userId: user?.user_id }
+    return signInTo(readInstance())
   } catch {
     // Storage is blocked: carry on signed out, against this origin.
     return { instance: sameOrigin() }
@@ -159,10 +171,34 @@ export function forgetSession(instanceId: string): void {
   }
 }
 
+/** Who this page was drawn for, also after their session ended. */
+let person = session().userId
+
+/**
+ * Takes over what another tab did: a new sign-in, or a sign-out. The Oore
+ * stays the one this page is about, whichever the other tab went to.
+ */
+export function followSignIn(): void {
+  const now = session()
+  person = now.userId ?? person
+  const next = signInTo(now.instance)
+  if (next.token === now.token) return
+  // Someone else: nothing of the person before may stay on the page.
+  if (next.token && person && next.userId !== person) location.reload()
+  else setSession(next)
+}
+
 /** Ends the session that used `token`. A newer session is left alone. */
 export function endSession(token: string): void {
   const now = session()
   if (now.token !== token) return
+  person = now.userId ?? person
+  const kept = localToken(now.instance.id)
+  // Another tab has signed in since: its sign-in is not this one's to drop.
+  if (kept && kept !== token) {
+    followSignIn()
+    return
+  }
   forgetSession(now.instance.id)
   setSession({ instance: now.instance })
 }
