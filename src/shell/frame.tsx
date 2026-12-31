@@ -1,7 +1,9 @@
 // What the frame does once it has been drawn: the way past the sidebar,
 // where a page starts, whether the daemon is there, and how old the page is.
 // It loads right after the first paint, so it is here before it is needed.
+import { getMeOptions } from '@oore/client/solid-query'
 import { useLocation } from '@solidjs/router'
+import { useQuery } from '@tanstack/solid-query'
 import {
   createEffect,
   createMemo,
@@ -11,7 +13,8 @@ import {
   untrack,
 } from 'solid-js'
 import { asOfSeconds } from '../data/as-of'
-import { cache } from '../data/cache'
+import { cache, scoped } from '../data/cache'
+import { client } from '../data/client'
 import { useLogos } from '../data/logos'
 import { signInHref } from '../data/opening'
 import {
@@ -23,6 +26,7 @@ import {
   watchReach,
 } from '../data/reach'
 import { expiresKey, followSignIn, session, tokenKey } from '../data/session'
+import { takeRole } from '../data/session-edit'
 import { moment, nowSeconds } from '../data/time'
 import { Notice, type Blocker } from '../kit/notice'
 import { setAsOf } from '../kit/on-screen'
@@ -98,12 +102,14 @@ export default function Frame() {
   useAge()
   useLogos()
   onSettled(() => watchReach(() => overlays.notify('Oore is back')))
-  // A toast and a question have to open while the server is away.
+  // A toast, a question and the command bar have to open at once, also while
+  // the server is away.
   onSettled(() => {
     const ahead = setTimeout(() => {
       void Promise.allSettled([
         import('../kit/overlay-host'),
         import('./keys-help'),
+        import('./palette'),
       ]).then(() => performance.mark(AHEAD))
     }, AHEAD_MS)
     return () => clearTimeout(ahead)
@@ -122,6 +128,18 @@ export default function Frame() {
     { defer: true },
   )
   onSettled(() => watchTabs())
+  const me = useQuery(() => scoped(getMeOptions({ client: client() })))
+  createEffect(
+    () => {
+      if (!me.isSuccess) return undefined
+      // Read here, field by field: a new answer changes them in place.
+      const { id, role } = me.data.user
+      return { id, role }
+    },
+    (user) => {
+      if (user) untrack(() => takeRole(user))
+    },
+  )
   return (
     <a
       class="skip"

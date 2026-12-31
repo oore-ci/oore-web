@@ -80,3 +80,15 @@ test('someone else signing in loads the page afresh', async () => {
   expect(reload).toHaveBeenCalledTimes(1)
   expect(page.session().token).toBeUndefined()
 })
+
+test('a role that changed since the sign-in is taken over and kept', async () => {
+  const page = await opened('one', 'ann')
+  const { takeRole } = await import('./session-edit')
+  takeRole({ id: 'bob', role: 'owner' })
+  flush()
+  expect(page.session().role).toBe('developer')
+  takeRole({ id: 'ann', role: 'admin' })
+  flush()
+  expect(page.session()).toMatchObject({ token: 'one', role: 'admin' })
+  expect(page.restoreSession().role).toBe('admin')
+})
