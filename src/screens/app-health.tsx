@@ -572,6 +572,8 @@ export function AppHealth(props: {
   const shown = createMemo(() => here(apps()))
   const counted = createMemo(() => here(every()))
   const change = () => navigate(links.appStores(props.projectId))
+  // Every cell of the table reads its rows, so they are worked out once.
+  const rows = createMemo(() => versionRows(shown(), counted(), latest()))
   return (
     <Show
       when={!failed()}
@@ -608,7 +610,7 @@ export function AppHealth(props: {
             </Show>
           }
         />
-        <Versions rows={versionRows(shown(), counted(), latest())} />
+        <Versions rows={rows()} />
       </Show>
       <Crashes projectId={props.projectId} apps={shown()} counted={counted()} />
     </Show>

@@ -357,6 +357,8 @@ export const TASKS: Array<Task> = [
       await kind(/^ANRs \d+$/, true).click()
       await kind(/^Crashes \d+$/, false).waitFor()
       await page.getByText('Non-fatal: PaymentDeclined').first().waitFor()
+      // Leaving while the tab still fetches code makes Firefox report the
+      // files it gave up on as failed.
       await done(page)
       await page.goto(new URL('/releases/rel-demo-001', page.url()).href)
       await kind(/^Non-fatals \d+$/, true).waitFor()
