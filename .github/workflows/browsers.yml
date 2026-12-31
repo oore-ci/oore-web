@@ -28,8 +28,8 @@ jobs:
         kind: [webkit]
         # Eighteen rounds, six to a machine, which is as many as run at a time.
         part: [1, 2, 3]
-        ref: [ba3d9c4b, 05bee948, cc1f1c1c]
-        copy: [1, 2]
+        ref: [main, fix]
+        copy: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,9 +46,9 @@ jobs:
         env:
           KIND: ${{ matrix.kind }}
       - run: |
-          git checkout -q "$REF"
+          if [ "$REF" = main ]; then git checkout -q cc1f1c1c -- src; fi
           VITE_DEMO_MODE=true bun run vite build --outDir "$RUNNER_TEMP/demo"
-          for run in 1 2 3 4 5; do
+          for run in 1 2 3 4 5 6 7; do
             if node tools/browsers/browsers.ts "$RUNNER_TEMP/demo" webkit "$RUNNER_TEMP/pictures" "$PART/3"; then
               echo "RESULT $REF $PART ok"
             else
