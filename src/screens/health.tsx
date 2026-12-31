@@ -347,6 +347,8 @@ export default function Health() {
   )
   const vitals = useVitals()
   const storesMeta = createMemo(() => {
+    // Only the crashes tab says it, and with many apps it takes a while.
+    if (tab() !== 'crashes') return undefined
     const told = vitals.isSuccess ? asOne(vitals)?.apps : undefined
     const now = nowSeconds()
     return told && untrack(() => storesLine(told, storeRows(told), now))

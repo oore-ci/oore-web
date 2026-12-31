@@ -211,7 +211,14 @@ export function oldNumbers(app: StoreAppVitals): string | undefined {
 
 /** Which limit it is over: "over the crash limit". */
 export function overLine(app: StoreAppVitals): string | undefined {
-  const over = readings(app).filter((reading) => reading.over)
+  // Asked of every app at every change, so its days are not read for it.
+  const over = app.vitals.filter(
+    ({ value, threshold }) =>
+      value !== null &&
+      value !== undefined &&
+      Boolean(threshold) &&
+      value / threshold! >= 1,
+  )
   const named = over.map(({ kind }) => (kind === 'anr_rate' ? 'ANR' : 'crash'))
   return named.length > 0
     ? `over the ${named.join(' and ')} ${named.length > 1 ? 'limits' : 'limit'}`

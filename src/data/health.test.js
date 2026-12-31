@@ -56,6 +56,38 @@ describe('what the stores measure', () => {
     expect(overNumbers(app)).toBe('Crashes 1.42%, limit 1.09%')
   })
 
+  test('is over a limit exactly when its reading is', () => {
+    const cases = [
+      { value: 0.02, threshold: 0.01 },
+      { value: 0.01, threshold: 0.01 },
+      { value: 0.009, threshold: 0.01 },
+      { value: 0, threshold: 0.01 },
+      { value: null, threshold: 0.01 },
+      { value: 0.02 },
+      { value: 0.02, threshold: 0 },
+      { value: 0.02, threshold: null },
+    ]
+    for (const crashes of cases) {
+      for (const anrs of cases) {
+        const measured = {
+          ...app,
+          vitals: [
+            { ...crash, ...crashes },
+            { kind: 'anr_rate', unit: 'ratio', points: [], ...anrs },
+          ],
+        }
+        const over = readings(measured)
+          .filter((reading) => reading.over)
+          .map(({ kind }) => (kind === 'anr_rate' ? 'ANR' : 'crash'))
+        expect(overLine(measured)).toBe(
+          over.length > 0
+            ? `over the ${over.join(' and ')} ${over.length > 1 ? 'limits' : 'limit'}`
+            : undefined,
+        )
+      }
+    }
+  })
+
   test('is drawn on one scale, from nothing to twice the limit', () => {
     const [crashes, launch] = readings(app)
     expect(crashes.limitAt).toBe(0.5)
