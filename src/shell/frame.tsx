@@ -131,7 +131,10 @@ export default function Frame() {
   const me = useQuery(() => scoped(getMeOptions({ client: client() })))
   createEffect(
     () => {
-      if (!me.isSuccess) return undefined
+      // An answer kept from an earlier page may be older than the sign-in.
+      if (!me.isSuccess || me.dataUpdatedAt < performance.timeOrigin) {
+        return undefined
+      }
       // Read here, field by field: a new answer changes them in place.
       const { id, role } = me.data.user
       return { id, role }

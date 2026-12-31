@@ -1,7 +1,7 @@
 // What people do most, done with a pointer and a keyboard. Each task starts
 // at an address and ends with something on screen that proves it worked.
 import type { Locator, Page } from 'playwright-core'
-import { done, reload } from './settled.ts'
+import { done, reload, watch } from './settled.ts'
 
 export interface Task {
   name: string
@@ -296,6 +296,28 @@ export const TASKS: Array<Task> = [
       })
       await reload(page)
       await page.locator('.page').getByText('Jamie Park').first().waitFor()
+    },
+  },
+  {
+    name: 'Open Oore after the session ended on the server',
+    path: '/apps',
+    act: async (page) => {
+      await page.evaluate(() => {
+        for (const key of Object.keys(localStorage)) {
+          if (key.startsWith('oore_auth_token_'))
+            localStorage.setItem(key, 'ended')
+        }
+      })
+      // A new tab: this one still has its lists.
+      const other = await page.context().newPage()
+      await watch(other)
+      await other.goto(page.url())
+      const ended = other.getByRole('alert')
+      await ended.getByText('Signed out').waitFor()
+      await ended.getByRole('link', { name: 'Sign in' }).click()
+      await other.waitForURL('**/login*')
+      await done(other)
+      await other.close()
     },
   },
   {
