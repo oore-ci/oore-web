@@ -243,6 +243,17 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Halt a release with a double click',
+    path: '/releases/rel-demo-001',
+    act: async (page) => {
+      await button(page, 'Halt').dblclick()
+      const asked = page.getByRole('alertdialog')
+      await asked.getByRole('button', { name: 'Halt', exact: true }).click()
+      await page.getByRole('heading', { name: /halted at 20%/ }).waitFor()
+      await asked.waitFor({ state: 'detached' })
+    },
+  },
+  {
     name: 'Choose from a menu with the keyboard',
     path: '/settings/users',
     act: async (page) => {
