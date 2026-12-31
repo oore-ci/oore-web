@@ -357,6 +357,7 @@ export const TASKS: Array<Task> = [
       await kind(/^ANRs \d+$/, true).click()
       await kind(/^Crashes \d+$/, false).waitFor()
       await page.getByText('Non-fatal: PaymentDeclined').first().waitFor()
+      await done(page)
       await page.goto(new URL('/releases/rel-demo-001', page.url()).href)
       await kind(/^Non-fatals \d+$/, true).waitFor()
       await kind(/^Crashes \d+$/, false).waitFor()
