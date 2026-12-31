@@ -299,6 +299,7 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+<<<<<<< HEAD
     name: 'Open Oore after the session ended on the server',
     path: '/apps',
     act: async (page) => {
@@ -318,6 +319,33 @@ export const TASKS: Array<Task> = [
       await other.waitForURL('**/login*')
       await done(other)
       await other.close()
+=======
+    name: 'Resume a release of an app with a very long name',
+    path: '/apps',
+    act: async (page) => {
+      await page.evaluate(() => {
+        const send = window.fetch
+        window.fetch = async (...asked) => {
+          const answer = await send(...asked)
+          const said = await answer.clone().text()
+          const now = said.replaceAll(
+            '"project_name":"FlutterShop"',
+            `"project_name":"FlutterShop_${'international_'.repeat(5)}"`,
+          )
+          return now === said ? answer : new Response(now, answer)
+        }
+      })
+      await page.locator('a[href="/releases"]:visible').first().click()
+      const tile = page.locator('.stage-row', { hasText: 'Open testing' })
+      const resume = tile.getByRole('button', { name: 'Resume' })
+      await resume.waitFor()
+      const [inner, outer] = [
+        await resume.boundingBox(),
+        await tile.boundingBox(),
+      ]
+      if (!inner || !outer || inner.x + inner.width > outer.x + outer.width)
+        throw new Error('Resume is outside its tile')
+>>>>>>> af10acc5 (long)
     },
   },
   {

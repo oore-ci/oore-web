@@ -174,6 +174,13 @@ export function useSheetDraft<Draft>(
   }
 }
 
+const alike = (one: unknown, other: unknown): boolean =>
+  one === other ||
+  (Array.isArray(one) &&
+    Array.isArray(other) &&
+    one.length === other.length &&
+    one.every((item, at) => item === other[at]))
+
 /**
  * Holds unsaved edits layered over a reactive baseline using updater writes so
  * multiple updates in one frame never drop earlier fields. Only the fields a
@@ -193,7 +200,7 @@ export function useUnsavedDraft<Draft extends object>(
     setTyped((held) => {
       const was = untrack(before)
       const shown: Draft = { ...was, ...held, ...next }
-      const same = (key: keyof Draft) => shown[key] === was[key]
+      const same = (key: keyof Draft) => alike(shown[key], was[key])
       // Typed back to what it was, a field is no change of this person's.
       const apart = !together.every(same)
       const kept: Partial<Draft> = {}

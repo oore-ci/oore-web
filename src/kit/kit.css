@@ -205,6 +205,7 @@
   :is(.row:not(.wrap), .tbl) :is(.t, .m),
   .crumbs :is(a, span),
   .lines2 > span,
+  .picks .chip > span,
   .place > .mono,
   .tbl .cell,
   [data-slot='command-item'] > span:not(.cover) {
@@ -1488,6 +1489,7 @@
     gap: 4px;
     align-content: start;
     padding: var(--pad);
+    overflow-wrap: anywhere;
   }
   /* What it is waiting for takes a line of its own before it is squeezed. */
   .stage-row > div:last-child {
@@ -2481,6 +2483,7 @@
   }
   .picks {
     display: grid;
+    grid-template-columns: 100%;
     gap: 8px;
     width: 100%;
   }
@@ -2491,6 +2494,7 @@
   }
   .picks .chip {
     gap: 6px;
+    max-width: 100%;
     height: 28px;
     padding: 0 0 0 10px;
     border-radius: 14px;

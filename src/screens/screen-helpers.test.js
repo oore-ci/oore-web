@@ -72,6 +72,23 @@ test('a field typed back to what it was follows again', () => {
   }
 })
 
+test('a choice turned on and off again follows again', () => {
+  const { setBaseline, draft, dispose } = createRoot((end) => {
+    const [baseline, setBaseline] = createSignal({ events: ['push'] })
+    return { setBaseline, draft: useUnsavedDraft(baseline), dispose: end }
+  })
+  try {
+    draft.set('events')(['push', 'tag'])
+    draft.set('events')(['push'])
+    flush()
+    setBaseline({ events: ['push', 'pull_request'] })
+    flush()
+    assert.deepEqual(draft.now(), { events: ['push', 'pull_request'] })
+  } finally {
+    dispose()
+  }
+})
+
 test('a typed key stays with the provider it was typed for', () => {
   const { setBaseline, draft, dispose } = createRoot((end) => {
     const [baseline, setBaseline] = createSignal({
