@@ -232,15 +232,16 @@ export function findRepository(
  */
 export function refuseWhileReleasing(
   what: string,
-  predicate: (build: Build) => boolean,
+  predicate: (owner: Pick<Build, 'project_id' | 'pipeline_id'>) => boolean,
 ): Response | undefined {
-  const theirs = new Set(demoState.builds.filter(predicate).map((b) => b.id))
-  const going = demoState.releases.some(
-    (release) =>
-      release.build_id != null &&
-      theirs.has(release.build_id) &&
-      !['complete', 'failed', 'halted'].includes(release.state),
-  )
+  const going = demoState.releases.some((release) => {
+    // One found in the store has no build, only its app.
+    const build = demoState.builds.find((b) => b.id === release.build_id)
+    return (
+      predicate(build ?? { project_id: release.project_id, pipeline_id: '' }) &&
+      !['complete', 'failed', 'halted', 'rejected'].includes(release.state)
+    )
+  })
   return going
     ? demoError(
         `Cannot delete ${what} while one of its releases is in progress. Halt or complete the release, or wait for the store to finish, first.`,
