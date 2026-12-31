@@ -2,7 +2,7 @@
 
 How the web app looks and how a screen is built. The identity
 (logo, colours, type, voice) is in `shared/brand/BRAND.md`. Decided in
-[#1097](https://github.com/oore-ci/oore/issues/1097).
+[#1097](https://github.com/karyalabs/oore/issues/1097).
 
 The look people knew from the first web app: a quiet grey sidebar, one white
 panel with round corners beside it, DM Sans, burnt orange for the way forward,

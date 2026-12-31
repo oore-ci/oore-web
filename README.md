@@ -1,6 +1,6 @@
 # Oore Web
 
-The browser UI for [Oore](https://github.com/oore-ci/oore), built with
+The browser UI for [Oore](https://github.com/karyalabs/oore), built with
 Solid 2.0, UI SDK parts and Solid Query. Read [DESIGN.md](DESIGN.md) before
 changing a screen.
 
@@ -20,7 +20,7 @@ demo each write to `dist/`. Validation builds production last.
 
 ### Work with a local daemon
 
-With [core](https://github.com/oore-ci/oore) checked out at `../oore`,
+With [core](https://github.com/karyalabs/oore) checked out at `../oore`,
 run `make dev` here to start the daemon and Vite together. Set
 `CORE_DIR=../core` if your checkout has a different name. `make web-status`
 shows how this checkout compares with the pin used for releases.
@@ -30,7 +30,7 @@ Then run `make preview-sdk` and `make check-web-preview` here. To develop
 against a running daemon, use `make dev-web-preview`. The preview uses your
 live source files and an isolated client installation. Keep the published
 SDK in the committed manifest and lockfile. See the
-[core guide](https://github.com/oore-ci/oore/blob/master/CONTRIBUTING.md#working-across-core-and-web)
+[core guide](https://github.com/karyalabs/oore/blob/master/CONTRIBUTING.md#working-across-core-and-web)
 for using a CI artifact and coordinating the two PRs.
 
 ## Releases and history
@@ -40,9 +40,9 @@ After validation on `main`, core's sync workflow proposes new revisions in
 a rolling PR. The release includes a new revision once the pin is merged.
 This repository has no deployment credentials.
 
-The [original core revision](https://github.com/oore-ci/oore/commit/a5770a6f6740c311ceb2390aa2eff8f55c0c8cc4)
+The [original core revision](https://github.com/karyalabs/oore/commit/a5770a6f6740c311ceb2390aa2eff8f55c0c8cc4)
 includes the earlier React app and the Solid rewrite. The import retains
-both paths up to the [cutover](https://github.com/oore-ci/oore-web/commit/4cf3b08), then moves the current
+both paths up to the [cutover](https://github.com/karyalabs/oore-web/commit/4cf3b08), then moves the current
 app to this repository's root. Use `git log -- apps/web-next` to inspect
 the rewrite, or `git log --follow -- src/kit/kit.css` to trace a file
 through both moves.
@@ -65,7 +65,7 @@ the component before drawing anything a person presses or types into.
 `tools` holds the lint plugins, the build check and the before and after
 tour. CI runs the tour on every pull request that touches a screen: add a
 new screen to `tools/tour/views.ts` and open the page, or one picture for each
-view, from the run's summary. The standalone server and updater live in [core](https://github.com/oore-ci/oore/tree/master/tools/web).
+view, from the run's summary. The standalone server and updater live in [core](https://github.com/karyalabs/oore/tree/master/tools/web).
 
 ## Demo mode
 
