@@ -33,6 +33,15 @@ import {
 import { Findings } from './readiness'
 import { useActionRunner, useSheetDraft } from './screen-helpers'
 
+/** A track's name as a button has room for; the sheet says all of it. */
+const short = (name: string) => {
+  // By character: a slice can end in the middle of an emoji.
+  const letters = Array.from(name)
+  return letters.length > 20
+    ? `${letters.slice(0, 19).join('').trimEnd()}…`
+    : name
+}
+
 export function usePromotion(release: () => Release) {
   const overlays = useOverlays()
   const runner = useActionRunner()
@@ -113,7 +122,7 @@ export function usePromotion(release: () => Release) {
       const next = targets()[0]
       // A promotion that is already on its way is decided, not asked again.
       if (!next || rows().some((row) => row.open)) return undefined
-      return { verb: `Promote to ${next.name}`, onAct: start }
+      return { verb: `Promote to ${short(next.name)}`, onAct: start }
     },
     /** Why releases are held, when they are. */
     frozen: () => held()?.reason,
