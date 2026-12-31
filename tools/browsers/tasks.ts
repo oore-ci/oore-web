@@ -1,7 +1,7 @@
 // What people do most, done with a pointer and a keyboard. Each task starts
 // at an address and ends with something on screen that proves it worked.
 import type { Locator, Page } from 'playwright-core'
-import { done, reload, settled } from './settled.ts'
+import { done, reload } from './settled.ts'
 
 export interface Task {
   name: string
@@ -359,7 +359,7 @@ export const TASKS: Array<Task> = [
       await page.getByText('Non-fatal: PaymentDeclined').first().waitFor()
       // Leaving while the tab still fetches code makes Firefox report the
       // files it gave up on as failed.
-      await settled(page)
+      await done(page)
       await page.goto(new URL('/releases/rel-demo-001', page.url()).href)
       await kind(/^Non-fatals \d+$/, true).waitFor()
       await kind(/^Crashes \d+$/, false).waitFor()

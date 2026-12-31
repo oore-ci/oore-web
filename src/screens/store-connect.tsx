@@ -18,6 +18,7 @@ import {
   likely,
   NEW,
 } from '../data/credentials'
+import { bucketChange } from '../data/store-installs'
 import { freeSecret, keyError, type KeyEdit } from '../data/store-keys'
 import { Field } from '../kit'
 import { AccountFields, WhoField } from './account-fields'
@@ -29,6 +30,10 @@ export interface ConnectEdit {
   /** The key or the account, `NEW`, or '' until someone picks another. */
   picked: string
   appId: string
+  /** The bucket with Google's reports, once someone typed in its field. */
+  bucket?: string
+  /** What was saved when this was opened. */
+  savedBucket?: string
   /** What is typed for a new one. */
   who: string
   keyId: string
@@ -36,10 +41,15 @@ export interface ConnectEdit {
   files: Array<File>
 }
 
-export const newConnect = (store: ReleaseStore, appId = ''): ConnectEdit => ({
+export const newConnect = (
+  store: ReleaseStore,
+  appId = '',
+  savedBucket?: string,
+): ConnectEdit => ({
   store,
   picked: '',
   appId,
+  savedBucket,
   who: 'app',
   keyId: '',
   issuerId: '',
@@ -54,9 +64,13 @@ type Saved =
 export const playConnection = (
   packageName: string | null | undefined,
   id: string,
+  /** Left out, the saved one stays. */
+  bucket?: string,
 ): UpdateProjectGooglePlayConnectionRequest => ({
   credential_id: id,
   package_name: packageName?.trim() || null,
+  // Not sent when undefined: a daemon from before it refuses the field.
+  reports_bucket: bucket,
 })
 
 export function useStoreConnect(given: {
@@ -96,7 +110,7 @@ export function useStoreConnect(given: {
   }
   const sentFor = (draft: ConnectEdit, id: string): Saved =>
     draft.store === 'google_play'
-      ? playConnection(draft.appId, id)
+      ? playConnection(draft.appId, id, bucketChange(draft))
       : {
           app_store_connect_key_id: id,
           bundle_id: draft.appId.trim() || null,
@@ -180,6 +194,15 @@ export function ConnectFields(props: {
           placeholder="com.example.app"
           onChange={(appId) => props.onType({ appId })}
         />
+        <Show when={!apple()}>
+          <Field
+            kind="code"
+            label="Reports bucket, for installed devices"
+            value={props.draft?.bucket ?? props.draft?.savedBucket ?? ''}
+            placeholder="gs://pubsite_prod_rev_0123456789"
+            onChange={(bucket) => props.onType({ bucket })}
+          />
+        </Show>
       </Show>
     </>
   )

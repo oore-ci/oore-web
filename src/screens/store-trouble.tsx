@@ -1,9 +1,10 @@
 // A store that refuses: its one short reason stands on a row, with the one
 // button that helps. Its whole answer is a press away.
-import type { StoreProblem } from '@oore/client/models'
-import { createMemo, createSignal, Show } from 'solid-js'
+import type { StoreAppVitals, StoreProblem } from '@oore/client/models'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import { installsLine, installsOf } from '../data/store-installs'
 import { fixOf } from '../data/store-status'
-import { Button, Copy, Row, Sheet, type MenuItem } from '../kit'
+import { Button, Copy, Icon, Row, Sheet, type MenuItem } from '../kit'
 
 /** The button that helps. `onChange` picks another account or app ID. */
 export function FixButton(props: {
@@ -86,4 +87,51 @@ export function useDetails(title: () => string) {
       />
     ),
   }
+}
+
+/** Google's reports with the installed devices that could not be read. */
+export function InstallsTrouble(props: {
+  apps: ReadonlyArray<StoreAppVitals>
+  onChange?: () => void
+}) {
+  const details = useDetails(() => 'Installed devices')
+  const refused = createMemo(() =>
+    props.apps.flatMap((app) => {
+      const problem = app.installs?.problem
+      const last = installsOf(app)
+      return problem
+        ? [
+            {
+              id: app.app_identifier,
+              problem,
+              last: last && installsLine(last),
+            },
+          ]
+        : []
+    }),
+  )
+  return (
+    <>
+      <For each={refused()} keyed={(app) => app.id}>
+        {(app) => (
+          <Row
+            wrap
+            title={app().problem.message}
+            meta={app().last}
+            badge={{ is: 'need', text: 'No installs' }}
+          >
+            <FixButton problem={app().problem} onChange={props.onChange} />
+            <Button
+              quiet
+              label="Details"
+              onClick={() => details.open(app().problem)}
+            >
+              <Icon name="info" />
+            </Button>
+          </Row>
+        )}
+      </For>
+      <details.Sheet />
+    </>
+  )
 }

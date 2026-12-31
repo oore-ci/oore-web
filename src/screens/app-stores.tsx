@@ -18,10 +18,11 @@ import {
   sharedInstead,
   uploadsOff,
 } from '../data/credentials'
+import { vitalsOf } from '../data/health'
 import { links } from '../data/links'
 import { pollNow } from '../data/live'
 import { isReading, readLine, rowState, statusOf } from '../data/store-status'
-import { READING_MS } from '../data/use-vitals'
+import { READING_MS, useVitals } from '../data/use-vitals'
 import { STORE_NAMES } from '../data/sending'
 import { joinMeta } from '../data/words'
 import {
@@ -44,7 +45,7 @@ import {
   useStoreConnect,
   type ConnectEdit,
 } from './store-connect'
-import { FixButton, useDetails } from './store-trouble'
+import { FixButton, InstallsTrouble, useDetails } from './store-trouble'
 
 type Actions = ReturnType<typeof useAppActions>
 
@@ -105,6 +106,13 @@ export function Stores(props: { project: Project; actions: Actions }) {
         : false,
   }))
   const read = useStoreCheck(() => props.project.id)
+  const vitals = useVitals()
+  const measured = () =>
+    vitalsOf(
+      vitals.isSuccess ? (answer(vitals)?.apps ?? []) : [],
+      props.project.id,
+      'google_play',
+    )
   const appStore = () => answer(asked)?.app_store ?? undefined
   const play = () => answer(asked)?.google_play ?? undefined
   const appStoreStatus = () => {
@@ -153,6 +161,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
         (store === 'app_store'
           ? appStore()?.bundle_id
           : play()?.package_name) ?? undefined,
+        play()?.reports_bucket ?? undefined,
       ),
     )
   /**
@@ -282,6 +291,12 @@ export function Stores(props: { project: Project; actions: Actions }) {
         actions={menu('google_play')}
         onOpen={() => open('google_play')}
       />
+      <Show when={play()}>
+        <InstallsTrouble
+          apps={measured()}
+          onChange={() => open('google_play')}
+        />
+      </Show>
       <Show when={off().length > 0}>
         <Row
           state="need"
