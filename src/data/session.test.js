@@ -92,3 +92,24 @@ test('a role that changed since the sign-in is taken over and kept', async () =>
   expect(page.session()).toMatchObject({ token: 'one', role: 'admin' })
   expect(page.restoreSession().role).toBe('admin')
 })
+
+test('the last answers of a page are not kept for whoever signed in since', async () => {
+  const { keepOnLeave } = await import('./keep-answers')
+  await opened('old', 'ann')
+  const query = {
+    queryKey: ['local', { _id: 'listProjects' }],
+    state: { data: ['shop'], dataUpdatedAt: 1, status: 'success' },
+  }
+  const listens = globalThis.addEventListener
+  let leave
+  globalThis.addEventListener = (_, act) => (leave = act)
+  keepOnLeave({ getQueryCache: () => ({ getAll: () => [query] }) })
+  globalThis.addEventListener = listens
+  const { keptKey } = await import('./session')
+  leave()
+  expect(sessionStorage.getItem(keptKey('local'))).toContain('shop')
+  sessionStorage.removeItem(keptKey('local'))
+  signIn('new', 'bob')
+  leave()
+  expect(sessionStorage.getItem(keptKey('local'))).toBeNull()
+})

@@ -102,7 +102,7 @@ function readToken(instanceId: string): string | undefined {
 }
 
 /** The sign-in kept for that Oore; nothing when storage is blocked. */
-function localToken(instanceId: string): string | undefined {
+export function localToken(instanceId: string): string | undefined {
   try {
     return readToken(instanceId)
   } catch {

@@ -64,6 +64,8 @@ const Barred = lazy(() => import('./frame'), { export: 'Barred' })
 
 export function Shell(props: { children: JSX.Element }) {
   const me = useQuery(() => scoped(getMeOptions({ client: client() })))
+  /** Read only once it is there: a refused read would end the whole page. */
+  const user = () => (me.dataUpdatedAt > 0 ? me.data?.user : undefined)
   // The page on screen stays until the next one has its answer; this says
   // the click was heard.
   const routing = useIsRouting()
@@ -133,7 +135,7 @@ export function Shell(props: { children: JSX.Element }) {
         }
       >
         <Show when={!narrow()}>
-          <Side user={me.data?.user} shut={shut()} />
+          <Side user={user()} shut={shut()} />
         </Show>
       </Show>
       <main class="main">
@@ -303,7 +305,7 @@ function Side(props: { user?: User; shut: boolean }) {
       </div>
       <div class="side-foot">
         <Loading fallback={<span class="who-btn" />}>
-          <Show when={props.user}>
+          <Show when={props.user} fallback={<span class="who-btn" />}>
             {(user) => <Person user={user()} named={props.shut} />}
           </Show>
         </Loading>

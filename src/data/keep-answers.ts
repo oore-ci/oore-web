@@ -3,7 +3,7 @@
 import type { QueryClient } from '@tanstack/solid-query'
 import * as v from 'valibot'
 import { askedSchema } from './kept'
-import { keptKey, session, signInOf } from './session'
+import { keptKey, localToken, session, signInOf } from './session'
 
 const KEPT = new Set([
   'buildsOfTheDay',
@@ -28,6 +28,8 @@ function keep(cache: QueryClient): void {
   const by = signInOf(instance.id)
   // Signing out ends the page too, after the sign-in was forgotten.
   if (!token || !by) return
+  // Someone else has signed in since: these answers are not theirs to see.
+  if (localToken(instance.id) !== token) return
   const answers = cache
     .getQueryCache()
     .getAll()
