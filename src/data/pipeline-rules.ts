@@ -89,6 +89,14 @@ export interface RuleEdit {
   fails: boolean
 }
 
+/** Saved as one: together they say when it builds. */
+export const SCHEDULE = [
+  'every',
+  'hour',
+  'lines',
+  'branch',
+] as const satisfies ReadonlyArray<keyof RuleEdit>
+
 const listOf = (text: string): Array<string> =>
   text
     .split(/[,\n]/)

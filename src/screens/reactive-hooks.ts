@@ -176,17 +176,42 @@ export function useSheetDraft<Draft>(
 
 /**
  * Holds unsaved edits layered over a reactive baseline using updater writes so
- * multiple updates in one frame never drop earlier fields.
+ * multiple updates in one frame never drop earlier fields. Only the fields a
+ * person changed are held: the others keep following the baseline, so what a
+ * colleague saves meanwhile is neither counted as a change nor put back.
+ *
+ * `together` names fields that mean nothing apart, such as a provider and its
+ * key: changing one holds them all, as they were on the screen.
  */
-export function useUnsavedDraft<Draft extends object>(before: () => Draft) {
-  const [typed, setTyped] = createSignal<Draft>()
-  const now = () => typed() ?? before()
-  const set = <Key extends keyof Draft>(key: Key) => {
-    return (value: Draft[Key]) =>
-      setTyped((current) => ({ ...(current ?? before()), [key]: value }))
+export function useUnsavedDraft<Draft extends object>(
+  before: () => Draft,
+  together: ReadonlyArray<keyof Draft> = [],
+) {
+  const [typed, setTyped] = createSignal<Partial<Draft>>()
+  const now = (): Draft => ({ ...before(), ...typed() })
+  const patch = (next: Partial<Draft>) => {
+    setTyped((held) => {
+      const was = untrack(before)
+      const shown: Draft = { ...was, ...held, ...next }
+      const same = (key: keyof Draft) => shown[key] === was[key]
+      // Typed back to what it was, a field is no change of this person's.
+      const apart = !together.every(same)
+      const kept: Partial<Draft> = {}
+      for (const key in shown) {
+        if (together.includes(key) ? apart : !same(key)) kept[key] = shown[key]
+      }
+      return kept
+    })
   }
+  const set =
+    <Key extends keyof Draft>(key: Key) =>
+    (value: Draft[Key]) => {
+      const next: Partial<Draft> = {}
+      next[key] = value
+      patch(next)
+    }
   const discard = () => setTyped(undefined)
-  return { now, set, discard }
+  return { now, set, patch, discard }
 }
 
 /**

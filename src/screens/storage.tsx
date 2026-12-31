@@ -18,6 +18,7 @@ import {
   INTERVALS,
   KEPT,
   lastRun,
+  LOCATION,
   PROVIDERS,
   storageEdit,
   storageError,
@@ -39,7 +40,7 @@ function StoragePage(props: {
   const runner = useActionRunner()
   const save = useSaveStorage()
   const before = createMemo(() => storageEdit(props.settings, props.policy))
-  const { now, set, discard } = useUnsavedDraft<StorageEdit>(before)
+  const { now, set, discard } = useUnsavedDraft<StorageEdit>(before, LOCATION)
   const changes = () => {
     const count = unsaved(before(), now())
     return count.location + count.cleanup

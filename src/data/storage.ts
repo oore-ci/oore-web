@@ -114,7 +114,8 @@ export function storageEdit(
   }
 }
 
-const LOCATION = [
+/** Saved as one: a key is for one bucket. */
+export const LOCATION = [
   'provider',
   'folder',
   'bucket',

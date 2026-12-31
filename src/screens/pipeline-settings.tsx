@@ -7,11 +7,13 @@ import type {
   Project,
 } from '@oore/client/models'
 import { createMemo, createSignal, For, Show } from 'solid-js'
-import { changes, editOf, usePipelineActions } from '../data/pipeline-actions'
+import { usePipelineActions } from '../data/pipeline-actions'
+import { changes, editOf } from '../data/pipeline-edit'
 import {
   changedRules,
   ruleEdit,
   ruleError,
+  SCHEDULE,
   sizeKinds,
   type RuleEdit,
 } from '../data/pipeline-rules'
@@ -72,17 +74,12 @@ function Editing(props: {
   const actions = usePipelineActions(() => props.pipeline.id)
   const general = useUnsavedDraft(() => editOf(props.pipeline))
   const before = () => ruleEdit(props.pipeline, 'starts', ahead)
-  const [typed, setTyped] = createSignal<RuleEdit>()
-  const rules = () => typed() ?? before()
-  const patch = (next: Partial<RuleEdit>) =>
-    setTyped((was) => ({ ...(was ?? before()), ...next }))
+  const rule = useUnsavedDraft<RuleEdit>(before, SCHEDULE)
+  const rules = rule.now
   const [tried, setTried] = createSignal(false)
   const sheet = {
-    patch,
-    field:
-      <Name extends keyof RuleEdit>(name: Name) =>
-      (value: RuleEdit[Name]) =>
-        patch({ [name]: value }),
+    patch: rule.patch,
+    field: rule.set,
     wrong: (name: keyof RuleEdit) => {
       const found = tried() ? ruleError(rules(), ahead) : undefined
       return found?.[0] === name ? found[1] : undefined
@@ -90,26 +87,19 @@ function Editing(props: {
   }
   const unnamed = () => general.now().name.trim() === ''
   const changed = createMemo(() => {
-    const was = editOf(props.pipeline)
-    const now = general.now()
-    const fields = [
-      was.name !== now.name,
-      was.file !== now.file,
-      was.workflow !== now.workflow,
-      was.timeoutMinutes !== now.timeoutMinutes,
-    ].filter(Boolean).length
+    const edited = changes(editOf(props.pipeline), general.now())
     const sent = changedRules(props.pipeline, before(), rules(), ahead)
     // A cron line that cannot be read yet is a change too.
     const broken = ruleError(rules(), ahead) ? 1 : 0
-    const body = fields > 0 ? changes(now) : {}
     return {
-      count: fields + Math.max(Object.keys(sent).length, broken),
-      body: { ...body, ...sent },
+      count:
+        Object.keys(edited).length + Math.max(Object.keys(sent).length, broken),
+      body: { ...edited, ...sent },
     }
   })
   const discard = () => {
     general.discard()
-    setTyped(undefined)
+    rule.discard()
     setTried(false)
   }
   const save = async () => {

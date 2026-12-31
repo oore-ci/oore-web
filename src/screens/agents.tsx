@@ -10,6 +10,7 @@ import { createMemo, createSignal, Show } from 'solid-js'
 import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import {
+  AI,
   aiError,
   aiSaid,
   aiUse,
@@ -37,7 +38,7 @@ function AgentsPage(props: {
   const runner = useActionRunner()
   const actions = useGeneralActions()
   const before = createMemo(() => generalEdit(props.preferences, props.ai))
-  const { now, set, discard } = useUnsavedDraft<GeneralEdit>(before)
+  const { now, set, discard } = useUnsavedDraft<GeneralEdit>(before, AI)
   const changes = () => {
     const count = unsaved(before(), now())
     return count.preferences + count.ai

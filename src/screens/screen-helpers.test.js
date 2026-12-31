@@ -39,6 +39,64 @@ test('useUnsavedDraft preserves multiple synchronous field updates before flush'
   }
 })
 
+test('a field nobody touched follows what a colleague saves', () => {
+  const { setBaseline, draft, dispose } = createRoot((end) => {
+    const [baseline, setBaseline] = createSignal({ name: 'Shop', branch: '' })
+    return { setBaseline, draft: useUnsavedDraft(baseline), dispose: end }
+  })
+  try {
+    draft.set('branch')('main')
+    flush()
+    setBaseline({ name: 'Flower shop', branch: '' })
+    flush()
+    assert.deepEqual(draft.now(), { name: 'Flower shop', branch: 'main' })
+  } finally {
+    dispose()
+  }
+})
+
+test('a field typed back to what it was follows again', () => {
+  const { setBaseline, draft, dispose } = createRoot((end) => {
+    const [baseline, setBaseline] = createSignal({ name: 'Shop', branch: 'a' })
+    return { setBaseline, draft: useUnsavedDraft(baseline), dispose: end }
+  })
+  try {
+    draft.set('branch')('b')
+    draft.set('branch')('a')
+    flush()
+    setBaseline({ name: 'Shop', branch: 'theirs' })
+    flush()
+    assert.deepEqual(draft.now(), { name: 'Shop', branch: 'theirs' })
+  } finally {
+    dispose()
+  }
+})
+
+test('a typed key stays with the provider it was typed for', () => {
+  const { setBaseline, draft, dispose } = createRoot((end) => {
+    const [baseline, setBaseline] = createSignal({
+      provider: 'anthropic',
+      key: '',
+      mcp: false,
+    })
+    const draft = useUnsavedDraft(baseline, ['provider', 'key'])
+    return { setBaseline, draft, dispose: end }
+  })
+  try {
+    draft.set('key')('mine')
+    flush()
+    setBaseline({ provider: 'openai', key: '', mcp: true })
+    flush()
+    assert.deepEqual(draft.now(), {
+      provider: 'anthropic',
+      key: 'mine',
+      mcp: true,
+    })
+  } finally {
+    dispose()
+  }
+})
+
 test('useSheetDraft resets mutations on open, accumulates synchronous fields, and formats errors', () => {
   let resetsA = 0
   let resetsB = 0
