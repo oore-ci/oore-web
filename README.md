@@ -49,13 +49,13 @@ through both moves.
 
 ## Layout
 
-| Folder        | Holds                                                                                                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/kit`     | The seventeen parts and the one stylesheet: Page, Section, Row, Table, State, Button, Menu, Field, Tabs, Sheet, Confirm, Notice, Empty, Steps, Log, Strip, Meter. Values a row may hold: Bad, Mono, Copy, Qr. |
-| `src/shell`   | The sidebar, search, and the Notice for a state that blocks the whole app.                                                                                                                                    |
-| `src/data`    | The session, the typed client, the query cache and live events. Server data comes from `@oore/client/solid-query`; wrap generated options in `scoped()` so keys carry the active instance.                    |
-| `src/screens` | One file per route. Built from the kit only.                                                                                                                                                                  |
-| `src/demo`    | The demo dataset and the request handlers that answer the API in the browser.                                                                                                                                 |
+| Folder        | Holds                                                                                                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/kit`     | The closed set of parts and the one stylesheet. `src/kit/index.ts` lists what screens may use.                                                                                             |
+| `src/shell`   | The sidebar, search, and the Notice for a state that blocks the whole app.                                                                                                                 |
+| `src/data`    | The session, the typed client, the query cache and live events. Server data comes from `@oore/client/solid-query`; wrap generated options in `scoped()` so keys carry the active instance. |
+| `src/screens` | One file per route. Built from the kit only.                                                                                                                                               |
+| `src/demo`    | The demo dataset and the request handlers that answer the API in the browser.                                                                                                              |
 
 Every control is a UI SDK component, wrapped by the kit; lint fails on a
 native control or a hand-written widget role anywhere in `src`
