@@ -95,7 +95,8 @@ export const keyKept = (
 export const keyWord = (provider: AiProvider | undefined): string =>
   provider === 'chatgpt' ? 'access token' : 'API key'
 
-const AI = [
+/** Saved as one: a key is for one provider. */
+export const AI = [
   'ai',
   'provider',
   'model',

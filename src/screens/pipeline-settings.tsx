@@ -13,6 +13,7 @@ import {
   changedRules,
   ruleEdit,
   ruleError,
+  SCHEDULE,
   sizeKinds,
   type RuleEdit,
 } from '../data/pipeline-rules'
@@ -73,17 +74,12 @@ function Editing(props: {
   const actions = usePipelineActions(() => props.pipeline.id)
   const general = useUnsavedDraft(() => editOf(props.pipeline))
   const before = () => ruleEdit(props.pipeline, 'starts', ahead)
-  const [typed, setTyped] = createSignal<Partial<RuleEdit>>()
-  const rules = (): RuleEdit => ({ ...before(), ...typed() })
-  const patch = (next: Partial<RuleEdit>) =>
-    setTyped((was) => ({ ...was, ...next }))
+  const rule = useUnsavedDraft<RuleEdit>(before, SCHEDULE)
+  const rules = rule.now
   const [tried, setTried] = createSignal(false)
   const sheet = {
-    patch,
-    field:
-      <Name extends keyof RuleEdit>(name: Name) =>
-      (value: RuleEdit[Name]) =>
-        patch({ [name]: value }),
+    patch: rule.patch,
+    field: rule.set,
     wrong: (name: keyof RuleEdit) => {
       const found = tried() ? ruleError(rules(), ahead) : undefined
       return found?.[0] === name ? found[1] : undefined
@@ -103,7 +99,7 @@ function Editing(props: {
   })
   const discard = () => {
     general.discard()
-    setTyped(undefined)
+    rule.discard()
     setTried(false)
   }
   const save = async () => {
