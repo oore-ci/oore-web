@@ -101,7 +101,7 @@ function Editing(props: {
     const sent = changedRules(props.pipeline, before(), rules(), ahead)
     // A cron line that cannot be read yet is a change too.
     const broken = ruleError(rules(), ahead) ? 1 : 0
-    const body = fields > 0 ? changes(props.pipeline, now) : {}
+    const body = fields > 0 ? changes(now) : {}
     return {
       count: fields + Math.max(Object.keys(sent).length, broken),
       body: { ...body, ...sent },

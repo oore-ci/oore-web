@@ -21,16 +21,10 @@ export function editOf(pipeline: Pipeline): PipelineEdit {
 }
 
 /** What to send for an edit. */
-export function changes(
-  pipeline: Pipeline,
-  edit: PipelineEdit,
-): UpdatePipelineRequest {
-  const file = edit.file.trim()
+export function changes(edit: PipelineEdit): UpdatePipelineRequest {
   return {
     name: edit.name.trim(),
-    config_path: file,
-    config_path_explicit:
-      file === pipeline.config_path ? pipeline.config_path_explicit : true,
+    config_path: edit.file.trim(),
     workflow: edit.workflow.trim() || null,
     timeout_minutes: edit.timeoutMinutes,
   }
