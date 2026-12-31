@@ -15,5 +15,5 @@ description: Add or change a screen in the Oore web app, including demo data, ch
 6. Look at it with `make dev-demo`: light, dark, and a narrow window.
 7. Put before and after pictures in the pull request. Do not commit them.
 
-If the change needs a new API field, make the API change in oore-ci/oore first
+If the change needs a new API field, make the API change in karyalabs/oore first
 and try it here with `make preview-sdk` and `make check-web-preview`.

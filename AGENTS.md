@@ -28,7 +28,7 @@ DESIGN.md and README.md before working on screens.
 - `budget.json` limits the runtime dependencies, first-paint script and
   stylesheet, and `make build-web` checks it. Update its list when a runtime
   dependency changes. Offset added weight rather than raising a size limit.
-- The server, updater, signing and deployment live in oore-ci/oore, which ships
+- The server, updater, signing and deployment live in karyalabs/oore, which ships
   the commit in its `tools/web.commit`.
 
 `.claude/skills/change-a-screen` has the steps for a screen change.
