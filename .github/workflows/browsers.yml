@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   browser:
-    name: ${{ matrix.kind }} ${{ matrix.part }}
+    name: ${{ matrix.ref }} ${{ matrix.part }} ${{ matrix.copy }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -27,7 +27,9 @@ jobs:
       matrix:
         kind: [webkit]
         # Eighteen rounds, six to a machine, which is as many as run at a time.
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3]
+        ref: [ba3d9c4b, 05bee948, cc1f1c1c]
+        copy: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,8 +46,15 @@ jobs:
         env:
           KIND: ${{ matrix.kind }}
       - run: |
-          for ref in ba3d9c4b 05bee948 cc1f1c1c; do
-            git checkout -q "$ref" -- src index.html vite.config.ts public
-            VITE_DEMO_MODE=true bun run vite build --outDir "$RUNNER_TEMP/$ref"
+          git checkout -q "$REF"
+          VITE_DEMO_MODE=true bun run vite build --outDir "$RUNNER_TEMP/demo"
+          for run in 1 2 3 4 5; do
+            if node tools/browsers/browsers.ts "$RUNNER_TEMP/demo" webkit "$RUNNER_TEMP/pictures" "$PART/3"; then
+              echo "RESULT $REF $PART ok"
+            else
+              echo "RESULT $REF $PART failed"
+            fi
           done
-          node tools/browsers/repeat.ts 20 "$RUNNER_TEMP"/{ba3d9c4b,05bee948,cc1f1c1c}
+        env:
+          REF: ${{ matrix.ref }}
+          PART: ${{ matrix.part }}
