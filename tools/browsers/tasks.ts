@@ -1,7 +1,7 @@
 // What people do most, done with a pointer and a keyboard. Each task starts
 // at an address and ends with something on screen that proves it worked.
 import type { Locator, Page } from 'playwright-core'
-import { done, reload, watch } from './settled.ts'
+import { done, reload, settled } from './settled.ts'
 
 export interface Task {
   name: string
@@ -59,6 +59,23 @@ const lineInSight = (page: Page, line: number) =>
       at.bottom <= Math.min(view.bottom, window.innerHeight)
     )
   }, line)
+
+/** Opens a page with nothing kept but that token, or none at all. */
+async function openAs(page: Page, token: string | undefined, path: string) {
+  await done(page)
+  // Off the app: a page that is left writes down what it showed.
+  await page.goto(new URL('/logo.svg', page.url()).href)
+  await page.evaluate((next) => {
+    sessionStorage.clear()
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith('oore_auth_')) continue
+      if (!next) localStorage.removeItem(key)
+      else if (key.startsWith('oore_auth_token_'))
+        localStorage.setItem(key, next)
+    }
+  }, token)
+  await page.goto(new URL(path, page.url()).href)
+}
 
 export const TASKS: Array<Task> = [
   {
@@ -299,25 +316,37 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Sign in, and ask for the builds once',
+    path: '/apps',
+    act: async (page) => {
+      await openAs(page, undefined, '/login')
+      await done(page)
+      const asked = await page.evaluateHandle(() => {
+        const paths: Array<string> = []
+        const send = window.fetch
+        window.fetch = (...request) => {
+          paths.push(new URL(new Request(...request).url).pathname)
+          return send(...request)
+        }
+        return paths
+      })
+      await page.getByRole('button', { name: 'Sign in' }).first().click()
+      await page.waitForURL((url) => url.pathname !== '/login')
+      await settled(page)
+      const paths = await asked.jsonValue()
+      const builds = paths.filter((path) => path === '/v1/builds').length
+      if (builds !== 1) throw new Error(`Builds were asked for ${builds} times`)
+    },
+  },
+  {
     name: 'Open Oore after the session ended on the server',
     path: '/apps',
     act: async (page) => {
-      await page.evaluate(() => {
-        for (const key of Object.keys(localStorage)) {
-          if (key.startsWith('oore_auth_token_'))
-            localStorage.setItem(key, 'ended')
-        }
-      })
-      // A new tab: this one still has its lists.
-      const other = await page.context().newPage()
-      await watch(other)
-      await other.goto(page.url())
-      const ended = other.getByRole('alert')
+      await openAs(page, 'ended', '/apps')
+      const ended = page.getByRole('alert')
       await ended.getByText('Signed out').waitFor()
       await ended.getByRole('link', { name: 'Sign in' }).click()
-      await other.waitForURL('**/login*')
-      await done(other)
-      await other.close()
+      await page.waitForURL('**/login*')
     },
   },
   {
