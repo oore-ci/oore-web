@@ -161,7 +161,7 @@ export function Stores(props: { project: Project; actions: Actions }) {
         (store === 'app_store'
           ? appStore()?.bundle_id
           : play()?.package_name) ?? undefined,
-        play()?.reports_bucket ?? '',
+        play()?.reports_bucket ?? undefined,
       ),
     )
   /**

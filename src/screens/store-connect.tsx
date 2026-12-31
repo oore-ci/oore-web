@@ -18,6 +18,7 @@ import {
   likely,
   NEW,
 } from '../data/credentials'
+import { bucketChange } from '../data/store-installs'
 import { freeSecret, keyError, type KeyEdit } from '../data/store-keys'
 import { Field } from '../kit'
 import { AccountFields, WhoField } from './account-fields'
@@ -29,8 +30,10 @@ export interface ConnectEdit {
   /** The key or the account, `NEW`, or '' until someone picks another. */
   picked: string
   appId: string
-  /** The bucket with Google's reports. What is saved stays without one. */
+  /** The bucket with Google's reports, once someone typed in its field. */
   bucket?: string
+  /** What was saved when this was opened. */
+  savedBucket?: string
   /** What is typed for a new one. */
   who: string
   keyId: string
@@ -41,12 +44,12 @@ export interface ConnectEdit {
 export const newConnect = (
   store: ReleaseStore,
   appId = '',
-  bucket?: string,
+  savedBucket?: string,
 ): ConnectEdit => ({
   store,
   picked: '',
   appId,
-  bucket,
+  savedBucket,
   who: 'app',
   keyId: '',
   issuerId: '',
@@ -66,7 +69,8 @@ export const playConnection = (
 ): UpdateProjectGooglePlayConnectionRequest => ({
   credential_id: id,
   package_name: packageName?.trim() || null,
-  reports_bucket: bucket?.trim(),
+  // Not sent when undefined: a daemon from before it refuses the field.
+  reports_bucket: bucket,
 })
 
 export function useStoreConnect(given: {
@@ -106,7 +110,7 @@ export function useStoreConnect(given: {
   }
   const sentFor = (draft: ConnectEdit, id: string): Saved =>
     draft.store === 'google_play'
-      ? playConnection(draft.appId, id, draft.bucket)
+      ? playConnection(draft.appId, id, bucketChange(draft))
       : {
           app_store_connect_key_id: id,
           bundle_id: draft.appId.trim() || null,
@@ -194,7 +198,7 @@ export function ConnectFields(props: {
           <Field
             kind="code"
             label="Reports bucket, for installed devices"
-            value={props.draft?.bucket ?? ''}
+            value={props.draft?.bucket ?? props.draft?.savedBucket ?? ''}
             placeholder="gs://pubsite_prod_rev_0123456789"
             onChange={(bucket) => props.onType({ bucket })}
           />

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { healthFigures, versionRows } from './app-health'
 import {
+  bucketChange,
   installsLine,
   installsOfRelease,
   installStats,
@@ -94,6 +95,18 @@ describe('installed devices', () => {
     ]) {
       expect(installsOfRelease([app], { ...release, ...other })).toBeUndefined()
     }
+  })
+
+  test('keep the saved bucket unless someone changed it', () => {
+    const savedBucket = 'pubsite_prod_1'
+    expect(bucketChange({})).toBeUndefined()
+    expect(bucketChange({ bucket: ' ' })).toBeUndefined()
+    expect(bucketChange({ savedBucket })).toBeUndefined()
+    expect(bucketChange({ savedBucket, bucket: savedBucket })).toBeUndefined()
+    expect(bucketChange({ savedBucket, bucket: '' })).toBe('')
+    expect(bucketChange({ bucket: ' gs://pubsite_prod_2 ' })).toBe(
+      'gs://pubsite_prod_2',
+    )
   })
 
   test('that were never read say no day', () => {

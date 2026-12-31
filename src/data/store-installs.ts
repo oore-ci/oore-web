@@ -129,3 +129,12 @@ export function installStats(
     },
   ]
 }
+
+/** The bucket to save: only one that someone changed, and '' to forget it. */
+export function bucketChange(edit: {
+  bucket?: string
+  savedBucket?: string
+}): string | undefined {
+  const typed = edit.bucket?.trim()
+  return typed === (edit.savedBucket ?? '') ? undefined : typed
+}
