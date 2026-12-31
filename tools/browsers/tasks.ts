@@ -299,7 +299,6 @@ export const TASKS: Array<Task> = [
     },
   },
   {
-<<<<<<< HEAD
     name: 'Open Oore after the session ended on the server',
     path: '/apps',
     act: async (page) => {
@@ -319,7 +318,9 @@ export const TASKS: Array<Task> = [
       await other.waitForURL('**/login*')
       await done(other)
       await other.close()
-=======
+    },
+  },
+  {
     name: 'Resume a release of an app with a very long name',
     path: '/apps',
     act: async (page) => {
@@ -345,7 +346,6 @@ export const TASKS: Array<Task> = [
       ]
       if (!inner || !outer || inner.x + inner.width > outer.x + outer.width)
         throw new Error('Resume is outside its tile')
->>>>>>> af10acc5 (long)
     },
   },
   {

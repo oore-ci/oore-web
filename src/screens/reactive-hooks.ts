@@ -174,7 +174,7 @@ export function useSheetDraft<Draft>(
   }
 }
 
-const alike = (one: unknown, other: unknown): boolean =>
+const alike = <Value>(one: Value, other: Value): boolean =>
   one === other ||
   (Array.isArray(one) &&
     Array.isArray(other) &&
