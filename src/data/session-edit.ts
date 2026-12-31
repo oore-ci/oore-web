@@ -1,6 +1,6 @@
 // Changing who is signed in, and to which Oore. Only the sign-in pages do
 // this, so it stays out of what every page downloads first.
-import type { AuthenticatedUser } from '@oore/client/models'
+import type { AuthenticatedUser, User } from '@oore/client/models'
 import {
   expiresKey,
   forgetSession,
@@ -147,6 +147,24 @@ export function startSession(answer: SignedIn, way: SignInWay): boolean {
     })
   }
   return true
+}
+
+/** Somebody changed the role of the person signed in since they signed in. */
+export function takeRole({ id, role }: Pick<User, 'id' | 'role'>): void {
+  const now = session()
+  if (!now.token || now.userId !== id || now.role === role) return
+  try {
+    const kept: unknown = JSON.parse(
+      localStorage.getItem(userKey(now.instance.id)) ?? 'null',
+    )
+    localStorage.setItem(
+      userKey(now.instance.id),
+      JSON.stringify(Object.assign({ user_id: id }, kept, { role })),
+    )
+  } catch {
+    // Storage is blocked: the role holds until the page is closed.
+  }
+  holdSession({ ...now, role })
 }
 
 /**

@@ -280,6 +280,25 @@ export const TASKS: Array<Task> = [
     },
   },
   {
+    name: 'Open a settings page after being made an owner',
+    path: '/settings/users',
+    act: async (page) => {
+      // The role this browser kept when the person signed in.
+      await page.evaluate(() => {
+        for (const [key, value] of Object.entries(localStorage)) {
+          if (!key.startsWith('oore_auth_user_')) continue
+          const role = 'qa_viewer'
+          localStorage.setItem(
+            key,
+            JSON.stringify({ ...JSON.parse(value), role }),
+          )
+        }
+      })
+      await reload(page)
+      await page.locator('.page').getByText('Jamie Park').first().waitFor()
+    },
+  },
+  {
     name: 'Choose from a menu with the keyboard',
     path: '/settings/users',
     act: async (page) => {
