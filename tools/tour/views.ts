@@ -177,6 +177,12 @@ export const VIEWS: Array<View> = [
     waits: 'Adoption by version',
   },
   {
+    name: 'Release without Firebase, who has it',
+    note: 'Installed devices of this version, from Google Play reports',
+    path: '/releases/rel-demo-009',
+    waits: 'Installed on',
+  },
+  {
     name: 'Release on TestFlight',
     note: 'What testers did with the build',
     path: '/releases/rel-demo-007',
@@ -288,6 +294,16 @@ export const VIEWS: Array<View> = [
     act: async (page) => {
       await click('Google Play actions')(page)
       await page.getByRole('menuitem', { name: 'Details' }).click()
+    },
+  },
+  {
+    name: 'Change Google Play, reports bucket',
+    note: 'Where Google keeps the installed devices of each version',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Google Play actions' }).click()
+      await page.getByRole('menuitem', { name: 'Change' }).click()
+      await page.getByText('Reports bucket').waitFor()
     },
   },
   {
@@ -452,6 +468,12 @@ export const VIEWS: Array<View> = [
     path: `${FLUTTER_SHOP}?tab=health`,
     size: 'phone',
     shows: '.graph',
+  },
+  {
+    name: 'App, health without Firebase',
+    note: 'Adoption and installed devices from Google Play reports',
+    path: `${INTERNAL_ADMIN}?tab=health`,
+    waits: 'Installed',
   },
   {
     name: 'App, health of a refused account',

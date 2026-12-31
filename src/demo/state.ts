@@ -113,6 +113,7 @@ export interface DemoAppStoreConnectKey {
 export interface DemoPlayConnection {
   service_account_secret: string
   package_name?: string | null
+  reports_bucket?: string | null
   last_check?: GooglePlayCredentialsTestResponse
   updated_at: number
 }
@@ -766,6 +767,7 @@ export function createDemoState(scenario: DemoScenario = 'operating') {
     playConnections.set(P.flutterShop, {
       service_account_secret: 'PLAY_SERVICE_ACCOUNT',
       package_name: 'build.oore.demo.shop',
+      reports_bucket: 'pubsite_prod_rev_07418529630741852963',
       last_check: {
         ok: true,
         service_account_secret: 'PLAY_SERVICE_ACCOUNT',

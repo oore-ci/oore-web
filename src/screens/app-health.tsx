@@ -42,6 +42,7 @@ import {
   type Issue,
 } from '../data/health'
 import { webAddress } from '../data/leaving'
+import { installsLine, installsOf, spreadOf } from '../data/store-installs'
 import { links } from '../data/links'
 import {
   isReading,
@@ -72,7 +73,7 @@ import {
   type Column,
 } from '../kit'
 import { useActionRunner } from './screen-helpers'
-import { FixButton, useDetails } from './store-trouble'
+import { FixButton, InstallsTrouble, useDetails } from './store-trouble'
 import { useCounted } from './version-use'
 import { joinMeta } from '../data/words'
 import { NoStore, Unread } from './empty-states'
@@ -162,8 +163,9 @@ function Trends(props: {
   onChange: (() => void) | undefined
 }) {
   const [search, setSearch] = useSearchParams()
+  const spread = createMemo(() => spreadOf(props.counted, props.apps))
   const figures = createMemo(() =>
-    healthFigures(props.apps, props.counted, props.latest),
+    healthFigures(props.apps, spread(), props.latest),
   )
   /** The one asked for, else what is over its limit, else the first. */
   const picked = createMemo(
@@ -178,7 +180,7 @@ function Trends(props: {
     if (id === 'crash_free') return crashFreeDrawing(props.counted)
     if (id !== 'versions') return vitalDrawing(props.apps, id)
     return (
-      channelsDrawing(props.counted, props.latest) ??
+      channelsDrawing(spread(), props.latest) ??
       versionsIn(
         versionsDrawing(props.every),
         props.every,
@@ -190,7 +192,10 @@ function Trends(props: {
   const aside = () => {
     const id = picked()?.id
     if (id === 'versions' || id === 'crash_free') {
-      return props.counted[0] && countedLine(props.counted[0])
+      const installs = props.apps.flatMap((app) => installsOf(app) ?? [])[0]
+      return props.counted[0]
+        ? countedLine(props.counted[0])
+        : installs && installsLine(installs)
     }
     const from = props.apps.find((app) =>
       app.vitals.some((vital) => vital.kind === id),
@@ -208,6 +213,7 @@ function Trends(props: {
       >
         {(app) => <Refused app={app()} onChange={props.onChange} />}
       </For>
+      <InstallsTrouble apps={props.apps} onChange={props.onChange} />
       <Show when={figures().length > 0}>
         <Figures
           label="What is drawn"
@@ -291,6 +297,7 @@ function Versions(props: { rows: ReadonlyArray<VersionRow> }) {
             ...number('Rollout', (row) => row.rollout),
             ...number('Share', (row) => row.share, { keep: true }),
             ...number('Devices', (row) => row.devices),
+            ...number('Installed', (row) => row.installed),
             ...number('Crash-free', (row) => row.crashFree, {
               keep: true,
               none: 'Too few users',
@@ -586,7 +593,7 @@ export function AppHealth(props: {
         <Trends
           apps={shown()}
           counted={counted()}
-          every={every()}
+          every={spreadOf(every(), apps())}
           latest={latest()}
           phones={picked()}
           onChange={props.connects ? change : undefined}

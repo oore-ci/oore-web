@@ -29,6 +29,8 @@ export interface ConnectEdit {
   /** The key or the account, `NEW`, or '' until someone picks another. */
   picked: string
   appId: string
+  /** The bucket with Google's reports. What is saved stays without one. */
+  bucket?: string
   /** What is typed for a new one. */
   who: string
   keyId: string
@@ -36,10 +38,15 @@ export interface ConnectEdit {
   files: Array<File>
 }
 
-export const newConnect = (store: ReleaseStore, appId = ''): ConnectEdit => ({
+export const newConnect = (
+  store: ReleaseStore,
+  appId = '',
+  bucket?: string,
+): ConnectEdit => ({
   store,
   picked: '',
   appId,
+  bucket,
   who: 'app',
   keyId: '',
   issuerId: '',
@@ -54,9 +61,12 @@ type Saved =
 export const playConnection = (
   packageName: string | null | undefined,
   id: string,
+  /** Left out, the saved one stays. */
+  bucket?: string,
 ): UpdateProjectGooglePlayConnectionRequest => ({
   credential_id: id,
   package_name: packageName?.trim() || null,
+  reports_bucket: bucket?.trim(),
 })
 
 export function useStoreConnect(given: {
@@ -96,7 +106,7 @@ export function useStoreConnect(given: {
   }
   const sentFor = (draft: ConnectEdit, id: string): Saved =>
     draft.store === 'google_play'
-      ? playConnection(draft.appId, id)
+      ? playConnection(draft.appId, id, draft.bucket)
       : {
           app_store_connect_key_id: id,
           bundle_id: draft.appId.trim() || null,
@@ -180,6 +190,15 @@ export function ConnectFields(props: {
           placeholder="com.example.app"
           onChange={(appId) => props.onType({ appId })}
         />
+        <Show when={!apple()}>
+          <Field
+            kind="code"
+            label="Reports bucket, for installed devices"
+            value={props.draft?.bucket ?? ''}
+            placeholder="gs://pubsite_prod_rev_0123456789"
+            onChange={(bucket) => props.onType({ bucket })}
+          />
+        </Show>
       </Show>
     </>
   )

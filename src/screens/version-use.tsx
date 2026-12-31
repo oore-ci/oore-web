@@ -4,11 +4,19 @@ import { createMemo, For, Show } from 'solid-js'
 import { answer, known } from '../data/answer'
 import { versionsDrawing } from '../data/app-health'
 import { phoneName } from '../data/health'
+import {
+  installedStat,
+  installsAsUse,
+  installsLine,
+  installsOfRelease,
+  installStats,
+} from '../data/store-installs'
 import { links } from '../data/links'
 import { crashesOf } from '../data/crash'
 import { useErrorKinds } from '../data/use-error-kinds'
 import { useVersionCrashes } from '../data/use-crash'
 import { useVersionUse } from '../data/use-version-use'
+import { useVitals } from '../data/use-vitals'
 import {
   buildKey,
   devicesText,
@@ -31,12 +39,26 @@ function useKnown(projectId: () => string) {
   return () => (asked.isSuccess ? (answer(asked) ?? undefined) : undefined)
 }
 
-function Spread(props: { store: StoreVersionUse; own: VersionUse }) {
+/** What Google Play's reports say of a release; no page waits for it. */
+function useInstalls() {
+  const vitals = useVitals()
+  return (release: Release) =>
+    installsOfRelease(
+      vitals.isSuccess ? (answer(vitals)?.apps ?? []) : [],
+      release,
+    )
+}
+
+function Spread(props: {
+  store: StoreVersionUse
+  own: VersionUse
+  aside: string
+}) {
   const drawing = createMemo(() => versionsDrawing([props.store], props.own))
   return (
     <Show when={drawing()}>
       {(drawn) => (
-        <Section title="Adoption by version" aside={readLine(props.store)}>
+        <Section title="Adoption by version" aside={props.aside}>
           <Graph {...drawn()} />
         </Section>
       )}
@@ -109,17 +131,57 @@ function VersionCrashList(props: { release: Release; of: VersionUse }) {
 export function ReleaseUse(props: { release: Release }) {
   const app = useKnown(() => props.release.project_id)
   const found = createMemo(() => ofRelease(app(), props.release))
+  const installs = useInstalls()
+  const installed = createMemo(() => installs(props.release))
+  /** The reports drawn like Crashlytics, where that has no such version. */
+  const reported = createMemo(() => {
+    const known = found() ? undefined : installed()
+    const store = known && installsAsUse(known.app)
+    const own = store?.versions.find(
+      ({ build }) => build === String(props.release.version_code),
+    )
+    return known && store && own
+      ? { ...known, store, own, of: known.own }
+      : undefined
+  })
+  const stats = (own: VersionUse) => {
+    const known = installed()
+    return [
+      ...versionStats(own),
+      ...(known ? [installedStat(known.installs, known.own)] : []),
+    ]
+  }
   return (
     <>
       <Show
         when={props.release.testflight_usage}
         fallback={
-          <Show when={found()}>
+          <Show
+            when={found()}
+            fallback={
+              <Show when={reported()}>
+                {(use) => (
+                  <>
+                    <Stats of={installStats(use().installs, use().of)} />
+                    <Spread
+                      store={use().store}
+                      own={use().own}
+                      aside={installsLine(use().installs)}
+                    />
+                  </>
+                )}
+              </Show>
+            }
+          >
             {(use) => (
               <>
-                <Stats of={versionStats(use().own)} />
+                <Stats of={stats(use().own)} />
                 <Show when={latestShare(use().own)}>
-                  <Spread store={use().store} own={use().own} />
+                  <Spread
+                    store={use().store}
+                    own={use().own}
+                    aside={readLine(use().store)}
+                  />
                 </Show>
               </>
             )}
@@ -141,15 +203,18 @@ export function BuildUse(props: {
   releases: ReadonlyArray<Release>
 }) {
   const app = useKnown(() => props.projectId)
+  const installs = useInstalls()
   const rows = createMemo(() => {
     const seen = new Set<string>()
     return props.releases.flatMap((release) => {
       if (seen.has(release.store)) return []
       const usage = release.testflight_usage
       const own = ofRelease(app(), release)?.own
+      const reported = own?.devices == null ? installs(release) : undefined
+      const devices = own?.devices ?? reported?.own.devices
       const says = usage
         ? `${usage.installs} of ${usage.invites} testers`
-        : own?.devices != null && devicesText(own.devices)
+        : devices != null && devicesText(devices)
       if (!says) return []
       seen.add(release.store)
       const rate = own?.crash_free
@@ -159,7 +224,9 @@ export function BuildUse(props: {
           says,
           under: usage
             ? 'TestFlight'
-            : rate != null && `${rateText(rate)} crash-free, 7 days`,
+            : reported
+              ? `Installed, ${installsLine(reported.installs)}`
+              : rate != null && `${rateText(rate)} crash-free, 7 days`,
         },
       ]
     })
