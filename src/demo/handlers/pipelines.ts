@@ -50,7 +50,6 @@ const executionConfigSchema = z.object({
 })
 const pipelineFields = {
   config_path: z.string().nullish(),
-  config_path_explicit: z.boolean().nullish(),
   execution_config: executionConfigSchema.nullish(),
   trigger_config: z
     .object({
@@ -140,7 +139,6 @@ const newPipeline = (
     project_id: projectId,
     name: body.name,
     config_path: body.config_path ?? '.oore.yaml',
-    config_path_explicit: true,
     execution_config: body.execution_config ?? {
       platforms: ['android'],
       commands: { pre_build: [], build: [], post_build: [] },
@@ -230,7 +228,6 @@ export const pipelineHandlers = [
       const pipeline = demoState.pipelines.find((p) => p.id === id)
       if (!pipeline) return demoNotFound('Pipeline')
       Object.assign(pipeline, body, {
-        config_path_explicit: true,
         updated_at: nowEpoch(),
       })
       return json({ pipeline: withDemoHealth(pipeline) })

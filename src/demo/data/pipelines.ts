@@ -7,7 +7,6 @@ export const demoPipelines: Array<Pipeline> = [
     project_id: PROJECT_IDS.flutterShop,
     name: 'Android Release',
     config_path: '.oore/android-release.yaml',
-    config_path_explicit: true,
     execution_config: {
       platforms: ['android'],
       flutter_version: '3.24.3',
@@ -47,7 +46,6 @@ export const demoPipelines: Array<Pipeline> = [
     project_id: PROJECT_IDS.flutterShop,
     name: 'iOS Release',
     config_path: '.oore/ios-release.yaml',
-    config_path_explicit: true,
     // The file is only on develop so far; see `repositoryWorkflowBranches`.
     workflow: 'testflight',
     execution_config: {
@@ -85,7 +83,6 @@ export const demoPipelines: Array<Pipeline> = [
     name: 'Debug Build',
     // No file in the repository: every setting is set on the pipeline.
     config_path: '.oore.yaml',
-    config_path_explicit: false,
     execution_config: {
       platforms: ['android'],
       flutter_version: '3.24.3',
@@ -114,7 +111,6 @@ export const demoPipelines: Array<Pipeline> = [
     project_id: PROJECT_IDS.nativePayments,
     name: 'Multi-platform Release',
     config_path: '.oore/release.yaml',
-    config_path_explicit: true,
     execution_config: {
       platforms: ['android', 'ios'],
       flutter_version: '3.24.3',
@@ -153,7 +149,6 @@ export const demoPipelines: Array<Pipeline> = [
     project_id: PROJECT_IDS.fieldNotes,
     name: 'Android',
     config_path: '.oore.yaml',
-    config_path_explicit: false,
     execution_config: {
       platforms: ['android'],
       commands: {
@@ -192,7 +187,6 @@ export const makePipeline = (
   project_id,
   name,
   config_path,
-  config_path_explicit: true,
   execution_config: {
     platforms: [platform].flat(),
     flutter_version: '3.24.3',
