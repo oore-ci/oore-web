@@ -118,12 +118,16 @@ export default function Frame() {
   const signedInTo = createMemo(
     () => `${session().instance.id} ${session().token ?? ''}`,
   )
+  // Whether anything was asked for as somebody: not so on the sign-in page.
+  let wasSignedIn = untrack(session).token !== undefined
   createEffect(
     signedInTo,
     () => {
       forgetReach()
+      if (!untrack(session).token) return
       // What the last session was refused, the next one may be told.
-      if (untrack(session).token) askAgain()
+      if (wasSignedIn) askAgain()
+      wasSignedIn = true
     },
     { defer: true },
   )
