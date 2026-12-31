@@ -142,7 +142,6 @@ export function pipelineRequest(
   return {
     name,
     config_path: path,
-    config_path_explicit: true,
     workflow: asked.offer?.workflows.includes(asked.workflow)
       ? asked.workflow
       : undefined,

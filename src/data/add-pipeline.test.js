@@ -114,7 +114,6 @@ test('a file is sent by its path, with a workflow only when it has that one', ()
   assert.deepEqual(pipelineRequest({ ...ask, workflow: 'store' }), {
     name: 'Release',
     config_path: '.oore.yaml',
-    config_path_explicit: true,
     workflow: 'store',
   })
   assert.equal(
