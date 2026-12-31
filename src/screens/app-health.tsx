@@ -193,8 +193,10 @@ function Trends(props: {
     const id = picked()?.id
     if (id === 'versions' || id === 'crash_free') {
       const installs = props.apps.flatMap((app) => installsOf(app) ?? [])[0]
-      return props.counted[0]
-        ? countedLine(props.counted[0])
+      const counted = props.counted[0]
+      // Crashlytics that counted nothing leaves the graph to the reports.
+      return counted && (counted.versions.length > 0 || !installs)
+        ? countedLine(counted)
         : installs && installsLine(installs)
     }
     const from = props.apps.find((app) =>
