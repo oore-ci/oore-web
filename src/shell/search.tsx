@@ -71,10 +71,7 @@ export function Search() {
         help: showKeys,
       }),
     ]
-    // Nothing on this page waits for it, so it does not compete with one.
-    const ahead = setTimeout(() => void loadPalette(), 2000)
     return () => {
-      clearTimeout(ahead)
       for (const stop of stops) stop()
     }
   })

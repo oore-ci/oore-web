@@ -102,12 +102,14 @@ export default function Frame() {
   useAge()
   useLogos()
   onSettled(() => watchReach(() => overlays.notify('Oore is back')))
-  // A toast and a question have to open while the server is away.
+  // A toast, a question and the command bar have to open at once, also while
+  // the server is away.
   onSettled(() => {
     const ahead = setTimeout(() => {
       void Promise.allSettled([
         import('../kit/overlay-host'),
         import('./keys-help'),
+        import('./palette'),
       ]).then(() => performance.mark(AHEAD))
     }, AHEAD_MS)
     return () => clearTimeout(ahead)
