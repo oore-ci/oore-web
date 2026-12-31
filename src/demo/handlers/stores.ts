@@ -117,7 +117,15 @@ function storesResponse(projectId: string): ProjectStoresResponse {
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/
 const BUNDLE = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/
 
+/** What Play Console copies, or the bare name, as the daemon takes it. */
+const BUCKET = /^(?:gs:\/\/)?(pubsite_prod_(?:rev_)?\d{1,40})(?:\/.*)?$/
+
 const playSchema = z.object({
+  reports_bucket: z
+    .string()
+    .trim()
+    .nullish()
+    .refine((v) => !v || BUCKET.test(v)),
   service_account_secret: z.string().trim().min(1).nullish(),
   credential_id: z.string().nullish(),
   turn_on_uploads: z.boolean().nullish(),
@@ -203,7 +211,7 @@ const parsePlay = (request: Request) =>
     request,
     playSchema,
     'invalid_input',
-    'Check the secret name and package name',
+    'Check the package name and the reports bucket',
   )
 
 const parseAppStore = (request: Request) =>
@@ -227,6 +235,10 @@ export const storeHandlers = [
       demoState.playConnections.set(id, {
         service_account_secret: referenceIn(parsed.data),
         package_name: parsed.data.package_name || null,
+        reports_bucket:
+          parsed.data.reports_bucket == null
+            ? prev?.reports_bucket
+            : BUCKET.exec(parsed.data.reports_bucket)?.[1],
         last_check: samePlay(prev, parsed.data) ? prev?.last_check : undefined,
         updated_at: nowEpoch(),
       })

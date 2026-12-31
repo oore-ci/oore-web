@@ -19,6 +19,7 @@ import {
   readings,
   sayMeasure,
   versionLines,
+  versionName,
   type Reading,
 } from './health'
 import {
@@ -28,6 +29,7 @@ import {
   rolloutText,
   type Latest,
 } from './release-channels'
+import { installsOf } from './store-installs'
 import { versionLabel } from './releases'
 import { buildKey, latestShare, rateText, shareText } from './version-use'
 import { joinMeta } from './words'
@@ -57,7 +59,9 @@ const shortDay = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 })
 
+/** A version without a name, "Code 97", is older than any that has one. */
 const newestFirst = (a: string, b: string) =>
+  Number(/^Code \d/.test(a)) - Number(/^Code \d/.test(b)) ||
   b.localeCompare(a, 'en', { numeric: true })
 
 type Use = Pick<StoreVersionUse, 'store' | 'days' | 'versions'>
@@ -452,6 +456,8 @@ export interface VersionRow {
   rollout?: string
   share: string | undefined
   devices: string | undefined
+  /** Devices that have it, whether they open it or not. */
+  installed: string | undefined
   crashFree: string | undefined
   anrs: string | undefined
   /** Few enough have it to be left out at first. */
@@ -475,14 +481,45 @@ export function versionRows(
         .flatMap((app) => app.versions ?? []),
     )
     const phone = phoneName({ store })
-    const use = counted.find((each) => each.store === store)
+    const installs = apps
+      .filter((app) => app.store === store)
+      .flatMap((app) => installsOf(app)?.versions ?? [])
+    // Crashlytics that counted nothing hides no reports.
+    const use = counted.find(
+      (each) =>
+        each.store === store &&
+        (each.versions.length > 0 || installs.length === 0),
+    )
+    const installedOn = (code: string) =>
+      installs
+        .find((version) => String(version.version_code) === code)
+        ?.devices.toLocaleString('en')
     if (!use) {
-      return rated.map((line) => ({
+      /** On devices, and with too few people for Google to rate it. */
+      const unrated = installs
+        .filter((version) =>
+          rated.every((line) => line.code !== version.version_code),
+        )
+        .map((version) => ({
+          id: `${store} ${version.version_code}`,
+          code: version.version_code,
+          title: versionName(version),
+          phone,
+          share: undefined,
+          devices: undefined,
+          installed: version.devices.toLocaleString('en'),
+          crashFree: undefined,
+          anrs: undefined,
+          rare: (version.shares.at(-1) ?? 0) < SEEN,
+        }))
+      const known = rated.map((line) => ({
         id: `${store} ${line.code}`,
+        code: line.code,
         title: line.title,
         phone,
         share: line.people,
         devices: undefined,
+        installed: installedOn(String(line.code)),
         crashFree:
           line.crashRate === undefined
             ? undefined
@@ -490,6 +527,7 @@ export function versionRows(
         anrs: line.anrs,
         rare: !line.leads,
       }))
+      return [...known, ...unrated].toSorted((a, b) => b.code - a.code)
     }
     const channelOf = (each: Latest | undefined) => ({
       channel: each?.channels.join(', '),
@@ -508,6 +546,7 @@ export function versionRows(
         ...channelOf(each),
         share: undefined,
         devices: undefined,
+        installed: installedOn(String(each.release.version_code)),
         crashFree: undefined,
         anrs: undefined,
         rare: false,
@@ -522,6 +561,7 @@ export function versionRows(
         phone,
         share: share === undefined ? undefined : shareText(share),
         devices: version.devices?.toLocaleString('en'),
+        installed: installedOn(version.build),
         crashFree:
           version.crash_free == null ? undefined : rateText(version.crash_free),
         anrs: rated.find((line) => String(line.code) === version.build)?.anrs,

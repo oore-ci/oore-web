@@ -1,6 +1,7 @@
 import type {
   ProjectFirebaseConnection,
   StoreAppVitals,
+  StoreInstalls,
   StoreProblem,
   StoreVersionVitals,
   StoreVital,
@@ -105,6 +106,46 @@ export const versionShares = (
       }
     })
 
+/** Google's reports are this many days behind. */
+const REPORT_LAG = 4
+
+/**
+ * "145 2.5.0 0 31": code, name, then the devices of the last days, each line.
+ * A version that went out later has fewer of them.
+ */
+export function installs(spec: string): StoreInstalls {
+  const rows = spec
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [code, name, ...devices] = line.trim().split(' ')
+      return { code, name, devices: devices.map(Number) }
+    })
+  const length = Math.max(...rows.map(({ devices }) => devices.length))
+  const at = (row: (typeof rows)[number], day: number) =>
+    row.devices[day - (length - row.devices.length)]
+  const totals = Array.from({ length }, (_, day) =>
+    rows.reduce((sum, row) => sum + (at(row, day) ?? 0), 0),
+  )
+  return {
+    days: totals.map((_, day) =>
+      new Date((ago(0) - (REPORT_LAG + length - 1 - day) * DAY) * 1000)
+        .toISOString()
+        .slice(0, 10),
+    ),
+    devices: totals.at(-1),
+    versions: rows.map((row) => ({
+      version_code: Number(row.code),
+      version_name: row.name === '-' ? undefined : row.name,
+      devices: row.devices.at(-1) ?? 0,
+      shares: totals.map((total, day) => {
+        const devices = at(row, day)
+        return devices === undefined ? null : devices / total
+      }),
+    })),
+  }
+}
+
 const issues = (spec: string): StoreAppVitals['issues'] =>
   spec
     .trim()
@@ -159,6 +200,12 @@ export const demoStoreApps: Array<DemoStoreApp> = [
 129 2.2.0 0.021 0.0061 0.0044
 118 2.1.0 0.008 0.0057 -
 97 - 0.003 - -`),
+    installs: installs(`
+140 2.3.1 260 1900 6100 11800 16400 19100 20600 21500 22100 22400
+136 2.3.0 24100 24300 24500 24600 24400 22900 17600 12100 7600 5100 3700 2900 2400 2100
+129 2.2.0 2600 2500 2400 2350 2300 2200 2100 2000 1900 1850 1800 1750 1700 1650
+118 2.1.0 720 710 700 690 680 670 660 650 640 630 620 610 600 590
+97 - 240 240 240 230 230 230 230 220 220 220 220 210 210 210`),
     issues: issues(`
 crash|java.lang.IllegalStateException|io.flutter.embedding.engine.FlutterJNI.ensureAttachedToNative|1284|412|3600|129 2.2.0|141 2.4.0
 anr|Input dispatching timed out|com.acme.shop.checkout.PaymentSheet.onCreate|640|388|7200|140 2.3.1|141 2.4.0
@@ -203,6 +250,12 @@ crash|java.lang.OutOfMemoryError|android.graphics.BitmapFactory.nativeDecodeStre
 80 1.7.4 0.06 0.0083 -`,
       640,
     ),
+    installs: installs(`
+89 1.8.2 12 26
+88 1.8.1 9 44 88 131 162 190
+86 1.8.0 180 520 910 1210 1390 1480 1530 1560 1530 1490 1450 1420 1390 1370
+80 1.7.4 1490 1160 770 480 310 220 180 150 140 130 126 121 118 115
+71 1.6.0 44 43 43 42 41 41 40 40 39 39 38 38 37 37`),
     issues: issues(
       `crash|kotlin.UninitializedPropertyAccessException|com.acme.admin.session.SessionStore.token|96|41|1800|86 1.8.0|88 1.8.1`,
     ),
