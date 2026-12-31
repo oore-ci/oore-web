@@ -45,11 +45,23 @@ export default function Host(props: { onReady: (api: Overlays) => void }) {
       setFailure(undefined)
     },
   )
+  // Questions queue. The second press of a double click would ask again, and
+  // do the same again, so what is asked over an open question is not done.
+  let asking = false
+  const askOnce = async (ask: Ask) => {
+    if (asking) return false
+    asking = true
+    try {
+      return await confirm(ask)
+    } finally {
+      asking = false
+    }
+  }
   onSettled(() => {
     props.onReady({
       notify: (line) => void toast(line),
       fail,
-      confirm: (ask) => confirm(ask),
+      confirm: askOnce,
     })
   })
   return (
