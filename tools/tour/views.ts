@@ -9,7 +9,7 @@ export interface View {
   path: string
   size?: 'desk' | 'phone' | 'small' | 'wall'
   /** Who looks, by first name. The owner, when nobody is named. */
-  as?: 'Taylor'
+  as?: 'Taylor' | 'Morgan'
   /** Text that lands late and has to be there first. */
   waits?: string
   /** What a person does once the page is there. */
@@ -44,6 +44,7 @@ const FLUTTER_SHOP = '/apps/proj-demo-001'
 const INTERNAL_ADMIN = '/apps/proj-demo-002'
 const NATIVE_PAYMENTS = '/apps/proj-demo-003'
 const IOS = `${FLUTTER_SHOP}/pipelines/pipe-demo-002`
+const PAYMENTS_PIPELINE = `${NATIVE_PAYMENTS}/pipelines/pipe-demo-004`
 
 export const VIEWS: Array<View> = [
   {
@@ -823,5 +824,37 @@ export const VIEWS: Array<View> = [
     path: `${FLUTTER_SHOP}?tab=settings`,
     act: click('Change logo'),
     shows: '[role=dialog] >> text=Picture',
+  },
+  {
+    name: 'Pipeline menu, a developer of the app',
+    note: 'No delete: only the maintainers of the app delete its pipelines',
+    path: PAYMENTS_PIPELINE,
+    as: 'Morgan',
+    act: async (page) => {
+      await page.locator('.page').getByLabel('More actions').first().click()
+    },
+    shows: '[role=menuitem]',
+  },
+  {
+    name: 'Deleting a pipeline',
+    note: 'Says that the builds and their files go with it',
+    path: IOS,
+    act: async (page) => {
+      await page.locator('.page').getByLabel('More actions').first().click()
+      await page.getByRole('menuitem', { name: 'Delete pipeline' }).click()
+    },
+    shows: '[role=alertdialog], [role=dialog]',
+  },
+  {
+    name: 'Deleting an app during a rollout',
+    note: 'Refused, with what to do first; the app is still there',
+    path: `${FLUTTER_SHOP}?tab=settings`,
+    act: async (page) => {
+      await click('Delete app')(page)
+      await page
+        .locator('[role=alertdialog], [role=dialog]')
+        .getByRole('button', { name: 'Delete app' })
+        .click()
+    },
   },
 ]

@@ -27,6 +27,7 @@ import {
   parseBody,
   projectOnly,
   projectRead,
+  refuseWhileReleasing,
   uid,
 } from './helpers'
 import { parseDemoJsonObject } from '../request'
@@ -469,6 +470,11 @@ export const projectHandlers = [
 
   demoApi.deleteProject(
     projectOnly('projects:delete', 200, (_, projectId) => {
+      const refused = refuseWhileReleasing(
+        'an app',
+        (b) => b.project_id === projectId,
+      )
+      if (refused) return refused
       demoState.projects = demoState.projects.filter((p) => p.id !== projectId)
       demoState.pipelines = demoState.pipelines.filter(
         (p) => p.project_id !== projectId,

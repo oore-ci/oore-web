@@ -329,3 +329,27 @@ test('Check now says how many apps were read, of one app or of all', async () =>
   assert.equal(all.total, demoState.storeVitals.length)
   assert.equal((await check({ project_id: 'nobody' })).status, 404)
 })
+
+test('an app is not deleted while a release of it is in progress', async () => {
+  const id = 'proj-demo-001'
+  const init = {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer demo-session-token-owner' },
+  }
+  const url = `http://localhost/v1/projects/${id}`
+  const remove = () =>
+    runJsonHandler(
+      projectHandlers,
+      'DELETE */v1/projects/:project_id',
+      url,
+      init,
+    )
+  const refused = await remove()
+  assert.equal(refused.status, 409)
+  assert.equal(refused.body.code, 'releases_in_progress')
+  assert.ok(demoState.projects.some((project) => project.id === id))
+
+  for (const release of demoState.releases) release.state = 'halted'
+  assert.equal((await remove()).status, 200)
+  assert.ok(!demoState.projects.some((project) => project.id === id))
+})

@@ -18,6 +18,7 @@ import {
   pipelineOnly,
   projectOnly,
   projectRead,
+  refuseWhileReleasing,
   uid,
 } from './helpers'
 import type {
@@ -236,6 +237,11 @@ export const pipelineHandlers = [
 
   demoApi.deletePipeline(
     pipelineOnly('pipelines:delete', 200, (_, id) => {
+      const refused = refuseWhileReleasing(
+        'a pipeline',
+        (b) => b.pipeline_id === id,
+      )
+      if (refused) return refused
       demoState.pipelines = demoState.pipelines.filter((p) => p.id !== id)
       deleteBuildsFor((b) => b.pipeline_id === id)
       delete demoState.androidSigning[id]

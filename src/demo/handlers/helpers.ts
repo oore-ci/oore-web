@@ -226,6 +226,31 @@ export function findRepository(
   return undefined
 }
 
+/**
+ * The daemon keeps an app or a pipeline (`what`) whose release the store is
+ * still working on. Undefined when nothing stands in the way.
+ */
+export function refuseWhileReleasing(
+  what: string,
+  predicate: (owner: Pick<Build, 'project_id' | 'pipeline_id'>) => boolean,
+): Response | undefined {
+  const going = demoState.releases.some((release) => {
+    // One found in the store has no build, only its app.
+    const build = demoState.builds.find((b) => b.id === release.build_id)
+    return (
+      predicate(build ?? { project_id: release.project_id, pipeline_id: '' }) &&
+      !['complete', 'failed', 'halted', 'rejected'].includes(release.state)
+    )
+  })
+  return going
+    ? demoError(
+        `Cannot delete ${what} while one of its releases is in progress. Halt or complete the release, or wait for the store to finish, first.`,
+        'releases_in_progress',
+        409,
+      )
+    : undefined
+}
+
 export function deleteBuildsFor(predicate: (build: Build) => boolean): void {
   const kept: Array<Build> = []
   for (const build of demoState.builds) {

@@ -21,7 +21,7 @@ import { optional, scoped } from '../data/cache'
 import { client } from '../data/client'
 import { copyText } from '../data/files'
 import { links } from '../data/links'
-import { buildsIn } from '../data/permissions'
+import { buildsIn, manages } from '../data/permissions'
 import { usePipelineActions } from '../data/pipeline-actions'
 import { ownBuild, trouble } from '../data/pipelines'
 import { typicalRun } from '../data/pace'
@@ -108,7 +108,8 @@ function PipelinePage(props: {
     return runner.confirmAndRun(
       {
         title: `Delete ${name}?`,
-        consequence: 'Its builds stay. Its signing, secrets and settings go.',
+        consequence:
+          'Its builds, files, signing, secrets and settings go with it.',
         verb: 'Delete pipeline',
         danger: true,
       },
@@ -166,7 +167,10 @@ function PipelinePage(props: {
           pipeline().enabled
             ? { title: 'Disable', onAct: () => void turn(false) }
             : { title: 'Enable', onAct: () => void turn(true) },
-          { title: 'Delete pipeline', onAct: () => void remove() },
+          // Like the app itself, a pipeline is deleted by who manages the app.
+          ...(manages(props.projectRole)
+            ? [{ title: 'Delete pipeline', onAct: () => void remove() }]
+            : []),
         ]
       : []
 
