@@ -176,14 +176,16 @@ export function useSheetDraft<Draft>(
 
 /**
  * Holds unsaved edits layered over a reactive baseline using updater writes so
- * multiple updates in one frame never drop earlier fields.
+ * multiple updates in one frame never drop earlier fields. Only the fields a
+ * person touched are held: the others keep following the baseline, so what a
+ * colleague saves meanwhile is neither counted as a change nor put back.
  */
 export function useUnsavedDraft<Draft extends object>(before: () => Draft) {
-  const [typed, setTyped] = createSignal<Draft>()
-  const now = () => typed() ?? before()
+  const [typed, setTyped] = createSignal<Partial<Draft>>()
+  const now = (): Draft => ({ ...before(), ...typed() })
   const set = <Key extends keyof Draft>(key: Key) => {
     return (value: Draft[Key]) =>
-      setTyped((current) => ({ ...(current ?? before()), [key]: value }))
+      setTyped((current) => Object.assign({}, current, { [key]: value }))
   }
   const discard = () => setTyped(undefined)
   return { now, set, discard }

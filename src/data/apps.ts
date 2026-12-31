@@ -30,13 +30,13 @@ export const appEdit = (project: Project): AppEdit => ({
  * branch of the repository, so it is sent only where there was something.
  */
 export function appBody(was: AppEdit, now: AppEdit): UpdateProjectRequest {
-  const changed = (key: 'branch' | 'description') =>
+  const changed = (key: 'name' | 'branch' | 'description') =>
     now[key].trim() === was[key] ? undefined : now[key].trim()
   return {
-    name: now.name.trim(),
+    name: changed('name'),
     description: changed('description'),
     default_branch: changed('branch'),
-    auto_add_pipelines: now.adds,
+    auto_add_pipelines: now.adds === was.adds ? undefined : now.adds,
   }
 }
 

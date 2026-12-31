@@ -39,6 +39,22 @@ test('useUnsavedDraft preserves multiple synchronous field updates before flush'
   }
 })
 
+test('a field nobody touched follows what a colleague saves', () => {
+  const { setBaseline, draft, dispose } = createRoot((end) => {
+    const [baseline, setBaseline] = createSignal({ name: 'Shop', branch: '' })
+    return { setBaseline, draft: useUnsavedDraft(baseline), dispose: end }
+  })
+  try {
+    draft.set('branch')('main')
+    flush()
+    setBaseline({ name: 'Flower shop', branch: '' })
+    flush()
+    assert.deepEqual(draft.now(), { name: 'Flower shop', branch: 'main' })
+  } finally {
+    dispose()
+  }
+})
+
 test('useSheetDraft resets mutations on open, accumulates synchronous fields, and formats errors', () => {
   let resetsA = 0
   let resetsB = 0
