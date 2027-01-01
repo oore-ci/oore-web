@@ -29,8 +29,7 @@ jobs:
   browser:
     name: ${{ matrix.kind }} ${{ matrix.part }}
     runs-on: ubuntu-latest
-    # Over twice what it takes, so that a slower check is noticed.
-    timeout-minutes: 6
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -56,11 +55,16 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - run: bunx playwright-core install --with-deps "$KIND"
+      # The machine has all that Chrome and Firefox need. Only WebKit has to wait
+      # for Ubuntu's packages, whose mirror sometimes takes minutes.
+      - run: bunx playwright-core install $DEPS "$KIND"
         env:
           KIND: ${{ matrix.kind }}
+          DEPS: ${{ matrix.kind == 'webkit' && '--with-deps' || '' }}
       - run: VITE_DEMO_MODE=true bun run vite build --outDir "$RUNNER_TEMP/demo"
       - run: node tools/browsers/browsers.ts "$RUNNER_TEMP/demo" "$KIND" "$RUNNER_TEMP/pictures" "$PART"
+        # Twice what it takes, so that a slower check is noticed.
+        timeout-minutes: 4
         env:
           KIND: ${{ matrix.kind }}
           PART: ${{ matrix.part }}/${{ matrix.parts }}

@@ -192,11 +192,17 @@ const all = every.length
 const rounds = every.filter((_, at) => at % parts === part - 1)
 const count = rounds.length
 if (count === 0) throw new Error(`Nothing to do in part ${share}`)
-await Promise.all(
-  Array.from({ length: LANES }, async () => {
-    for (let next = rounds.shift(); next; next = rounds.shift()) await next()
-  }),
-)
+try {
+  await Promise.all(
+    Array.from({ length: LANES }, async () => {
+      for (let next = rounds.shift(); next; next = rounds.shift()) await next()
+    }),
+  )
+} catch (error) {
+  // Such as a sign-in that is not there. What was found before is still told.
+  const why = error instanceof Error ? error.message.split('\n')[0] : 'failed'
+  wrong.push(`Stopped early: ${why}`)
+}
 await browser.close()
 stop()
 
