@@ -859,9 +859,9 @@ export const VIEWS: Array<View> = [
   },
 ]
 
-/** Part `part` of `parts`, which together are all of them, in order. */
+/**
+ * Part `part` of `parts`, which together are all of them. Neighbours go to
+ * different parts: screens that take long stand together in the list.
+ */
 export const share = <T>(all: Array<T>, part: number, parts: number) =>
-  all.slice(
-    Math.round(((part - 1) * all.length) / parts),
-    Math.round((part * all.length) / parts),
-  )
+  all.filter((_, at) => at % parts === part - 1)
