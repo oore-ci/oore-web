@@ -5,6 +5,13 @@ export type Theme = 'light' | 'dark'
 export type When = 'before' | 'after'
 export const THEMES: Array<Theme> = ['dark', 'light']
 
+// Pictures are kept by name: of two the same, one would hide the other.
+const seen = new Set<string>()
+for (const { name } of VIEWS) {
+  if (seen.has(name)) throw new Error(`Two views are called ${name}`)
+  seen.add(name)
+}
+
 /** "Builds, filter", the ninth of the tour, is "09-builds-filter" as a file. */
 export const fileName = (name: string) => {
   const at = VIEWS.findIndex((view) => view.name === name) + 1

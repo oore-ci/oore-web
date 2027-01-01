@@ -59,16 +59,22 @@ jobs:
           path: ${{ runner.temp }}/pictures/single
           # Pictures are packed already.
           compression-level: 0
-          retention-days: 1
+          retention-days: 7
       - uses: ./tools/tour
         with:
           folder: ${{ runner.temp }}/pictures/sheets
 
   tour:
     needs: shoot
+    # A skipped job counts as passed, so this one runs and fails instead.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - if: needs.shoot.result != 'success'
+        run: |
+          echo "::error::Not every part of the pictures was taken: see the jobs called Pictures"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

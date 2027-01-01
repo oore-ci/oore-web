@@ -575,7 +575,7 @@ export const VIEWS: Array<View> = [
     path: '/settings/api-tokens',
   },
   {
-    name: 'Runners',
+    name: 'Runners, each machine',
     note: 'CPU, memory and disk apart, and what each machine lacks',
     path: '/settings/runners',
   },
@@ -610,7 +610,7 @@ export const VIEWS: Array<View> = [
     path: '/testers',
   },
   {
-    name: 'Store accounts',
+    name: 'Store accounts, and their apps',
     note: 'What Oore signs in to the stores with, and the apps that use each',
     path: '/settings/store-accounts',
   },
