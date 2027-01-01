@@ -6,6 +6,12 @@ on:
   pull_request:
     paths:
       - 'src/**'
+      - 'public/**'
+      - 'shared/**'
+      - 'index.html'
+      - 'vite.config.ts'
+      - 'bun.lock'
+      - 'tools/patches/**'
       - 'tools/tour/**'
       - '.github/workflows/tour.yml'
 
