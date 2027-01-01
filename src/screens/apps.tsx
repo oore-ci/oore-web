@@ -13,7 +13,7 @@ import { session } from '../data/session'
 import { asOne } from '../data/as-one'
 import { useAddSampleApp, useAddsFromFolder } from '../data/use-add-app'
 import { homeQueries } from '../data/use-needs'
-import { Empty, Page, type Act, type MenuItem } from '../kit'
+import { Empty, Page, useOverlays, type Act, type MenuItem } from '../kit'
 import { AddApp } from './add-app'
 import { AppRows } from './app-rows'
 import { useActionRunner, useAskedToAdd } from './screen-helpers'
@@ -49,6 +49,7 @@ export default function Apps() {
   const navigate = useNavigate()
   const runner = useActionRunner()
   const folder = useAddsFromFolder()
+  const overlays = useOverlays()
   const sample = useAddSampleApp()
   const writes = () => can(session().role, 'projects:write')
   useAskedToAdd(() => setAdding(writes()))
@@ -71,7 +72,17 @@ export default function Apps() {
   // A sample only exists where Oore builds from folders on its own Mac.
   const menu = (): Array<MenuItem> =>
     writes() && folder()
-      ? [{ title: 'Add a sample app', onAct: () => trySample() }]
+      ? [
+          {
+            title: 'Add a sample app',
+            onAct: () => {
+              if (sample.isPending) return
+              // Flutter takes a while to write it, and the menu is gone.
+              overlays.notify('Creating the sample app')
+              void trySample()
+            },
+          },
+        ]
       : []
   return (
     <Page title="Apps" action={add()} menu={menu()}>
@@ -82,7 +93,11 @@ export default function Apps() {
             title="No apps yet"
             action={
               writes() && folder()
-                ? { verb: 'Try a sample app', onAct: () => void trySample() }
+                ? {
+                    verb: 'Try a sample app',
+                    pending: sample.isPending,
+                    onAct: () => void trySample(),
+                  }
                 : undefined
             }
           />

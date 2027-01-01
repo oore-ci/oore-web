@@ -128,7 +128,11 @@ function ChannelPage(props: { data: ChannelData }) {
       meta={kindTitle(channel().channel_type)}
       state={channel().enabled ? undefined : { is: 'skip', text: 'Disabled' }}
       facts={facts()}
-      action={{ verb: 'Send test', onAct: () => void test() }}
+      action={{
+        verb: 'Send test',
+        pending: actions.test.isPending,
+        onAct: () => void test(),
+      }}
       other={{
         verb: 'Edit',
         icon: 'edit',
