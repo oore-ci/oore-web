@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  approverOptions,
+  approversSent,
   channelOptions,
   channelSent,
   goesToReview,
@@ -20,6 +22,7 @@ const beta = {
   store: 'google_play',
   track: 'open',
   approval_required: true,
+  approvers: { users: [] },
   rollout_policy: {
     steps: [0.5, 1],
     interval_hours: 12,
@@ -60,6 +63,52 @@ describe('the channel of a step', () => {
   })
 })
 
+describe('who lets a release through a step', () => {
+  const dana = { user_id: 'dana', email: 'dana@x.dev' }
+  const named = { role: 'maintainer', users: [dana] }
+  const says = (approvers) => stepFacts({ ...beta, approvers }).approval
+
+  test('is said in the table', () => {
+    expect(says({ users: [] })).toBe('Maintainers')
+    expect(says({ role: 'developer', users: [] })).toBe('Developers')
+    expect(says({ users: [dana] })).toBe('dana@x.dev')
+    expect(says(named)).toBe('Maintainers, dana@x.dev')
+  })
+
+  test('is sent only when it changes', () => {
+    const edit = stepEdit({ ...beta, approvers: named })
+    expect(approversSent(edit, named)).toBe(undefined)
+    expect(approversSent(newStep())).toBe(undefined)
+    expect(
+      approversSent({ ...edit, approvedBy: 'maintainers' }, named),
+    ).toEqual({})
+    expect(approversSent({ ...edit, approvedBy: 'chosen' }, named)).toEqual({
+      user_ids: ['dana'],
+    })
+    expect(
+      approversSent({ ...edit, approvers: ['dana', 'kim'] }, named),
+    ).toEqual({ role: 'maintainer', user_ids: ['dana', 'kim'] })
+    expect(approversSent({ ...edit, approvedBy: 'developers' }, named)).toEqual(
+      { role: 'developer', user_ids: [] },
+    )
+  })
+
+  test('needs someone when people are picked by name', () => {
+    const edit = { ...stepEdit(beta), approvedBy: 'chosen' }
+    expect(stepError(edit)).toEqual(['approvers', 'Choose at least one person'])
+    expect(stepError({ ...edit, approval: false })).toBe(undefined)
+  })
+
+  test('is picked from the people who may approve', () => {
+    const member = (user_id, role) => ({ user_id, role, user_email: user_id })
+    const options = approverOptions(
+      [member('kim', 'developer'), member('lee', 'viewer')],
+      named,
+    )
+    expect(options.map((each) => each.title)).toEqual(['kim', 'dana@x.dev'])
+  })
+})
+
 describe('a step of the path', () => {
   test('says its store, its track, how it opens and who lets it through', () => {
     expect(stepFacts(beta)).toEqual({
@@ -69,7 +118,7 @@ describe('a step of the path', () => {
       every: '12h',
       crashes: '2%',
       early: undefined,
-      approval: 'Required',
+      approval: 'Maintainers',
     })
     const internal = stepFacts({
       ...beta,

@@ -5,6 +5,7 @@ import type {
   NotificationChannel,
   NotificationChannelType,
   NotificationDelivery,
+  SlackMention,
   SmtpTlsMode,
   UpdateNotificationChannelRequest,
 } from '@oore/client/models'
@@ -97,6 +98,8 @@ export interface ChannelEdit {
   /** A webhook's signing secret, or Slack's bot token. */
   secret: string
   slackChannel: string
+  /** Who to mention: a person and a Slack member ID on each line. */
+  mentions: string
   host: string
   port: number
   username: string
@@ -117,6 +120,7 @@ export function newChannel(kind: NotificationChannelType): ChannelEdit {
     url: '',
     secret: '',
     slackChannel: '',
+    mentions: '',
     host: '',
     port: 587,
     username: '',
@@ -137,6 +141,9 @@ export function editChannel(channel: NotificationChannel): ChannelEdit {
     sends: channel.events.length > 0 ? 'some' : 'all',
     events: channel.events,
     slackChannel: channel.slack_channel_id ?? '',
+    mentions: (channel.slack_mentions ?? [])
+      .map((each) => `${each.identity} ${each.member_id}`)
+      .join('\n'),
     host: smtp?.host ?? '',
     port: smtp?.port ?? 587,
     username: smtp?.username ?? '',
@@ -144,6 +151,21 @@ export function editChannel(channel: NotificationChannel): ChannelEdit {
     from: smtp?.from_address ?? '',
     recipients: (smtp?.recipients ?? []).join(', '),
   }
+}
+
+const MENTION = /^([^\s:=,]+)[\s:=,]+([UW][A-Z0-9]+)$/
+
+/** The people to mention as typed, or nothing when a line cannot be read. */
+export function mentionsOf(typed: string): Array<SlackMention> | undefined {
+  const lines = typed
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const read = lines.flatMap((line) => {
+    const [, identity, member_id] = MENTION.exec(line) ?? []
+    return identity && member_id ? [{ identity, member_id }] : []
+  })
+  return read.length === lines.length ? read : undefined
 }
 
 /** What stops a channel from being saved, or nothing. */
@@ -161,6 +183,9 @@ export function channelError(
     if (wordsIn(edit.recipients).length === 0)
       return ['recipients', 'Type who gets it']
     return undefined
+  }
+  if (edit.kind === 'slack' && !mentionsOf(edit.mentions)) {
+    return ['mentions', 'Use a line each, such as dana@team.dev U0123ABCD']
   }
   // A stored URL stays unless a new one is typed.
   const url = edit.url.trim()
@@ -204,6 +229,8 @@ export function createBody(
     secret: edit.kind === 'mattermost' ? undefined : edit.secret || undefined,
     slack_channel_id:
       edit.kind === 'slack' ? edit.slackChannel.trim() || undefined : undefined,
+    slack_mentions:
+      edit.kind === 'slack' ? mentionsOf(edit.mentions) : undefined,
   }
 }
 
@@ -229,6 +256,8 @@ export function updateBody(
     secret: edit.secret || undefined,
     slack_channel_id:
       edit.kind === 'slack' ? edit.slackChannel.trim() : undefined,
+    slack_mentions:
+      edit.kind === 'slack' ? mentionsOf(edit.mentions) : undefined,
   }
 }
 

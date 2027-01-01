@@ -5,7 +5,10 @@ import type { ProjectEnvironment } from '@oore/client/models'
 import { createMemo, createSignal, Show } from 'solid-js'
 import {
   APPLE_TRACKS,
+  approverOptions,
+  APPROVERS,
   APP_STORE,
+  byName,
   channelOptions,
   isStaged,
   named,
@@ -18,7 +21,11 @@ import {
   type StepEdit,
 } from '../data/path'
 import { destination } from '../data/releases'
-import { usePathActions, useStepChannels } from '../data/path-actions'
+import {
+  usePathActions,
+  useStepApprovers,
+  useStepChannels,
+} from '../data/path-actions'
 import { seesEveryApp } from '../data/permissions'
 import { useTracks } from '../data/promotion-actions'
 import { session } from '../data/session'
@@ -68,6 +75,7 @@ export function AppPath(props: {
         actions.save.mutate({
           edit: now,
           taken: steps().map((step) => step.key),
+          approvers: stored()?.approvers,
         }),
       () => overlays.notify(`${now.name} ${now.id ? 'saved' : 'added'}`),
     )
@@ -139,8 +147,13 @@ export function AppPath(props: {
   const channels = useStepChannels(
     () => sheet.isOpen() && seesEveryApp(session().role),
   )
-  const channelNow = () =>
-    steps().find((step) => step.id === edit()?.id)?.notification_channel
+  /** The step as it is stored, while it is being changed. */
+  const stored = () => steps().find((step) => step.id === edit()?.id)
+  const picksPeople = () => {
+    const now = edit()
+    return now ? now.approval && byName(now.approvedBy) : false
+  }
+  const members = useStepApprovers(() => props.projectId, picksPeople)
   const apple = () => edit()?.store === 'app_store'
   const usualName = () => {
     const now = edit()
@@ -319,6 +332,25 @@ export function AppPath(props: {
               value={edit()?.approval ?? false}
               onChange={sheet.field('approval')}
             />
+            <Show when={edit()?.approval}>
+              <Field
+                kind="select"
+                label="Approved by"
+                value={edit()?.approvedBy ?? 'maintainers'}
+                options={APPROVERS}
+                onChange={sheet.field('approvedBy')}
+              />
+            </Show>
+            <Show when={picksPeople()}>
+              <Field
+                kind="checks"
+                label="People"
+                value={edit()?.approvers ?? []}
+                options={approverOptions(members(), stored()?.approvers)}
+                error={sheet.wrong('approvers')}
+                onChange={sheet.field('approvers')}
+              />
+            </Show>
             <Show when={channels()}>
               {(listed) => (
                 <Field
@@ -328,7 +360,7 @@ export function AppPath(props: {
                   options={channelOptions(
                     listed(),
                     props.projectId,
-                    channelNow(),
+                    stored()?.notification_channel,
                   )}
                   onChange={sheet.field('channel')}
                 />

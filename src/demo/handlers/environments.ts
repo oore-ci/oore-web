@@ -35,12 +35,17 @@ const policySchema = z.object({
     })
     .nullish(),
 })
+const approversSchema = z.object({
+  role: z.enum(['developer', 'maintainer']).nullish(),
+  user_ids: z.array(z.string()).optional(),
+})
 const environmentSchema = z.object({
   key: z.string(),
   name: z.string(),
   store: z.enum(['google_play', 'app_store']),
   track: z.string(),
   approval_required: z.boolean().optional(),
+  approvers: approversSchema.nullish(),
   submit_for_review: z.boolean().optional(),
   notification_channel_id: z.string().nullish(),
   rollout_policy: policySchema.nullish(),
@@ -50,6 +55,7 @@ const environmentEditSchema = z.object({
   track: z.string().nullish(),
   position: z.number().nullish(),
   approval_required: z.boolean().nullish(),
+  approvers: approversSchema.nullish(),
   submit_for_review: z.boolean().nullish(),
   notification_channel_id: z.string().nullish(),
   rollout_policy: policySchema.nullish(),
@@ -68,6 +74,16 @@ const seesChannels = (p: DemoPersona) =>
   p.role === 'owner' || p.role === 'admin'
 const emailOf = (id: string | undefined) =>
   id ? demoState.users.find((u) => u.id === id)?.email : undefined
+
+const approversFrom = (
+  sent: z.infer<typeof approversSchema> | null | undefined,
+): DemoEnvironment['approvers'] => ({
+  role: sent?.role ?? undefined,
+  users: (sent?.user_ids ?? []).map((user_id) => ({
+    user_id,
+    email: emailOf(user_id) ?? user_id,
+  })),
+})
 
 /** Mirrors the daemon: named approvers and an approver role, else maintainers. */
 function canApprove(p: DemoPersona, env: DemoEnvironment | undefined) {
@@ -200,7 +216,7 @@ export const environmentHandlers = [
         position: demoState.environments.filter((e) => e.project_id === pid)
           .length,
         approval_required: body.approval_required ?? false,
-        approvers: { users: [] },
+        approvers: approversFrom(body.approvers),
         rollout_policy: body.rollout_policy ?? { steps: [1] },
         promotable: true,
         submit_for_review: body.submit_for_review ?? false,
@@ -229,6 +245,7 @@ export const environmentHandlers = [
       env.name = body.name ?? env.name
       env.track = body.track ?? env.track
       env.approval_required = body.approval_required ?? env.approval_required
+      if (body.approvers) env.approvers = approversFrom(body.approvers)
       env.submit_for_review = body.submit_for_review ?? env.submit_for_review
       env.rollout_policy = body.rollout_policy ?? env.rollout_policy
       if (body.notification_channel_id != null) {
