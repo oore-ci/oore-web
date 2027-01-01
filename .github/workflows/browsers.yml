@@ -74,13 +74,13 @@ jobs:
           KIND: ${{ matrix.kind }}
           DEPS: ${{ matrix.kind == 'webkit' && '--with-deps' || '' }}
       - name: Gather the packages to keep
-        if: matrix.kind == 'webkit' && matrix.part == 1 && steps.packages.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && matrix.kind == 'webkit' && matrix.part == 1 && steps.packages.outputs.cache-hit != 'true'
         run: |
           rm -rf ~/packages && mkdir ~/packages
           cp /var/cache/apt/archives/*.deb ~/packages/
           du -sh ~/packages
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: matrix.kind == 'webkit' && matrix.part == 1 && steps.packages.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && matrix.kind == 'webkit' && matrix.part == 1 && steps.packages.outputs.cache-hit != 'true'
         with:
           path: ~/packages
           key: ${{ steps.packages.outputs.cache-primary-key }}
