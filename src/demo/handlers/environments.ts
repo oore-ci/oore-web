@@ -62,7 +62,7 @@ const environmentEditSchema = z.object({
 })
 const decisionSchema = z.object({ reason: z.string().nullish() })
 
-const findEnv = (id: string | null | undefined) =>
+export const findEnv = (id: string | null | undefined) =>
   demoState.environments.find((e) => e.id === id)
 const channelOf = (id: string | null | undefined) => {
   const channel = demoState.notificationChannels.find((c) => c.id === id)
@@ -86,7 +86,7 @@ const approversFrom = (
 })
 
 /** Mirrors the daemon: named approvers and an approver role, else maintainers. */
-function canApprove(p: DemoPersona, env: DemoEnvironment | undefined) {
+export function canApprove(p: DemoPersona, env: DemoEnvironment | undefined) {
   if (p.role === 'owner' || p.role === 'admin') return true
   if (!env) return false
   const role = getDemoProjectRole(p, env.project_id)

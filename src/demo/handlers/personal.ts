@@ -7,7 +7,9 @@ import type {
 } from '@oore/client/models'
 import { demoApi } from './api'
 import { getDemoPersonaFromRequest, getDemoProjectRole } from '../personas'
+import { joinMeta } from '../../data/words'
 import { demoState } from '../state'
+import { canApprove, findEnv } from './environments'
 import { demoDelay, json } from './helpers'
 
 const DEFAULT_PREFS: NotificationPreferences = {
@@ -20,6 +22,8 @@ const DEFAULT_PREFS: NotificationPreferences = {
 }
 const projectName = (id: string) =>
   demoState.projects.find((p) => p.id === id)?.name ?? 'App'
+const pipelineName = (id: string) =>
+  demoState.pipelines.find((p) => p.id === id)?.name
 const prefsResponse = (
   email: string,
   preferences: NotificationPreferences,
@@ -38,7 +42,7 @@ function inboxFor(request: Request): Array<InboxItem> {
     const role = getDemoProjectRole(persona, b.project_id)
     if (!role) continue
     const base = {
-      detail: b.branch ?? '',
+      detail: joinMeta(pipelineName(b.pipeline_id), b.branch),
       project_id: b.project_id,
       project_name: projectName(b.project_id),
       build_id: b.id,
@@ -52,6 +56,20 @@ function inboxFor(request: Request): Array<InboxItem> {
         at: b.approval.requested_at ?? b.created_at,
       })
     }
+  }
+  for (const p of demoState.promotions) {
+    const env = findEnv(p.environment_id)
+    if (p.state !== 'pending' || !env || !canApprove(persona, env)) continue
+    items.push({
+      id: `promotion:${p.id}`,
+      kind: 'approval',
+      title: `${p.version_name} to ${env.name} waits for your approval`,
+      detail: `${env.store === 'app_store' ? 'App Store' : 'Google Play'} · ${env.track}`,
+      project_id: env.project_id,
+      project_name: projectName(env.project_id),
+      release_id: p.source_release_id,
+      at: p.created_at,
+    })
   }
   return items.sort((a, b) => b.at - a.at).slice(0, 50)
 }
