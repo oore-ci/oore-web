@@ -45,6 +45,8 @@ if (
 if (pictures) mkdirSync(pictures, { recursive: true })
 
 const wrong: Array<string> = []
+/** From then on a page only says that its browser was closed. */
+let stopped = false
 
 /** What is outside the window with no way to scroll to it. */
 function outside() {
@@ -72,16 +74,14 @@ function outside() {
 
 async function signedIn(browser: Browser, base: string, size: Size) {
   const context = await browser.newContext({ viewport: size })
-  context.setDefaultTimeout(WAIT_MS)
+  context.setDefaultTimeout(FIRST_WAIT_MS)
   const page = await context.newPage()
   await watch(page)
   await page.goto(`${base}/login`)
-  await page
-    .getByRole('button', { name: 'Sign in' })
-    .first()
-    .click({ timeout: FIRST_WAIT_MS })
+  await page.getByRole('button', { name: 'Sign in' }).first().click()
   await page.waitForURL((url) => url.pathname !== '/login')
   await done(page)
+  context.setDefaultTimeout(WAIT_MS)
   return page
 }
 
@@ -93,7 +93,9 @@ type Size = (typeof SIZES)[number]
  * call errors; what it says before the next one stands does not count.
  */
 async function heard(page: Page, what: string, go: () => Promise<void>) {
-  const says = (text: string) => wrong.push(`${what}: ${text}`)
+  const says = (text: string) => {
+    if (!stopped) wrong.push(`${what}: ${text}`)
+  }
   let stands = false
   const onStands = () => {
     stands = true
@@ -207,6 +209,7 @@ try {
   // Such as a sign-in that is not there. What was found before is still told.
   const why = error instanceof Error ? error.message.split('\n')[0] : 'failed'
   wrong.push(`Stopped early: ${why}`)
+  stopped = true
 }
 await browser.close()
 stop()
