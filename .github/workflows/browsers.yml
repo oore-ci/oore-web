@@ -3,31 +3,48 @@
 name: Browsers
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'tools/browsers/**'
-      - 'vite.config.ts'
-      - 'package.json'
-      - '.github/workflows/browsers.yml'
+    # Names what cannot change the demo, so that anything else runs this.
+    paths-ignore:
+      - '**/*.md'
+      - '.claude/**'
+      - 'tools/oxlint/**'
+      - '.ox*rc.json'
+      - '.github/workflows/tour.yml'
+      - '.github/workflows/validate.yml'
+  # A merge can come before a pull request's own run has ended, and two that
+  # pass alone can fail together.
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: browsers-${{ github.ref }}
-  cancel-in-progress: true
+  group: browsers-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   browser:
     name: ${{ matrix.kind }} ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Over twice what it takes, so that a slower check is noticed.
+    timeout-minutes: 6
     strategy:
       fail-fast: false
       matrix:
-        kind: [chromium, webkit, firefox]
-        # Eighteen rounds, six to a machine, which is as many as run at a time.
-        part: [1, 2, 3]
+        # WebKit is the slowest and Chrome the quickest, on nine machines.
+        include:
+          - { kind: webkit, part: 1, parts: 4 }
+          - { kind: webkit, part: 2, parts: 4 }
+          - { kind: webkit, part: 3, parts: 4 }
+          - { kind: webkit, part: 4, parts: 4 }
+          - { kind: firefox, part: 1, parts: 3 }
+          - { kind: firefox, part: 2, parts: 3 }
+          - { kind: firefox, part: 3, parts: 3 }
+          - { kind: chromium, part: 1, parts: 2 }
+          - { kind: chromium, part: 2, parts: 2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,7 +63,7 @@ jobs:
       - run: node tools/browsers/browsers.ts "$RUNNER_TEMP/demo" "$KIND" "$RUNNER_TEMP/pictures" "$PART"
         env:
           KIND: ${{ matrix.kind }}
-          PART: ${{ matrix.part }}/3
+          PART: ${{ matrix.part }}/${{ matrix.parts }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
