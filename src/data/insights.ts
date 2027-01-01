@@ -144,7 +144,7 @@ export function failedLine(insights: BuildInsightsResponse): string {
  * the builds are, so the line holds its place while they are counted.
  */
 export function periodLine(days: Period, now: number): string {
-  return `${dateName(now - (days - 1) * DAY)} to ${dateName(now)}`
+  return `${dateName(now - (days - 1) * DAY, now)} to ${dateName(now, now)}`
 }
 
 /** Apps with the most builds first. */

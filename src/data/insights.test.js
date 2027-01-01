@@ -58,6 +58,8 @@ describe('insights in words', () => {
   test('the line under the title names the days', () => {
     const now = new Date(2026, 11, 23, 12).getTime() / 1000
     expect(periodLine(7, now)).toBe('17 Dec to 23 Dec')
+    const newYear = new Date(2027, 0, 2, 12).getTime() / 1000
+    expect(periodLine(7, newYear)).toBe('27 Dec 2026 to 2 Jan')
   })
 
   test('too few builds in either period are not compared', () => {

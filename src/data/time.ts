@@ -93,8 +93,11 @@ export function moment(epochSeconds: number, atSeconds: number): string {
 }
 
 /** "12 Dec", or "12 Dec 2025" in another year. */
-export function dateName(epochSeconds: number): string {
-  return date(new Date(epochSeconds * 1000), new Date())
+export function dateName(
+  epochSeconds: number,
+  atSeconds = nowSeconds(),
+): string {
+  return date(new Date(epochSeconds * 1000), new Date(atSeconds * 1000))
 }
 
 /** "Mon 21 Dec", in the reader's own time zone. */
