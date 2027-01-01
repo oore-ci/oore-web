@@ -62,11 +62,12 @@ export default function SheetDrawer(props: {
       if (yes) leaving.retry(true)
     })
   })
-  // What was refused is still here to be lost.
+  // What was refused is still here to be lost. Sending it again takes the
+  // refusal away, which says nothing about the answer.
   createEffect(
     () => props.error,
-    () => {
-      sent = false
+    (refused) => {
+      if (refused) sent = false
     },
   )
   // The cursor starts in the first field, also when that one lands late. The

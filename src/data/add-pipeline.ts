@@ -104,6 +104,18 @@ export function offers(
   return [...found, ...proposed]
 }
 
+/** A file that is there but cannot build, with the first thing to fix. */
+export function broken(
+  files: ReadonlyArray<RepositoryConfigFile>,
+): Array<{ path: string; error: string }> {
+  return files
+    .filter((file) => !file.valid)
+    .map((file) => ({
+      path: file.path,
+      error: file.errors[0] ?? 'Oore cannot read this file',
+    }))
+}
+
 export interface PipelineAsked {
   /** Absent when the person types the file's path. */
   offer: Offer | undefined

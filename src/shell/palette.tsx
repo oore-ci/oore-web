@@ -171,6 +171,11 @@ function useCommands(typed: () => string, onKeys: () => void) {
       return [{ title: 'Run build', items }]
     }
     if (found.standing() !== 'here') return []
+    // Apps are there, and each needs a pipeline first.
+    if (found.runAny().length > 0) {
+      const items = found.runAny().slice(0, MOST_RUNS)
+      return [{ title: 'Run build', items }]
+    }
     return filled([
       {
         title: 'No app to build yet',
