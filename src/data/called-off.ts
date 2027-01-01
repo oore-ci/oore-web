@@ -2,7 +2,7 @@
 // replaced it, or that its files are gone.
 import type { Build, BuildEvent } from '@oore/client/models'
 import { ranFor } from './pace'
-import { span } from './time'
+import { lasting } from './time'
 import { sentence } from './words'
 
 /** What the daemon writes when a person or a newer build did it. */
@@ -27,7 +27,7 @@ export function calledOff(
   // The daemon writes an email here; an id says nothing to anyone.
   const by = event?.actor?.includes('@') ? named(event.actor) : undefined
   const ran = ranFor(build)
-  const after = ran === undefined ? undefined : `after ${span(ran)}`
+  const after = ran === undefined ? undefined : `after ${lasting(ran)}`
   if (by) return [`By ${by}`, after].filter(Boolean).join(', ')
   return after && sentence(after)
 }

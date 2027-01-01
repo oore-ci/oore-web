@@ -25,7 +25,7 @@ import { buildsIn, manages } from '../data/permissions'
 import { usePipelineActions } from '../data/pipeline-actions'
 import { ownBuild, trouble } from '../data/pipelines'
 import { typicalRun } from '../data/pace'
-import { span } from '../data/time'
+import { lasting } from '../data/time'
 import { joinMeta } from '../data/words'
 import {
   Page,
@@ -130,7 +130,7 @@ function PipelinePage(props: {
     )
     const passed = ended.filter((build) => build.status === 'succeeded')
     return joinMeta(
-      typical && `Median ${span(typical)}`,
+      typical && `Median ${lasting(typical)}`,
       ended.length > 0 &&
         `${Math.round((passed.length / ended.length) * 100)}% success`,
     )

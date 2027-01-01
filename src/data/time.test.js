@@ -4,6 +4,7 @@ import {
   clockTime,
   dateName,
   dayName,
+  lasting,
   exactly,
   moment,
   nowSeconds,
@@ -45,4 +46,10 @@ test('how long ago, until a month has passed; then its date', () => {
 test('a reader who asked for clock times gets them', () => {
   expect(ago(400 * DAY, 'clock')).toBe(dateName(nowSeconds() - 400 * DAY))
   expect(ago(3 * DAY, 'clock')).toMatch(/\d\d:\d\d$/)
+})
+
+test('how long something took is never "now"', () => {
+  expect(lasting(0.4)).toBe('0s')
+  expect(lasting(3)).toBe('3s')
+  expect(lasting(300)).toBe('5m')
 })

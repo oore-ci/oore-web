@@ -27,6 +27,7 @@ import { signInAddress } from '../data/sign-in-address'
 import { useEveryUser } from '../data/use-every-user'
 import {
   Badge,
+  Button,
   Chip,
   Coming,
   Copy,
@@ -282,7 +283,13 @@ export default function Users() {
       >
         <Show
           when={signInAddress()}
-          fallback={<Row state="need" title="Others cannot open localhost" />}
+          fallback={
+            <Row state="need" title="Others cannot open localhost">
+              <Show when={session().role === 'owner'}>
+                <Button href={links.general()}>Set an address</Button>
+              </Show>
+            </Row>
+          }
         >
           {(address) => (
             <Row title="Send them this link">

@@ -100,6 +100,11 @@ describe('a runner in words', () => {
     expect(unmatched({ unmatched_queued_total: 1 })).toBe(
       '1 build needs labels no online runner has',
     )
+    const none = { online_total: 0, unmatched_queued_total: 2 }
+    expect(unmatched({ ...none, total: 0 })).toBe(
+      '2 builds waiting for a runner',
+    )
+    expect(unmatched({ ...none, total: 3 })).toBe('No runner is online')
     expect(unmatched({})).toBeUndefined()
     expect(labelsFrom('release, gpu  release')).toEqual(['release', 'gpu'])
     expect(isCommand('brew install cocoapods')).toBe(true)
