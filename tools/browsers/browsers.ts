@@ -25,6 +25,8 @@ const KINDS = { chromium, firefox, webkit }
 /** Windows open at a time. A CI machine is slower with more. */
 const LANES = 6
 const WAIT_MS = 8000
+/** GitHub shows no more than this of one step. */
+const SHOWN = 10
 
 const [dist, kind, pictures, share = '1/1'] = process.argv.slice(2)
 const [part, parts] = share.split('/').map(Number)
@@ -170,34 +172,47 @@ const browser = await KINDS[kind].launch(
     ? { executablePath: process.env.CHROME }
     : {},
 )
-const halves = <T>(all: Array<T>) => {
-  const middle = Math.ceil(all.length / 2)
-  return [all.slice(0, middle), all.slice(middle)]
+const inFour = <T>(all: Array<T>) => {
+  const each = Math.ceil(all.length / 4)
+  return [0, 1, 2, 3].map((at) => all.slice(at * each, (at + 1) * each))
 }
+// What takes longest comes first, so that no lane is left with it at the end.
 const every = [
-  ...SIZES.flatMap((size) =>
-    halves(PAGES).map((pages) => () => look(browser, base, size, pages)),
-  ),
   ...[
     { width: 1280, height: 720 },
     { width: 390, height: 844 },
   ].flatMap((size) =>
-    halves(TASKS).map((tasks) => () => perform(browser, base, size, tasks)),
+    inFour(TASKS).map((tasks) => () => perform(browser, base, size, tasks)),
+  ),
+  ...SIZES.flatMap((size) =>
+    inFour(PAGES).map((pages) => () => look(browser, base, size, pages)),
   ),
 ]
 const all = every.length
 const rounds = every.filter((_, at) => at % parts === part - 1)
 const count = rounds.length
 if (count === 0) throw new Error(`Nothing to do in part ${share}`)
-await Promise.all(
-  Array.from({ length: LANES }, async () => {
-    for (let next = rounds.shift(); next; next = rounds.shift()) await next()
-  }),
-)
+try {
+  await Promise.all(
+    Array.from({ length: LANES }, async () => {
+      for (let next = rounds.shift(); next; next = rounds.shift()) await next()
+    }),
+  )
+} catch (error) {
+  // Such as a sign-in that is not there. What was found before is still told.
+  const why = error instanceof Error ? error.message.split('\n')[0] : 'failed'
+  wrong.push(`Stopped early: ${why}`)
+}
 await browser.close()
 stop()
 
 for (const it of wrong) console.error(it)
+if (process.env.GITHUB_ACTIONS) {
+  // Shown on the pull request, so that nobody has to read the log.
+  for (const it of wrong.slice(0, SHOWN)) {
+    console.log(`::error title=${kind}::${it.replaceAll(/\s+/g, ' ')}`)
+  }
+}
 console.log(
   `${kind}, part ${share}: ${count} of the ${all} rounds, ${wrong.length} wrong`,
 )
