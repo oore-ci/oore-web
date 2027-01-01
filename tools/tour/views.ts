@@ -575,7 +575,7 @@ export const VIEWS: Array<View> = [
     path: '/settings/api-tokens',
   },
   {
-    name: 'Runners',
+    name: 'Runners, each machine',
     note: 'CPU, memory and disk apart, and what each machine lacks',
     path: '/settings/runners',
   },
@@ -610,7 +610,7 @@ export const VIEWS: Array<View> = [
     path: '/testers',
   },
   {
-    name: 'Store accounts',
+    name: 'Store accounts, and their apps',
     note: 'What Oore signs in to the stores with, and the apps that use each',
     path: '/settings/store-accounts',
   },
@@ -885,3 +885,10 @@ export const VIEWS: Array<View> = [
     shows: '[role=dialog]',
   },
 ]
+
+/**
+ * Part `part` of `parts`, which together are all of them. Neighbours go to
+ * different parts: screens that take long stand together in the list.
+ */
+export const share = <T>(all: Array<T>, part: number, parts: number) =>
+  all.filter((_, at) => at % parts === part - 1)

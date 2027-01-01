@@ -2,23 +2,25 @@
 // and in `sheets` one picture for each view, before beside after.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { openBrowser, type Theme } from './shoot.ts'
-import { VIEWS } from './views.ts'
+import {
+  fileName,
+  pictureName,
+  THEMES,
+  type Theme,
+  type When,
+} from './names.ts'
+import { openBrowser } from './shoot.ts'
+import { VIEWS, type View } from './views.ts'
 
-interface Pair {
-  before: string | undefined
-  after: string | undefined
-}
-interface Compared extends Record<Theme, Pair> {
-  name: string
-}
+type Shots = Record<When, Record<Theme, Map<string, Buffer>>>
 
-const THEMES: Array<Theme> = ['dark', 'light']
 const PHONES = new Set(
   VIEWS.filter((view) => view.size === 'phone' || view.size === 'small').map(
     (view) => view.name,
   ),
 )
+/** Sheets drawn at a time. */
+const LANES = 3
 /** Sharp text without a picture that is too heavy to open. */
 const SHARP = 2
 
@@ -34,54 +36,53 @@ const STYLE = `
   p { padding: 40px 0; text-align: center; background: #6a6c72; }
 `
 
-const figure = (theme: Theme, when: keyof Pair, picture?: string) => {
+const figure = (theme: Theme, when: When, picture?: Buffer) => {
   const title = `${when === 'before' ? 'Before' : 'After'}, ${theme}`
-  const shown = picture ? `<img src="${picture}">` : '<p>Did not exist</p>'
+  const shown = picture
+    ? `<img src="data:image/png;base64,${picture.toString('base64')}">`
+    : '<p>Did not exist</p>'
   return `<figure><figcaption>${title}</figcaption>${shown}</figure>`
 }
 
-const sheet = (view: Compared) => {
+const sheet = (name: string, shots: Shots) => {
   const figures = THEMES.flatMap((theme) => [
-    figure(theme, 'before', view[theme].before),
-    figure(theme, 'after', view[theme].after),
+    figure(theme, 'before', shots.before[theme].get(name)),
+    figure(theme, 'after', shots.after[theme].get(name)),
   ])
-  const kind = PHONES.has(view.name) ? 'phone' : 'desk'
+  const kind = PHONES.has(name) ? 'phone' : 'desk'
   return `<style>${STYLE}</style><main class="${kind}">${figures.join('')}</main>`
 }
 
-/** "Builds, filter" is "builds-filter" as a file. */
-const fileName = (name: string) =>
-  name
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, '-')
-    .replaceAll(/^-|-$/g, '')
-
-export async function keepPictures(folder: string, views: Array<Compared>) {
+export async function keepPictures(
+  folder: string,
+  views: Array<View>,
+  shots: Shots,
+) {
   const single = join(folder, 'single')
   const sheets = join(folder, 'sheets')
   mkdirSync(single, { recursive: true })
   mkdirSync(sheets, { recursive: true })
-  const browser = await openBrowser()
-  try {
-    const page = await browser.newPage({ deviceScaleFactor: SHARP })
-    for (const [at, view] of views.entries()) {
-      const name = `${String(at + 1).padStart(2, '0')}-${fileName(view.name)}`
-      for (const theme of THEMES) {
-        for (const when of ['before', 'after'] as const) {
-          const [, data] = view[theme][when]?.split(',') ?? []
-          if (!data) continue
-          writeFileSync(
-            join(single, `${name}-${theme}-${when}.png`),
-            Buffer.from(data, 'base64'),
-          )
+  const left = views.map(({ name }) => name)
+  const lane = async () => {
+    const browser = await openBrowser()
+    try {
+      const page = await browser.newPage({ deviceScaleFactor: SHARP })
+      for (let name = left.shift(); name; name = left.shift()) {
+        for (const theme of THEMES) {
+          for (const when of ['before', 'after'] as const) {
+            const data = shots[when][theme].get(name)
+            if (!data) continue
+            writeFileSync(join(single, pictureName(name, theme, when)), data)
+          }
         }
+        await page.setContent(sheet(name, shots))
+        await page
+          .locator('body')
+          .screenshot({ path: join(sheets, `${fileName(name)}.png`) })
       }
-      await page.setContent(sheet(view))
-      await page
-        .locator('body')
-        .screenshot({ path: join(sheets, `${name}.png`) })
+    } finally {
+      await browser.close()
     }
-  } finally {
-    await browser.close()
   }
+  await Promise.all(Array.from({ length: LANES }, lane))
 }

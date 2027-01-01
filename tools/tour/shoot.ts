@@ -1,7 +1,8 @@
 // Takes one build of the demo through every view of the tour.
 import { chromium, type Browser, type Page } from 'playwright-core'
+import type { Theme } from './names.ts'
 import { serve } from './serve.ts'
-import { VIEWS, type View } from './views.ts'
+import { share, type View } from './views.ts'
 
 const SIZES = {
   desk: { width: 1440, height: 900 },
@@ -12,8 +13,8 @@ const SIZES = {
 /** Long enough for the demo to answer and the page to come to rest. */
 const REST_MS = 1200
 const WAIT_MS = 4000
-
-export type Theme = 'light' | 'dark'
+/** Windows side by side in each theme, each in a browser of its own. */
+const LANES = 2
 
 /** Waits for what is still drawn as loading; what never loads is shown so. */
 const loaded = (page: Page) =>
@@ -72,7 +73,14 @@ async function signIn(
   await page.waitForTimeout(REST_MS)
 }
 
-async function inTheme(browser: Browser, base: string, theme: Theme) {
+/** Takes one window through `views`, and keeps each picture in `shots`. */
+async function walk(
+  browser: Browser,
+  base: string,
+  theme: Theme,
+  views: Array<View>,
+  shots: Map<string, Buffer>,
+) {
   const context = await browser.newContext({
     colorScheme: theme,
     deviceScaleFactor: 2,
@@ -81,10 +89,9 @@ async function inTheme(browser: Browser, base: string, theme: Theme) {
   context.setDefaultTimeout(WAIT_MS)
   const page = await context.newPage()
   await signIn(page, base)
-  const shots = new Map<string, Buffer>()
   let who: View['as']
   let scenario: string | null = null
-  for (const view of VIEWS) {
+  for (const view of views) {
     if (view.as !== who || scenarioOf(view) !== scenario) {
       // A page writes down its answers as it is left. A picture is no page,
       // so what is forgotten from there stays forgotten.
@@ -102,7 +109,6 @@ async function inTheme(browser: Browser, base: string, theme: Theme) {
     if (shot) shots.set(view.name, shot)
   }
   await context.close()
-  return shots
 }
 
 /** CI machines come with Chrome; elsewhere CHROME names the program. */
@@ -113,18 +119,29 @@ export const openBrowser = () =>
       : { channel: 'chrome' },
   )
 
-/** Every view of one build, by theme and then by the view's name. */
-export async function shoot(dist: string) {
+/** These views of one build, by theme and then by the view's name. */
+export async function shoot(dist: string, views: Array<View>) {
   const { base, stop } = await serve(dist)
-  const browser = await openBrowser()
+  const shots = {
+    light: new Map<string, Buffer>(),
+    dark: new Map<string, Buffer>(),
+  }
+  const lane = async (at: number) => {
+    const mine = share(views, at + 1, LANES)
+    const browser = await openBrowser()
+    try {
+      await Promise.all([
+        walk(browser, base, 'light', mine, shots.light),
+        walk(browser, base, 'dark', mine, shots.dark),
+      ])
+    } finally {
+      await browser.close()
+    }
+  }
   try {
-    const [light, dark] = await Promise.all([
-      inTheme(browser, base, 'light'),
-      inTheme(browser, base, 'dark'),
-    ])
-    return { light, dark }
+    await Promise.all(Array.from({ length: LANES }, (_, at) => lane(at)))
+    return shots
   } finally {
-    await browser.close()
     stop()
   }
 }
