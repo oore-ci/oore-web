@@ -42,15 +42,16 @@ export const runnerHandlers = [
       )
       .sort((a, b) => dir * sortVal(a).localeCompare(sortVal(b)))
     const page = paginate(runners, sp, 20, 100)
+    const online = demoState.runners.filter(
+      (r) => r.status === 'online' || r.status === 'busy',
+    ).length
+    const queued = demoState.builds.filter((b) => b.status === 'queued').length
     return json({
       runners: page.items,
       total: page.total,
-      online_total: demoState.runners.filter(
-        (r) => r.status === 'online' || r.status === 'busy',
-      ).length,
-      queued_total: demoState.builds.filter((b) => b.status === 'queued')
-        .length,
-      unmatched_queued_total: 0,
+      online_total: online,
+      queued_total: queued,
+      unmatched_queued_total: online === 0 ? queued : 0,
     })
   }),
 

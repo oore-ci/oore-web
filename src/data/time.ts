@@ -55,6 +55,11 @@ export function span(seconds: number): string {
   return `${Math.floor(total / DAY)}d`
 }
 
+/** The same for how long something took, which is never "now": "2s", "5m". */
+export function lasting(seconds: number): string {
+  return seconds < 5 ? `${Math.max(0, Math.round(seconds))}s` : span(seconds)
+}
+
 /** Oore speaks English, day before month, wherever its reader is. */
 export const LANGUAGE = 'en-GB'
 

@@ -280,10 +280,13 @@ export function fleet(listed: ListRunnersResponse): string {
   )
 }
 
-/** Builds no online runner can take, because of the labels they ask for. */
+/** Builds no online runner can take: none is there, or none has the labels. */
 export function unmatched(listed: ListRunnersResponse): string | undefined {
   const count = listed.unmatched_queued_total ?? 0
   if (count === 0) return undefined
+  if (listed.total === 0) return `${builds(count)} waiting for a runner`
+  // How many wait stands beside it, in the line about the fleet.
+  if (listed.online_total === 0) return 'No runner is online'
   return `${builds(count)} ${count === 1 ? 'needs' : 'need'} labels no online runner has`
 }
 

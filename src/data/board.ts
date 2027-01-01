@@ -6,7 +6,7 @@ import type { StateName } from '../kit'
 import { took } from '../kit/took'
 import { isGoing, type Verdict } from './builds'
 import { ranFor } from './pace'
-import { clockTime, span } from './time'
+import { clockTime, lasting, span } from './time'
 
 const SECOND = 1000
 /** Less than this left is said as "Almost done". */
@@ -46,7 +46,7 @@ export function timeLeft(
       share: MOST,
       over: true,
       big: `${span(-left)} over`,
-      small: `usually ${span(typical)}`,
+      small: `usually ${lasting(typical)}`,
     }
   }
   return {
@@ -127,7 +127,7 @@ export function stands(
   now: number,
   at?: AtStep,
 ): Told {
-  const usually = typical ? `usually ${span(typical)}` : undefined
+  const usually = typical ? `usually ${lasting(typical)}` : undefined
   if (hasBegun(build)) {
     const from = build.started_at ?? now
     const left = timeLeft(from, typical, now)
@@ -165,7 +165,7 @@ export function stands(
     share: undefined,
     title:
       build.status === 'succeeded' && lasted !== undefined
-        ? `Succeeded in ${span(lasted)}`
+        ? `Succeeded in ${lasting(lasted)}`
         : flagged(said.text),
     why: cause,
     took: ranTo || undefined,
