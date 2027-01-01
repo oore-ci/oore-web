@@ -877,4 +877,11 @@ export const VIEWS: Array<View> = [
     },
     shows: '[role=dialog]',
   },
+  {
+    name: 'What a pipeline without a file builds',
+    note: 'Version, commands, variables, runner labels and a VM, without the API',
+    path: `${INTERNAL_ADMIN}/pipelines/pipe-demo-003?tab=settings`,
+    act: click('Change what is built'),
+    shows: '[role=dialog]',
+  },
 ]

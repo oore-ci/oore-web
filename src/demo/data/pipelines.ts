@@ -89,9 +89,14 @@ export const demoPipelines: Array<Pipeline> = [
       runs_on: ['linux'],
       commands: {
         pre_build: ['flutter pub get'],
-        build: ['flutter build apk --debug'],
+        build: [],
         post_build: [],
       },
+      platform_commands: {
+        android: 'flutter build apk --debug --flavor internal',
+      },
+      env: [{ key: 'FLAVOR', value: 'internal' }],
+      build_number_offset: 500,
       artifact_patterns: ['build/app/outputs/flutter-apk/app-debug.apk'],
     },
     trigger_config: {
