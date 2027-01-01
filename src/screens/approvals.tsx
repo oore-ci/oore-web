@@ -17,6 +17,7 @@ import { client } from '../data/client'
 import { links } from '../data/links'
 import { usePeople } from '../data/people'
 import { nowSeconds, span } from '../data/time'
+import { joinMeta } from '../data/words'
 import { useBuildActions } from '../data/build-actions'
 import { approvalNeeds, type Need } from '../data/needs'
 import { useEveryRelease, useInbox } from '../data/use-needs'
@@ -136,9 +137,13 @@ export default function Approvals() {
   const rows = createMemo((): Array<Waiting> => [
     ...own().map((need) => ({
       id: need.key,
-      title: (need.here ?? need.title).replace(/ waits for your approval$/, ''),
+      title: joinMeta(
+        (need.here ?? need.title).replace(/ waits for your approval$/, ''),
+        need.meta,
+      ),
       app: need.app?.name,
-      by: need.meta || undefined,
+      // The inbox does not say who asked.
+      by: undefined,
       at: need.at,
       href: need.href,
       need,
