@@ -858,3 +858,10 @@ export const VIEWS: Array<View> = [
     },
   },
 ]
+
+/** Part `part` of `parts`, which together are all of them, in order. */
+export const share = <T>(all: Array<T>, part: number, parts: number) =>
+  all.slice(
+    Math.round(((part - 1) * all.length) / parts),
+    Math.round((part * all.length) / parts),
+  )

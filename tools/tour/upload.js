@@ -13,14 +13,30 @@ const {
 } = process.env
 const KEPT_DAYS = 30
 
+/** Most of an upload is spent waiting for GitHub to answer. */
+const LANES = 6
+
 const client = new DefaultArtifactClient()
-for (const file of readdirSync(folder).toSorted()) {
-  const { id } = await client.uploadArtifact(
-    file,
-    [join(folder, file)],
-    folder,
-    { retentionDays: KEPT_DAYS, skipArchive: true },
-  )
-  const link = `${server}/${repository}/actions/runs/${run}/artifacts/${id}`
-  appendFileSync(summary, `- [${file}](${link})\n`)
+const files = readdirSync(folder).toSorted()
+if (files.length === 0) throw new Error(`No pictures in ${folder}`)
+const links = new Map()
+const left = [...files]
+await Promise.all(
+  Array.from({ length: LANES }, async () => {
+    for (let file = left.shift(); file; file = left.shift()) {
+      const { id } = await client.uploadArtifact(
+        file,
+        [join(folder, file)],
+        folder,
+        { retentionDays: KEPT_DAYS, skipArchive: true },
+      )
+      links.set(
+        file,
+        `${server}/${repository}/actions/runs/${run}/artifacts/${id}`,
+      )
+    }
+  }),
+)
+for (const file of files) {
+  appendFileSync(summary, `- [${file}](${links.get(file)})\n`)
 }
