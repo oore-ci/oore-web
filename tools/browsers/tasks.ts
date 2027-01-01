@@ -99,11 +99,19 @@ export const TASKS: Array<Task> = [
       const add = sheet.getByRole('button', { name: 'Add', exact: true })
       await add.click()
       await sheet.getByText('Type the folder').waitFor()
+      await sheet.getByLabel('Folder on this Mac').fill('my_app')
+      await add.click()
+      await sheet.getByRole('alert').waitFor()
+      // Sent again after a refusal, it leaves without asking to discard.
       await sheet.getByLabel('Folder on this Mac').fill('/Users/you/my_app')
       await add.click()
       await page.waitForURL('**add=pipeline**')
       await sheet.getByRole('button', { name: 'Add and run build' }).click()
       await page.waitForURL('**/builds/build-**')
+      // Two sheets one after the other leave a page that still takes a press.
+      await sheet.waitFor({ state: 'detached' })
+      await page.getByRole('tab', { name: 'Logs' }).click()
+      await page.waitForURL('**tab=logs**')
     },
   },
   {

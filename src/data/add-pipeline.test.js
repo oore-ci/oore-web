@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
-import { offers, pipelineRequest } from './add-pipeline.ts'
+import { broken, offers, pipelineRequest } from './add-pipeline.ts'
 
 const file = (path, more = {}) => ({
   path,
@@ -143,4 +143,14 @@ test('nothing is sent while the name or the file is missing', () => {
     pipelineRequest({ offer: android, path: '', name: '', workflow: '' }),
     undefined,
   )
+})
+
+test('a file that cannot build is named with the first thing to fix', () => {
+  const files = [
+    file('.oore/release.yaml'),
+    file('.oore/ci.yaml', { valid: false, errors: ['No platforms', 'More'] }),
+  ]
+  assert.deepEqual(broken(files), [
+    { path: '.oore/ci.yaml', error: 'No platforms' },
+  ])
 })

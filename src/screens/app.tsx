@@ -35,6 +35,7 @@ import {
   type Tab,
   useOverlays,
 } from '../kit'
+import { broken } from '../data/add-pipeline'
 import { AddPipeline } from './add-pipeline'
 import { useAppLogo } from './app-logo'
 import { Pipelines } from './app-pipelines'
@@ -276,6 +277,11 @@ function AppPage(props: { data: AppData }) {
       failed: 'Could not read the repository',
     })
     if (!read) return
+    const [wrong] = broken(read.files)
+    if (wrong) {
+      overlays.fail(`${wrong.path}: ${wrong.error}`)
+      return
+    }
     const count = read.files.length
     overlays.notify(
       read.error ??

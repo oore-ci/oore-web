@@ -8,15 +8,22 @@ import {
 } from '@oore/client/solid-query'
 import { useNavigate } from '@solidjs/router'
 import { useMutation, useQuery } from '@tanstack/solid-query'
-import { createEffect, createMemo, createSignal, onFlush, Show } from 'solid-js'
-import { offers, pipelineRequest, TYPED } from '../data/add-pipeline'
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onFlush,
+  Show,
+} from 'solid-js'
+import { broken, offers, pipelineRequest, TYPED } from '../data/add-pipeline'
 import { optional, when } from '../data/cache'
 import { client } from '../data/client'
 import { links } from '../data/links'
 import { refresh } from '../data/refresh'
 import { refusal } from '../data/refusal'
 import { useRunBuild } from '../data/run-build'
-import { Field, Sheet, useOverlays } from '../kit'
+import { Bad, Field, Row, Sheet, useOverlays } from '../kit'
 
 /** Stands for "the pipeline runs whichever workflow the push asks for". */
 const ANY = ''
@@ -160,6 +167,19 @@ export function AddPipeline(props: {
       onDone={() => void done()}
     >
       <Show when={read()}>
+        <For
+          each={broken(listed.data?.files ?? [])}
+          keyed={(file) => file.path}
+        >
+          {(file) => (
+            <Row
+              wrap
+              state="bad"
+              title={file().path}
+              meta={<Bad>{file().error}</Bad>}
+            />
+          )}
+        </For>
         <Show when={found().length > 0}>
           <Field
             kind="select"

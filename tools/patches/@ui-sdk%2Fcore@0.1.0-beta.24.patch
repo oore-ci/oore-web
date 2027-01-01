@@ -8,3 +8,55 @@ diff --git a/dist/components/scroll-area/scroll-area-model.js b/dist/components/
 +// read as one whole pixel away and a followed log would let go of it.
 +var edgeTolerance = 2;
  var minThumbSize = 16;
+diff --git a/dist/foundation/popups/popup.js b/dist/foundation/popups/popup.js
+--- a/dist/foundation/popups/popup.js
++++ b/dist/foundation/popups/popup.js
+@@ -317,10 +317,14 @@
+       const exiting2 = !!shown;
+       store.set({ mounted: true });
+       if (bound) {
+-        if (exiting2) {
+-          hide();
+-        }
+-        show();
++        if (attaching) {
++          openedMeanwhile = true;
++        } else {
++          if (exiting2) {
++            hide();
++          }
++          show();
++        }
+       } else if (!isBrowser) {
+         enterPending = false;
+         complete(true);
+@@ -885,6 +889,10 @@
+       }
+     };
+   }
++  // Showing can itself tell the store's listeners that it opened. Hiding and
++  // showing again before there is a cleanup would leave the page inert.
++  let attaching = false;
++  let openedMeanwhile = false;
+   function show(binding = false) {
+     if (!bound || shown) {
+       return;
+@@ -892,7 +900,17 @@
+     const { el, config } = bound;
+     shown = { el, cleanup: () => {
+     }, backdrop: config.backdrop?.() };
+-    shown.cleanup = attach(el, config, binding);
++    attaching = true;
++    try {
++      shown.cleanup = attach(el, config, binding);
++    } finally {
++      attaching = false;
++    }
++    if (openedMeanwhile) {
++      openedMeanwhile = false;
++      hide();
++      show();
++    }
+   }
+   function showBackdrop(backdrop, inline = false) {
+     backdrop.removeAttribute("hidden");
