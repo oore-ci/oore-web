@@ -135,7 +135,7 @@ export function Shell(props: { children: JSX.Element }) {
         }
       >
         <Show when={!narrow()}>
-          <Side user={user()} shut={shut()} />
+          <Side user={user()} unknown={me.isError && !user()} shut={shut()} />
         </Show>
       </Show>
       <main class="main">
@@ -255,7 +255,12 @@ function TopBar(props: { narrow: boolean; shut: boolean; onTurn: () => void }) {
 
 const APPS = '/apps'
 
-function Side(props: { user?: User; shut: boolean }) {
+function Side(props: {
+  user?: User
+  /** Who is signed in could not be read. They can still sign out. */
+  unknown: boolean
+  shut: boolean
+}) {
   const role = createMemo(() => session().role)
   /** The apps have a list of their own, or a place among the others. */
   const places = createMemo(() =>
@@ -305,8 +310,11 @@ function Side(props: { user?: User; shut: boolean }) {
       </div>
       <div class="side-foot">
         <Loading fallback={<span class="who-btn" />}>
-          <Show when={props.user} fallback={<span class="who-btn" />}>
-            {(user) => <Person user={user()} named={props.shut} />}
+          <Show
+            when={props.user ?? props.unknown}
+            fallback={<span class="who-btn" />}
+          >
+            <Person user={props.user} named={props.shut} />
           </Show>
         </Loading>
       </div>

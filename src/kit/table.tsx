@@ -40,6 +40,8 @@ export interface Column<Item> {
   grow?: number
   /** Words of any length: cut with dots where there is no room for them. */
   cut?: boolean
+  /** A name somebody typed: whole while it is short, cut once it is not. */
+  typed?: boolean
   /** As wide as its content and aligned to the end: times, sizes, counts. */
   fit?: boolean
   /** Stays on a phone. The first column always does. */
@@ -280,6 +282,7 @@ export function Table<Item>(props: {
     'cell',
     {
       end: column.fit && index > 0,
+      typed: column.typed,
       hs: index > 0 && !column.keep,
       x4: (lasts()[index] ?? 0) >= 4,
       x5: (lasts()[index] ?? 0) >= 5,
