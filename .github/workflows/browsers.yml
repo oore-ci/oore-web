@@ -55,12 +55,35 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      # The machine has all that Chrome and Firefox need. Only WebKit has to wait
-      # for Ubuntu's packages, whose mirror sometimes takes minutes.
+      # The machine has all that Chrome and Firefox need. WebKit needs 139 MB of
+      # Ubuntu's packages, whose mirror takes seconds on most machines and ten
+      # minutes on some. Apt takes the kept ones, and downloads what is newer.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: packages
+        if: matrix.kind == 'webkit'
+        with:
+          path: ~/packages
+          key: webkit-packages-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: webkit-packages-${{ runner.os }}-
+      - if: matrix.kind == 'webkit'
+        run: |
+          mkdir -p ~/packages
+          sudo cp -n ~/packages/*.deb /var/cache/apt/archives/ 2>/dev/null || echo 'No packages kept yet'
       - run: bunx playwright-core install $DEPS "$KIND"
         env:
           KIND: ${{ matrix.kind }}
           DEPS: ${{ matrix.kind == 'webkit' && '--with-deps' || '' }}
+      - name: Gather the packages to keep
+        if: matrix.kind == 'webkit' && matrix.part == 1 && steps.packages.outputs.cache-hit != 'true'
+        run: |
+          rm -rf ~/packages && mkdir ~/packages
+          cp /var/cache/apt/archives/*.deb ~/packages/
+          du -sh ~/packages
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.kind == 'webkit' && matrix.part == 1 && steps.packages.outputs.cache-hit != 'true'
+        with:
+          path: ~/packages
+          key: ${{ steps.packages.outputs.cache-primary-key }}
       - run: VITE_DEMO_MODE=true bun run vite build --outDir "$RUNNER_TEMP/demo"
       - run: node tools/browsers/browsers.ts "$RUNNER_TEMP/demo" "$KIND" "$RUNNER_TEMP/pictures" "$PART"
         # Twice what it takes, so that a slower check is noticed.
