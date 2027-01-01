@@ -26,6 +26,10 @@ export async function serve(dist: string) {
       'content-type',
       TYPES.get(extname(file)) ?? 'application/octet-stream',
     )
+    // As Oore's own server does: the name of an asset changes with what is in it.
+    if (pathname.startsWith('/assets/') && file === wanted) {
+      response.setHeader('cache-control', 'public, max-age=31536000, immutable')
+    }
     response.end(await readFile(file))
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))

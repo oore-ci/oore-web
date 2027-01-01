@@ -25,6 +25,8 @@ const KINDS = { chromium, firefox, webkit }
 /** Windows open at a time. A CI machine is slower with more. */
 const LANES = 6
 const WAIT_MS = 8000
+/** The first page of a browser that has just started, on a slow machine. */
+const FIRST_WAIT_MS = 30_000
 /** GitHub shows no more than this of one step. */
 const SHOWN = 10
 
@@ -74,7 +76,10 @@ async function signedIn(browser: Browser, base: string, size: Size) {
   const page = await context.newPage()
   await watch(page)
   await page.goto(`${base}/login`)
-  await page.getByRole('button', { name: 'Sign in' }).first().click()
+  await page
+    .getByRole('button', { name: 'Sign in' })
+    .first()
+    .click({ timeout: FIRST_WAIT_MS })
   await page.waitForURL((url) => url.pathname !== '/login')
   await done(page)
   return page
