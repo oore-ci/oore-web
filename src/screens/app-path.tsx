@@ -118,7 +118,11 @@ export function AppPath(props: {
         ),
       },
       { title: 'Store', cell: (step) => facts().get(step.id)?.store },
-      { title: 'Track', cell: (step) => facts().get(step.id)?.track ?? '–' },
+      {
+        title: 'Track',
+        typed: true,
+        cell: (step) => facts().get(step.id)?.track ?? '–',
+      },
       {
         title: 'Version',
         keep: true,

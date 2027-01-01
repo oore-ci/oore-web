@@ -13,7 +13,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from '@ui-sdk/solid/menu'
-import { For } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { openKeys } from '../data/find-open'
 import { session } from '../data/session'
 import { setTheme, theme, themeFrom } from '../data/look'
@@ -27,9 +27,14 @@ import { Tick } from './tick'
 
 const DOCS = 'https://docs.oore.build'
 
-export default function Person(props: { user: User; named: boolean }) {
+export default function Person(props: {
+  /** Absent when the daemon would not say who this is. */
+  user?: User
+  named: boolean
+}) {
   const navigate = useNavigate()
-  const name = () => userName(props.user)
+  const name = () => (props.user ? userName(props.user) : 'You')
+  const role = () => props.user?.role ?? session().role
   const act = (id: string) => {
     if (id === 'docs') window.open(DOCS, '_blank', 'noopener')
     else if (id === 'keys') openKeys()
@@ -42,7 +47,9 @@ export default function Person(props: { user: User; named: boolean }) {
         <Face name={name()} />
         <span class="nm">
           <span class="nm">{name()}</span>
-          <small>{userRole(props.user)}</small>
+          <Show when={role()}>
+            {(its) => <small>{userRole({ role: its() })}</small>}
+          </Show>
         </span>
         <Icon name="sort" />
       </MenuTrigger>

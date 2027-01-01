@@ -2065,6 +2065,9 @@
   .tbl .end {
     text-align: right;
   }
+  .tbl .typed {
+    max-width: 220px;
+  }
   .tbl .act {
     display: flex;
     justify-content: flex-end;
