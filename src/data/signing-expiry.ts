@@ -110,8 +110,3 @@ export const expiringOf = (
       return band ? [{ ...date, band }] : []
     })
     .toSorted((a, b) => a.expiresAt - b.expiresAt)
-
-export const signingExpiries = (
-  identities: ReadonlyArray<SigningIdentity>,
-  nowSeconds: number,
-): Array<SigningExpiry> => expiringOf(datesOf(identities), nowSeconds)
