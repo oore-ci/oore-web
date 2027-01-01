@@ -201,14 +201,23 @@ function SourcePage(props: { data: SourceData }) {
 
   const lead = (): Act | undefined => {
     if (needsAuthorization(source())) {
-      return { verb: 'Authorize GitLab', onAct: () => void authorize() }
+      return {
+        verb: 'Authorize GitLab',
+        pending: actions.authorize.isPending,
+        onAct: () => void authorize(),
+      }
     }
     if (token() && source().status === 'error') {
       return { verb: 'Replace token', onAct: openToken }
     }
     return source().provider === 'local_git'
       ? undefined
-      : { verb: 'Sync repositories', icon: 'again', onAct: () => void sync() }
+      : {
+          verb: 'Sync repositories',
+          icon: 'again',
+          pending: actions.sync.isPending,
+          onAct: () => void sync(),
+        }
   }
   const menu = (): Array<MenuItem> => {
     const items: Array<MenuItem> = []
@@ -228,7 +237,13 @@ function SourcePage(props: { data: SourceData }) {
     return items
   }
   const checking = (): Act | undefined =>
-    token() ? { verb: 'Check token', onAct: () => void check() } : undefined
+    token()
+      ? {
+          verb: 'Check token',
+          pending: actions.check.isPending,
+          onAct: () => void check(),
+        }
+      : undefined
   const trouble = () => sourceTrouble(source())
 
   return (

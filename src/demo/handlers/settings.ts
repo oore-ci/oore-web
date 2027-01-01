@@ -33,6 +33,8 @@ function buildPreflight(origin: string) {
   ensureExternalAccessDefaults(origin)
   const net = demoState.externalAccessNetwork
   const tp = demoState.trustedProxy
+  const secure = (net.public_url ?? '').startsWith('https://')
+  const allowed = net.allowed_origins.includes(origin)
   const checks: Array<ExternalAccessPreflightCheck> = [
     {
       id: 'setup_ready',
@@ -43,15 +45,19 @@ function buildPreflight(origin: string) {
     {
       id: 'public_url_https',
       label: 'Public URL is HTTPS',
-      ok: (net.public_url ?? '').startsWith('https://'),
-      message: 'Public URL uses HTTPS.',
+      ok: secure,
+      message: secure
+        ? 'Public URL is HTTPS and non-loopback.'
+        : 'Public URL must use https for External Access.',
       failure_code: 'external_access_https_required',
     },
     {
       id: 'public_origin_allowed',
       label: 'Frontend origin is allowed',
-      ok: net.allowed_origins.includes(origin),
-      message: 'Frontend origin is present in allowed origins.',
+      ok: allowed,
+      message: allowed
+        ? 'Frontend origin is present in allowed origins.'
+        : `Add ${origin} to allowed origins before enabling External Access.`,
       failure_code: 'external_access_origin_not_allowed',
     },
   ]

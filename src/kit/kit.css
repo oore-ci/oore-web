@@ -3247,8 +3247,12 @@
         margin: -2px 0;
       }
     }
+    /* Beside the title while both fit, else under it: never a broken word. */
     .lede:not(:has(> p, > .meta)):has(.acts) {
-      grid-template-columns: minmax(0, 1fr) auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px 16px;
     }
     .lede:not(:has(> p, > .meta)) > .acts {
       margin: 0;

@@ -107,7 +107,11 @@ function GeneralPage(props: {
     )
   const reaching = (): Act | undefined =>
     owner()
-      ? { verb: remote() ? 'Turn off' : 'Turn on', onAct: () => void reach() }
+      ? {
+          verb: remote() ? 'Turn off' : 'Turn on',
+          pending: actions.reach.isPending,
+          onAct: () => void reach(),
+        }
       : undefined
   const checkSignIn = (issuer: string) =>
     runner.run(() => actions.testSignIn.mutate(issuer), {

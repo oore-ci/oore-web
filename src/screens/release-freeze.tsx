@@ -72,7 +72,11 @@ export function useReleaseFreeze(
           : undefined
       }
       return mayLift(freeze, { manages: manages(), everyApp: everyApp() })
-        ? { verb: 'Lift freeze', onAct: () => void lift(freeze.id) }
+        ? {
+            verb: 'Lift freeze',
+            pending: actions.lift.isPending,
+            onAct: () => void lift(freeze.id),
+          }
         : undefined
     },
     Sheet: () => (
