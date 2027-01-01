@@ -18,7 +18,6 @@ import {
   demoError,
   json,
   nowEpoch,
-  pipelineProjectId,
   projectOnly,
   projectRead,
   safeParseBody,
@@ -28,18 +27,6 @@ import { DEMO_NO_ACCESS, demoStatus, startDemoRead } from '../store-reads'
 import { demoSharedKeySummary } from './store-credentials'
 
 const NOT_INVITED = 'build.oore.demo.payments'
-
-export const demoAppPlaySecret = (pipelineId: string) => {
-  const pid = pipelineProjectId(pipelineId)
-  return pid
-    ? demoState.playConnections.get(pid)?.service_account_secret
-    : undefined
-}
-
-export const demoAppHasAppStoreKey = (pipelineId: string) => {
-  const pid = pipelineProjectId(pipelineId)
-  return !!pid && demoState.appStoreConnections.has(pid)
-}
 
 /** The newer of the connection's own check and the read of its numbers. */
 function statusFrom(

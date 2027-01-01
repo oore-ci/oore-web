@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
-import { expiryBand, signingExpiries } from './signing-expiry'
+import { datesOf, expiringOf, expiryBand } from './signing-expiry'
 
 const DAY = 86_400
 
@@ -13,8 +13,8 @@ test('expiry bands at 30 and 7 days', () => {
 })
 
 test('certificates and profiles that expire soon, soonest first', () => {
-  const found = signingExpiries(
-    [
+  const found = expiringOf(
+    datesOf([
       {
         id: 'i1',
         project_id: 'p1',
@@ -26,7 +26,7 @@ test('certificates and profiles that expire soon, soonest first', () => {
         ],
       },
       { id: 'i2', project_id: 'p1', name: 'Upload key' },
-    ],
+    ]),
     0,
   )
   assert.deepEqual(
