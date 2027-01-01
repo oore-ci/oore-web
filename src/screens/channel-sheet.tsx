@@ -107,6 +107,14 @@ export function ChannelSheet(props: {
           value={edit()?.slackChannel ?? ''}
           onChange={field('slackChannel')}
         />
+        <Field
+          kind="long"
+          label="Mentions"
+          placeholder="dana@team.dev U0123ABCD"
+          value={edit()?.mentions ?? ''}
+          error={wrong('mentions')}
+          onChange={field('mentions')}
+        />
       </Show>
       <Show when={kind() === 'email'}>
         <Field

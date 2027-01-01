@@ -1,17 +1,24 @@
 // Changing the path an app's builds take.
-import type { UpdateProjectEnvironmentRequest } from '@oore/client/models'
+import type {
+  EnvironmentApprovers,
+  UpdateProjectEnvironmentRequest,
+} from '@oore/client/models'
 import {
   createProjectEnvironment,
   deleteProjectEnvironment,
   updateProjectEnvironment,
 } from '@oore/client/operations'
-import { listNotificationChannelsOptions } from '@oore/client/solid-query'
+import {
+  listNotificationChannelsOptions,
+  listProjectMembersOptions,
+} from '@oore/client/solid-query'
 import { useQuery } from '@tanstack/solid-query'
 import { known } from './answer'
-import { optional, when } from './cache'
+import { optional, scoped, when } from './cache'
 import { client } from './client'
 import { useMeta } from './features'
 import {
+  approversSent,
   channelSent,
   goesToReview,
   keyOf,
@@ -43,6 +50,25 @@ export function useStepChannels(wanted: () => boolean) {
   return () => (wanted() && keeps() ? known(listed)?.channels : undefined)
 }
 
+/** The app's people, once a step asks for some of them by name. */
+export function useStepApprovers(
+  projectId: () => string,
+  wanted: () => boolean,
+) {
+  const listed = useQuery(() =>
+    when(
+      scoped(
+        listProjectMembersOptions({
+          client: client(),
+          path: { project_id: projectId() },
+        }),
+      ),
+      wanted(),
+    ),
+  )
+  return () => (wanted() ? known(listed)?.members : undefined) ?? []
+}
+
 export function usePathActions(projectId: () => string) {
   const at = (environmentId: string) => ({
     client: client(),
@@ -52,12 +78,20 @@ export function usePathActions(projectId: () => string) {
     updateProjectEnvironment({ ...at(id), body })
   return {
     save: mutateAction(
-      (sent: { edit: StepEdit; taken: ReadonlyArray<string> }) => {
+      (sent: {
+        edit: StepEdit
+        taken: ReadonlyArray<string>
+        /** Who may approve it now. */
+        approvers?: EnvironmentApprovers
+      }) => {
         const { edit } = sent
         const body = {
           name: edit.name.trim(),
           track: trackOf(edit),
           approval_required: edit.approval,
+          approvers: edit.approval
+            ? approversSent(edit, sent.approvers)
+            : undefined,
           rollout_policy: policy(edit),
           submit_for_review: goesToReview(edit),
           notification_channel_id: channelSent(edit),

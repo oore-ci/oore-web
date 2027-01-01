@@ -110,6 +110,24 @@ describe('notification channels', () => {
     expect(updateBody(slack).url).toBe(undefined)
   })
 
+  test('people to mention are a line each, as stored and as typed', () => {
+    const team = { identity: 'dana@team.dev', member_id: 'U0123ABCD' }
+    const edit = editChannel({
+      id: 'c3',
+      channel_type: 'slack',
+      name: 'Team',
+      events: [],
+      slack_mentions: [team],
+    })
+    expect(edit.mentions).toBe('dana@team.dev U0123ABCD')
+    expect(
+      updateBody({ ...edit, mentions: `${edit.mentions}\n\nkim: W42X` })
+        .slack_mentions,
+    ).toEqual([team, { identity: 'kim', member_id: 'W42X' }])
+    expect(updateBody({ ...edit, mentions: ' ' }).slack_mentions).toEqual([])
+    expect(channelError({ ...edit, mentions: '@dana' })?.[0]).toBe('mentions')
+  })
+
   test('a delivery says when, and how many tries it took', () => {
     expect(deliveryLine({ created_at: 1000, attempt_count: 1 }, 8200)).toBe(
       '2h ago',

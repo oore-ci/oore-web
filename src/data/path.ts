@@ -1,8 +1,11 @@
 // The path an app's builds take to everyone: its steps in order, who lets a
 // release through each one, and how fast it opens to people there.
 import type {
+  EnvironmentApprovers,
+  EnvironmentApproversInput,
   NotificationChannel,
   ProjectEnvironment,
+  ProjectMember,
   ReleasePolicy,
   ReleaseStore,
 } from '@oore/client/models'
@@ -32,6 +35,19 @@ export const APPLE_TRACKS = [
   { id: APP_STORE, title: 'App Store' },
 ]
 
+/** Who lets a release through a step, as people pick it. */
+export const APPROVERS = [
+  { id: 'maintainers', title: 'Maintainers' },
+  { id: 'developers', title: 'Developers and maintainers' },
+  { id: 'maintainers-and', title: 'Maintainers and chosen people' },
+  { id: 'chosen', title: 'Only chosen people' },
+] as const
+type Approvers = (typeof APPROVERS)[number]['id']
+
+/** Whether people are picked by name. */
+export const byName = (by: Approvers): boolean =>
+  by === 'maintainers-and' || by === 'chosen'
+
 export interface StepEdit {
   /** Absent while the step is new. */
   id: string | undefined
@@ -42,6 +58,9 @@ export interface StepEdit {
   /** The TestFlight group, or a Play track with a name of its own. */
   group: string
   approval: boolean
+  approvedBy: Approvers
+  /** The users picked by name, by id. */
+  approvers: Array<string>
   /** "5, 20, 50, 100". */
   shares: string
   hours: number
@@ -69,6 +88,8 @@ export const newStep = (): StepEdit => ({
   track: 'internal',
   group: '',
   approval: false,
+  approvedBy: 'maintainers',
+  approvers: [],
   shares: '100',
   hours: USUAL_HOURS,
   crashes: 0,
@@ -80,6 +101,75 @@ export const newStep = (): StepEdit => ({
   earlyHangs: 0,
   earlyLaunch: 0,
 })
+
+/** Without a role or a name, any maintainer may. */
+function approversOf(
+  now: EnvironmentApprovers,
+): Pick<StepEdit, 'approvedBy' | 'approvers'> {
+  const approvers = now.users.map((user) => user.user_id)
+  if (now.role === 'developer') return { approvedBy: 'developers', approvers }
+  if (approvers.length === 0) return { approvedBy: 'maintainers', approvers }
+  return {
+    approvedBy: now.role === 'maintainer' ? 'maintainers-and' : 'chosen',
+    approvers,
+  }
+}
+
+/** Who may approve, to send. Nothing while it stays the same. */
+export function approversSent(
+  edit: StepEdit,
+  now?: EnvironmentApprovers,
+): EnvironmentApproversInput | undefined {
+  const was = now ? approversOf(now) : newStep()
+  const same =
+    was.approvedBy === edit.approvedBy &&
+    (!byName(edit.approvedBy) ||
+      (was.approvers.length === edit.approvers.length &&
+        was.approvers.every((id) => edit.approvers.includes(id))))
+  if (same) return undefined
+  const user_ids = byName(edit.approvedBy) ? edit.approvers : []
+  if (edit.approvedBy === 'maintainers') return {}
+  if (edit.approvedBy === 'chosen') return { user_ids }
+  return {
+    role: edit.approvedBy === 'developers' ? 'developer' : 'maintainer',
+    user_ids,
+  }
+}
+
+/** The people who can be picked: a viewer of the app cannot approve. */
+export function approverOptions(
+  members: ReadonlyArray<
+    Pick<ProjectMember, 'role' | 'user_display_name' | 'user_email' | 'user_id'>
+  >,
+  now: EnvironmentApprovers | undefined,
+): Array<{ id: string; title: string }> {
+  const may = members
+    .filter((member) => member.role !== 'viewer')
+    .map((member) => ({
+      id: member.user_id,
+      title: member.user_display_name || member.user_email,
+    }))
+  const listed = new Set(may.map((each) => each.id))
+  const kept = (now?.users ?? [])
+    .filter((user) => !listed.has(user.user_id))
+    .map((user) => ({ id: user.user_id, title: user.email }))
+  return [...may, ...kept]
+}
+
+/** "Maintainers", "dana@example.com", "3 people". */
+function approverLine(now: EnvironmentApprovers): string {
+  const { approvedBy, approvers } = approversOf(now)
+  const people =
+    approvers.length === 1
+      ? (now.users[0]?.email ?? '')
+      : `${approvers.length} people`
+  if (approvedBy === 'chosen') return people
+  return approvedBy === 'maintainers-and'
+    ? `Maintainers, ${people}`
+    : approvedBy === 'developers'
+      ? 'Developers'
+      : 'Maintainers'
+}
 
 const isApple = (store: ReleaseStore) => store === 'app_store'
 
@@ -108,6 +198,7 @@ export function stepEdit(step: ProjectEnvironment): StepEdit {
           : 'closed',
     group: group || (known || isApple(step.store) ? '' : step.track),
     approval: step.approval_required,
+    ...approversOf(step.approvers),
     shares: (steps ?? [1]).map((share) => round(share * PERCENT)).join(', '),
     hours: hours ?? USUAL_HOURS,
     crashes: round((crashes ?? 0) * PERCENT),
@@ -185,6 +276,9 @@ export function stepError(edit: StepEdit): Wrong | undefined {
   if (isApple(edit.store) && edit.track !== APP_STORE && !edit.group.trim()) {
     return ['group', 'Add the TestFlight group']
   }
+  if (edit.approval && byName(edit.approvedBy) && edit.approvers.length === 0) {
+    return ['approvers', 'Choose at least one person']
+  }
   if (!isStaged(edit)) return undefined
   const shares = sharesOf(edit.shares)
   if (!shares) return ['shares', 'Use rising shares, such as 5, 20, 100']
@@ -248,6 +342,6 @@ export function stepFacts(step: ProjectEnvironment) {
     every: staged ? `${hours ?? USUAL_HOURS}h` : undefined,
     crashes: crashes ? percent(crashes) : undefined,
     early: edit.early ? `From day ${edit.earlyDay}` : undefined,
-    approval: step.approval_required ? 'Required' : undefined,
+    approval: step.approval_required ? approverLine(step.approvers) : undefined,
   }
 }

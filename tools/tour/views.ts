@@ -857,4 +857,24 @@ export const VIEWS: Array<View> = [
         .click()
     },
   },
+  {
+    name: 'Release step, who approves it',
+    note: 'Maintainers, developers too, or the people who are named',
+    path: `${FLUTTER_SHOP}?tab=releases`,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Actions for QA' }).click()
+      await page.getByRole('menuitem', { name: 'Edit' }).click()
+    },
+    shows: '[role=dialog]',
+  },
+  {
+    name: 'Slack channel, mentions',
+    note: 'Who a message names in Slack, by email and member ID',
+    path: '/settings/notifications',
+    act: async (page) => {
+      await page.getByText('FlutterShop Slack').first().click()
+      await click('Edit')(page)
+    },
+    shows: '[role=dialog]',
+  },
 ]
